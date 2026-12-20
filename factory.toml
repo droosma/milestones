@@ -66,5 +66,5 @@ max_review_rounds = 3
 channel = "release"
 # false: Factory updates only when you run `factory update install`.
 # true: the loop installs a newer version, and dispatch is refused on an older version.
-enforce = false
+enforce = true
 source = "https://github.com/xebia/xms-factory"
