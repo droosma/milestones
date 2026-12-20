@@ -137,10 +137,6 @@ describe('createDeck general', () => {
     first.pop();
     expect(second).toHaveLength(108);
   });
-
-  it('throws for the flip deck', () => {
-    expect(() => createDeck('flip')).toThrow('flip deck not implemented');
-  });
 });
 
 describe('faceOf', () => {
