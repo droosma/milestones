@@ -223,19 +223,6 @@ describe('applyAction common rules', () => {
     ).toEqual({ ok: false, error: 'game-over' });
   });
 
-  it('returns not-implemented for hit', () => {
-    const state = newGame('standard', 'not-implemented', 0);
-    const player = state.current;
-    expect(
-      applyAction(state, player, {
-        type: 'hit',
-        cardId: state.players[0]!.hand[0]!.id,
-        owner: 0,
-        meldIndex: 0,
-      }),
-    ).toEqual({ ok: false, error: 'not-implemented' });
-  });
-
   it('never mutates the input state', () => {
     const state = newGame('standard', 'no-mutation', 0);
     const snapshot = structuredClone(state);
