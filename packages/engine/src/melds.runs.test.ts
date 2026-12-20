@@ -121,6 +121,13 @@ describe('formMeld run', () => {
     expect(res).toEqual({ ok: false, error: 'out-of-range' });
   });
 
+  it('rejects a pinned start that is not a whole number', () => {
+    const res = formMeld(req('run', 4), [n('amber', 4), n('teal', 5), wild(), wild()], 'color', {
+      runStart: 3.5,
+    });
+    expect(res).toEqual({ ok: false, error: 'out-of-range' });
+  });
+
   it('accepts a run that ends at 12', () => {
     const res = formMeld(
       req('run', 4),
@@ -207,6 +214,13 @@ describe('formMeld colorRun', () => {
   it('rejects a wild face fixed to another color', () => {
     const res = formMeld(req('colorRun', 3), [n('teal', 4), wild('amber'), n('teal', 6)], 'color');
     expect(res).toEqual({ ok: false, error: 'mixed-colors' });
+  });
+
+  it('rejects a pinned start that is not a whole number', () => {
+    const res = formMeld(req('colorRun', 3), [n('teal', 4), wild('teal'), n('teal', 6)], 'color', {
+      runStart: 3.5,
+    });
+    expect(res).toEqual({ ok: false, error: 'out-of-range' });
   });
 
   it('reports color null when every face is color-free (Flip wild side)', () => {

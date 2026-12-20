@@ -191,6 +191,9 @@ function chooseRunStart(
 ): number | null {
   const parity = kind === 'oddRun' ? 1 : kind === 'evenRun' ? 0 : -1;
   const fits = (start: number): boolean => {
+    if (!Number.isInteger(start)) {
+      return false;
+    }
     if (start < 1 || start + step * (len - 1) > 12) {
       return false;
     }
