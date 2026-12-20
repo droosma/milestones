@@ -92,6 +92,7 @@ without it, the lowest valid start is chosen.
 
 Rules the function enforces (the player-facing version is in `docs/rules.md`):
 
+- Fewer cards than `requirement.size` fail with `too-few-cards`.
 - A block anywhere fails with `contains-block`; a block is never part of a meld.
 - Every meld needs at least one number face (`no-number-card`). Wilds and
   Stars fill the remaining slots in the order they were given.

@@ -1,32 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Card, type Color, faceLabel } from './cards.js';
-import { type MeldRequirement, formMeld } from './melds.js';
-
-let idCounter = 0;
-const nextId = (): number => idCounter++;
-
-/** Number card with a fixed color, e.g. n('amber', 7). */
-const n = (color: Color, value: number): Card => ({
-  id: nextId(),
-  front: { kind: 'number', value, color, flip: false },
-  back: null,
-});
-/** Number card with no fixed color (Flip wild side), e.g. anyN(7). */
-const anyN = (value: number): Card => ({
-  id: nextId(),
-  front: { kind: 'number', value, color: null, flip: false },
-  back: null,
-});
-/** Wild face: wild() is any color, wild('teal') is teal only. */
-const wild = (color: Color | null = null): Card => ({
-  id: nextId(),
-  front: { kind: 'wild', color, flip: false },
-  back: null,
-});
-const block = (): Card => ({ id: nextId(), front: { kind: 'block' }, back: null });
-
-const req = (kind: MeldRequirement['kind'], size: number): MeldRequirement => ({ kind, size });
+import { type Card } from './cards.js';
+import { formMeld } from './melds.js';
+import { anyN, block, faceLabels, n, nextId, req, wild } from './test-helpers.js';
 
 describe('formMeld set', () => {
   it('accepts three cards of the same value in any colors', () => {
@@ -196,11 +172,7 @@ describe('formMeld faces and side', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.cards).toEqual(cards);
-    expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-      'coral-7',
-      'amber-7',
-      'teal-7',
-    ]);
+    expect(faceLabels(res.value.faces)).toEqual(['coral-7', 'amber-7', 'teal-7']);
   });
 
   it('uses the back face of a Flip card seen from the wild side', () => {

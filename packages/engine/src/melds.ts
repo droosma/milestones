@@ -116,7 +116,7 @@ function formPairRun(
   }
 
   // 4. pick the start: the pinned one when given, else the lowest that fits.
-  const start = choosePairRunStart(pairs, min, max, options?.runStart);
+  const start = chooseRunStart(1, -1, pairs, min, max, options?.runStart);
   if (start === null) {
     return err('out-of-range');
   }
@@ -135,17 +135,7 @@ function formPairRun(
       laidFaces[position] = face;
     }
   });
-  let nextWildSlot = 0;
-  for (let index = 0; index < len; index++) {
-    if (laidCards[index] === undefined) {
-      while (faces[nextWildSlot]?.kind === 'number') {
-        nextWildSlot++;
-      }
-      laidCards[index] = cards[nextWildSlot]!;
-      laidFaces[index] = faces[nextWildSlot]!;
-      nextWildSlot++;
-    }
-  }
+  fillWildSlots(cards, faces, laidCards, laidFaces);
 
   return ok({
     kind: 'pairRun',
@@ -156,34 +146,6 @@ function formPairRun(
     start,
     end,
   });
-}
-
-/** The lowest start that keeps the run of `pairs` pairs within 1..12 and
- *  covers every number value, or the pinned start when valid; null when none. */
-function choosePairRunStart(
-  pairs: number,
-  min: number,
-  max: number,
-  pinned?: number,
-): number | null {
-  const fits = (start: number): boolean => {
-    if (!Number.isInteger(start)) {
-      return false;
-    }
-    if (start < 1 || start + pairs - 1 > 12) {
-      return false;
-    }
-    return start <= min && max <= start + pairs - 1;
-  };
-  if (pinned !== undefined) {
-    return fits(pinned) ? pinned : null;
-  }
-  for (let start = 1; start <= 12; start++) {
-    if (fits(start)) {
-      return start;
-    }
-  }
-  return null;
 }
 
 type RunKind = 'run' | 'colorRun' | 'oddRun' | 'evenRun';
@@ -227,24 +189,22 @@ function formRun(
   // 4. a color run needs every fixed color (number or wild face) to be equal.
   let color: Color | null = null;
   if (kind === 'colorRun') {
-    for (const face of faces) {
-      if (face.kind === 'block') {
-        continue; // blocks are rejected earlier; this keeps the type narrow
-      }
-      const faceColor = face.color;
-      if (faceColor === null) {
-        continue;
-      }
-      if (color === null) {
-        color = faceColor;
-      } else if (color !== faceColor) {
-        return err('mixed-colors');
-      }
+    const shared = sharedFixedColor(faces);
+    if (shared === undefined) {
+      return err('mixed-colors');
     }
+    color = shared;
   }
 
   // 5. pick the start: the pinned one when given, else the lowest that fits.
-  const start = chooseRunStart(kind, step, len, min, max, options?.runStart);
+  const start = chooseRunStart(
+    step,
+    kind === 'oddRun' ? 1 : kind === 'evenRun' ? 0 : -1,
+    len,
+    min,
+    max,
+    options?.runStart,
+  );
   if (start === null) {
     return err('out-of-range');
   }
@@ -262,17 +222,7 @@ function formRun(
       laidFaces[position] = face;
     }
   });
-  let nextWildSlot = 0;
-  for (let index = 0; index < len; index++) {
-    if (laidCards[index] === undefined) {
-      while (faces[nextWildSlot]?.kind === 'number') {
-        nextWildSlot++;
-      }
-      laidCards[index] = cards[nextWildSlot]!;
-      laidFaces[index] = faces[nextWildSlot]!;
-      nextWildSlot++;
-    }
-  }
+  fillWildSlots(cards, faces, laidCards, laidFaces);
 
   return ok({
     kind,
@@ -286,16 +236,17 @@ function formRun(
 }
 
 /** The lowest start with the right parity that keeps the run within 1..12 and
- *  covers every number value, or the pinned start when valid; null when none. */
+ *  covers every number value, or the pinned start when valid; null when none.
+ *  `step` is the step between two consecutive run values; `parity` is 1 for
+ *  odd starts, 0 for even starts and -1 for any parity. */
 function chooseRunStart(
-  kind: RunKind,
   step: number,
+  parity: number,
   len: number,
   min: number,
   max: number,
   pinned?: number,
 ): number | null {
-  const parity = kind === 'oddRun' ? 1 : kind === 'evenRun' ? 0 : -1;
   const fits = (start: number): boolean => {
     if (!Number.isInteger(start)) {
       return false;
@@ -319,6 +270,52 @@ function chooseRunStart(
   return null;
 }
 
+/** The fixed color the faces agree on: the first fixed color among them, or
+ *  null when no face fixes a color. `undefined` when two faces fix different
+ *  colors. Blocks are rejected before this runs, so only number and wild
+ *  faces reach the loop; each carries a fixed color, or null when any color
+ *  fits. */
+function sharedFixedColor(faces: readonly Face[]): Color | null | undefined {
+  let color: Color | null = null;
+  for (const face of faces) {
+    if (face.kind === 'block') {
+      continue; // blocks are rejected earlier; this keeps the type narrow
+    }
+    const faceColor = face.color;
+    if (faceColor === null) {
+      continue;
+    }
+    if (color === null) {
+      color = faceColor;
+    } else if (color !== faceColor) {
+      return undefined;
+    }
+  }
+  return color;
+}
+
+/** Fills the slots the number cards left free with wild faces, in the order
+ *  the wild faces were given. The callers place the number cards first and
+ *  only pass melds whose free slots and wild faces match one to one. */
+function fillWildSlots(
+  cards: readonly Card[],
+  faces: Face[],
+  laidCards: (Card | undefined)[],
+  laidFaces: (Face | undefined)[],
+): void {
+  let nextWildSlot = 0;
+  for (let index = 0; index < laidCards.length; index++) {
+    if (laidCards[index] === undefined) {
+      while (faces[nextWildSlot]?.kind === 'number') {
+        nextWildSlot++;
+      }
+      laidCards[index] = cards[nextWildSlot]!;
+      laidFaces[index] = faces[nextWildSlot]!;
+      nextWildSlot++;
+    }
+  }
+}
+
 function formSet(
   cards: readonly Card[],
   faces: Face[],
@@ -332,21 +329,9 @@ function formSet(
 }
 
 function formColor(cards: readonly Card[], faces: Face[]): Result<LaidMeld, MeldError> {
-  let color: Color | null = null;
-  for (const face of faces) {
-    if (face.kind === 'block') {
-      continue; // blocks are rejected earlier; this keeps the type narrow
-    }
-    // Number and wild faces carry a fixed color, or null when any color fits.
-    const faceColor = face.color;
-    if (faceColor === null) {
-      continue;
-    }
-    if (color === null) {
-      color = faceColor;
-    } else if (color !== faceColor) {
-      return err('mixed-colors');
-    }
+  const color = sharedFixedColor(faces);
+  if (color === undefined) {
+    return err('mixed-colors');
   }
   return ok({
     kind: 'color',

@@ -1,33 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Card, type Color, faceLabel } from './cards.js';
-import { type MeldRequirement, formMeld } from './melds.js';
-
-let idCounter = 0;
-const nextId = (): number => idCounter++;
-
-/** Number card with a fixed color, e.g. n('amber', 7). */
-const n = (color: Color, value: number): Card => ({
-  id: nextId(),
-  front: { kind: 'number', value, color, flip: false },
-  back: null,
-});
-/** Number card with no fixed color (Flip wild side), e.g. anyN(7). */
-const anyN = (value: number): Card => ({
-  id: nextId(),
-  front: { kind: 'number', value, color: null, flip: false },
-  back: null,
-});
-/** Wild face: wild() is any color, wild('teal') is teal only. */
-const wild = (color: Color | null = null): Card => ({
-  id: nextId(),
-  front: { kind: 'wild', color, flip: false },
-  back: null,
-});
-
-const req = (kind: MeldRequirement['kind'], size: number): MeldRequirement => ({ kind, size });
-
-const labels = (cards: readonly Card[]): string[] => cards.map((card) => faceLabel(card.front));
+import { formMeld } from './melds.js';
+import { anyN, faceLabels, frontLabels, n, req, wild } from './test-helpers.js';
 
 describe('formMeld run', () => {
   it('accepts four consecutive numbers in mixed colors', () => {
@@ -47,7 +21,7 @@ describe('formMeld run', () => {
       }),
     });
     if (res.ok) {
-      expect(labels(res.value.cards)).toEqual(['amber-3', 'teal-4', 'violet-5', 'coral-6']);
+      expect(frontLabels(res.value.cards)).toEqual(['amber-3', 'teal-4', 'violet-5', 'coral-6']);
     }
   });
 
@@ -60,7 +34,7 @@ describe('formMeld run', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.start).toBe(3);
-      expect(labels(res.value.cards)).toEqual(['violet-3', 'teal-4', 'coral-5', 'amber-6']);
+      expect(frontLabels(res.value.cards)).toEqual(['violet-3', 'teal-4', 'coral-5', 'amber-6']);
     }
   });
 
@@ -73,12 +47,7 @@ describe('formMeld run', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.start).toBe(3);
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'amber-3',
-        'wild',
-        'teal-5',
-        'violet-6',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['amber-3', 'wild', 'teal-5', 'violet-6']);
     }
   });
 
@@ -88,12 +57,7 @@ describe('formMeld run', () => {
     if (res.ok) {
       expect(res.value.start).toBe(3);
       expect(res.value.end).toBe(6);
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'wild',
-        'wild',
-        'amber-5',
-        'teal-6',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['wild', 'wild', 'amber-5', 'teal-6']);
     }
   });
 
@@ -105,12 +69,7 @@ describe('formMeld run', () => {
     if (res.ok) {
       expect(res.value.start).toBe(5);
       expect(res.value.end).toBe(8);
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'amber-5',
-        'teal-6',
-        'wild',
-        'wild',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['amber-5', 'teal-6', 'wild', 'wild']);
     }
   });
 
@@ -138,12 +97,7 @@ describe('formMeld run', () => {
     if (res.ok) {
       expect(res.value.start).toBe(9);
       expect(res.value.end).toBe(12);
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'wild',
-        'amber-10',
-        'teal-11',
-        'violet-12',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['wild', 'amber-10', 'teal-11', 'violet-12']);
     }
   });
 
@@ -203,11 +157,7 @@ describe('formMeld colorRun', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.color).toBe('teal');
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'teal-4',
-        'teal-wild',
-        'teal-6',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['teal-4', 'teal-wild', 'teal-6']);
     }
   });
 
@@ -270,12 +220,7 @@ describe('formMeld oddRun', () => {
     if (res.ok) {
       expect(res.value.start).toBe(1);
       expect(res.value.end).toBe(7);
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'wild',
-        'amber-3',
-        'wild',
-        'teal-7',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['wild', 'amber-3', 'wild', 'teal-7']);
     }
   });
 
@@ -318,12 +263,7 @@ describe('formMeld evenRun', () => {
     if (res.ok) {
       expect(res.value.start).toBe(6);
       expect(res.value.end).toBe(12);
-      expect(res.value.faces.map((face) => faceLabel(face))).toEqual([
-        'wild',
-        'wild',
-        'wild',
-        'amber-12',
-      ]);
+      expect(faceLabels(res.value.faces)).toEqual(['wild', 'wild', 'wild', 'amber-12']);
     }
   });
 });
