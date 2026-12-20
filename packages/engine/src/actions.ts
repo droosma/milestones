@@ -5,6 +5,8 @@
 
 import { type Card, type CardId, faceOf } from './cards.js';
 import { type RunEnd } from './hits.js';
+import { type LaidMeld, type MeldError, formMeld } from './melds.js';
+import { type Milestone, getProfile } from './profiles.js';
 import { type Result, err, ok } from './result.js';
 import { shuffle } from './rng.js';
 import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
@@ -36,6 +38,10 @@ export type ActionError =
   | 'card-not-in-hand'
   | 'discard-pile-empty'
   | 'cannot-take-block'
+  | 'already-laid-down'
+  | 'wrong-group-count'
+  | 'duplicate-card'
+  | MeldError
   | 'not-implemented';
 
 /** Applies `action` for `player` to `state`. Returns the new state and the
@@ -61,10 +67,18 @@ export function applyAction(
     case 'discard':
       return applyDiscard(state, player, action.cardId);
     case 'layDown':
+      return applyLayDown(state, player, action.groups);
     case 'hit':
-      // A later task implements these.
+      // A later task implements this.
       return err('not-implemented');
   }
+}
+
+/** The milestone the player must lay down this hand:
+ *  profile.milestones[players[player].milestone]. */
+export function currentMilestone(state: GameState, player: PlayerIndex): Milestone {
+  const { milestones } = getProfile(state.profileId);
+  return milestones[state.players[player]!.milestone]!;
 }
 
 function applyDraw(
@@ -175,9 +189,96 @@ function applyDiscard(
   });
 }
 
+function applyLayDown(
+  state: GameState,
+  player: PlayerIndex,
+  groups: MeldGroup[],
+): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
+  if (state.step !== 'play') {
+    return err('wrong-step');
+  }
+
+  const playerState = state.players[player]!;
+  if (playerState.laidDown) {
+    return err('already-laid-down');
+  }
+
+  const requirements = currentMilestone(state, player).requirements;
+  if (groups.length !== requirements.length) {
+    return err('wrong-group-count');
+  }
+
+  // Resolve every card of every group from the hand; each card is used once.
+  const hand = playerState.hand;
+  const cardsInHand = new Map<CardId, Card>();
+  for (const card of hand) {
+    cardsInHand.set(card.id, card);
+  }
+  const used = new Set<CardId>();
+  const cardsPerGroup: Card[][] = [];
+  for (const group of groups) {
+    const cards: Card[] = [];
+    for (const cardId of group.cardIds) {
+      const card = cardsInHand.get(cardId);
+      if (card === undefined) {
+        return err('card-not-in-hand');
+      }
+      if (used.has(cardId)) {
+        return err('duplicate-card');
+      }
+      used.add(cardId);
+      cards.push(card);
+    }
+    cardsPerGroup.push(cards);
+  }
+
+  // One meld per group, checked against the group's requirement.
+  const newMelds: LaidMeld[] = [];
+  for (let i = 0; i < groups.length; i++) {
+    const formed = formMeld(requirements[i]!, cardsPerGroup[i]!, state.side, {
+      runStart: groups[i]!.runStart,
+    });
+    if (!formed.ok) {
+      return err(formed.error);
+    }
+    newMelds.push(formed.value);
+  }
+
+  const rest = hand.filter((card) => !used.has(card.id));
+  const wentOut = rest.length === 0;
+
+  return ok({
+    state: {
+      ...state,
+      players: withPlayer(state, player, {
+        hand: rest,
+        melds: [...playerState.melds, ...newMelds],
+        laidDown: true,
+      }),
+      step: wentOut ? 'hand-over' : state.step,
+      wentOut: wentOut ? player : state.wentOut,
+    },
+    events: wentOut
+      ? [
+          { type: 'laidDown', player, milestone: playerState.milestone },
+          { type: 'wentOut', player },
+        ]
+      : [{ type: 'laidDown', player, milestone: playerState.milestone }],
+  });
+}
+
 /** Returns the players array with `player`'s hand replaced by a copy of `hand`. */
 function withHand(state: GameState, player: PlayerIndex, hand: Card[]): [PlayerState, PlayerState] {
-  return player === 0
-    ? [{ ...state.players[0]!, hand }, state.players[1]!]
-    : [state.players[0]!, { ...state.players[1]!, hand }];
+  return withPlayer(state, player, { hand });
+}
+
+/** Returns the players array with `player`'s state replaced by `patch`,
+ *  merged over their current state. */
+function withPlayer(
+  state: GameState,
+  player: PlayerIndex,
+  patch: Partial<PlayerState>,
+): [PlayerState, PlayerState] {
+  const updated = { ...state.players[player]!, ...patch };
+  return player === 0 ? [updated, state.players[1]!] : [state.players[0]!, updated];
 }
