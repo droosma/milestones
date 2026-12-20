@@ -1,0 +1,379 @@
+import { type Card, type Color, faceOf } from '@milestones/engine';
+import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { type GameClient, GameContext, createFakeGameClient, useGameView } from './game';
+import { SCENES } from './scenes';
+
+type FaceSpec =
+  { kind: 'number'; value: number; color: Color } | { kind: 'wild' } | { kind: 'block' };
+
+/** Finds a card in `cards` by the face seen from `side`. */
+function findCard(cards: readonly Card[], side: 'color' | 'wild', spec: FaceSpec): Card {
+  const card = cards.find((candidate) => {
+    const face = faceOf(candidate, side);
+    return (
+      face.kind === spec.kind &&
+      (spec.kind !== 'number' ||
+        (face.kind === 'number' && face.value === spec.value && face.color === spec.color))
+    );
+  });
+  if (card === undefined) {
+    throw new Error(`test: no card matches ${JSON.stringify(spec)}`);
+  }
+  return card;
+}
+
+/** The card count the conservation rule protects: your hand, your melds, the
+ *  discard pile and the draw pile. */
+function cardCount(client: GameClient): number {
+  const view = client.view();
+  const meldCards = view.you.melds.reduce((sum, meld) => sum + meld.cards.length, 0);
+  return view.you.hand.length + meldCards + view.discardCount + view.drawCount;
+}
+
+describe('createFakeGameClient', () => {
+  it('throws on an unknown scene', () => {
+    expect(() => createFakeGameClient('nope')).toThrow('unknown scene');
+  });
+
+  it('knows the three scenes', () => {
+    expect(Object.keys(SCENES).sort()).toEqual(['flip-wild', 'standard-hand3', 'standard-win']);
+  });
+});
+
+describe('standard-hand3 draw', () => {
+  it('draw from the pile adds one card and sets step play', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const before = client.view();
+    expect(before.step).toBe('draw');
+    expect(before.you.hand).toHaveLength(11);
+    expect(before.drawCount).toBe(61);
+    expect(before.drawnCardId).toBeNull();
+
+    client.draw('pile');
+
+    const after = client.view();
+    expect(after).not.toBe(before); // a new view object
+    expect(before.you.hand).toHaveLength(11); // the old view never mutates
+    expect(after.step).toBe('play');
+    expect(after.you.hand).toHaveLength(12);
+    expect(after.drawCount).toBe(60);
+    // The first scripted card is a teal 7: it completes the set of 4.
+    const drawn = findCard(after.you.hand, 'color', { kind: 'number', value: 7, color: 'teal' });
+    expect(after.drawnCardId).toBe(drawn.id);
+  });
+
+  it('ignores a second draw', () => {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    const afterFirst = client.view();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    client.draw('pile');
+    client.draw('discard');
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(client.view()).toBe(afterFirst);
+  });
+
+  it('draws the discard top from the discard pile', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const before = client.view();
+    expect(before.discardTop).not.toBeNull();
+    expect(before.discardCount).toBe(1);
+
+    client.draw('discard');
+
+    const after = client.view();
+    expect(after.step).toBe('play');
+    expect(after.you.hand).toHaveLength(12);
+    expect(after.discardTop).toBeNull();
+    expect(after.discardCount).toBe(0);
+    expect(after.drawCount).toBe(61); // the draw pile is untouched
+    expect(after.drawnCardId).toBe(before.discardTop?.id);
+  });
+});
+
+describe('standard-hand3 discard', () => {
+  it('ignores a discard of a card that is not in hand', () => {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile'); // step 'play'
+    const afterDraw = client.view();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    client.discard(9999);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(client.view()).toBe(afterDraw);
+  });
+
+  it('ignores a discard in the draw step', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const before = client.view();
+    const card = before.you.hand[0]!;
+
+    client.discard(card.id);
+
+    expect(client.view()).toBe(before);
+  });
+
+  it('sets discardTop and step done', () => {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    const card = findCard(client.view().you.hand, 'color', {
+      kind: 'number',
+      value: 3,
+      color: 'coral',
+    });
+
+    client.discard(card.id);
+
+    const after = client.view();
+    expect(after.step).toBe('done');
+    expect(after.discardTop?.id).toBe(card.id);
+    expect(after.discardCount).toBe(2);
+    expect(after.you.hand).toHaveLength(11);
+    expect(after.drawnCardId).toBeNull();
+  });
+});
+
+describe('standard-hand3 layDown', () => {
+  /** Draws the scripted teal 7 so the step is 'play' and the set is complete. */
+  function inPlayStep(): GameClient {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    return client;
+  }
+
+  it('moves a valid set of 4 and run of 4 into you.melds', () => {
+    const client = inPlayStep();
+    const hand = client.view().you.hand;
+    const set = [
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'violet' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'wild' }),
+    ];
+    const run = [
+      findCard(hand, 'color', { kind: 'number', value: 9, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'number', value: 10, color: 'coral' }),
+      findCard(hand, 'color', { kind: 'number', value: 11, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 12, color: 'violet' }),
+    ];
+
+    const result = client.layDown([
+      { cardIds: set.map((card) => card.id) },
+      { cardIds: run.map((card) => card.id) },
+    ]);
+
+    expect(result.ok).toBe(true);
+    const after = client.view();
+    expect(after.you.laidDown).toBe(true);
+    expect(after.you.melds).toHaveLength(2);
+    expect(after.you.melds[0]!.kind).toBe('set');
+    expect(after.you.melds[0]!.value).toBe(7);
+    expect(after.you.melds[1]!.kind).toBe('run');
+    expect(after.you.melds[1]!.start).toBe(9);
+    expect(after.you.melds[1]!.end).toBe(12);
+    expect(after.you.hand).toHaveLength(4); // 12 - 8 cards laid down
+    expect(after.step).toBe('play'); // the turn continues: discard next
+  });
+
+  it('refuses a run with a gap and changes nothing', () => {
+    const client = inPlayStep();
+    const hand = client.view().you.hand;
+    const before = client.view();
+    const set = [
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'violet' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'wild' }),
+    ];
+    // A "run" 2, 9, 10, 11: the gap makes it invalid.
+    const gapped = [
+      findCard(hand, 'color', { kind: 'number', value: 2, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 9, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'number', value: 10, color: 'coral' }),
+      findCard(hand, 'color', { kind: 'number', value: 11, color: 'amber' }),
+    ];
+
+    const result = client.layDown([
+      { cardIds: set.map((card) => card.id) },
+      { cardIds: gapped.map((card) => card.id) },
+    ]);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.group).toBe(1);
+      expect(result.error.error).toBe('not-consecutive');
+    }
+    expect(client.view()).toBe(before); // nothing changed, no new view
+    expect(before.you.laidDown).toBe(false);
+    expect(before.you.melds).toHaveLength(0);
+    expect(before.you.hand).toHaveLength(12);
+  });
+
+  it('refuses a lay down in the draw step and after laidDown', () => {
+    const fresh = createFakeGameClient('standard-hand3');
+    const inDraw = fresh.layDown([]);
+    expect(inDraw.ok).toBe(false);
+    if (!inDraw.ok) {
+      expect(inDraw.error.error).toBe('wrong-step');
+    }
+
+    const client = inPlayStep();
+    const hand = client.view().you.hand;
+    const set = [
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'violet' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'wild' }),
+    ];
+    const run = [
+      findCard(hand, 'color', { kind: 'number', value: 9, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'number', value: 10, color: 'coral' }),
+      findCard(hand, 'color', { kind: 'number', value: 11, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 12, color: 'violet' }),
+    ];
+    expect(
+      client.layDown([
+        { cardIds: set.map((card) => card.id) },
+        { cardIds: run.map((card) => card.id) },
+      ]).ok,
+    ).toBe(true);
+
+    const again = client.layDown([]);
+    expect(again.ok).toBe(false);
+    if (!again.ok) {
+      expect(again.error.error).toBe('already-laid-down');
+    }
+  });
+});
+
+describe('flip-wild', () => {
+  it('shows the wild side and the other side of the opponent hand', () => {
+    const view = createFakeGameClient('flip-wild').view();
+    expect(view.mode).toBe('flip');
+    expect(view.handNumber).toBe(2);
+    expect(view.side).toBe('wild');
+    expect(view.you.hand).toHaveLength(10);
+    expect(view.opponent.otherSide).toHaveLength(view.opponent.handCount);
+    expect(view.opponent.otherSide).toHaveLength(8);
+    expect(view.lastEvent).toBe('Mira flipped it');
+    // Every card of your hand is a Flip card seen from the wild side.
+    for (const card of view.you.hand) {
+      expect(card.back).not.toBeNull();
+      const face = faceOf(card, 'wild');
+      expect(face.kind === 'number' || face.kind === 'wild').toBe(true);
+    }
+  });
+});
+
+describe('standard-win', () => {
+  it('is the end state of the result screen', () => {
+    const view = createFakeGameClient('standard-win').view();
+    expect(view.result).not.toBeNull();
+    expect(view.result?.winner).toBe('you');
+    expect(view.result?.handsPlayed).toBe(9);
+    expect(view.result?.handPenalties).toHaveLength(9);
+    const youTotal = view.result?.handPenalties.reduce((sum, row) => sum + row.you, 0);
+    const opponentTotal = view.result?.handPenalties.reduce((sum, row) => sum + row.opponent, 0);
+    expect(youTotal).toBe(view.you.points);
+    expect(opponentTotal).toBe(view.opponent.points);
+  });
+});
+
+describe('card conservation', () => {
+  it('keeps hand + melds + discard + draw constant across scripted actions', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const start = cardCount(client);
+
+    client.draw('pile');
+    expect(cardCount(client)).toBe(start);
+
+    const hand = client.view().you.hand;
+    const set = [
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'violet' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'wild' }),
+    ];
+    const run = [
+      findCard(hand, 'color', { kind: 'number', value: 9, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'number', value: 10, color: 'coral' }),
+      findCard(hand, 'color', { kind: 'number', value: 11, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 12, color: 'violet' }),
+    ];
+    client.layDown([
+      { cardIds: set.map((card) => card.id) },
+      { cardIds: run.map((card) => card.id) },
+    ]);
+    expect(cardCount(client)).toBe(start);
+
+    const discardCard = client.view().you.hand[0]!;
+    client.discard(discardCard.id);
+    expect(cardCount(client)).toBe(start);
+  });
+
+  it('keeps the count constant when drawing from the discard', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const start = cardCount(client);
+    client.draw('discard');
+    expect(cardCount(client)).toBe(start);
+  });
+});
+
+describe('subscribers', () => {
+  it('notifies subscribers with a new view object on every change', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const listener = vi.fn();
+    const unsubscribe = client.subscribe(listener);
+
+    client.draw('pile');
+    expect(listener).toHaveBeenCalledTimes(1);
+    const afterDraw = client.view();
+
+    const card = afterDraw.you.hand[0]!;
+    client.discard(card.id);
+    expect(listener).toHaveBeenCalledTimes(2);
+    const afterDiscard = client.view();
+    expect(afterDiscard).not.toBe(afterDraw);
+
+    unsubscribe();
+    // Step is 'done' now; a refused call does not notify.
+    client.discard(card.id);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useGameView', () => {
+  it('subscribes and re-renders on every change', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(GameContext.Provider, { value: client }, children);
+    const { result } = renderHook(() => useGameView(), { wrapper });
+
+    expect(result.current.step).toBe('draw');
+
+    act(() => {
+      client.draw('pile');
+    });
+
+    expect(result.current.step).toBe('play');
+    expect(result.current.you.hand).toHaveLength(12);
+
+    act(() => {
+      client.discard(result.current.you.hand[0]!.id);
+    });
+
+    expect(result.current.step).toBe('done');
+  });
+
+  it('throws outside a provider with a client', () => {
+    expect(() => renderHook(() => useGameView())).toThrow(/GameContext/);
+  });
+});
