@@ -7,12 +7,16 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 
 - **Decided**: Name is *Milestones*. A two-player, rummy-style card game in which
   players race through a list of milestones (melds).
-- **Decided**: Online only: two players on two devices, matched by the server.
+- **Decided**: Online only: two players on two devices.
+- **Decided**: Two ways to find an opponent: **matchmaking** with a stranger, or
+  a direct challenge to a **buddy**.
+- **Decided**: Two paces: **live** (realtime, with a turn timer) and **async**
+  (each turn is sent to the other player, who answers when they can).
 - **Decided**: A web app that can be installed on Android (PWA).
 - **Decided**: Sign-in is required, so the server can record player stats.
 - **Decided**: Realtime play over WebSockets.
 - **Decided**: Hosting should be free, or as close to free as possible.
-- **Decided**: Three game modes at launch: Duo, Express and Standard. The design
+- **Decided**: Three game modes at launch: Express, Flip and Standard. The design
   must allow more modes later. A mode is data (a *game profile*), not code.
 - **Decided**: Original work only. Mechanics are free to use. Card art, colors,
   names and rule text are our own.
@@ -20,44 +24,86 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 ## 2. Player flow
 
 1. Sign in (first visit only).
-2. Home: pick a mode and press **Start game**.
-3. **Searching for opponent**: the player waits in the queue for that mode. They
-   see the time waited and can cancel.
-4. **Match found**: both players see each other's name, rank and reliability badge.
-5. **Coin toss**: the server tosses a coin and both clients show the result. The
+2. Home: pick a mode, then either **Find opponent** (matchmaking, live) or
+   **Challenge a buddy** (live or async).
+3. Matchmaking: **Searching for opponent**. The player waits in the queue for
+   that mode. They see the time waited and can cancel.
+4. Buddy: the buddy gets an invite and accepts or declines (section 7).
+5. **Match found**: both players see each other's name, rank and reliability badge.
+6. **Coin toss**: the server tosses a coin and both clients show the result. The
    winner starts hand 1. After that, the starting player alternates each hand.
-6. **Deal**: the server deals according to the game profile.
-7. **Playing**: turns until a player wins (section 4).
-8. **Result**: the winner, the score, the rating change and the KPI deltas.
+7. **Deal**: the server deals according to the game profile.
+8. **Playing**: turns until a player wins (section 4). In an async game the player
+   can leave and come back; "My games" lists every async game and whose turn it is.
+9. **Result**: the winner, the score, the rating change and the KPI deltas.
    Offer **Rematch** (both must accept) and **Back to home**.
 
 ## 3. Cards
 
-**Decided**: One deck for every mode (108 cards).
+**Decided**: Each mode has its own deck. The four colors are `amber`, `teal`,
+`violet` and `coral`. Each color also has its own shape, so color is never the
+only cue (section 11).
+
+### Classic deck (Standard): 108 cards
 
 | Card | Count | Notes |
 |---|---|---|
-| Number cards 1 to 12 | 96 | Four colors, two copies of each number in each color |
-| Wild | 8 | Stands for any number and any color |
+| Number cards 1 to 12 | 96 | Two copies of each number in each color |
+| Wild | 8 | Any number and any color |
 | Block | 4 | Makes the opponent lose their next turn |
 
-**Proposed**: The four colors and the card art are our own design. We call the
-skip-style card a *Block*.
+### Express deck: 54 cards
+
+| Card | Count | Notes |
+|---|---|---|
+| Number cards 1 to 12 | 48 | One of each number in each color |
+| Wild | 3 | Any number and any color |
+| Block | 3 | Makes the opponent lose their next turn |
+
+### Flip deck: 104 double-sided cards
+
+Every card has a **color side** and a **wild side**. Each hand starts with the
+color side in play.
+
+| Side | Cards | Notes |
+|---|---|---|
+| Color side | 96 number cards | Two copies of each number in each color |
+| Color side | 8 Stars | Two per color. Any number; the color is fixed |
+| Wild side | 96 number cards | Eight copies of each number. The number is fixed; the player picks the color |
+| Wild side | 8 Stars | Any number and any color |
+
+- **Flip marks**: on the color side, one copy each of amber 1, 5, 9; teal 2, 6,
+  10; violet 3, 7, 11; coral 4, 8, 12 (12 cards). On the wild side, one copy of
+  each number 1 to 12, and one Star (13 cards).
+- **Proposed**: Which color face is printed on the back of which wild face is our
+  own fixed pairing, generated once from a fixed seed and stored as data in the
+  engine.
+- There are no Blocks in the Flip deck.
 
 ### Melds
 
-- **Set**: two or more cards of the same number, of any colors.
-- **Run**: four or more cards with consecutive numbers, of any colors. Runs go up
-  to 12 and do not wrap from 12 back to 1.
-- **Color group**: cards that are all the same color, in any order.
-- A meld needs at least one natural (non-Wild) card. A Wild takes on a fixed
-  value when it is laid down and keeps it until the hand ends.
+| Meld | Rule | Modes |
+|---|---|---|
+| Set | Cards of the same number, any colors | All |
+| Run | Consecutive numbers, any colors | Standard, Express |
+| Color run | Consecutive numbers, all the same color | Express, Flip |
+| Color group | All the same color, any numbers | Standard, Express |
+| Odd group / Even group | All odd (or all even) numbers, any colors, repeats allowed | Express |
+| Odd run / Even run | Consecutive odd (or even) numbers, such as 1, 3, 5, 7 | Express |
+| Run of pairs | Two cards of each of consecutive numbers, such as 6, 6, 7, 7 | Express |
+
+- Runs go up to 12 and do not wrap from 12 back to 1.
+- A meld needs at least one card with a printed number. Wilds and Stars fill the
+  rest. A Wild or Star takes on a fixed number (and color, where it matters) when
+  it is laid down, and keeps it until the hand ends.
 - A Block can never be part of a meld.
+- Flip: a color run made only of wild-side cards has no color yet. The first
+  color-side card added to it fixes its color.
 
 ## 4. Rules shared by every mode
 
-- **Deal**: each player gets 10 cards. The next card starts the discard pile, and
-  the rest form the draw pile.
+- **Deal**: each player gets the profile's hand size. The next card starts the
+  discard pile, and the rest form the draw pile.
 - **Turn**: draw one card, from the draw pile or the top of the discard pile.
   Optionally lay down your milestone, then optionally hit. Then discard one card.
 - **Discard pile**: a Wild may be taken from it. A Block may not.
@@ -65,16 +111,16 @@ skip-style card a *Block*.
   it down once per hand. Laying down completes the milestone for this hand.
 - **Hitting**: once your own milestone is down, you may add cards to any laid-down
   meld, yours or your opponent's, if the card fits that meld.
-- **Block**: discarding a Block ends your turn and makes the opponent lose their
-  next turn. With two players, this means you take another turn straight away.
-  If the first card of the discard pile is a Block, the starting player loses
-  their first turn.
+- **Block** (decks that have them): discarding a Block ends your turn and makes
+  the opponent lose their next turn. With two players, this means you take
+  another turn straight away. If the first card of the discard pile is a Block,
+  the starting player loses their first turn.
 - **Going out**: the hand ends when a player has no cards left, after a discard or
   a hit.
 - **Empty draw pile**: shuffle the discard pile, except its top card, into a new
   draw pile.
-- **Hand scoring**: penalty points for cards left in hand. 1 to 9 are 5 points,
-  10 to 12 are 10, a Block is 15 and a Wild is 25. The player who went out scores 0.
+- **Hand scoring**: penalty points for cards left in hand, from the profile's
+  scoring table (section 5). The player who went out scores 0.
 - **Advancing**: a player who completed their milestone this hand moves to the
   next one. A player who did not repeats it.
 - **Winning**: the first player to complete their final milestone wins. If both
@@ -83,8 +129,8 @@ skip-style card a *Block*.
   to go out wins.
 
 **Proposed**: The server is authoritative. A client sends intents (draw, lay
-down, hit, discard), and the server validates them and broadcasts the new state.
-A client never receives the opponent's hand or the order of the draw pile.
+down, hit, discard), and the server validates them and sends each player their
+own view. A client never receives the opponent's hand or the order of the draw pile.
 
 **Proposed**: Fair shuffle. The server shuffles with a cryptographic RNG. At deal
 time it sends the SHA-256 hash of the shuffle seed, and it reveals the seed when
@@ -92,15 +138,16 @@ the game ends. Players can then verify that the deck was not changed mid-game.
 
 ## 5. Game profiles (modes)
 
-A profile holds the milestone list, the milestone order rule, the hand size, the
-turn timer and any special rules. The engine reads profiles. Adding a mode means
-adding a profile, plus code only for a new special rule.
+A profile holds the deck, the hand size, the milestone list, the scoring table
+and the turn timer. The engine reads profiles. Adding a mode means adding a
+profile, plus code only for a new special rule.
 
 ### Standard
 
-**Proposed**, following the classic game:
+**Decided**: the classic game.
 
-- Ten milestones, in fixed order:
+- Deck: classic (108). Hand: 10 cards.
+- Ten milestones, in order:
   1. 2 sets of 3
   2. 1 set of 3 + 1 run of 4
   3. 1 set of 4 + 1 run of 4
@@ -111,43 +158,65 @@ adding a profile, plus code only for a new special rule.
   8. 7 cards of one color
   9. 1 set of 5 + 1 set of 2
   10. 1 set of 5 + 1 set of 3
-- Turn timer: 30 seconds.
-- Expected length: 25 to 40 minutes.
+- Scoring: 1 to 9 are 5 points, 10 to 12 are 10, a Block is 15, a Wild is 25.
+- Live turn timer: 30 seconds. Expected length: 25 to 40 minutes.
 
 ### Express
 
-**Proposed**: a short game.
+**Decided**: a smaller deck, a smaller hand and quicker milestones.
 
-- Five milestones, in fixed order:
-  1. 2 sets of 3
-  2. 1 set of 3 + 1 run of 4
-  3. 1 run of 7
-  4. 7 cards of one color
-  5. 1 set of 5 + 1 set of 3
-- Turn timer: 20 seconds.
-- Expected length: 10 to 15 minutes.
+- Deck: Express (54). Hand: 5 cards.
+- Ten milestones, in order:
+  1. 4 odd
+  2. 2 sets of 2
+  3. 4 even
+  4. 1 run of 2 pairs
+  5. 1 set of 3
+  6. 1 run of 4
+  7. 1 color run of 3
+  8. 1 odd run of 4
+  9. 1 even run of 4
+  10. 4 of one color
+- Scoring: as Standard.
+- **Proposed**: once laid down, a run of pairs takes hits like a run: a card one
+  below its lowest number or one above its highest.
+- Live turn timer: 20 seconds. Expected length: 10 to 15 minutes.
 
-### Duo
+### Flip
 
-**Proposed**: a head-to-head race for a shared milestone.
+**Decided**: the classic flow with the double-sided Flip deck.
 
-- Every hand has one shared milestone. The server draws it at random from the
-  ten Standard milestones that neither player has claimed yet, and shows it to
-  both players before the first turn.
-- Both players try to lay down that same milestone. The first player to lay it
-  down claims it, and the hand ends straight away. The other player gets
-  nothing for that hand.
-- A claimed milestone is out of the pool for the rest of the game.
-- The first player to claim 5 milestones wins.
-- Hitting does not apply in Duo, because the hand ends when a milestone is laid
-  down. Penalty points are still counted for the stats, but they do not decide
-  the winner.
-- If the draw pile runs out twice in one hand, the hand ends with no claim and a
-  new hand starts with a new shared milestone.
-- Turn timer: 25 seconds.
-- Expected length: 10 to 20 minutes.
+- Deck: Flip (104 double-sided). Hand: 10 cards.
+- Ten milestones, in order:
+  1. 2 color runs of 2
+  2. 1 color run of 2 + 1 set of 2
+  3. 1 color run of 2 + 1 set of 3
+  4. 1 color run of 3 + 1 set of 2
+  5. 1 color run of 4 + 1 set of 2
+  6. 2 color runs of 3
+  7. 1 color run of 3 + 1 set of 3
+  8. 1 color run of 5 + 1 set of 2
+  9. 1 color run of 2 + 1 set of 4
+  10. 1 color run of 3 + 2 sets of 2
+- **Flip**: discarding a card that shows a flip mark switches the side in play.
+  The discard pile is turned over (the card just played ends up at the bottom),
+  then the draw pile is turned over, then both hands show their other side.
+  Melds on the table keep the side they were laid with. The new side stays in
+  play until another flip-marked card is discarded. A flip-marked card that
+  starts the discard pile has no effect.
+- Every meld laid down at one time uses the side in play. Hits may add a card of
+  either side to a meld of either side.
+- A new hand always starts with the color side in play.
+- **Proposed**: As at a real table, each player sees the other side of the
+  opponent's hand and the other side of the top card of the draw pile. A player
+  sees only the side in play of their own hand.
+- Scoring: on the side in play when the hand ends: 1 to 9 are 5 points, 10 to 12
+  are 10, a Star is 20.
+- Live turn timer: 30 seconds. Expected length: 20 to 35 minutes.
 
 ## 6. Turn timer, disconnects and leaving
+
+Live games:
 
 - **Proposed**: When the turn timer runs out, the server draws from the draw pile
   for the player and discards the card it drew. This is recorded as a timeout.
@@ -155,11 +224,44 @@ adding a profile, plus code only for a new special rule.
 - **Proposed**: A disconnected player has 60 seconds to reconnect, once per game,
   and their turn timer pauses during that time. After that, the game is forfeit
   (*abandon*).
+
+Async games:
+
+- **Proposed**: Each turn has a deadline, chosen when the game is created: 8, 24
+  or 72 hours (default 24). A reminder is sent when 75% of the time has passed.
+- **Proposed**: A missed deadline plays the same timeout move as in live games.
+  Three in a row forfeit the game.
+
+Both:
+
 - **Proposed**: **Resign** is a normal loss. It does not hurt reliability. Leaving
   silently (an abandon or a timeout forfeit) does: this is what "leaving the other
   player hanging" means.
 
-## 7. Matchmaking
+## 7. Buddies and async play
+
+- **Decided**: A player can add buddies and challenge one directly.
+- **Proposed**: Add a buddy with an invite link (shared through the phone's share
+  sheet, for example to WhatsApp) or a 6-character friend code. The other player
+  accepts the request. Either player can remove or block the other.
+- **Proposed**: The buddy list shows presence: online, in a game, or last seen.
+- **Proposed**: A challenge names the mode and the pace: **live** or **async**
+  (with its deadline). The buddy gets a push notification and an in-app invite.
+  A live invite expires after 10 minutes, an async invite after 7 days.
+- **Proposed**: Buddy games are unrated: they do not change the rating used for
+  matchmaking. Their stats are recorded and shown separately.
+- **Proposed**: In an async game, every turn sends a push notification to the
+  other player ("Your turn against Mira"). Push respects the player's quiet hours,
+  in their own timezone (default 22:00 to 08:00).
+- **Proposed**: A player can have up to 10 async games at once. "My games" lists
+  them, with the games where it is the player's turn first.
+- **Proposed**: Live and async games use the same engine and the same `GameRoom`.
+  Only the timer policy differs (section 6).
+- **Open**: async games against strangers through matchmaking.
+
+## 8. Matchmaking
+
+Matchmaking is for live games against strangers.
 
 **Proposed**: Track each player along separate dimensions, not one blended
 score. If reliability were mixed into skill, a strong player who often quits
@@ -198,40 +300,43 @@ would be matched with weak players, and those players would suffer for it.
    bot. Bot games are unrated. Their stats are kept apart from games against
    people and do not count toward the KPIs used for matching.
 
-## 8. KPIs: player profile and game records
+## 9. KPIs: player profile and game records
 
 **Proposed**: Store every game as an event log: every intent, with a server
 timestamp. All KPIs are derived from it, so new KPIs can be computed later from
 past games.
 
-Per player, per mode:
+Per player, per mode, kept apart for rated, buddy and bot games:
 
 - Games played, won, lost, resigned, abandoned and lost by timeout forfeit
 - Win rate. Current and longest win streak
-- Glicko-2 rating, RD and volatility. Peak rating
+- Glicko-2 rating, RD and volatility. Peak rating (rated games only)
 - Rating history (one point per game)
 
 Per player, across modes:
 
 - Reliability score, abandon rate, timeout rate, timeout forfeits
 - Disconnects per game, reconnect success rate
-- Turn time: median and 90th percentile, overall and per mode
+- Live turn time: median and 90th percentile, overall and per mode
+- Async response time: median hours per turn, missed deadlines
 - Average hands per game, and milestones completed per hand
 - Average penalty points per hand
 - Hands won (went out first), and how often they went out within 3 turns of
   laying down
-- Blocks played and received. Wilds used. Hits made
+- Blocks played and received. Wilds and Stars used. Flips triggered. Hits made
 - Win rate when starting first versus second (also checks game balance)
 - Rematches offered and accepted
+- Buddies, challenges sent and accepted
 - Blocks and reports given and received
 - Country, timezone, usual data center, and usual play hours
 - First seen, last seen, total play time
 
-Per game: the mode, both players, the coin toss result, the result and how it
-ended (win, resign, abandon, timeout forfeit), the hand count, the duration, the
+Per game: the mode, the pace (live or async), how it was made (matchmaking,
+buddy, bot), both players, the coin toss result, the result and how it ended
+(win, resign, abandon, timeout forfeit), the hand count, the duration, the
 shuffle seed and the event log.
 
-## 9. Architecture
+## 10. Architecture
 
 ### Hosting
 
@@ -240,15 +345,21 @@ shuffle seed and the event log.
 | Part | Cloudflare product | Free-plan limit (check before launch) |
 |---|---|---|
 | PWA static files | Workers static assets | Free |
-| API: auth, profile, stats | Workers | 100,000 requests a day |
+| API: auth, profile, stats, buddies | Workers | 100,000 requests a day |
 | Matchmaking queue, one per mode | Durable Object `Matchmaker` | 100,000 requests a day, shared with all Durable Objects |
-| A running game, one per game | Durable Object `GameRoom`, SQLite storage, alarms for the turn timer | Same as above |
-| Accounts, stats, finished games | D1 (SQLite) | 5 GB; 100,000 rows written a day |
+| A game, live or async, one per game | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above |
+| A signed-in player's connection: invites, presence, notifications | Durable Object `PlayerHub`, one per player | Same as above |
+| Accounts, buddies, push subscriptions, stats, finished games | D1 (SQLite) | 5 GB; 100,000 rows written a day |
 
 - WebSockets use the Hibernation API. An idle game then costs no duration, and
   incoming messages are billed at 20 messages per request. A Standard game of
   about 250 messages costs roughly 15 requests, so the free plan fits thousands
   of games a day.
+- An async game is the same `GameRoom`, idle between turns. Its state lives in
+  the Durable Object's SQLite storage; an alarm fires at the deadline.
+- Push notifications use the Web Push standard with VAPID keys (Worker secrets).
+  The browsers' push services are free. Android Chrome shows them for an
+  installed PWA.
 - The `GameRoom` is created near the two players, using a location hint from
   their regions.
 - A finished game is written to D1 as one row: the summary columns plus the
@@ -270,7 +381,7 @@ Alternatives we rejected:
 ```
 packages/engine     Game rules: pure functions, no I/O, deterministic with a seeded RNG
 packages/protocol   Client and server message types, validated with zod
-apps/server         Cloudflare Worker: auth, API, Matchmaker and GameRoom
+apps/server         Cloudflare Worker: auth, API, Matchmaker, GameRoom, PlayerHub
 apps/web            React + Vite PWA
 ```
 
@@ -296,12 +407,13 @@ apps/web            React + Vite PWA
 
 ### Privacy
 
-- **Proposed**: Store only what play needs: the provider and its subject id, a display
-  name, an optional avatar, country, timezone and data center. No IP addresses.
+- **Proposed**: Store only what play needs: the provider and its subject id, a
+  display name, an optional avatar, country, timezone, data center, buddies and
+  push subscriptions. No IP addresses.
 - **Proposed**: The player can delete their account. Their games stay, with the
   player shown as "deleted player".
 
-## 10. User interface
+## 11. User interface
 
 Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9UaRYfyBY1
 
@@ -313,30 +425,37 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 - **Decided**: Each card color has its own shape, so color is never the only cue:
   amber circle, teal triangle, violet diamond, coral square. Wild shows all four
   shapes; Block shows a crossed circle.
-- **Proposed**: Screens: Home (pick a mode), Searching (time waited and the
-  matching criteria as they widen), Match found with the coin toss, Game table,
-  Lay-down sheet (the cards grouped per requirement, the missing card named),
-  Duo table (shared milestone and claims out of 5), Result (rating change, game
-  KPIs, fair-shuffle check) and Profile (ratings per mode, reliability, KPIs).
-- **Proposed**: The turn timer is a ring around the center of the table. The
-  milestone trail (one segment per milestone) shows progress for both players.
+- **Proposed**: Flip cards: the wild side has a dark face with the number in
+  white and a small four-shape mark ("pick a color"). A flip mark is a small
+  curved double arrow in the corner. The table shows which side is in play.
+- **Proposed**: Screens: Home (pick a mode, find an opponent or challenge a
+  buddy), Searching, Match found with the coin toss, Game table, Lay-down sheet,
+  Flip table, Result, Profile, Buddies, Challenge sheet (mode, live or async,
+  deadline) and My games (async games, whose turn it is).
+- **Proposed**: The turn timer is a ring around the center of the table; in an
+  async game it shows the time left on the deadline. The milestone trail (one
+  segment per milestone) shows progress for both players.
 
-## 11. Open questions
+## 12. Open questions
 
-- A Play Store listing (section 9).
+- Async games against strangers (section 7).
+- A Play Store listing (section 10).
 - Chat or emotes between players.
 - Monetization (none at launch).
 - Email magic link sign-in.
 
-## 12. Roadmap
+## 13. Roadmap
 
 Each goal becomes a factory plan when the goal before it is close to done.
 
 1. **Foundation**: the monorepo, the verify script and CI.
-2. **Rules engine** (`packages/engine`): cards, melds, hand play, scoring, the
-   three profiles, player views, timeouts and the bot. No I/O.
+2. **Rules engine** (`packages/engine`): the three decks, melds, hand play,
+   scoring, the three profiles with Flip, player views, timeouts and the bot.
+   No I/O.
 3. **Realtime server** (`apps/server`): `GameRoom` Durable Object, the protocol,
    the turn timer, reconnects. Playable with two browser tabs.
 4. **Web app** (`apps/web`): the PWA shell, the game table UI, install on Android.
 5. **Accounts and stats**: sign-in, D1 schema, the game record and the KPIs.
-6. **Matchmaking**: the `Matchmaker`, ratings, reliability and the bot fallback.
+6. **Buddies and async play**: `PlayerHub`, buddy list, invites, async
+   deadlines, Web Push, My games.
+7. **Matchmaking**: the `Matchmaker`, ratings, reliability and the bot fallback.
