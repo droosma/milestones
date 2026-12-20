@@ -6,6 +6,7 @@
 import { type Card, type CardId, faceOf } from './cards.js';
 import { type RunEnd } from './hits.js';
 import { type Result, err, ok } from './result.js';
+import { shuffle } from './rng.js';
 import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
 
 /** One group of cards laid down at once: a set, or a run with an optional start. */
@@ -35,7 +36,6 @@ export type ActionError =
   | 'card-not-in-hand'
   | 'discard-pile-empty'
   | 'cannot-take-block'
-  | 'draw-pile-empty'
   | 'not-implemented';
 
 /** Applies `action` for `player` to `state`. Returns the new state and the
@@ -79,14 +79,27 @@ function applyDraw(
   let drawn: Card;
   let drawPile: Card[] = state.drawPile;
   let discardPile: Card[] = state.discardPile;
+  let rng = state.rng;
+  let reshufflesThisHand = state.reshufflesThisHand;
+  const events: GameEvent[] = [];
 
   if (source === 'pile') {
-    const top = state.drawPile[state.drawPile.length - 1];
-    if (top === undefined) {
-      return err('draw-pile-empty');
+    if (drawPile.length === 0) {
+      if (discardPile.length <= 1) {
+        // Nothing can be drawn: the hand ends and nobody went out.
+        return ok({ state: { ...state, step: 'hand-over' }, events });
+      }
+      // Keep the top discard; shuffle the rest into a new draw pile.
+      const top = discardPile[discardPile.length - 1]!;
+      const [shuffled, nextRng] = shuffle(discardPile.slice(0, -1), rng);
+      drawPile = shuffled;
+      discardPile = [top];
+      rng = nextRng;
+      reshufflesThisHand += 1;
+      events.push({ type: 'reshuffled', drawCount: shuffled.length });
     }
-    drawn = top;
-    drawPile = state.drawPile.slice(0, -1);
+    drawn = drawPile[drawPile.length - 1]!;
+    drawPile = drawPile.slice(0, -1);
   } else {
     const top = state.discardPile[state.discardPile.length - 1];
     if (top === undefined) {
@@ -106,10 +119,12 @@ function applyDraw(
       players: withHand(state, player, [...hand, drawn]),
       drawPile,
       discardPile,
+      rng,
+      reshufflesThisHand,
       step: 'play',
       drawnCardId: drawn.id,
     },
-    events: [{ type: 'drew', player, source, cardId: drawn.id }],
+    events: [...events, { type: 'drew', player, source, cardId: drawn.id }],
   });
 }
 
@@ -131,6 +146,9 @@ function applyDiscard(
   const card = hand[index]!;
   const rest = hand.filter((_, i) => i !== index);
   const wentOut = rest.length === 0;
+  // A Block that is not the last card makes the opponent lose their next
+  // turn: with two players the same player takes another turn straight away.
+  const blocked = !wentOut && faceOf(card, state.side).kind === 'block';
 
   return ok({
     state: {
@@ -138,7 +156,7 @@ function applyDiscard(
       players: withHand(state, player, rest),
       discardPile: [...state.discardPile, card],
       step: wentOut ? 'hand-over' : 'draw',
-      current: wentOut ? state.current : other(player),
+      current: wentOut || blocked ? state.current : other(player),
       drawnCardId: wentOut ? state.drawnCardId : null,
       wentOut: wentOut ? player : state.wentOut,
     },
@@ -147,7 +165,13 @@ function applyDiscard(
           { type: 'discarded', player, cardId: card.id },
           { type: 'wentOut', player },
         ]
-      : [{ type: 'discarded', player, cardId: card.id }],
+      : blocked
+        ? [
+            { type: 'discarded', player, cardId: card.id },
+            { type: 'blocked', player: other(player) },
+            { type: 'turnSkipped', player: other(player) },
+          ]
+        : [{ type: 'discarded', player, cardId: card.id }],
   });
 }
 

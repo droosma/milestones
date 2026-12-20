@@ -87,13 +87,14 @@ describe('applyAction draw', () => {
     });
   });
 
-  it('refuses to draw from an empty draw pile', () => {
+  it('ends the hand when the draw pile and the discard pile cannot supply a draw', () => {
     const state = newGame('standard', 'empty-pile', 0);
+    // An empty draw pile with only the starting discard: nobody can draw.
     const edited: GameState = { ...state, drawPile: [] };
-    expect(applyAction(edited, edited.current, { type: 'draw', source: 'pile' })).toEqual({
-      ok: false,
-      error: 'draw-pile-empty',
-    });
+    const result = unwrap(applyAction(edited, edited.current, { type: 'draw', source: 'pile' }));
+    expect(result.state.step).toBe('hand-over');
+    expect(result.state.wentOut).toBeNull();
+    expect(result.events).toEqual([]);
   });
 
   it('refuses to draw from an empty discard pile', () => {
