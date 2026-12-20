@@ -1,0 +1,46 @@
+/* Design tokens from DESIGN.md section 11 and docs/design/Cards.dc.html. */
+
+:root {
+  /* Palette */
+  --color-table: #0f1b2a;
+  --color-tab-bar: #0c1724;
+  --color-paper: #fbf8f1;
+  --color-gold: #f2b544;
+  --color-gold-bright: #ffd27a;
+  --color-on-gold: #1a1405;
+  --color-surface: #22364f;
+  --color-border: #22364f;
+  --color-border-strong: #2b4260;
+
+  /* Card colors: each color has its own shape, so color is never the only cue */
+  --color-card-amber: #f2b544;
+  --color-card-teal: #3cc6bd;
+  --color-card-violet: #a887f2;
+  --color-card-coral: #f2806e;
+
+  /* Text */
+  --color-text: #f4f1ea;
+  --color-text-muted: #a9b6c6;
+
+  /* Fonts: headings in Space Grotesk, body text in Inter */
+  --font-body: 'Inter', sans-serif;
+  --font-heading: 'Space Grotesk', sans-serif;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+}
+
+body {
+  margin: 0;
+}
