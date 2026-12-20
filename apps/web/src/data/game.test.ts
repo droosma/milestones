@@ -252,6 +252,36 @@ describe('standard-hand3 layDown', () => {
       expect(again.error.error).toBe('already-laid-down');
     }
   });
+
+  it('refuses a lay down whose group count does not match the milestone', () => {
+    const client = inPlayStep();
+    const hand = client.view().you.hand;
+    const before = client.view();
+    const set = [
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'amber' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'violet' }),
+      findCard(hand, 'color', { kind: 'number', value: 7, color: 'teal' }),
+      findCard(hand, 'color', { kind: 'wild' }),
+    ];
+
+    // Milestone 3 is "1 set of 4 + 1 run of 4": it needs exactly two groups.
+    const empty = client.layDown([]);
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) {
+      expect(empty.error.group).toBe(-1);
+      expect(empty.error.error).toBe('wrong-group-count');
+    }
+
+    const single = client.layDown([{ cardIds: set.map((card) => card.id) }]);
+    expect(single.ok).toBe(false);
+    if (!single.ok) {
+      expect(single.error.group).toBe(-1);
+      expect(single.error.error).toBe('wrong-group-count');
+    }
+
+    expect(client.view()).toBe(before); // nothing changed, no new view
+    expect(before.you.laidDown).toBe(false);
+  });
 });
 
 describe('flip-wild', () => {
