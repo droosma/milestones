@@ -9,6 +9,7 @@ import { type LaidMeld, type MeldError, formMeld } from './melds.js';
 import { type Milestone, getProfile } from './profiles.js';
 import { type Result, err, ok } from './result.js';
 import { shuffle } from './rng.js';
+import { endHand } from './scoring.js';
 import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
 
 /** One group of cards laid down at once: a set, or a run with an optional start. */
@@ -28,7 +29,15 @@ export type GameEvent =
   | { type: 'discarded'; player: PlayerIndex; cardId: CardId }
   | { type: 'blocked'; player: PlayerIndex } // player who loses the next turn
   | { type: 'turnSkipped'; player: PlayerIndex }
-  | { type: 'wentOut'; player: PlayerIndex };
+  | { type: 'wentOut'; player: PlayerIndex }
+  | {
+      type: 'handEnded';
+      handNumber: number;
+      wentOut: PlayerIndex | null;
+      penalties: [number, number]; // points each player scores this hand
+      advanced: [boolean, boolean]; // who laid down and advances
+    }
+  | { type: 'handStarted'; handNumber: number; starter: PlayerIndex };
 
 export type ActionError =
   | 'game-over'
@@ -102,7 +111,7 @@ function applyDraw(
     if (drawPile.length === 0) {
       if (discardPile.length <= 1) {
         // Nothing can be drawn: the hand ends and nobody went out.
-        return ok({ state: { ...state, step: 'hand-over' }, events });
+        return ok(finishHand(state, events));
       }
       // Keep the top discard; shuffle the rest into a new draw pile.
       const top = discardPile[discardPile.length - 1]!;
@@ -161,32 +170,45 @@ function applyDiscard(
   const card = hand[index]!;
   const rest = hand.filter((_, i) => i !== index);
   const wentOut = rest.length === 0;
+
+  if (wentOut) {
+    return ok(
+      finishHand(
+        {
+          ...state,
+          players: withHand(state, player, rest),
+          discardPile: [...state.discardPile, card],
+          step: 'hand-over',
+          wentOut: player,
+        },
+        [
+          { type: 'discarded', player, cardId: card.id },
+          { type: 'wentOut', player },
+        ],
+      ),
+    );
+  }
+
   // A Block that is not the last card makes the opponent lose their next
   // turn: with two players the same player takes another turn straight away.
-  const blocked = !wentOut && faceOf(card, state.side).kind === 'block';
+  const blocked = faceOf(card, state.side).kind === 'block';
 
   return ok({
     state: {
       ...state,
       players: withHand(state, player, rest),
       discardPile: [...state.discardPile, card],
-      step: wentOut ? 'hand-over' : 'draw',
-      current: wentOut || blocked ? state.current : other(player),
-      drawnCardId: wentOut ? state.drawnCardId : null,
-      wentOut: wentOut ? player : state.wentOut,
+      step: 'draw',
+      current: blocked ? state.current : other(player),
+      drawnCardId: null,
     },
-    events: wentOut
+    events: blocked
       ? [
           { type: 'discarded', player, cardId: card.id },
-          { type: 'wentOut', player },
+          { type: 'blocked', player: other(player) },
+          { type: 'turnSkipped', player: other(player) },
         ]
-      : blocked
-        ? [
-            { type: 'discarded', player, cardId: card.id },
-            { type: 'blocked', player: other(player) },
-            { type: 'turnSkipped', player: other(player) },
-          ]
-        : [{ type: 'discarded', player, cardId: card.id }],
+      : [{ type: 'discarded', player, cardId: card.id }],
   });
 }
 
@@ -247,24 +269,24 @@ function applyLayDown(
 
   const rest = hand.filter((card) => !used.has(card.id));
   const wentOut = rest.length === 0;
+  const laid = withPlayer(state, player, {
+    hand: rest,
+    melds: [...playerState.melds, ...newMelds],
+    laidDown: true,
+  });
+
+  if (wentOut) {
+    return ok(
+      finishHand({ ...state, players: laid, step: 'hand-over', wentOut: player }, [
+        { type: 'laidDown', player, milestone: playerState.milestone },
+        { type: 'wentOut', player },
+      ]),
+    );
+  }
 
   return ok({
-    state: {
-      ...state,
-      players: withPlayer(state, player, {
-        hand: rest,
-        melds: [...playerState.melds, ...newMelds],
-        laidDown: true,
-      }),
-      step: wentOut ? 'hand-over' : state.step,
-      wentOut: wentOut ? player : state.wentOut,
-    },
-    events: wentOut
-      ? [
-          { type: 'laidDown', player, milestone: playerState.milestone },
-          { type: 'wentOut', player },
-        ]
-      : [{ type: 'laidDown', player, milestone: playerState.milestone }],
+    state: { ...state, players: laid },
+    events: [{ type: 'laidDown', player, milestone: playerState.milestone }],
   });
 }
 
@@ -314,20 +336,29 @@ function applyHit(
   };
   const players = withPlayer(withMelds, player, { hand: rest });
 
+  if (wentOut) {
+    return ok(
+      finishHand({ ...state, players, step: 'hand-over', wentOut: player }, [
+        { type: 'hit', player, owner, meldIndex, cardId },
+        { type: 'wentOut', player },
+      ]),
+    );
+  }
+
   return ok({
-    state: {
-      ...state,
-      players,
-      step: wentOut ? 'hand-over' : state.step,
-      wentOut: wentOut ? player : state.wentOut,
-    },
-    events: wentOut
-      ? [
-          { type: 'hit', player, owner, meldIndex, cardId },
-          { type: 'wentOut', player },
-        ]
-      : [{ type: 'hit', player, owner, meldIndex, cardId }],
+    state: { ...state, players },
+    events: [{ type: 'hit', player, owner, meldIndex, cardId }],
   });
+}
+
+/** Ends the hand with `endHand` and puts `events`, the action's own events,
+ *  before the hand-end events. */
+function finishHand(
+  state: GameState,
+  events: GameEvent[],
+): { state: GameState; events: GameEvent[] } {
+  const ended = endHand(state);
+  return { state: ended.state, events: [...events, ...ended.events] };
 }
 
 /** Returns the players array with `player`'s hand replaced by a copy of `hand`. */

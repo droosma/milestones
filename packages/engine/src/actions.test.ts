@@ -87,14 +87,27 @@ describe('applyAction draw', () => {
     });
   });
 
-  it('ends the hand when the draw pile and the discard pile cannot supply a draw', () => {
+  it('ends the hand and deals the next when the draw pile and the discard pile cannot supply a draw', () => {
     const state = newGame('standard', 'empty-pile', 0);
     // An empty draw pile with only the starting discard: nobody can draw.
     const edited: GameState = { ...state, drawPile: [] };
     const result = unwrap(applyAction(edited, edited.current, { type: 'draw', source: 'pile' }));
-    expect(result.state.step).toBe('hand-over');
+    // The hand ends with nobody going out: both hands score and the next
+    // hand is dealt with the other player starting.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.handStarter).toBe(other(state.handStarter));
+    expect(result.state.step).toBe('draw');
     expect(result.state.wentOut).toBeNull();
-    expect(result.events).toEqual([]);
+    expect(result.events).toEqual([
+      {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: null,
+        penalties: [expect.any(Number), expect.any(Number)],
+        advanced: [false, false],
+      },
+      { type: 'handStarted', handNumber: 2, starter: other(state.handStarter) },
+    ]);
   });
 
   it('refuses to draw from an empty discard pile', () => {
@@ -143,7 +156,7 @@ describe('applyAction discard', () => {
     expect(result.events).toEqual([{ type: 'discarded', player, cardId }]);
   });
 
-  it('ends the hand when the last card is discarded', () => {
+  it('scores the hand and deals the next when the last card is discarded', () => {
     const state = newGame('standard', 'went-out', 0);
     // Give player 0 a single card; the rest go to the bottom of the draw pile.
     const [lastCard, ...rest] = state.players[0]!.hand;
@@ -158,34 +171,49 @@ describe('applyAction discard', () => {
     expect(sorted(allCardIds(edited))).toEqual(sorted(deckIds('standard')));
 
     const result = unwrap(applyAction(edited, 0, { type: 'discard', cardId: lastCard!.id }));
-    expect(result.state.players[0]!.hand).toEqual([]);
-    expect(result.state.step).toBe('hand-over');
-    expect(result.state.wentOut).toBe(0);
+    // Player 0 went out with an empty hand: the hand ends, player 1 scores
+    // the cards in hand, and the next hand is dealt with player 1 starting.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.handStarter).toBe(1);
+    expect(result.state.step).toBe('draw');
+    expect(result.state.wentOut).toBeNull();
+    expect(result.state.players[0]!.penalty).toBe(0);
+    expect(result.state.players[1]!.penalty).toBeGreaterThan(0);
     expect(result.events).toEqual([
       { type: 'discarded', player: 0, cardId: lastCard!.id },
       { type: 'wentOut', player: 0 },
+      {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: 0,
+        penalties: [0, expect.any(Number)],
+        advanced: [false, false],
+      },
+      { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
 
-    // Every action after the hand is over is rejected, for both players.
+    // A hand in the hand-over step is over: every action is rejected.
+    const handOver: GameState = { ...result.state, step: 'hand-over' };
     for (const player of [0, 1] as PlayerIndex[]) {
-      expect(applyAction(result.state, player, { type: 'draw', source: 'pile' })).toEqual({
+      expect(applyAction(handOver, player, { type: 'draw', source: 'pile' })).toEqual({
         ok: false,
         error: 'hand-over',
       });
-      expect(applyAction(result.state, player, { type: 'draw', source: 'discard' })).toEqual({
+      expect(applyAction(handOver, player, { type: 'draw', source: 'discard' })).toEqual({
         ok: false,
         error: 'hand-over',
       });
-      expect(applyAction(result.state, player, { type: 'discard', cardId: 0 })).toEqual({
+      expect(applyAction(handOver, player, { type: 'discard', cardId: 0 })).toEqual({
         ok: false,
         error: 'hand-over',
       });
-      expect(applyAction(result.state, player, { type: 'layDown', groups: [] })).toEqual({
+      expect(applyAction(handOver, player, { type: 'layDown', groups: [] })).toEqual({
         ok: false,
         error: 'hand-over',
       });
       expect(
-        applyAction(result.state, player, { type: 'hit', cardId: 0, owner: 0, meldIndex: 0 }),
+        applyAction(handOver, player, { type: 'hit', cardId: 0, owner: 0, meldIndex: 0 }),
       ).toEqual({ ok: false, error: 'hand-over' });
     }
   });

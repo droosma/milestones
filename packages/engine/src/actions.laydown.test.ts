@@ -240,13 +240,28 @@ describe('applyAction layDown', () => {
       }),
     );
 
-    expect(result.state.players[0]!.hand).toEqual([]);
-    expect(result.state.players[0]!.laidDown).toBe(true);
-    expect(result.state.step).toBe('hand-over');
-    expect(result.state.wentOut).toBe(0);
+    // The lay down emptied the hand: player 0 went out and laid down, so
+    // player 0 scores 0 and advances; the hand ends and the next hand is
+    // dealt with player 1 starting.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.handStarter).toBe(1);
+    expect(result.state.step).toBe('draw');
+    expect(result.state.wentOut).toBeNull();
+    expect(result.state.players[0]!.penalty).toBe(0);
+    expect(result.state.players[0]!.milestone).toBe(1);
+    expect(result.state.players[1]!.penalty).toBeGreaterThan(0);
+    expect(result.state.players[1]!.milestone).toBe(0);
     expect(result.events).toEqual([
       { type: 'laidDown', player: 0, milestone: 0 },
       { type: 'wentOut', player: 0 },
+      {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: 0,
+        penalties: [0, expect.any(Number)],
+        advanced: [true, false],
+      },
+      { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
     expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
