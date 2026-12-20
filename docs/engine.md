@@ -54,9 +54,9 @@ faceOf(flip[0]!, 'wild'); // the fixed wild-side face paired with the color side
 
 ## Random numbers
 
-From `rng.ts`. The generator is sfc32 (by Chris Lenz) seeded with cyrb128 (by
-bryc); both are short public-domain algorithms written into the engine so it
-has no dependencies. The state is a plain object of four 32-bit
+From `rng.ts`. The generator is sfc32 (by Chris Doty-Humphrey) seeded with
+cyrb128 (by bryc); both are short public-domain algorithms written into the
+engine so it has no dependencies. The state is a plain object of four 32-bit
 integers, so it can live in game state and survive JSON serialization. Every
 function is pure: it returns the next state and never mutates its input.
 
@@ -68,7 +68,7 @@ function is pure: it returns the next state and never mutates its input.
 | `shuffle<T>(items: readonly T[], state: RngState): [T[], RngState]`  | Fisher-Yates shuffle. Returns a new array and the next state; `items` is not changed.                                  |
 
 ```ts
-import { seedRng, shuffle } from '@milestones/engine';
+import { createDeck, seedRng, shuffle } from '@milestones/engine';
 
 const [shuffled, next] = shuffle(createDeck('classic'), seedRng('game-42'));
 // Same seed, same order, every time. Keep `next` as the game's RNG state.
@@ -131,8 +131,8 @@ table.
 What fits:
 
 - **Sets** take a wild or the same number; **odd/even groups** take a wild or
-  the right parity; **color groups** take a wild or the same (or any color
-  while the group's color is undecided).
+  the right parity; **color groups** take a wild or the same color (or any
+  color while the group's color is undecided).
 - **Runs** (`run`, `colorRun`, `oddRun`, `evenRun`, `pairRun`) take a number
   one step below `start` or one step above `end`, within 1..12. A wild joins
   the given `end`, else the high end when there is room, else the low end.
@@ -150,11 +150,13 @@ import { canHit, createDeck, formMeld, hit } from '@milestones/engine';
 const deck = createDeck('classic');
 // Ids run by color, value 1..12, two copies each: amber 1 is 0, teal 2 is 26,
 // violet 3 is 52, violet 4 is 54.
-const meld = formMeld(
+const r = formMeld(
   { kind: 'run', size: 3 },
   [deck[0]!, deck[26]!, deck[52]!], // amber 1, teal 2, violet 3
   'color',
-)!;
+);
+if (!r.ok) throw new Error(r.error);
+const meld = r.value;
 const card = deck[54]!; // violet 4
 hit(meld, card, 'color').ok; // true: extends the run to 1..4
 canHit(meld, deck[1]!, 'color'); // false: amber 1 does not fit around 1..3
