@@ -1,0 +1,14 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 390px;
+  margin: 0 auto;
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.content {
+  flex: 1;
+}
