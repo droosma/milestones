@@ -18,6 +18,7 @@ apm_modules/
 
 # Build output
 dist/
+*.tsbuildinfo
 
 # Dependencies
 node_modules/
