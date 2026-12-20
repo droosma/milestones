@@ -4,6 +4,58 @@ These are the rules every mode shares, plus the card and meld rules of each
 deck. `DESIGN.md` section 3 is the source of truth for the design; this page
 describes what the engine implements.
 
+## Game modes
+
+Three modes at launch: **Standard**, **Express** and **Flip**. A mode is a
+game profile: its deck, its hand size and its milestone list. The profiles
+live in `packages/engine/src/profiles.ts`; a mode is data, not code, so
+adding a fourth mode means adding a profile.
+
+### Standard
+
+Classic deck (108 cards), 10-card hand. Ten milestones, in order:
+
+1. 2 sets of 3
+2. 1 set of 3 + 1 run of 4
+3. 1 set of 4 + 1 run of 4
+4. 1 run of 7
+5. 1 run of 8
+6. 1 run of 9
+7. 2 sets of 4
+8. 7 cards of one color
+9. 1 set of 5 + 1 set of 2
+10. 1 set of 5 + 1 set of 3
+
+### Express
+
+Express deck (54 cards), 5-card hand. Ten milestones, in order:
+
+1. 4 odd
+2. 2 sets of 2
+3. 4 even
+4. 1 run of 2 pairs
+5. 1 set of 3
+6. 1 run of 4
+7. 1 color run of 3
+8. 1 odd run of 4
+9. 1 even run of 4
+10. 4 of one color
+
+### Flip
+
+Flip deck (104 double-sided cards), 10-card hand. Ten milestones, in order:
+
+1. 2 color runs of 2
+2. 1 color run of 2 + 1 set of 2
+3. 1 color run of 2 + 1 set of 3
+4. 1 color run of 3 + 1 set of 2
+5. 1 color run of 4 + 1 set of 2
+6. 2 color runs of 3
+7. 1 color run of 3 + 1 set of 3
+8. 1 color run of 5 + 1 set of 2
+9. 1 color run of 2 + 1 set of 4
+10. 1 color run of 3 + 2 sets of 2
+
 ## Cards
 
 Each mode uses its own deck. Every card has a color — `amber`, `teal`,
@@ -91,3 +143,67 @@ table — yours or your opponent's — if the card fits that meld.
   equal to the run's color. A color group or color run that has no color yet
   takes the color of the first card added to it.
 - A Block can never be added to a meld.
+
+## Setup
+
+Each hand is dealt from the mode's deck:
+
+- Each player gets the profile's hand size.
+- The next card starts the discard pile; the rest form the draw pile.
+- One player starts the hand. If the first card of the discard pile is a
+  Block, the starter loses their first turn instead (see _Block card_).
+
+## Your turn
+
+A turn has three steps: draw, play, discard.
+
+1. **Draw** one card, from the draw pile or from the top of the discard pile.
+   A Wild may be taken from the discard pile; a Block may not.
+   - If the draw pile is empty, shuffle the discard pile — except its top
+     card — into a new draw pile.
+   - If the discard pile holds at most that top card, the hand ends and
+     nobody went out.
+2. **Play** (optional): lay down your milestone (see _Laying down_), then hit
+   melds on the table (see _Adding to melds_).
+3. **Discard** one card from your hand onto the discard pile. The turn passes
+   to the other player, unless you discarded a Block (see _Block card_) or
+   your last card (see _Going out_).
+
+## Laying down
+
+You may lay down your current milestone once per hand, in the play step of
+your turn. You must hold every card of it:
+
+- Lay one group of cards per requirement of the milestone. "2 sets of 3" is
+  two groups of three cards; "1 run of 7" is one group of seven.
+- Each group is checked against its requirement, as in _Melds_. Every card is
+  used once.
+- The cards leave your hand and stay on the table as melds.
+- Laying down does not end your turn: you still discard.
+- If the lay down leaves you no cards, you go out (see _Going out_).
+- Once your milestone is down, you may hit (see _Adding to melds_).
+
+## Block card
+
+The Classic and Express decks carry Blocks; the Flip deck has none. A Block is
+never part of a meld.
+
+- Discard a Block and the opponent loses their next turn. With two players
+  this means you take another turn straight away.
+- A Block may not be taken from the discard pile.
+- If the first card of the discard pile is a Block, the starting player loses
+  their first turn.
+- If the Block is the last card of your hand, you go out instead and no turn
+  is lost.
+
+## Going out
+
+The hand ends when a player has no cards left:
+
+- after discarding their last card,
+- after hitting with their last card, or
+- after laying down their last cards.
+
+The hand is over: no further action is accepted, for either player. A hand can
+also end when neither pile can supply a draw (see _Your turn_); then nobody
+went out.

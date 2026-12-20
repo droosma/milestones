@@ -167,3 +167,189 @@ const card = deck[54]!; // violet 4
 hit(meld, card, 'color').ok; // true: extends the run to 1..4
 canHit(meld, deck[1]!, 'color'); // false: amber 1 does not fit around 1..3
 ```
+
+## Profiles
+
+From `profiles.ts`. A mode is data, not code: `PROFILES` holds the three
+profiles of DESIGN.md section 5, and adding a fourth mode means adding a
+profile here.
+
+| Function                                 | What it does              |
+| ---------------------------------------- | ------------------------- |
+| `getProfile(id: ProfileId): GameProfile` | The profile of a mode id. |
+
+Key types: `ProfileId` (`'standard' | 'express' | 'flip'`), `Milestone`
+(`{ id, label, requirements }`, the `MeldRequirement`s of the milestone, in
+order) and `GameProfile` (`{ id, deck, handSize, milestones, scoring,
+turnSeconds }`). `turnSeconds` is the live turn timer; async deadlines are a
+server setting.
+
+| Profile    | Deck                      | Hand | Scoring (low/high/wild/block) | Turn timer |
+| ---------- | ------------------------- | ---- | ----------------------------- | ---------- |
+| `standard` | `classic` (108)           | 10   | 5 / 10 / 25 / 15              | 30 s       |
+| `express`  | `express` (54)            | 5    | 5 / 10 / 25 / 15              | 20 s       |
+| `flip`     | `flip` (104 double-sided) | 10   | 5 / 10 / 20 / 0               | 30 s       |
+
+Each profile lists ten milestones with ids 1 to 10; the milestone lists are in
+`docs/rules.md` (_Game modes_).
+
+```ts
+import { PROFILES, getProfile } from '@milestones/engine';
+
+getProfile('express').handSize; // 5
+PROFILES.flip.milestones[0]!.label; // '2 color runs of 2'
+```
+
+## Game state
+
+From `state.ts`. Every game starts in `newGame`: the server seeds the rng with
+a secret seed and passes the coin-toss result as the starter. All functions
+are pure: they return a new state and never mutate their input. The state is
+plain data that survives JSON serialization, so a game can be stored and
+replayed.
+
+| Function                                                                       | What it does                                                                 |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState` | Builds a new game: seeds the rng with `seed` and deals the first hand.       |
+| `dealHand(state: GameState, starter: PlayerIndex): GameState`                  | Deals a hand into `state`: used by `newGame` now and by the next hand later. |
+| `other(player: PlayerIndex): PlayerIndex`                                      | The other player.                                                            |
+| `allCardIds(state: GameState): CardId[]`                                       | All card ids in the game, for conservation checks in tests.                  |
+
+`dealHand` shuffles the profile's deck with the state's rng, deals `handSize`
+cards to each player one at a time, alternating, the starter first, from the
+top of the shuffled deck, and flips the next card to the discard pile. The
+rest is the draw pile. Per-hand fields reset; the milestone, penalty and
+timeout counters carry over, so the next hand keeps the players' progress. A
+Block as the first discard makes the starter lose the first turn.
+
+Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
+
+`GameState` holds:
+
+| Field                                          | What it holds                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `profileId`                                    | The mode of the game.                                                                 |
+| `rng`                                          | The RNG state; the deal and the reshuffles go through it.                             |
+| `players`                                      | The two `PlayerState`s.                                                               |
+| `drawPile`, `discardPile`                      | The piles; the top is the last element.                                               |
+| `side`                                         | The side in play; always `'color'` for now — the Flip side switch is not implemented. |
+| `current`                                      | Whose turn it is.                                                                     |
+| `step`                                         | `'draw'`, `'play'` or `'hand-over'`.                                                  |
+| `drawnCardId`                                  | The card drawn this turn.                                                             |
+| `handNumber`                                   | The hand number, 1-based.                                                             |
+| `handStarter`                                  | Who started the hand.                                                                 |
+| `wentOut`                                      | Who went out this hand; `null` while nobody has.                                      |
+| `reshufflesThisHand`                           | Reshuffles so far this hand.                                                          |
+| `suddenDeath`, `status`, `winner`, `endReason` | The end of the game; nothing changes them yet.                                        |
+
+`PlayerState` holds:
+
+| Field            | What it holds                                                         |
+| ---------------- | --------------------------------------------------------------------- |
+| `hand`           | The cards in hand.                                                    |
+| `milestone`      | The index of the next milestone to complete, into the profile's list. |
+| `laidDown`       | Laid down this hand.                                                  |
+| `melds`          | The melds laid down this hand.                                        |
+| `penalty`        | Total penalty points so far; nothing adds to it yet.                  |
+| `timeoutsInARow` | Timeouts in a row; nothing raises it yet.                             |
+
+The engine plays a hand until it is over, but what comes next is not
+implemented yet: hand scoring, milestone advancement and the end of the game.
+
+## Actions
+
+From `actions.ts`. `applyAction` is the only way to change a playing hand: the
+server validates each intent and applies it. All functions are pure: they
+return a new state and never mutate their input.
+
+| Function                                                                                                                             | What it does                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `applyAction(state: GameState, player: PlayerIndex, action: Action): Result<{ state: GameState; events: GameEvent[] }, ActionError>` | Applies `action` for `player` to `state`: the new state and the events of what happened, or the first rule the action breaks. |
+| `currentMilestone(state: GameState, player: PlayerIndex): Milestone`                                                                 | The milestone the player must lay down this hand: `profile.milestones[players[player].milestone]`.                            |
+
+The contract:
+
+- The checks run in a fixed order: the game must be playing (`game-over`), the
+  hand must not be over (`hand-over`), and the acting player must be the
+  current player (`not-your-turn`).
+- Each action then checks the step: `draw` needs the `draw` step; `layDown`,
+  `hit` and `discard` need the `play` step. Otherwise `wrong-step`.
+- A rejected action leaves the state untouched. An accepted one returns a new
+  state plus the `GameEvent`s of what happened, in order.
+- A `layDown` error can be any `MeldError` and a `hit` error any `HitError`,
+  from `formMeld` and `hit` (see _Melds_ and _Hits_).
+
+The `Action` type has four members:
+
+| Action    | Fields                                 | What it does                                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `draw`    | `source: 'pile' \| 'discard'`          | Takes the top card of the draw pile or of the discard pile into the hand. Taking a Block from the discard pile fails (`cannot-take-block`); an empty discard pile fails (`discard-pile-empty`). An empty draw pile reshuffles the discard pile, except its top card, into a new draw pile (`reshuffled`); a discard pile with at most that top card ends the hand. |
+| `layDown` | `groups: MeldGroup[]`                  | Lays down the current milestone: one group per requirement, each group checked against it. A `MeldGroup` is `{ cardIds, runStart? }`; `runStart` pins the start of a run group. Fails with `already-laid-down`, `wrong-group-count`, `card-not-in-hand`, `duplicate-card` or a `MeldError`. If the lay down empties the hand, the player goes out.                 |
+| `hit`     | `cardId`, `owner`, `meldIndex`, `end?` | Adds the card to the meld at `meldIndex` of `owner`'s melds, as in _Hits_; `end` picks the end a wild joins. Needs the player's own lay down (`must-lay-down-first`); fails with `no-such-meld`, `card-not-in-hand` or a `HitError`. If the hit empties the hand, the player goes out.                                                                             |
+| `discard` | `cardId`                               | Discards a card from the hand onto the discard pile and passes the turn. Passing the last card ends the hand (`wentOut`). Discarding a Block that is not the last card makes the opponent lose their next turn (`blocked`, `turnSkipped`): the same player acts again.                                                                                             |
+
+### ActionError
+
+Every `ActionError`:
+
+| Error                 | When it is returned                                          |
+| --------------------- | ------------------------------------------------------------ |
+| `game-over`           | The game is finished.                                        |
+| `hand-over`           | The hand is over.                                            |
+| `not-your-turn`       | The acting player is not the current player.                 |
+| `wrong-step`          | The action does not fit the step.                            |
+| `card-not-in-hand`    | The card is not in the acting player's hand.                 |
+| `discard-pile-empty`  | A draw from an empty discard pile.                           |
+| `cannot-take-block`   | The top of the discard pile is a Block.                      |
+| `already-laid-down`   | A second lay down in the same hand.                          |
+| `wrong-group-count`   | The group count does not match the milestone's requirements. |
+| `duplicate-card`      | The same card is in two groups.                              |
+| `must-lay-down-first` | A hit before the player has laid down.                       |
+| `no-such-meld`        | `owner` and `meldIndex` name no meld.                        |
+
+A `layDown` can also return any `MeldError` and a `hit` any `HitError`; both
+unions are listed in _Melds_ and _Hits_.
+
+### GameEvent
+
+Every `GameEvent`:
+
+| Event         | Fields                                   | When it is emitted                                                                    |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `drew`        | `player`, `source`, `cardId`             | A card was drawn from the pile or the discard pile.                                   |
+| `reshuffled`  | `drawCount`                              | The draw pile was empty; the discard pile, except its top card, was shuffled into it. |
+| `laidDown`    | `player`, `milestone`                    | The player laid down the milestone; `milestone` is the player's milestone index.      |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId` | A card joined a meld on the table.                                                    |
+| `discarded`   | `player`, `cardId`                       | A card went to the discard pile.                                                      |
+| `blocked`     | `player`                                 | The player loses the next turn: the opponent of the one who discarded the Block.      |
+| `turnSkipped` | `player`                                 | The player's turn was skipped.                                                        |
+| `wentOut`     | `player`                                 | The player has no cards left; the hand is over.                                       |
+
+### An example of a turn
+
+```ts
+import { applyAction, newGame } from '@milestones/engine';
+
+// The server seeds the rng with a secret seed and passes the coin-toss
+// result as the starter.
+let state = newGame('standard', 'game-42', 0);
+const player = state.current;
+
+// Draw the top card of the draw pile: the step becomes 'play' and the
+// events hold one 'drew'.
+const drew = applyAction(state, player, { type: 'draw', source: 'pile' });
+if (!drew.ok) throw new Error(drew.error);
+state = drew.value.state;
+
+// Play is optional. Lay down the current milestone, one group per
+// requirement, and hit a meld once your own milestone is down:
+//   applyAction(state, player, { type: 'layDown', groups: [{ cardIds: [...] }] })
+//   applyAction(state, player, { type: 'hit', cardId, owner, meldIndex })
+
+// Discard one card from the hand: the turn passes to the other player and
+// the events hold one 'discarded' — or two, if it was the last card.
+const cardId = state.players[player]!.hand[0]!.id;
+const discarded = applyAction(state, player, { type: 'discard', cardId });
+if (!discarded.ok) throw new Error(discarded.error);
+state = discarded.value.state;
+```
