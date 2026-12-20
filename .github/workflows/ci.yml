@@ -7,7 +7,10 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Only pull request runs may be superseded: a new push to main must not
+  # cancel the CI run of the previous main commit.
+  # See https://github.com/droosma/milestones/issues/48.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     name: build
