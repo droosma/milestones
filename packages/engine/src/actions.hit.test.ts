@@ -352,13 +352,27 @@ describe('applyAction hit', () => {
       applyAction(laid.state, 0, { type: 'hit', cardId: lastCard, owner: 0, meldIndex: 0 }),
     );
 
-    expect(result.state.players[0]!.hand).toEqual([]);
-    expect(result.state.step).toBe('hand-over');
-    expect(result.state.wentOut).toBe(0);
-    expect(result.state.players[0]!.melds[0]!.cards).toHaveLength(4);
+    // The hit emptied the hand: player 0 went out, the hand ended, the hands
+    // scored and the next hand was dealt. Scoring saw the empty hand, so
+    // player 0 scores 0: the hit card joined the meld before the hand ended.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.handStarter).toBe(1);
+    expect(result.state.step).toBe('draw');
+    expect(result.state.wentOut).toBeNull();
+    expect(result.state.players[0]!.penalty).toBe(0);
+    expect(result.state.players[0]!.milestone).toBe(1); // laid down: advances
+    expect(result.state.players[1]!.penalty).toBeGreaterThan(0);
     expect(result.events).toEqual([
       { type: 'hit', player: 0, owner: 0, meldIndex: 0, cardId: lastCard },
       { type: 'wentOut', player: 0 },
+      {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: 0,
+        penalties: [0, expect.any(Number)],
+        advanced: [true, false],
+      },
+      { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
     expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
@@ -436,23 +450,35 @@ describe('applyAction hit', () => {
       events.push(...result.events);
       current = result.state;
     }
+    // After the last hit, before the discard: the melds hold every hit card.
+    expect(current.players[0]!.hand.map((card) => card.id)).toEqual([t3Draw.state.drawnCardId]);
+    expect(current.players[0]!.melds[0]!.cards.map((card) => card.id)).toEqual([12, 36, 60, 13]);
+    expect(current.players[0]!.melds[1]!.cards.map((card) => card.id)).toEqual([76, 4, 28, 5]);
+    expect(current.players[1]!.hand.map((card) => card.id)).toEqual([72, 73, 74]);
+    expect(current.players[1]!.melds[0]).toMatchObject({ kind: 'set', value: 11 });
+    expect(current.players[1]!.melds[0]!.cards.map((card) => card.id)).toEqual([20, 44, 68, 96]);
+    expect(current.players[1]!.melds[1]).toMatchObject({ kind: 'run', start: 5, end: 9 });
+    expect(current.players[1]!.melds[1]!.cards.map((card) => card.id)).toEqual([
+      80, 82, 84, 86, 88,
+    ]);
+
     const end = unwrap(
       applyAction(current, 0, { type: 'discard', cardId: t3Draw.state.drawnCardId! }),
     );
     events.push(...end.events);
 
-    expect(end.state.step).toBe('hand-over');
-    expect(end.state.wentOut).toBe(0);
-    expect(end.state.players[0]!.hand).toEqual([]);
-    expect(end.state.players[0]!.melds[0]!.cards.map((card) => card.id)).toEqual([12, 36, 60, 13]);
-    expect(end.state.players[0]!.melds[1]!.cards.map((card) => card.id)).toEqual([76, 4, 28, 5]);
-    expect(end.state.players[1]!.hand.map((card) => card.id)).toEqual([72, 73, 74]);
-    expect(end.state.players[1]!.melds[0]).toMatchObject({ kind: 'set', value: 11 });
-    expect(end.state.players[1]!.melds[0]!.cards.map((card) => card.id)).toEqual([20, 44, 68, 96]);
-    expect(end.state.players[1]!.melds[1]).toMatchObject({ kind: 'run', start: 5, end: 9 });
-    expect(end.state.players[1]!.melds[1]!.cards.map((card) => card.id)).toEqual([
-      80, 82, 84, 86, 88,
-    ]);
+    // The discard emptied the hand: player 0 went out. The hand ended:
+    // player 0 scores 0 and advances, player 1 scores the three coral cards
+    // (5 + 5 + 5 = 15) and advances too, and the next hand is dealt with
+    // player 1 starting.
+    expect(end.state.handNumber).toBe(2);
+    expect(end.state.handStarter).toBe(1);
+    expect(end.state.step).toBe('draw');
+    expect(end.state.wentOut).toBeNull();
+    expect(end.state.players[0]!.penalty).toBe(0);
+    expect(end.state.players[0]!.milestone).toBe(1);
+    expect(end.state.players[1]!.penalty).toBe(15);
+    expect(end.state.players[1]!.milestone).toBe(2);
     expect(events).toEqual([
       { type: 'drew', player: 0, source: 'pile', cardId: t1Draw.state.drawnCardId },
       { type: 'laidDown', player: 0, milestone: 0 },
@@ -467,6 +493,14 @@ describe('applyAction hit', () => {
       { type: 'hit', player: 0, owner: 1, meldIndex: 1, cardId: 80 },
       { type: 'discarded', player: 0, cardId: t3Draw.state.drawnCardId },
       { type: 'wentOut', player: 0 },
+      {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: 0,
+        penalties: [0, 15],
+        advanced: [true, true],
+      },
+      { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
     expect(sorted(allCardIds(end.state))).toEqual(sorted(deckIds('standard')));
   });

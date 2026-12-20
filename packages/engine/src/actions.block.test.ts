@@ -134,15 +134,25 @@ describe('applyAction discard of a block', () => {
     expect(sorted(allCardIds(edited))).toEqual(sorted(deckIds('standard')));
 
     const result = unwrap(applyAction(edited, 0, { type: 'discard', cardId: block.id }));
-    expect(result.state.step).toBe('hand-over');
-    expect(result.state.wentOut).toBe(0);
-    expect(result.state.players[0]!.hand).toEqual([]);
+    // The block was the last card: the hand ends without a block effect,
+    // scores the hands and deals the next hand.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.step).toBe('draw');
+    expect(result.state.wentOut).toBeNull();
     const types = result.events.map((event) => event.type);
     expect(types).not.toContain('blocked');
     expect(types).not.toContain('turnSkipped');
     expect(result.events).toEqual([
       { type: 'discarded', player: 0, cardId: block.id },
       { type: 'wentOut', player: 0 },
+      {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: 0,
+        penalties: [0, expect.any(Number)],
+        advanced: [false, false],
+      },
+      { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
     expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
@@ -203,23 +213,30 @@ describe('applyAction draw with an empty draw pile', () => {
     );
   });
 
-  it('ends the hand when only the starting discard is left', () => {
+  it('ends the hand and deals the next when only the starting discard is left', () => {
     const state = newGame('standard', 'reshuffle-one', 0);
     const edited = withEmptyPile(state, state.discardPile); // 1 discard, 0 draws
     const result = unwrap(applyAction(edited, edited.current, { type: 'draw', source: 'pile' }));
-    expect(result.state.step).toBe('hand-over');
+    // The hand ends with nobody going out: both hands score (player 0 holds
+    // the whole old draw pile on top of the hand) and the next hand is dealt.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.step).toBe('draw');
     expect(result.state.wentOut).toBeNull();
-    expect(result.events).toEqual([]);
+    expect(result.events.map((event) => event.type)).toEqual(['handEnded', 'handStarted']);
+    expect(result.events[0]).toMatchObject({ type: 'handEnded', handNumber: 1, wentOut: null });
+    expect(result.events[1]).toMatchObject({ type: 'handStarted', handNumber: 2 });
     expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
-  it('ends the hand when both piles are empty', () => {
+  it('ends the hand and deals the next when both piles are empty', () => {
     const state = newGame('standard', 'reshuffle-none', 0);
     const edited = withEmptyPile(state, []);
     const result = unwrap(applyAction(edited, edited.current, { type: 'draw', source: 'pile' }));
-    expect(result.state.step).toBe('hand-over');
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.step).toBe('draw');
     expect(result.state.wentOut).toBeNull();
-    expect(result.events).toEqual([]);
+    expect(result.events.map((event) => event.type)).toEqual(['handEnded', 'handStarted']);
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
   it('does not reshuffle when the draw pile still has cards', () => {
