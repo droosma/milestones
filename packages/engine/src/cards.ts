@@ -7,13 +7,13 @@ export type CardId = number;
 
 export type Side = 'color' | 'wild';
 
-export type NumberFace = { kind: 'number'; value: number; color: Color | null; flip: boolean };
-
 // color null: the player picks the color when playing it (Flip wild side)
-export type WildFace = { kind: 'wild'; color: Color | null; flip: boolean };
+export type NumberFace = { kind: 'number'; value: number; color: Color | null; flip: boolean };
 
 // any number; color null = any color (classic/Express Wild, Flip wild-side Star);
 // color set = that color only (Flip color-side Star)
+export type WildFace = { kind: 'wild'; color: Color | null; flip: boolean };
+
 export type BlockFace = { kind: 'block' };
 
 export type Face = NumberFace | WildFace | BlockFace;
