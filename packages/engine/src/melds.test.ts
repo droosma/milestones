@@ -189,16 +189,6 @@ describe('formMeld odd and even', () => {
   });
 });
 
-describe('formMeld sequence kinds', () => {
-  const valid = [n('amber', 3), n('teal', 4), n('violet', 5), n('coral', 6)];
-  it('returns not-implemented for pairRun', () => {
-    expect(formMeld(req('pairRun', 4), valid, 'color')).toEqual({
-      ok: false,
-      error: 'not-implemented',
-    });
-  });
-});
-
 describe('formMeld faces and side', () => {
   it('keeps the cards in the order given and lays their faces', () => {
     const cards = [n('coral', 7), n('amber', 7), n('teal', 7)];

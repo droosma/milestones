@@ -34,8 +34,7 @@ export type MeldError =
   | 'duplicate-value' // runs: two number faces with the same value
   | 'not-consecutive' // runs: the number values do not fit the run
   | 'out-of-range' // runs: no start fits the numbers and the run length
-  | 'not-pairs' // run of pairs (later task)
-  | 'not-implemented'; // removed when every kind is done
+  | 'not-pairs'; // run of pairs: an odd number of cards, or a value three or more times
 
 export type FormOptions = { runStart?: number };
 
@@ -74,10 +73,117 @@ export function formMeld(
     case 'oddRun':
     case 'evenRun':
       return formRun(requirement.kind, cards, faces, numberFaces, options);
-    default:
-      // pairRun lands in a later task.
-      return err('not-implemented');
+    case 'pairRun':
+      return formPairRun(cards, faces, numberFaces, options);
   }
+}
+
+/** A run of pairs: pairs cards of consecutive numbers, such as 6, 6, 7, 7.
+ *  The card count must be even; each number value appears at most twice and
+ *  the span of the values must fit the pairs. Laid out as
+ *  v, v, v+1, v+1, ...; the number cards fill each value slot first, wild
+ *  faces fill the rest in the order given. */
+function formPairRun(
+  cards: readonly Card[],
+  faces: Face[],
+  numberFaces: readonly NumberFace[],
+  options?: FormOptions,
+): Result<LaidMeld, MeldError> {
+  const len = cards.length;
+
+  // 1. an odd number of cards cannot form pairs.
+  if (len % 2 !== 0) {
+    return err('not-pairs');
+  }
+  const pairs = len / 2;
+
+  // 2. each number value appears at most twice.
+  const counts = new Map<number, number>();
+  for (const face of numberFaces) {
+    const count = (counts.get(face.value) ?? 0) + 1;
+    if (count > 2) {
+      return err('not-pairs');
+    }
+    counts.set(face.value, count);
+  }
+
+  // 3. the span of the values must fit in the pairs.
+  const values = numberFaces.map((face) => face.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  if (max - min + 1 > pairs) {
+    return err('not-consecutive');
+  }
+
+  // 4. pick the start: the pinned one when given, else the lowest that fits.
+  const start = choosePairRunStart(pairs, min, max, options?.runStart);
+  if (start === null) {
+    return err('out-of-range');
+  }
+  const end = start + pairs - 1;
+
+  // 5. lay the cards: number cards at the first free slot of their value
+  //    (two slots per value), wild faces fill the rest in the order given.
+  const laidCards: (Card | undefined)[] = new Array<Card | undefined>(len).fill(undefined);
+  const laidFaces: (Face | undefined)[] = new Array<Face | undefined>(len).fill(undefined);
+  cards.forEach((card, index) => {
+    const face = faces[index]!;
+    if (face.kind === 'number') {
+      const slot = (face.value - start) * 2;
+      const position = laidCards[slot] === undefined ? slot : slot + 1;
+      laidCards[position] = card;
+      laidFaces[position] = face;
+    }
+  });
+  let nextWildSlot = 0;
+  for (let index = 0; index < len; index++) {
+    if (laidCards[index] === undefined) {
+      while (faces[nextWildSlot]?.kind === 'number') {
+        nextWildSlot++;
+      }
+      laidCards[index] = cards[nextWildSlot]!;
+      laidFaces[index] = faces[nextWildSlot]!;
+      nextWildSlot++;
+    }
+  }
+
+  return ok({
+    kind: 'pairRun',
+    cards: laidCards as Card[],
+    faces: laidFaces as Face[],
+    value: null,
+    color: null,
+    start,
+    end,
+  });
+}
+
+/** The lowest start that keeps the run of `pairs` pairs within 1..12 and
+ *  covers every number value, or the pinned start when valid; null when none. */
+function choosePairRunStart(
+  pairs: number,
+  min: number,
+  max: number,
+  pinned?: number,
+): number | null {
+  const fits = (start: number): boolean => {
+    if (!Number.isInteger(start)) {
+      return false;
+    }
+    if (start < 1 || start + pairs - 1 > 12) {
+      return false;
+    }
+    return start <= min && max <= start + pairs - 1;
+  };
+  if (pinned !== undefined) {
+    return fits(pinned) ? pinned : null;
+  }
+  for (let start = 1; start <= 12; start++) {
+    if (fits(start)) {
+      return start;
+    }
+  }
+  return null;
 }
 
 type RunKind = 'run' | 'colorRun' | 'oddRun' | 'evenRun';
