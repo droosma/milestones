@@ -115,6 +115,7 @@ export type LayDownError = {
     | 'already-laid-down'
     | 'unknown-card'
     | 'unknown-milestone'
+    | 'wrong-group-count'
     | 'too-many-groups';
 };
 
@@ -260,6 +261,11 @@ function fakeClient(scene: SceneData): GameClient {
       const milestone = getProfile(state.mode).milestones[state.you.milestone - 1];
       if (milestone === undefined) {
         return err({ group: -1, error: 'unknown-milestone' });
+      }
+      // One group per requirement: a call with fewer or more groups than the
+      // milestone asks for never forms the milestone, so refuse it up front.
+      if (groups.length !== milestone.requirements.length) {
+        return err({ group: -1, error: 'wrong-group-count' });
       }
 
       // Check every group first; only change anything when all of them form.
