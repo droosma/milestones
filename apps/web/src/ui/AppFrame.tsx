@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 
 import styles from './AppFrame.module.css';
@@ -9,13 +8,19 @@ export function AppFrame(props: {
   children: ReactNode;
   tabs?: boolean;
   activeTab?: TabId;
+  onTabChange?: (tab: TabId) => void;
 }): JSX.Element {
-  const [activeTab, setActiveTab] = useState<TabId>(props.activeTab ?? 'play');
-
   return (
     <div className={styles.frame}>
       <main className={styles.content}>{props.children}</main>
-      {props.tabs === true ? <TabBar active={activeTab} onSelect={setActiveTab} /> : null}
+      {props.tabs === true ? (
+        <TabBar
+          active={props.activeTab ?? 'play'}
+          onSelect={(tab) => {
+            props.onTabChange?.(tab);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
