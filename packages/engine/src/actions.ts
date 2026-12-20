@@ -4,7 +4,7 @@
 // input.
 
 import { type Card, type CardId, faceOf } from './cards.js';
-import { type RunEnd } from './hits.js';
+import { type HitError, type RunEnd, hit } from './hits.js';
 import { type LaidMeld, type MeldError, formMeld } from './melds.js';
 import { type Milestone, getProfile } from './profiles.js';
 import { type Result, err, ok } from './result.js';
@@ -41,8 +41,10 @@ export type ActionError =
   | 'already-laid-down'
   | 'wrong-group-count'
   | 'duplicate-card'
+  | 'must-lay-down-first'
+  | 'no-such-meld'
   | MeldError
-  | 'not-implemented';
+  | HitError;
 
 /** Applies `action` for `player` to `state`. Returns the new state and the
  *  events that describe what happened, or the first rule the action breaks. */
@@ -69,8 +71,7 @@ export function applyAction(
     case 'layDown':
       return applyLayDown(state, player, action.groups);
     case 'hit':
-      // A later task implements this.
-      return err('not-implemented');
+      return applyHit(state, player, action.cardId, action.owner, action.meldIndex, action.end);
   }
 }
 
@@ -264,6 +265,68 @@ function applyLayDown(
           { type: 'wentOut', player },
         ]
       : [{ type: 'laidDown', player, milestone: playerState.milestone }],
+  });
+}
+
+function applyHit(
+  state: GameState,
+  player: PlayerIndex,
+  cardId: CardId,
+  owner: PlayerIndex,
+  meldIndex: number,
+  end?: RunEnd,
+): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
+  if (state.step !== 'play') {
+    return err('wrong-step');
+  }
+
+  const playerState = state.players[player]!;
+  if (!playerState.laidDown) {
+    return err('must-lay-down-first');
+  }
+
+  const hand = playerState.hand;
+  const index = hand.findIndex((card) => card.id === cardId);
+  if (index === -1) {
+    return err('card-not-in-hand');
+  }
+
+  const ownerMelds = state.players[owner]!.melds;
+  const meld = ownerMelds[meldIndex];
+  if (meld === undefined) {
+    return err('no-such-meld');
+  }
+
+  const card = hand[index]!;
+  const hitMeld = hit(meld, card, state.side, end);
+  if (!hitMeld.ok) {
+    return err(hitMeld.error);
+  }
+
+  // Replace the meld on its owner, then take the card out of the hand; the
+  // two patches merge when the player hits their own meld.
+  const newMelds = ownerMelds.map((m, i) => (i === meldIndex ? hitMeld.value : m));
+  const rest = hand.filter((_, i) => i !== index);
+  const wentOut = rest.length === 0;
+  const withMelds: GameState = {
+    ...state,
+    players: withPlayer(state, owner, { melds: newMelds }),
+  };
+  const players = withPlayer(withMelds, player, { hand: rest });
+
+  return ok({
+    state: {
+      ...state,
+      players,
+      step: wentOut ? 'hand-over' : state.step,
+      wentOut: wentOut ? player : state.wentOut,
+    },
+    events: wentOut
+      ? [
+          { type: 'hit', player, owner, meldIndex, cardId },
+          { type: 'wentOut', player },
+        ]
+      : [{ type: 'hit', player, owner, meldIndex, cardId }],
   });
 }
 
