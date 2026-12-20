@@ -5,7 +5,7 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 
 ## 1. Product
 
-- **Decided**: Name is *Milestones*. A two-player, rummy-style card game in which
+- **Decided**: Name is _Milestones_. A two-player, rummy-style card game in which
   players race through a list of milestones (melds).
 - **Decided**: Online only: two players on two devices.
 - **Decided**: Two ways to find an opponent: **matchmaking** with a stranger, or
@@ -17,7 +17,7 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 - **Decided**: Realtime play over WebSockets.
 - **Decided**: Hosting should be free, or as close to free as possible.
 - **Decided**: Three game modes at launch: Express, Flip and Standard. The design
-  must allow more modes later. A mode is data (a *game profile*), not code.
+  must allow more modes later. A mode is data (a _game profile_), not code.
 - **Decided**: Original work only. Mechanics are free to use. Card art, colors,
   names and rule text are our own.
 
@@ -46,31 +46,31 @@ only cue (section 11).
 
 ### Classic deck (Standard): 108 cards
 
-| Card | Count | Notes |
-|---|---|---|
-| Number cards 1 to 12 | 96 | Two copies of each number in each color |
-| Wild | 8 | Any number and any color |
-| Block | 4 | Makes the opponent lose their next turn |
+| Card                 | Count | Notes                                   |
+| -------------------- | ----- | --------------------------------------- |
+| Number cards 1 to 12 | 96    | Two copies of each number in each color |
+| Wild                 | 8     | Any number and any color                |
+| Block                | 4     | Makes the opponent lose their next turn |
 
 ### Express deck: 54 cards
 
-| Card | Count | Notes |
-|---|---|---|
-| Number cards 1 to 12 | 48 | One of each number in each color |
-| Wild | 3 | Any number and any color |
-| Block | 3 | Makes the opponent lose their next turn |
+| Card                 | Count | Notes                                   |
+| -------------------- | ----- | --------------------------------------- |
+| Number cards 1 to 12 | 48    | One of each number in each color        |
+| Wild                 | 3     | Any number and any color                |
+| Block                | 3     | Makes the opponent lose their next turn |
 
 ### Flip deck: 104 double-sided cards
 
 Every card has a **color side** and a **wild side**. Each hand starts with the
 color side in play.
 
-| Side | Cards | Notes |
-|---|---|---|
-| Color side | 96 number cards | Two copies of each number in each color |
-| Color side | 8 Stars | Two per color. Any number; the color is fixed |
-| Wild side | 96 number cards | Eight copies of each number. The number is fixed; the player picks the color |
-| Wild side | 8 Stars | Any number and any color |
+| Side       | Cards           | Notes                                                                        |
+| ---------- | --------------- | ---------------------------------------------------------------------------- |
+| Color side | 96 number cards | Two copies of each number in each color                                      |
+| Color side | 8 Stars         | Two per color. Any number; the color is fixed                                |
+| Wild side  | 96 number cards | Eight copies of each number. The number is fixed; the player picks the color |
+| Wild side  | 8 Stars         | Any number and any color                                                     |
 
 - **Flip marks**: on the color side, one copy each of amber 1, 5, 9; teal 2, 6,
   10; violet 3, 7, 11; coral 4, 8, 12 (12 cards). On the wild side, one copy of
@@ -82,15 +82,15 @@ color side in play.
 
 ### Melds
 
-| Meld | Rule | Modes |
-|---|---|---|
-| Set | Cards of the same number, any colors | All |
-| Run | Consecutive numbers, any colors | Standard, Express |
-| Color run | Consecutive numbers, all the same color | Express, Flip |
-| Color group | All the same color, any numbers | Standard, Express |
-| Odd group / Even group | All odd (or all even) numbers, any colors, repeats allowed | Express |
-| Odd run / Even run | Consecutive odd (or even) numbers, such as 1, 3, 5, 7 | Express |
-| Run of pairs | Two cards of each of consecutive numbers, such as 6, 6, 7, 7 | Express |
+| Meld                   | Rule                                                         | Modes             |
+| ---------------------- | ------------------------------------------------------------ | ----------------- |
+| Set                    | Cards of the same number, any colors                         | All               |
+| Run                    | Consecutive numbers, any colors                              | Standard, Express |
+| Color run              | Consecutive numbers, all the same color                      | Express, Flip     |
+| Color group            | All the same color, any numbers                              | Standard, Express |
+| Odd group / Even group | All odd (or all even) numbers, any colors, repeats allowed   | Express           |
+| Odd run / Even run     | Consecutive odd (or even) numbers, such as 1, 3, 5, 7        | Express           |
+| Run of pairs           | Two cards of each of consecutive numbers, such as 6, 6, 7, 7 | Express           |
 
 - Runs go up to 12 and do not wrap from 12 back to 1.
 - A meld needs at least one card with a printed number. Wilds and Stars fill the
@@ -220,10 +220,10 @@ Live games:
 
 - **Proposed**: When the turn timer runs out, the server draws from the draw pile
   for the player and discards the card it drew. This is recorded as a timeout.
-- **Proposed**: Three timeouts in a row forfeit the game (*timeout forfeit*).
+- **Proposed**: Three timeouts in a row forfeit the game (_timeout forfeit_).
 - **Proposed**: A disconnected player has 60 seconds to reconnect, once per game,
   and their turn timer pauses during that time. After that, the game is forfeit
-  (*abandon*).
+  (_abandon_).
 
 Async games:
 
@@ -267,14 +267,14 @@ Matchmaking is for live games against strangers.
 score. If reliability were mixed into skill, a strong player who often quits
 would be matched with weak players, and those players would suffer for it.
 
-| Dimension | Measure | Used for |
-|---|---|---|
-| Skill | Glicko-2 rating per mode: a rating, its deviation (RD) and volatility | Main matching factor, visible rank |
-| Reliability | 0 to 100, from abandons and timeout forfeits over the last 50 games, with recent games weighted more | Players below 60 are matched with each other first. Shown as a badge |
-| Pace | Median seconds per turn over the last 20 games | Pair fast players with fast players |
-| Region | Country, timezone and nearest Cloudflare data center (from the request; no IP is stored) | Latency, and where the game server runs |
-| Connection | Disconnects per game, measured round-trip time and jitter | Avoid pairing a stable player with a flaky one |
-| Experience | Games played in this mode | Protect new players: fewer than 10 games are matched with other new players first |
+| Dimension   | Measure                                                                                              | Used for                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Skill       | Glicko-2 rating per mode: a rating, its deviation (RD) and volatility                                | Main matching factor, visible rank                                                |
+| Reliability | 0 to 100, from abandons and timeout forfeits over the last 50 games, with recent games weighted more | Players below 60 are matched with each other first. Shown as a badge              |
+| Pace        | Median seconds per turn over the last 20 games                                                       | Pair fast players with fast players                                               |
+| Region      | Country, timezone and nearest Cloudflare data center (from the request; no IP is stored)             | Latency, and where the game server runs                                           |
+| Connection  | Disconnects per game, measured round-trip time and jitter                                            | Avoid pairing a stable player with a flaky one                                    |
+| Experience  | Games played in this mode                                                                            | Protect new players: fewer than 10 games are matched with other new players first |
 
 **Proposed** further factors:
 
@@ -342,14 +342,14 @@ shuffle seed and the event log.
 
 **Decided**: Cloudflare, on the free plan.
 
-| Part | Cloudflare product | Free-plan limit (check before launch) |
-|---|---|---|
-| PWA static files | Workers static assets | Free |
-| API: auth, profile, stats, buddies | Workers | 100,000 requests a day |
-| Matchmaking queue, one per mode | Durable Object `Matchmaker` | 100,000 requests a day, shared with all Durable Objects |
-| A game, live or async, one per game | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above |
-| A signed-in player's connection: invites, presence, notifications | Durable Object `PlayerHub`, one per player | Same as above |
-| Accounts, buddies, push subscriptions, stats, finished games | D1 (SQLite) | 5 GB; 100,000 rows written a day |
+| Part                                                              | Cloudflare product                                                         | Free-plan limit (check before launch)                   |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| PWA static files                                                  | Workers static assets                                                      | Free                                                    |
+| API: auth, profile, stats, buddies                                | Workers                                                                    | 100,000 requests a day                                  |
+| Matchmaking queue, one per mode                                   | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
+| A game, live or async, one per game                               | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
+| A signed-in player's connection: invites, presence, notifications | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
+| Accounts, buddies, push subscriptions, stats, finished games      | D1 (SQLite)                                                                | 5 GB; 100,000 rows written a day                        |
 
 - WebSockets use the Hibernation API. An idle game then costs no duration, and
   incoming messages are billed at 20 messages per request. A Standard game of
