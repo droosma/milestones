@@ -1,6 +1,5 @@
 # Goal: the rules engine (packages/engine). Pure TypeScript, no I/O.
-# Apply after foundation.toml. "#SCAFFOLD" is replaced with the issue number of the
-# foundation scaffold task before apply.
+# Apply after foundation.toml. "#1" is the foundation scaffold issue.
 
 [[goal]]
 key = "engine"
@@ -97,7 +96,7 @@ type = "feat"
 scope = "engine"
 title = "Define card types and the classic and Express decks"
 priority = "p1"
-blocked_by = ["#SCAFFOLD"]
+blocked_by = ["#1"]
 body = '''
 ### What to build
 Create `packages/engine/src/result.ts`, `packages/engine/src/cards.ts` and `packages/engine/src/cards.test.ts`, and export both modules from `packages/engine/src/index.ts`. Use the types from the slice body exactly. Build the `classic` and `express` decks. For `createDeck('flip')`, throw `new Error('flip deck not implemented')`; the Flip deck task replaces it.
@@ -150,7 +149,7 @@ type = "feat"
 scope = "engine"
 title = "Add a seeded random number generator and shuffle"
 priority = "p1"
-blocked_by = ["#SCAFFOLD"]
+blocked_by = ["#1"]
 body = '''
 ### What to build
 Create `packages/engine/src/rng.ts` and `packages/engine/src/rng.test.ts`, and export the module from `packages/engine/src/index.ts`. The generator state is a plain object so it can be stored in game state and serialized as JSON.
