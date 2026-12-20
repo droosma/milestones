@@ -1,0 +1,111 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { ROUTES, formatRoute, navigate, parseRoute, useRoute } from './router';
+
+afterEach(() => {
+  cleanup();
+  history.replaceState(null, '', '/');
+});
+
+describe('parseRoute', () => {
+  it('maps the empty hash and #/ to home', () => {
+    expect(parseRoute('')).toEqual({ screen: 'home' });
+    expect(parseRoute('#/')).toEqual({ screen: 'home' });
+  });
+
+  it('parses searching with a valid mode', () => {
+    expect(parseRoute('#/searching?mode=express')).toEqual({
+      screen: 'searching',
+      mode: 'express',
+    });
+  });
+
+  it('opens home for an unknown mode', () => {
+    expect(parseRoute('#/searching?mode=nope')).toEqual({ screen: 'home' });
+  });
+
+  it('parses table with scene and sheet', () => {
+    expect(parseRoute('#/table?scene=flip-wild&sheet=laydown')).toEqual({
+      screen: 'table',
+      scene: 'flip-wild',
+      sheet: 'laydown',
+    });
+  });
+
+  it('parses buddies with a challenge', () => {
+    expect(parseRoute('#/buddies?challenge=mira')).toEqual({
+      screen: 'buddies',
+      challenge: 'mira',
+    });
+  });
+
+  it('opens home for an unknown screen', () => {
+    expect(parseRoute('#/whatever')).toEqual({ screen: 'home' });
+  });
+});
+
+describe('formatRoute', () => {
+  it('round-trips every ROUTES entry through parseRoute', () => {
+    for (const { route } of ROUTES) {
+      expect(parseRoute(formatRoute(route))).toEqual(route);
+    }
+  });
+
+  it('formats the table route with scene and sheet', () => {
+    expect(formatRoute({ screen: 'table', scene: 'standard-hand3', sheet: 'laydown' })).toBe(
+      '#/table?scene=standard-hand3&sheet=laydown',
+    );
+  });
+
+  it('omits the sheet parameter when the sheet is null', () => {
+    expect(formatRoute({ screen: 'table', scene: 'standard-hand3', sheet: null })).toBe(
+      '#/table?scene=standard-hand3',
+    );
+  });
+});
+
+describe('ROUTES', () => {
+  it('has exactly one entry per screen, each with a unique name', () => {
+    const screens = ROUTES.map(({ route }) => route.screen);
+    const names = ROUTES.map(({ name }) => name);
+    expect(new Set(screens).size).toBe(screens.length);
+    expect(new Set(names).size).toBe(names.length);
+    expect(screens).toEqual([
+      'home',
+      'searching',
+      'match',
+      'table',
+      'result',
+      'cards',
+      'profile',
+      'buddies',
+      'games',
+    ]);
+  });
+});
+
+describe('navigate', () => {
+  it('sets the location hash to the formatted route', () => {
+    navigate({ screen: 'games' });
+    expect(window.location.hash).toBe('#/games');
+  });
+});
+
+describe('useRoute', () => {
+  it('reads the current route on mount', () => {
+    history.replaceState(null, '', '/#/cards');
+    const { result } = renderHook(() => useRoute());
+    expect(result.current).toEqual({ screen: 'cards' });
+  });
+
+  it('re-renders when hashchange fires', () => {
+    const { result } = renderHook(() => useRoute());
+    expect(result.current).toEqual({ screen: 'home' });
+    history.replaceState(null, '', '/#/games');
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(result.current).toEqual({ screen: 'games' });
+  });
+});

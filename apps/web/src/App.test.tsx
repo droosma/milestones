@@ -1,10 +1,28 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from './App';
 
+afterEach(() => {
+  cleanup();
+  history.replaceState(null, '', '/');
+});
+
 describe('App', () => {
-  it('renders the Milestones heading', () => {
+  it('renders the Milestones heading on the home route', () => {
+    history.replaceState(null, '', '/');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
+  });
+
+  it('renders the title of the screen for the current route', () => {
+    history.replaceState(null, '', '/#/table?scene=standard-hand3&sheet=laydown');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Table' })).toBeDefined();
+  });
+
+  it('renders the Milestones heading for an unknown route', () => {
+    history.replaceState(null, '', '/#/whatever');
     render(<App />);
     expect(screen.getByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
   });

@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+
+import { type ProfileId, PROFILES } from '@milestones/engine';
+
+/** Every screen of the app has its own address, so testers and the screenshot
+ *  script can open it directly. A route is data, not code. */
+export type Route =
+  | { screen: 'home' }
+  | { screen: 'searching'; mode: ProfileId }
+  | { screen: 'match'; mode: ProfileId }
+  | { screen: 'table'; scene: string; sheet: 'laydown' | null }
+  | { screen: 'result'; scene: string }
+  | { screen: 'cards' }
+  | { screen: 'profile' }
+  | { screen: 'buddies'; challenge: string | null }
+  | { screen: 'games' };
+
+/** One entry per screenshot: the name is the PNG file name. Scene names used
+ *  later are `standard-hand3`, `flip-wild` and `standard-win`. */
+export const ROUTES: { name: string; route: Route }[] = [
+  { name: 'home', route: { screen: 'home' } },
+  { name: 'searching', route: { screen: 'searching', mode: 'express' } },
+  { name: 'match', route: { screen: 'match', mode: 'express' } },
+  { name: 'table', route: { screen: 'table', scene: 'standard-hand3', sheet: 'laydown' } },
+  { name: 'result', route: { screen: 'result', scene: 'standard-win' } },
+  { name: 'cards', route: { screen: 'cards' } },
+  { name: 'profile', route: { screen: 'profile' } },
+  { name: 'buddies', route: { screen: 'buddies', challenge: null } },
+  { name: 'games', route: { screen: 'games' } },
+];
+
+function isProfileId(value: string): value is ProfileId {
+  return Object.hasOwn(PROFILES, value);
+}
+
+/** Parses a location hash such as `#/table?scene=flip-wild&sheet=laydown`.
+ *  An unknown or empty hash opens Home. */
+export function parseRoute(hash: string): Route {
+  const withoutHash = hash.startsWith('#') ? hash.slice(1) : hash;
+  const queryIndex = withoutHash.indexOf('?');
+  const path = (queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex)).replace(
+    /^\//,
+    '',
+  );
+  const params = new URLSearchParams(queryIndex === -1 ? '' : withoutHash.slice(queryIndex + 1));
+
+  switch (path) {
+    case 'searching': {
+      const mode = params.get('mode');
+      if (mode !== null && isProfileId(mode)) {
+        return { screen: 'searching', mode };
+      }
+      return { screen: 'home' };
+    }
+    case 'match': {
+      const mode = params.get('mode');
+      if (mode !== null && isProfileId(mode)) {
+        return { screen: 'match', mode };
+      }
+      return { screen: 'home' };
+    }
+    case 'table': {
+      const scene = params.get('scene');
+      if (scene === null || scene === '') {
+        return { screen: 'home' };
+      }
+      const sheet = params.get('sheet');
+      return { screen: 'table', scene, sheet: sheet === 'laydown' ? 'laydown' : null };
+    }
+    case 'result': {
+      const scene = params.get('scene');
+      if (scene === null || scene === '') {
+        return { screen: 'home' };
+      }
+      return { screen: 'result', scene };
+    }
+    case 'cards':
+      return { screen: 'cards' };
+    case 'profile':
+      return { screen: 'profile' };
+    case 'buddies':
+      return { screen: 'buddies', challenge: params.get('challenge') };
+    case 'games':
+      return { screen: 'games' };
+    default:
+      return { screen: 'home' };
+  }
+}
+
+function withQuery(path: string, params: Record<string, string>): string {
+  return `#${path}?${new URLSearchParams(params).toString()}`;
+}
+
+/** Formats a route as a location hash, e.g. `#/table?scene=standard-hand3&sheet=laydown`. */
+export function formatRoute(route: Route): string {
+  switch (route.screen) {
+    case 'home':
+      return '#/';
+    case 'searching':
+      return withQuery('/searching', { mode: route.mode });
+    case 'match':
+      return withQuery('/match', { mode: route.mode });
+    case 'table': {
+      const params: Record<string, string> = { scene: route.scene };
+      if (route.sheet !== null) {
+        params.sheet = route.sheet;
+      }
+      return withQuery('/table', params);
+    }
+    case 'result':
+      return withQuery('/result', { scene: route.scene });
+    case 'cards':
+      return '#/cards';
+    case 'profile':
+      return '#/profile';
+    case 'buddies':
+      return route.challenge === null
+        ? '#/buddies'
+        : withQuery('/buddies', { challenge: route.challenge });
+    case 'games':
+      return '#/games';
+  }
+}
+
+/** Opens a route by setting the location hash. */
+export function navigate(route: Route): void {
+  window.location.hash = formatRoute(route);
+}
+
+/** Subscribes to the current route and re-renders the component on hashchange. */
+export function useRoute(): Route {
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  useEffect(() => {
+    const onChange = (): void => {
+      setRoute(parseRoute(window.location.hash));
+    };
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  return route;
+}
