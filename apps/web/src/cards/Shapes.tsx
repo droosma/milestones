@@ -27,18 +27,17 @@ const COLOR_FILL: Record<Color, string> = {
 
 const COLORS: readonly Color[] = ['amber', 'teal', 'violet', 'coral'];
 
-export function ColorShape(props: { color: Color; size: number; fill?: string; title?: string }): JSX.Element {
+export function ColorShape(props: {
+  color: Color;
+  size: number;
+  fill?: string;
+  title?: string;
+}): JSX.Element {
   const { color, size, fill, title } = props;
   const titleId = useId();
   const name = title ?? `${color} ${SHAPE_NAME[color]}`;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      role="img"
-      aria-labelledby={titleId}
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-labelledby={titleId}>
       <title id={titleId}>{name}</title>
       <path d={SHAPE_PATH[color]} fill={fill ?? COLOR_FILL[color]} />
     </svg>
@@ -50,13 +49,7 @@ export function WildMark(props: { size: number; title?: string }): JSX.Element {
   const titleId = useId();
   const name = title ?? 'wild';
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      role="img"
-      aria-labelledby={titleId}
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-labelledby={titleId}>
       <title id={titleId}>{name}</title>
       {COLORS.map((color) => (
         <path key={color} d={SHAPE_PATH[color]} fill={COLOR_FILL[color]} />
