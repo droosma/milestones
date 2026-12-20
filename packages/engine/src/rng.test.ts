@@ -32,6 +32,20 @@ describe('seedRng', () => {
       expect(value).toBeLessThanOrEqual(0xffffffff);
     }
   });
+
+  // Locks the seeded sequence so the cyrb128 finalization cannot silently
+  // drift away from the reference algorithm again.
+  it('locks the first 5 floats for seed "a"', () => {
+    expect(takeFloats('a', 5)).toMatchInlineSnapshot(`
+      [
+        0.8553963203448802,
+        0.23065769276581705,
+        0.771273962687701,
+        0.7078356202691793,
+        0.9324277667328715,
+      ]
+    `);
+  });
 });
 
 describe('nextFloat', () => {
@@ -112,16 +126,16 @@ describe('shuffle', () => {
     const [shuffled] = shuffle(numbers, seedRng('milestones'));
     expect(shuffled.slice(0, 10)).toMatchInlineSnapshot(`
       [
-        2,
         86,
-        35,
-        33,
-        22,
-        54,
-        70,
-        75,
+        96,
+        12,
+        84,
+        27,
         28,
-        93,
+        58,
+        32,
+        80,
+        19,
       ]
     `);
   });
