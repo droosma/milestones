@@ -191,14 +191,12 @@ describe('formMeld odd and even', () => {
 
 describe('formMeld sequence kinds', () => {
   const valid = [n('amber', 3), n('teal', 4), n('violet', 5), n('coral', 6)];
-  for (const kind of ['run', 'colorRun', 'oddRun', 'evenRun', 'pairRun'] as const) {
-    it(`returns not-implemented for ${kind}`, () => {
-      expect(formMeld(req(kind, 4), valid, 'color')).toEqual({
-        ok: false,
-        error: 'not-implemented',
-      });
+  it('returns not-implemented for pairRun', () => {
+    expect(formMeld(req('pairRun', 4), valid, 'color')).toEqual({
+      ok: false,
+      error: 'not-implemented',
     });
-  }
+  });
 });
 
 describe('formMeld faces and side', () => {
