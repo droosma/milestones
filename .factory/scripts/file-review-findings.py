@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""File each finding of the final independent review of a merged factory PR as an issue.
+"""File each finding (medium or higher by default) of the final independent review of a merged factory PR as an issue.
 
 The factory fixes blocking findings before a pull request can merge, but it does not
 track the non-blocking findings of the passing review. This script files each of them
@@ -26,6 +26,7 @@ REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 REVIEW_RE = re.compile(r"<!-- factory-review: (\{.*?\}) -->", re.S)
 BATCH_RE = re.compile(r"<!-- factory-fix-batch: (\{.*?\}) -->", re.S)
 KEY_RE = re.compile(r"<!-- review-finding-key: ([0-9a-f]+) -->")
+SEVERITIES = ["low", "medium", "high", "critical"]
 
 
 def run(args: list[str], stdin: str | None = None) -> str:
@@ -120,6 +121,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print what would be filed")
     parser.add_argument("--limit", type=int, default=30, help="merged PRs to scan")
+    parser.add_argument(
+        "--min-severity", choices=SEVERITIES, default="medium",
+        help="lowest severity to file (default: medium)",
+    )
     args = parser.parse_args()
 
     repo = repo_name()
@@ -132,6 +137,9 @@ def main() -> int:
     for pr in sorted(p["number"] for p in prs):
         head, findings = final_review_findings(repo, pr)
         for finding in findings:
+            severity = str(finding.get("severity", "")).lower()
+            if severity in SEVERITIES and SEVERITIES.index(severity) < SEVERITIES.index(args.min_severity):
+                continue
             key = finding_key(pr, finding)
             if key in known:
                 continue
