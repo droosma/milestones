@@ -1,0 +1,115 @@
+import { useId } from 'react';
+import type { JSX } from 'react';
+
+import type { Color } from '@milestones/engine';
+
+export const SHAPE_NAME: Record<Color, 'circle' | 'triangle' | 'diamond' | 'square'> = {
+  amber: 'circle',
+  teal: 'triangle',
+  violet: 'diamond',
+  coral: 'square',
+};
+
+// Paths come from docs/design/Card.dc.html (24 x 24 viewBox).
+const SHAPE_PATH: Record<Color, string> = {
+  amber: 'M12 5 A7 7 0 1 1 11.99 5 Z',
+  teal: 'M12 4 L20.5 19 H3.5 Z',
+  violet: 'M12 3 L20 12 L12 21 L4 12 Z',
+  coral: 'M5 5 H19 V19 H5 Z',
+};
+
+const COLOR_FILL: Record<Color, string> = {
+  amber: '#F2B544',
+  teal: '#3CC6BD',
+  violet: '#A887F2',
+  coral: '#F2806E',
+};
+
+const COLORS: readonly Color[] = ['amber', 'teal', 'violet', 'coral'];
+
+export function ColorShape(props: { color: Color; size: number; fill?: string; title?: string }): JSX.Element {
+  const { color, size, fill, title } = props;
+  const titleId = useId();
+  const name = title ?? `${color} ${SHAPE_NAME[color]}`;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-labelledby={titleId}
+    >
+      <title id={titleId}>{name}</title>
+      <path d={SHAPE_PATH[color]} fill={fill ?? COLOR_FILL[color]} />
+    </svg>
+  );
+}
+
+export function WildMark(props: { size: number; title?: string }): JSX.Element {
+  const { size, title } = props;
+  const titleId = useId();
+  const name = title ?? 'wild';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-labelledby={titleId}
+    >
+      <title id={titleId}>{name}</title>
+      {COLORS.map((color) => (
+        <path key={color} d={SHAPE_PATH[color]} fill={COLOR_FILL[color]} />
+      ))}
+    </svg>
+  );
+}
+
+export function BlockMark(props: { size: number; title?: string }): JSX.Element {
+  const { size, title } = props;
+  const titleId = useId();
+  const name = title ?? 'block';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-labelledby={titleId}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    >
+      <title id={titleId}>{name}</title>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M6.5 17.5 L17.5 6.5" />
+    </svg>
+  );
+}
+
+export function FlipMark(props: { size: number; title?: string }): JSX.Element {
+  const { size, title } = props;
+  const titleId = useId();
+  const name = title ?? 'flip card';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-labelledby={titleId}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <title id={titleId}>{name}</title>
+      <path d="M4.5 11 A7.5 7.5 0 0 1 18 7" />
+      <path d="M18.5 3 V7.5 H14" />
+      <path d="M19.5 13 A7.5 7.5 0 0 1 6 17" />
+      <path d="M5.5 21 V16.5 H10" />
+    </svg>
+  );
+}
