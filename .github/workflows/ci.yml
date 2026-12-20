@@ -6,10 +6,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
-  # Only pull request runs may be superseded: a new push to main must not
-  # cancel the CI run of the previous main commit.
+  # Pull request runs share the group of their PR ref, so a new push to the
+  # same PR supersedes its previous run. Push runs to main key on github.sha
+  # so every commit gets its own group: GitHub allows only one running and
+  # one pending run per group even with cancel-in-progress: false, so with a
+  # group shared by all pushes a third quick push would cancel the queued
+  # second run and that commit would never get a CI result.
   # See https://github.com/droosma/milestones/issues/48.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # Only pull request runs may be superseded.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:

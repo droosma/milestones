@@ -74,13 +74,35 @@ describe('ci workflow dependencies', () => {
     // CI run of the previous main commit, so that commit never gets a full
     // result. Only pull request runs may be superseded.
     // See https://github.com/droosma/milestones/issues/48.
-    const cancelValues = collect(workflow, /cancel-in-progress:\s*(\S.*)/g);
+    // Anchored at the line start so the check reads the workflow key, not
+    // prose that mentions the setting.
+    const cancelValues = collect(workflow, /^\s*cancel-in-progress:\s*(\S.*)$/gm);
     expect(cancelValues.length).toBeGreaterThan(0);
     for (const value of cancelValues) {
       expect(
         value.trim(),
         'cancel-in-progress must be "${{ github.event_name == \'pull_request\' }}"',
       ).toBe("${{ github.event_name == 'pull_request' }}");
+    }
+  });
+
+  it('gives push runs their own concurrency group so queued main runs are never replaced', () => {
+    // With one group shared by all pushes to main (ci-refs/heads/main),
+    // GitHub keeps only one running and one pending run per group even when
+    // cancel-in-progress is false: a third quick push cancels the queued
+    // second run, so that commit never gets a CI result. Push runs must key
+    // on something unique per commit (github.sha), while pull request runs
+    // keep sharing the group of their PR ref so they can be superseded.
+    // See https://github.com/droosma/milestones/issues/48.
+    const groups = collect(workflow, /^\s*group:\s*(\S.*)$/gm);
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      expect(
+        group.trim(),
+        'concurrency group must separate push runs per commit while pull ' +
+          "request runs share the PR ref: \"ci-${{ github.event_name == 'pull_request' " +
+          '&& github.ref || github.sha }}"',
+      ).toBe("ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}");
     }
   });
 
