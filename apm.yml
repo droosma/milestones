@@ -1,0 +1,13 @@
+name: milestones
+version: 0.1.0
+description: Milestones, a two-player stage-based card game for mobile
+author: Developer
+targets:
+  - claude
+  - agent-skills
+dependencies:
+  apm:
+    - Xebia/xms-factory
+  mcp: []
+includes: auto
+scripts: {}

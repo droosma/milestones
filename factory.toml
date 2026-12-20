@@ -1,0 +1,66 @@
+# Factory configuration. Every key is optional. Other tables, such as [repo],
+# [labels], [worktrees] and [shepherd], have defaults that you can override.
+# Relative paths resolve against the repository root.
+#
+# Local overrides: put keys in factory.local.toml next to this file. That file
+# is gitignored and may override any key in this file. Run `factory config` to
+# list the keys that the local file overrides.
+
+[agent]
+# One harness runs every role: "claude", "copilot" or "pi".
+harness = "claude"
+model = "sonnet"
+
+# Each role has its own table. Set [agent.reviewer] model or command to run the pull
+# request review. Set [agent.<role>] command to replace the harness command for one role.
+# Placeholders: {prompt} {prompt_file} {cwd} {branch} {issue.number} {issue.title}
+# {model} {session_id}
+# [agent.reviewer]
+# model = "fusion"
+# [agent.foreman]
+# model = "fusion"
+# [agent.worker]
+# command = ["scripts/agent.sh", "{prompt}"]
+
+[runtime]
+# Settings that control how the factory runs on this device.
+# Active sessions on this device, and the number of pooled worktrees.
+wip_limit = 3
+# Launcher that opens the agent terminals: "herdr" or "none".
+launcher = "herdr"
+warmup_command = [["apm", "install"]]
+
+[verify]
+# Deterministic verification suite (example):
+# steps = [
+#   { name = "fmt",    run = ["cargo", "fmt", "--all", "--check"] },
+#   { name = "test",   run = ["cargo", "test", "--all"] },
+# ]
+steps = []
+# An empty steps list fails with VERIFY_NO_STEPS, so a pass always means a check ran.
+# Set this only for a repository that has no checks to run:
+# allow_empty = true
+
+[repo]
+remote = "origin"
+main_branch = "main"
+
+[select]
+claimable_kinds = ["task"]
+# Only labeled issues are work: only collaborators can set labels.
+unlabeled_is_task = false
+
+[shepherd]
+merge_method = "rebase"
+# "required": a human approval is needed. "bypass_when_green": merge without
+# approval when CI is green and no review feedback is open.
+approval = "bypass_when_green"
+max_review_rounds = 3
+
+[update]
+# "release" follows the newest release. "main" follows work that is not released.
+channel = "release"
+# false: Factory updates only when you run `factory update install`.
+# true: the loop installs a newer version, and dispatch is refused on an older version.
+enforce = false
+source = "https://github.com/xebia/xms-factory"
