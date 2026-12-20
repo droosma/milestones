@@ -1,0 +1,1492 @@
+# Goal: the rules engine (packages/engine). Pure TypeScript, no I/O.
+# Apply after foundation.toml. "#SCAFFOLD" is replaced with the issue number of the
+# foundation scaffold task before apply.
+
+[[goal]]
+key = "engine"
+title = "Rules engine for all three game modes"
+priority = "p1"
+body = '''
+### Outcome
+`packages/engine` implements every game rule in `DESIGN.md` sections 3 to 6 as pure, deterministic TypeScript: the deck, melds, hand play, scoring, the Standard, Express and Duo profiles, per-player views, timeouts, resigning, and a bot that can play a full game. The server and the web app later use this package without changing its rules.
+
+### Why now
+Every other goal depends on the rules. The engine has no I/O, so it can be built and fully tested before the server and the web app exist.
+
+### Context and constraints
+- Read `DESIGN.md` sections 3 to 6 and 9 before any task.
+- Pure functions only. Never mutate an input; return new objects. No `Date`, no `Math.random`, no I/O, no global state. All randomness comes from the `RngState` stored in `GameState`, so the same seed and the same actions always give the same game.
+- Rule violations are values, not exceptions: functions return `Result<T, E>` from `src/result.ts`. Throw only for a programmer error that cannot happen through the public API.
+- One module per file in `packages/engine/src`, with a colocated `*.test.ts`. Export the public API from `src/index.ts`.
+- Original work: card colors are `amber`, `teal`, `violet` and `coral`. The skip-style card is called `block`.
+
+### Out of scope
+Networking, persistence, timers that run in real time (the engine only exposes `applyTimeout`), ratings, matchmaking and UI.
+'''
+
+# ---------------------------------------------------------------- slice 1
+
+[[goal.slice]]
+key = "engine.cards"
+title = "Cards and melds"
+priority = "p1"
+body = '''
+### Capability and user flow
+The engine can create and shuffle the 108-card deck, check whether a group of cards forms a set, a run or a color group, and add a card to a laid-down meld. The later hand-play slice uses these functions to validate every lay-down and hit.
+
+### Context and background
+`DESIGN.md` section 3 defines the deck and the meld rules. The package exists after the foundation task, with only `ENGINE_VERSION` in `src/index.ts`.
+
+### Design and constraints
+Shared types, used by every later slice:
+```ts
+// src/result.ts
+export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
+export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
+
+// src/cards.ts
+export const COLORS = ['amber', 'teal', 'violet', 'coral'] as const;
+export type Color = (typeof COLORS)[number];
+export type CardId = number;
+export type NumberCard = { id: CardId; kind: 'number'; color: Color; value: number }; // 1..12
+export type WildCard = { id: CardId; kind: 'wild' };
+export type BlockCard = { id: CardId; kind: 'block' };
+export type Card = NumberCard | WildCard | BlockCard;
+
+// src/melds.ts
+export type MeldKind = 'set' | 'run' | 'color';
+export type MeldRequirement = { kind: MeldKind; size: number };
+export type LaidMeld =
+  | { kind: 'set'; value: number; cards: Card[] }
+  | { kind: 'run'; start: number; end: number; cards: Card[] } // cards ordered start..end
+  | { kind: 'color'; color: Color; cards: Card[] };
+```
+A Wild in a meld takes the value or color of the meld. Its position in a run is fixed by its index in `cards`.
+
+Follow the goal's engine rules: pure functions, `Result` for rule violations.
+
+### Out of scope
+Game state, turns, milestones and scoring.
+
+### Slice acceptance criteria
+- [ ] The deck has 108 unique cards with the counts in `DESIGN.md` section 3.
+- [ ] The same seed always gives the same shuffle.
+- [ ] Sets, runs and color groups are formed and rejected according to `DESIGN.md` section 3, with Wilds.
+- [ ] Hitting adds a fitting card to a meld and rejects a card that does not fit.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "engine.cards.deck"
+type = "feat"
+scope = "engine"
+title = "Define card types, the 108-card deck and penalty points"
+priority = "p1"
+blocked_by = ["#SCAFFOLD"]
+body = '''
+### What to build
+Create `packages/engine/src/result.ts`, `packages/engine/src/cards.ts` and `packages/engine/src/cards.test.ts`, and export both modules from `packages/engine/src/index.ts`. Use the types given in the slice body exactly. No shuffling in this task.
+
+### Value
+Every other engine module needs the card types and the deck.
+
+### Program design
+```ts
+// src/cards.ts (plus the types from the slice body)
+export const DECK_SIZE = 108;
+
+/** The unshuffled deck. Ids are 0..107 in this order:
+ *  number cards by color (COLORS order), then value 1..12, then copy 1..2 (ids 0..95),
+ *  then 8 wilds (ids 96..103), then 4 blocks (ids 104..107). */
+export function createDeck(): Card[];
+
+/** Penalty points for a card left in hand: 1-9 -> 5, 10-12 -> 10, block -> 15, wild -> 25. */
+export function penaltyPoints(card: Card): number;
+
+export function isNatural(card: Card): card is NumberCard;
+
+/** Short label for logs and tests: "amber-7", "wild", "block". */
+export function cardLabel(card: Card): string;
+```
+
+### Test plan
+- `createDeck()` returns 108 cards with ids 0..107, each id once.
+- 96 number cards: for each color and each value 1..12, exactly 2 cards.
+- Exactly 8 wilds and 4 blocks.
+- `createDeck()` returns a new array each call (mutating one does not change the next).
+- `penaltyPoints`: value 1 -> 5, 9 -> 5, 10 -> 10, 12 -> 10, block -> 15, wild -> 25.
+- `cardLabel` of `{ id: 0, kind: 'number', color: 'amber', value: 1 }` is `'amber-1'`.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/cards.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of `npx vitest run packages/engine/src/cards.test.ts`.
+'''
+acceptance = ["createDeck returns the 108 cards of DESIGN.md section 3 with unique ids, and penaltyPoints matches the scoring table"]
+
+[[goal.slice.task]]
+key = "engine.cards.rng"
+type = "feat"
+scope = "engine"
+title = "Add a seeded random number generator and shuffle"
+priority = "p1"
+blocked_by = ["#SCAFFOLD"]
+body = '''
+### What to build
+Create `packages/engine/src/rng.ts` and `packages/engine/src/rng.test.ts`, and export the module from `packages/engine/src/index.ts`. The generator state is a plain object so it can be stored in game state and serialized as JSON.
+
+### Value
+The server must be able to replay a game from its seed, and tests need fixed shuffles. `Math.random` cannot do either.
+
+### Program design
+Use the sfc32 generator, seeded from a string with the cyrb128 hash. Both are short public-domain algorithms; write them in this file.
+```ts
+export type RngState = { a: number; b: number; c: number; d: number }; // 32-bit unsigned ints
+
+export function seedRng(seed: string): RngState;
+
+/** A float in [0, 1) and the next state. Never mutates `state`. */
+export function nextFloat(state: RngState): [number, RngState];
+
+/** An integer in [0, maxExclusive) and the next state. maxExclusive must be >= 1. */
+export function nextInt(state: RngState, maxExclusive: number): [number, RngState];
+
+/** Fisher-Yates shuffle. Returns a new array and the next state; `items` is not changed. */
+export function shuffle<T>(items: readonly T[], state: RngState): [T[], RngState];
+```
+Discard the first 15 outputs after seeding, as sfc32 usually does.
+
+### Test plan
+- Same seed -> same sequence of 100 `nextFloat` values.
+- Different seeds (`'a'`, `'b'`) -> different first values.
+- `nextFloat` values are always in [0, 1). `nextInt(s, 6)` over 6000 draws gives every value 0..5, each between 800 and 1200 times.
+- `shuffle` returns a permutation: same elements, same length, input array unchanged.
+- `shuffle` of `[0..99]` with seed `'milestones'` is deterministic: snapshot the first 10 values with `toMatchInlineSnapshot()`.
+- `nextFloat` does not mutate the state object passed in.
+- `JSON.parse(JSON.stringify(state))` continues the same sequence.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/rng.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of `npx vitest run packages/engine/src/rng.test.ts`.
+'''
+acceptance = ["The same seed always gives the same numbers and shuffles, and the state survives a JSON round trip"]
+
+[[goal.slice.task]]
+key = "engine.cards.setcolor"
+type = "feat"
+scope = "engine"
+title = "Form set and color-group melds"
+priority = "p1"
+blocked_by = ["engine.cards.deck"]
+body = '''
+### What to build
+Create `packages/engine/src/melds.ts` and `packages/engine/src/melds.test.ts`, and export the module from `packages/engine/src/index.ts`. Implement `formMeld` for `set` and `color` requirements. For a `run` requirement, return `err('not-implemented')` in this task; the next task adds runs and removes that error.
+
+### Value
+Laying down a milestone needs a check that each group of cards really is the meld it claims to be.
+
+### Program design
+```ts
+export type MeldError =
+  | 'too-few-cards'      // fewer cards than requirement.size
+  | 'contains-block'     // a block card is never part of a meld
+  | 'no-natural-card'    // every meld needs at least one number card
+  | 'mixed-values'       // set: number cards with different values
+  | 'mixed-colors'       // color group: number cards with different colors
+  | 'duplicate-value'    // run (next task)
+  | 'not-consecutive'    // run (next task)
+  | 'out-of-range'       // run (next task)
+  | 'not-implemented';   // removed by the next task
+
+export type FormOptions = { runStart?: number };
+
+/** Checks `cards` against `requirement` and returns the laid-down meld.
+ *  More cards than `requirement.size` are allowed if every card fits the meld. */
+export function formMeld(
+  requirement: MeldRequirement,
+  cards: readonly Card[],
+  options?: FormOptions,
+): Result<LaidMeld, MeldError>;
+```
+Check order: `too-few-cards`, then `contains-block`, then `no-natural-card`, then the kind-specific check. A set's `value` and a color group's `color` come from its natural cards. Keep the cards in the order given.
+
+### Test plan
+Write cards with a small helper, for example `n('amber', 7)`, `wild()`, `block()`.
+| requirement | cards | expected |
+|---|---|---|
+| set 3 | amber-7, teal-7, coral-7 | ok, value 7 |
+| set 3 | amber-7, wild, wild | ok, value 7 |
+| set 3 | amber-7, teal-7, coral-8 | `mixed-values` |
+| set 3 | amber-7, teal-7 | `too-few-cards` |
+| set 3 | wild, wild, wild | `no-natural-card` |
+| set 3 | amber-7, teal-7, block | `contains-block` |
+| set 2 | amber-7, teal-7, coral-7, violet-7 | ok (extra cards that fit) |
+| color 7 | seven teal cards, any values | ok, color teal |
+| color 7 | six teal + wild | ok |
+| color 7 | six teal + amber-3 | `mixed-colors` |
+| run 4 | anything | `not-implemented` |
+- `formMeld` never mutates the input array.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/melds.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of `npx vitest run packages/engine/src/melds.test.ts`.
+'''
+acceptance = ["formMeld accepts and rejects sets and color groups exactly as in the test table"]
+
+[[goal.slice.task]]
+key = "engine.cards.run"
+type = "feat"
+scope = "engine"
+title = "Form run melds with wild cards"
+priority = "p1"
+blocked_by = ["engine.cards.setcolor"]
+body = '''
+### What to build
+In `packages/engine/src/melds.ts`, implement the `run` case of `formMeld` and remove `'not-implemented'` from `MeldError`. Add the tests in a new file `packages/engine/src/melds.run.test.ts`. Remove the `not-implemented` test row from `melds.test.ts`.
+
+### Value
+Six of the ten Standard milestones contain a run, and runs are the hardest meld to check, because Wilds fill gaps and the start of the run can vary.
+
+### Program design
+A run of `len = cards.length` cards covers the values `start..start + len - 1`, within 1..12. It does not wrap.
+```ts
+// inside formMeld, kind === 'run' (after the shared checks)
+// 1. Natural values must be distinct            -> 'duplicate-value'
+// 2. max(natural) - min(natural) + 1 <= len      -> otherwise 'not-consecutive'
+// 3. Pick start:
+//    - options.runStart given: use it; it must satisfy 1 <= start, start + len - 1 <= 12,
+//      and every natural value within start..start+len-1, otherwise 'out-of-range'
+//    - not given: the lowest start that satisfies the same conditions
+//    - len > 12 or no valid start -> 'out-of-range'
+// 4. Order the cards: each natural card at index (value - start); Wilds fill the
+//    remaining indexes in the order they were given.
+// Returns { kind: 'run', start, end: start + len - 1, cards: ordered }
+```
+
+### Test plan
+| cards | runStart | expected |
+|---|---|---|
+| 3, 4, 5, 6 (mixed colors) | - | ok, start 3, end 6 |
+| 6, 4, 3, 5 (unordered) | - | ok, cards ordered 3, 4, 5, 6 |
+| 3, wild, 5, 6 | - | ok, the wild at index 1 (stands for 4) |
+| 5, 6, wild, wild | - | ok, start 3 (lowest), wilds stand for 3 and 4 |
+| 5, 6, wild, wild | 5 | ok, start 5, end 8 |
+| 5, 6, wild, wild | 9 | `out-of-range` (6 is not in 9..12) |
+| 10, 11, 12, wild | - | ok, start 9 |
+| 11, 12, wild, wild, wild | - | ok, start 8 |
+| 3, 4, 4, 5 | - | `duplicate-value` |
+| 1, 2, 3, 7 | - | `not-consecutive` |
+| 1..12 natural + wild (13 cards) | - | `out-of-range` |
+| 3, 4, 5 (run 4 requirement) | - | `too-few-cards` |
+| run 9 requirement: 2..9 + wild | - | ok, start 1 |
+- Input array is not mutated.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/melds.run.test.ts packages/engine/src/melds.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["formMeld forms runs with Wilds, picks the lowest start by default, honors runStart, and rejects invalid runs as in the test table"]
+
+[[goal.slice.task]]
+key = "engine.cards.hit"
+type = "feat"
+scope = "engine"
+title = "Add cards to laid-down melds"
+priority = "p1"
+blocked_by = ["engine.cards.run"]
+body = '''
+### What to build
+Create `packages/engine/src/hits.ts` and `packages/engine/src/hits.test.ts`, and export the module from `packages/engine/src/index.ts`. This is the meld-level check only; who may hit, and when, is part of the hand-play slice.
+
+### Value
+After laying down, a player gets rid of cards by adding them to melds on the table. This is how a hand is usually won.
+
+### Program design
+```ts
+export type HitError = 'card-does-not-fit' | 'run-is-full' | 'contains-block';
+export type RunEnd = 'low' | 'high';
+
+/** Returns a new meld with `card` added. Never mutates `meld`. */
+export function hit(meld: LaidMeld, card: Card, end?: RunEnd): Result<LaidMeld, HitError>;
+
+export function canHit(meld: LaidMeld, card: Card): boolean; // true if hit() succeeds for some end
+```
+Rules:
+- A block never fits: `contains-block`.
+- Set: a natural card with the set's value, or a Wild. Appended at the end.
+- Color group: a natural card of the group's color, or a Wild. Appended at the end.
+- Run with a natural card: it fits only as `start - 1` (added at the front) or `end + 1` (added at the back), within 1..12. `end` is ignored for a natural card.
+- Run with a Wild: added at `end` if given. Without `end`: `high` if `end < 12`, else `low`. `run-is-full` when the run is 1..12, or when the chosen side is past 1 or 12.
+
+### Test plan
+| meld | card | end | expected |
+|---|---|---|---|
+| set of 7s | coral-7 | - | ok, 4 cards |
+| set of 7s | wild | - | ok |
+| set of 7s | coral-8 | - | `card-does-not-fit` |
+| color teal | teal-2 | - | ok |
+| color teal | amber-2 | - | `card-does-not-fit` |
+| run 3..6 | amber-7 | - | ok, end 7, card last |
+| run 3..6 | amber-2 | - | ok, start 2, card first |
+| run 3..6 | amber-9 | - | `card-does-not-fit` |
+| run 3..6 | wild | - | ok, end 7 |
+| run 3..6 | wild | low | ok, start 2 |
+| run 9..12 | wild | - | ok, start 8 |
+| run 1..12 | wild | - | `run-is-full` |
+| run 1..4 | wild | low | `run-is-full` |
+| any | block | - | `contains-block` |
+- `canHit` agrees with `hit` for every row.
+- The input meld is not mutated.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/hits.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of `npx vitest run packages/engine/src/hits.test.ts`.
+'''
+acceptance = ["hit and canHit add fitting cards to sets, color groups and both ends of runs, and reject the cases in the test table"]
+
+[[goal.slice.task]]
+key = "engine.cards.docs"
+type = "docs"
+scope = "engine"
+title = "Document cards, melds and hitting"
+role = "docs"
+changeset = false
+blocked_by = ["engine.cards.deck", "engine.cards.rng", "engine.cards.setcolor", "engine.cards.run", "engine.cards.hit"]
+body = '''
+### What to build
+Update the pages that this slice changes:
+- Create `docs/rules.md`, the player-facing rules, in our own words. Add the sections "Cards", "Melds" and "Adding to melds". Follow `DESIGN.md` section 3. Later slices add more sections.
+- Create `docs/engine.md`, the developer guide to `packages/engine`. Add the sections "Principles" (pure, deterministic, `Result` errors), "Cards", "Random numbers", "Melds" and "Hits", each with the public functions and a short example.
+Do not document behavior that the slice does not change.
+
+### Value
+Players, agents and later tasks read the documentation that matches the code.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each public function of `cards.ts`, `rng.ts`, `melds.ts` and `hits.ts` appears in `docs/engine.md`.
+- The meld rules in `docs/rules.md` match `DESIGN.md` section 3.
+- `npm run lint` exits 0 (Prettier checks Markdown formatting).
+- Do not add tests that assert on wording.
+
+### PR proof
+Paste the output of `npm run lint`. List the pages that changed.
+'''
+acceptance = ["docs/rules.md and docs/engine.md describe cards, melds and hitting as implemented"]
+
+[[goal.slice.task]]
+key = "engine.cards.audit"
+type = "refactor"
+scope = "engine"
+title = "Audit the cards and melds slice"
+changeset = false
+blocked_by = ["engine.cards.deck", "engine.cards.rng", "engine.cards.setcolor", "engine.cards.run", "engine.cards.hit", "engine.cards.docs"]
+body = '''
+### What to build
+Audit the completed cards and melds slice in `packages/engine/src` and fix small findings.
+
+### Value
+The slice fits the rest of the engine and is ready for the hand-play slice to build on.
+
+### Program design
+No interface changes unless small audit fixes require cleanup. Review:
+- coherence with `DESIGN.md` section 3 and with the goal's engine rules (pure functions, no mutation, `Result` errors),
+- duplicated code, for example card helpers repeated across test files (move them to `src/test-helpers.ts`),
+- tests of real behavior, not snapshots of internals,
+- clear, consistently named exports in `src/index.ts`,
+- documentation: `docs/rules.md` and `docs/engine.md` cover each change of the slice.
+
+### Test plan
+Check that the tests exercise real behavior. Fix small findings here. For larger findings, run `factory file bug` or `factory file suggestion` with `--parent` set to the slice, and keep the slice incomplete until they are resolved. Run `npm run lint && npm run typecheck && npm test`.
+
+### PR proof
+Internal audit task. List the findings and what was done about each. If no code changed, say so.
+'''
+acceptance = ["The slice audit is complete and its findings are resolved or tracked"]
+
+# ---------------------------------------------------------------- slice 2
+
+[[goal.slice]]
+key = "engine.play"
+title = "Hand play"
+priority = "p1"
+body = '''
+### Capability and user flow
+The engine can start a game for a profile and run a hand: deal, draw, discard, Block, lay down the current milestone, hit, and go out. When a player goes out, the hand stops (`step: 'hand-over'`); the next slice adds scoring and the next hand.
+
+### Context and background
+Builds on the cards and melds slice (`cards.ts`, `rng.ts`, `melds.ts`, `hits.ts`). `DESIGN.md` section 4 gives the turn rules, section 5 the profiles. Two players only: `PlayerIndex` is `0 | 1`.
+
+### Design and constraints
+```ts
+// src/profiles.ts
+export type ProfileId = 'standard' | 'express' | 'duo';
+export type Milestone = { id: number; requirements: MeldRequirement[] };
+export type GameProfile = {
+  id: ProfileId;
+  handSize: number;              // 10 for every profile
+  milestones: Milestone[];
+  order: 'fixed' | 'shared';     // 'shared' = Duo
+  claimsToWin: number | null;    // Duo: 5
+  turnSeconds: number;
+};
+
+// src/state.ts
+export type PlayerIndex = 0 | 1;
+export type PlayerState = {
+  hand: Card[];
+  milestone: number;        // fixed order: index of the next milestone to complete
+  laidDown: boolean;        // laid down this hand
+  melds: LaidMeld[];        // laid down this hand
+  penalty: number;          // total penalty points so far
+  claimed: number[];        // Duo: claimed milestone indexes
+  timeoutsInARow: number;
+};
+export type GameState = {
+  profileId: ProfileId;
+  rng: RngState;
+  players: [PlayerState, PlayerState];
+  drawPile: Card[];         // top = last element
+  discardPile: Card[];      // top = last element
+  current: PlayerIndex;
+  step: 'draw' | 'play' | 'hand-over';
+  drawnCardId: CardId | null;   // card drawn this turn
+  handNumber: number;           // 1-based
+  handStarter: PlayerIndex;
+  wentOut: PlayerIndex | null;  // who went out this hand
+  sharedMilestone: number | null; // Duo
+  reshufflesThisHand: number;
+  suddenDeath: boolean;
+  status: 'playing' | 'finished';
+  winner: PlayerIndex | null;
+  endReason: 'completed' | 'resign' | 'timeout-forfeit' | null;
+};
+
+// src/actions.ts
+export type MeldGroup = { cardIds: CardId[]; runStart?: number };
+export type Action =
+  | { type: 'draw'; source: 'pile' | 'discard' }
+  | { type: 'layDown'; groups: MeldGroup[] }
+  | { type: 'hit'; cardId: CardId; owner: PlayerIndex; meldIndex: number; end?: RunEnd }
+  | { type: 'discard'; cardId: CardId };
+export type GameEvent =
+  | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'discard'; cardId: CardId }
+  | { type: 'reshuffled'; drawCount: number }
+  | { type: 'laidDown'; player: PlayerIndex; milestone: number }
+  | { type: 'hit'; player: PlayerIndex; owner: PlayerIndex; meldIndex: number; cardId: CardId }
+  | { type: 'discarded'; player: PlayerIndex; cardId: CardId }
+  | { type: 'blocked'; player: PlayerIndex }        // player who loses the next turn
+  | { type: 'turnSkipped'; player: PlayerIndex }
+  | { type: 'wentOut'; player: PlayerIndex };
+export function applyAction(
+  state: GameState, player: PlayerIndex, action: Action,
+): Result<{ state: GameState; events: GameEvent[] }, ActionError>;
+```
+Each task adds its own `ActionError` members and `GameEvent` members as listed in the task. Follow the goal's engine rules: pure functions, `Result` errors, deterministic.
+
+Card conservation: at every point, the cards in both hands, both players' melds, the draw pile and the discard pile are exactly the 108 deck ids. `allCardIds(state)` (state task) checks this in tests.
+
+### Out of scope
+Hand scoring, advancing to the next milestone, the next hand, winning, Duo claiming, views, timeouts, resigning: all in the next slice.
+
+### Slice acceptance criteria
+- [ ] A hand can be played from the deal until a player goes out, through `applyAction` only.
+- [ ] Every rule of `DESIGN.md` section 4 up to going out is enforced, with a clear error for each illegal action.
+- [ ] No card is ever created or lost.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "engine.play.profiles"
+type = "feat"
+scope = "engine"
+title = "Define milestones and the Standard, Express and Duo profiles"
+priority = "p1"
+blocked_by = ["engine.cards.run"]
+body = '''
+### What to build
+Create `packages/engine/src/profiles.ts` and `packages/engine/src/profiles.test.ts`, and export the module from `packages/engine/src/index.ts`. Use the `ProfileId`, `Milestone` and `GameProfile` types from the slice body. The data comes from `DESIGN.md` section 5.
+
+### Value
+A mode is data, not code (`DESIGN.md` section 1). Adding a fourth mode later means adding a profile.
+
+### Program design
+```ts
+export const STANDARD_MILESTONES: Milestone[]; // ids 1..10, DESIGN.md section 5 "Standard"
+export const PROFILES: Record<ProfileId, GameProfile>;
+export function getProfile(id: ProfileId): GameProfile;
+
+/** English label, for example "2 sets of 3", "1 set of 3 + 1 run of 4", "7 cards of one color". */
+export function describeMilestone(milestone: Milestone): string;
+```
+- `standard`: `STANDARD_MILESTONES`, order `fixed`, `claimsToWin: null`, `turnSeconds: 30`.
+- `express`: the five milestones of `DESIGN.md` section 5 "Express" (reuse the Standard milestone objects with ids 1, 2, 4, 8 and 10), order `fixed`, `turnSeconds: 20`.
+- `duo`: `STANDARD_MILESTONES`, order `shared`, `claimsToWin: 5`, `turnSeconds: 25`.
+- `handSize: 10` for all three.
+- "2 sets of 3" is two requirements `{ kind: 'set', size: 3 }`.
+
+### Test plan
+- Standard has 10 milestones; each `describeMilestone` label matches the list in `DESIGN.md` section 5 (assert the 10 strings).
+- Express has 5 milestones with ids `[1, 2, 4, 8, 10]`.
+- Duo has 10 milestones, order `shared`, `claimsToWin` 5.
+- `getProfile('express').turnSeconds` is 20.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/profiles.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["PROFILES holds Standard, Express and Duo exactly as in DESIGN.md section 5, and describeMilestone gives a readable label"]
+
+[[goal.slice.task]]
+key = "engine.play.newgame"
+type = "feat"
+scope = "engine"
+title = "Create the game state and deal a new game"
+priority = "p1"
+blocked_by = ["engine.play.profiles", "engine.cards.rng"]
+body = '''
+### What to build
+Create `packages/engine/src/state.ts` and `packages/engine/src/state.test.ts`, and export the module from `packages/engine/src/index.ts`. Use the `PlayerIndex`, `PlayerState` and `GameState` types from the slice body.
+
+### Value
+Every game starts here. The server will call `newGame` with a secret seed and the coin-toss result.
+
+### Program design
+```ts
+export function newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState;
+export function other(player: PlayerIndex): PlayerIndex;
+/** All card ids in the game, for conservation checks in tests. */
+export function allCardIds(state: GameState): CardId[];
+```
+`newGame`:
+1. `rng = seedRng(seed)`; shuffle `createDeck()`.
+2. Deal `handSize` cards to each player, one at a time, alternating, the starter first. Deal from the end of the shuffled array (the top).
+3. Move the next card to the discard pile. The rest is the draw pile.
+4. `current = starter`, `step = 'draw'`, `handNumber = 1`, `handStarter = starter`, `drawnCardId = null`, `wentOut = null`, `reshufflesThisHand = 0`, `suddenDeath = false`, `status = 'playing'`, `winner = null`, `endReason = null`, `sharedMilestone = null`.
+5. Each player: `milestone 0`, `laidDown false`, `melds []`, `penalty 0`, `claimed []`, `timeoutsInARow 0`.
+6. If the first discard is a block, the starter loses the first turn: `current = other(starter)`.
+
+### Test plan
+- Each hand has 10 cards, the discard pile 1, the draw pile 87.
+- `allCardIds` gives ids 0..107, each once.
+- Same seed and starter -> deep-equal state. Different seeds -> different hands.
+- `current === starter` unless the discard top is a block. Find a seed where the first discard is a block (loop over `'seed-0'`, `'seed-1'`, ... in the test) and assert `current === other(starter)`.
+- The state survives `JSON.parse(JSON.stringify(state))` unchanged.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/state.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["newGame deals 10 cards each, flips one discard, keeps all 108 cards, and is deterministic for a seed"]
+
+[[goal.slice.task]]
+key = "engine.play.turns"
+type = "feat"
+scope = "engine"
+title = "Apply draw and discard actions and pass the turn"
+priority = "p1"
+blocked_by = ["engine.play.newgame"]
+body = '''
+### What to build
+Create `packages/engine/src/actions.ts` and `packages/engine/src/actions.test.ts`, and export the module from `packages/engine/src/index.ts`. Implement `applyAction` for `draw` and `discard`. For `layDown` and `hit`, return `err('not-implemented')`; later tasks replace these. Blocks and an empty draw pile are the next task: in this task, treat a block like any other discard, and return `err('draw-pile-empty')` when the draw pile is empty.
+
+### Value
+Drawing and discarding are the core turn loop.
+
+### Program design
+Use `Action`, `GameEvent` and `MeldGroup` from the slice body. Add:
+```ts
+export type ActionError =
+  | 'game-over' | 'hand-over' | 'not-your-turn' | 'wrong-step'
+  | 'card-not-in-hand' | 'discard-pile-empty' | 'cannot-take-block'
+  | 'draw-pile-empty' | 'not-implemented';
+```
+Rules:
+- `status === 'finished'` -> `game-over`; `step === 'hand-over'` -> `hand-over`; `player !== current` -> `not-your-turn`.
+- `draw` only in step `draw`, else `wrong-step`. From `pile`: take the top. From `discard`: take the top; a block -> `cannot-take-block`; an empty pile -> `discard-pile-empty`. Set `drawnCardId`, `step = 'play'`. Event `drew`.
+- `discard` only in step `play`, else `wrong-step`. The card must be in hand, else `card-not-in-hand`. Put it on the discard pile. If the hand is now empty: `step = 'hand-over'`, `wentOut = player`, events `discarded`, `wentOut`. Otherwise `current = other(player)`, `step = 'draw'`, `drawnCardId = null`. Event `discarded`.
+- Never mutate `state`. Copy what changes.
+
+### Test plan
+- Draw from pile: hand 11, draw pile 86, step `play`, event `drew` with the card id.
+- Draw from discard: takes the top card; discard pile shrinks.
+- Draw from discard when the top is a block -> `cannot-take-block` (build the state by hand from `newGame` output).
+- Draw in step `play` -> `wrong-step`. Discard in step `draw` -> `wrong-step`.
+- Player 1 acting on player 0's turn -> `not-your-turn`.
+- Discard a card not in hand -> `card-not-in-hand`.
+- Discard passes the turn: `current` flips, step `draw`.
+- Discarding the last card -> step `hand-over`, `wentOut` set, and every action after that -> `hand-over`.
+- The input state is deep-equal before and after `applyAction` (no mutation).
+- `allCardIds` still gives 0..107 after 20 alternating draw and discard actions.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/actions.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["applyAction handles draw and discard, passes the turn, detects going out by discarding, and rejects illegal actions with the listed errors"]
+
+[[goal.slice.task]]
+key = "engine.play.block"
+type = "feat"
+scope = "engine"
+title = "Apply Block cards and reshuffle an empty draw pile"
+priority = "p1"
+blocked_by = ["engine.play.turns"]
+body = '''
+### What to build
+In `packages/engine/src/actions.ts`, add the Block rule and the empty-draw-pile rule. Add tests in a new file `packages/engine/src/actions.block.test.ts`. Remove `'draw-pile-empty'` from `ActionError` if it is no longer returned.
+
+### Value
+The Block is the one card that acts on the opponent. With two players, it gives the player who discards it another turn (`DESIGN.md` section 4).
+
+### Program design
+Block:
+- Discarding a block (when it is not the last card) puts it on the discard pile, then the opponent loses their next turn: events `discarded`, `blocked { player: opponent }`, `turnSkipped { player: opponent }`. The turn passes back to the same player: `current` stays, `step = 'draw'`, `drawnCardId = null`.
+- Discarding a block as the last card is going out; there is no turn to skip.
+
+Empty draw pile, on `draw` from `pile`:
+```ts
+// if drawPile is empty:
+//   if discardPile.length <= 1 -> 'hand-over' with wentOut = null (nobody went out)
+//   else: keep the top discard; shuffle the rest with state.rng into the draw pile;
+//         reshufflesThisHand += 1; event 'reshuffled' { drawCount }; then draw as normal
+```
+The `hand-over` case with `wentOut = null` returns `ok` with events `[]` and the state in step `hand-over`.
+
+### Test plan
+- Player 0 discards a block -> `current` is still 0, step `draw`, events include `blocked` and `turnSkipped` for player 1.
+- A block as the last card -> step `hand-over`, `wentOut = 0`, no `blocked` event.
+- Draw from an empty draw pile with 10 cards in the discard pile -> the draw pile has 8 cards after the draw, the discard pile 1 (the old top), `reshufflesThisHand` 1, event `reshuffled`.
+- The reshuffle is deterministic for the same state.
+- Empty draw pile and only 1 discard -> step `hand-over`, `wentOut` null.
+- Card conservation holds after each case (`allCardIds`).
+- Isolation: pure unit tests; build edge states by editing a copy of `newGame` output.
+- Command: `npx vitest run packages/engine/src/actions.block.test.ts packages/engine/src/actions.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["A discarded Block gives the same player another turn, and an empty draw pile is rebuilt from the discard pile or ends the hand"]
+
+[[goal.slice.task]]
+key = "engine.play.laydown"
+type = "feat"
+scope = "engine"
+title = "Lay down the current milestone"
+priority = "p1"
+blocked_by = ["engine.play.block"]
+body = '''
+### What to build
+In `packages/engine/src/actions.ts`, implement the `layDown` action. Add tests in a new file `packages/engine/src/actions.laydown.test.ts`.
+
+### Value
+Laying down a milestone is how a player progresses through the game.
+
+### Program design
+Add to `ActionError`: `'already-laid-down' | 'wrong-group-count' | 'duplicate-card' | MeldError`.
+```ts
+/** The milestone the player must lay down this hand. */
+export function currentMilestone(state: GameState, player: PlayerIndex): Milestone;
+// fixed order: profile.milestones[players[player].milestone]
+// shared order (Duo): profile.milestones[state.sharedMilestone!]
+```
+`layDown` (step `play` only, else `wrong-step`):
+1. `laidDown` already true -> `already-laid-down`.
+2. `groups.length !== requirements.length` -> `wrong-group-count`. Group `i` is checked against requirement `i`.
+3. Every card id must be in hand (`card-not-in-hand`) and used once across all groups (`duplicate-card`).
+4. `formMeld(requirement[i], cards, { runStart })` for each group; return the first `MeldError`.
+5. Move the cards from the hand to `melds` (in group order), set `laidDown = true`. Event `laidDown { player, milestone: <index> }`.
+6. If the hand is now empty: step `hand-over`, `wentOut = player`, event `wentOut`.
+Laying down does not end the turn; the player still discards (or goes out).
+
+### Test plan
+- Standard milestone 1 (2 sets of 3) with two valid sets -> ok, 2 melds, hand 5 cards smaller... (hand 11 after draw -> 5 after laying down 6 cards), `laidDown` true.
+- One group for a two-requirement milestone -> `wrong-group-count`.
+- An invalid set -> `mixed-values`.
+- The same card id in both groups -> `duplicate-card`.
+- A card not in hand -> `card-not-in-hand`.
+- Laying down twice in one hand -> `already-laid-down`.
+- Laying down in step `draw` -> `wrong-step`.
+- Milestone 4 (run of 7) with `runStart` -> the meld starts there.
+- Card conservation holds.
+- Isolation: pure unit tests; give the player a chosen hand by editing a copy of `newGame` output (swap cards between the hand and the draw pile so conservation still holds).
+- Command: `npx vitest run packages/engine/src/actions.laydown.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["layDown accepts a valid milestone, moves the cards to the player's melds, and rejects each invalid case with the listed error"]
+
+[[goal.slice.task]]
+key = "engine.play.hit"
+type = "feat"
+scope = "engine"
+title = "Apply hit actions and go out by hitting"
+priority = "p1"
+blocked_by = ["engine.play.laydown", "engine.cards.hit"]
+body = '''
+### What to build
+In `packages/engine/src/actions.ts`, implement the `hit` action and remove `'not-implemented'` from `ActionError`. Add tests in a new file `packages/engine/src/actions.hit.test.ts`.
+
+### Value
+Hitting lets a player who has laid down get rid of cards on their own or the opponent's melds, and go out.
+
+### Program design
+Add to `ActionError`: `'must-lay-down-first' | 'no-such-meld' | HitError`.
+`hit` (step `play` only):
+1. The player's own `laidDown` must be true -> else `must-lay-down-first`.
+2. `cardId` in hand -> else `card-not-in-hand`.
+3. `players[owner].melds[meldIndex]` must exist -> else `no-such-meld`.
+4. `hit(meld, card, end)` from `hits.ts`; return its `HitError`.
+5. Replace the meld, remove the card from the hand. Event `hit`.
+6. Hand empty -> step `hand-over`, `wentOut = player`, event `wentOut`. No discard is needed.
+
+### Test plan
+- Hit own set -> ok, meld has one more card, hand one fewer.
+- Hit the opponent's run at the low end -> ok.
+- Hit before laying down -> `must-lay-down-first`.
+- Hit a meld index that does not exist -> `no-such-meld`.
+- A card that does not fit -> `card-does-not-fit`.
+- Hitting the last card -> step `hand-over`, `wentOut` set.
+- A full scripted hand: draw, lay down, hit, discard over several turns until a player goes out; assert the final state and the event list.
+- Card conservation holds.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/actions.hit.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["hit adds a card to any laid-down meld after the player has laid down, and hitting the last card ends the hand"]
+
+[[goal.slice.task]]
+key = "engine.play.docs"
+type = "docs"
+scope = "engine"
+title = "Document hand play"
+role = "docs"
+changeset = false
+blocked_by = ["engine.play.profiles", "engine.play.newgame", "engine.play.turns", "engine.play.block", "engine.play.laydown", "engine.play.hit"]
+body = '''
+### What to build
+Update the pages that this slice changes:
+- `docs/rules.md`: add the sections "Game modes" (the milestone lists), "Setup", "Your turn", "Laying down", "Block card" and "Going out".
+- `docs/engine.md`: add the sections "Profiles", "Game state" and "Actions", with the `applyAction` contract, every `ActionError` and every `GameEvent`, and an example of a turn.
+Do not document behavior that the slice does not change.
+
+### Value
+Players, agents and later tasks read the documentation that matches the code.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each `ActionError` and `GameEvent` member in `actions.ts` appears in `docs/engine.md`.
+- The milestone lists in `docs/rules.md` match `profiles.ts`.
+- `npm run lint` exits 0.
+- Do not add tests that assert on wording.
+
+### PR proof
+Paste the output of `npm run lint`. List the pages that changed.
+'''
+acceptance = ["docs/rules.md and docs/engine.md describe the profiles, game state and actions as implemented"]
+
+[[goal.slice.task]]
+key = "engine.play.audit"
+type = "refactor"
+scope = "engine"
+title = "Audit the hand play slice"
+changeset = false
+blocked_by = ["engine.play.profiles", "engine.play.newgame", "engine.play.turns", "engine.play.block", "engine.play.laydown", "engine.play.hit", "engine.play.docs"]
+body = '''
+### What to build
+Audit the completed hand play slice in `packages/engine/src` and fix small findings.
+
+### Value
+The slice fits the rest of the engine and is ready for scoring and the game modes.
+
+### Program design
+No interface changes unless small audit fixes require cleanup. Review:
+- coherence with `DESIGN.md` section 4 and the goal's engine rules (no mutation, `Result` errors, determinism),
+- `actions.ts` size and structure: if it is over about 400 lines, split the action handlers into `src/actions/*.ts` behind the same `applyAction` export,
+- duplicated test setup: share state builders in `src/test-helpers.ts`,
+- tests of real behavior, and the card conservation check after every action,
+- documentation: `docs/rules.md` and `docs/engine.md` cover each change of the slice.
+
+### Test plan
+Check that the tests exercise real behavior. Fix small findings here. For larger findings, run `factory file bug` or `factory file suggestion` with `--parent` set to the slice, and keep the slice incomplete until they are resolved. Run `npm run lint && npm run typecheck && npm test`.
+
+### PR proof
+Internal audit task. List the findings and what was done about each. If no code changed, say so.
+'''
+acceptance = ["The slice audit is complete and its findings are resolved or tracked"]
+
+# ---------------------------------------------------------------- slice 3
+
+[[goal.slice]]
+key = "engine.rules"
+title = "Scoring, winning and game modes"
+priority = "p1"
+body = '''
+### Capability and user flow
+A full game can be played to the end in each mode. After a hand, the engine scores penalties, advances players and deals the next hand. It detects the winner, including ties. Duo plays as a race for a shared milestone. Each player gets a view that hides what they must not see. Timeouts and resigning end the game as `DESIGN.md` section 6 describes.
+
+### Context and background
+Builds on the hand play slice: `applyAction` currently stops at `step: 'hand-over'`. `DESIGN.md` sections 4 (hand scoring, advancing, winning), 5 (Duo) and 6 (timeouts, resigning) give the rules.
+
+### Design and constraints
+- `src/scoring.ts` owns the end of a hand: `endHand(state): { state, events }`. `applyAction` calls it whenever a hand ends, so no state is left in `hand-over` any more, and the next hand is dealt in the same call.
+- New events, added by the tasks that need them:
+```ts
+| { type: 'handEnded'; handNumber: number; wentOut: PlayerIndex | null;
+    penalties: [number, number]; advanced: [boolean, boolean] }
+| { type: 'handStarted'; handNumber: number; starter: PlayerIndex; sharedMilestone: number | null }
+| { type: 'claimed'; player: PlayerIndex; milestone: number }            // Duo
+| { type: 'timedOut'; player: PlayerIndex; timeoutsInARow: number }
+| { type: 'gameEnded'; winner: PlayerIndex; reason: 'completed' | 'resign' | 'timeout-forfeit' }
+```
+- Follow the goal's engine rules: pure functions, `Result` errors, deterministic.
+
+### Out of scope
+Real-time timers (the server calls `applyTimeout` when its alarm fires), ratings and stats.
+
+### Slice acceptance criteria
+- [ ] Standard and Express games run to a winner, including the tie rules.
+- [ ] Duo runs as a race for a shared milestone to 5 claims.
+- [ ] A player view never contains the opponent's cards or the draw pile order.
+- [ ] Timeouts, timeout forfeits and resigning behave as in `DESIGN.md` section 6.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "engine.rules.handend"
+type = "feat"
+scope = "engine"
+title = "Score the hand, advance players and deal the next hand"
+priority = "p1"
+blocked_by = ["engine.play.hit"]
+body = '''
+### What to build
+Create `packages/engine/src/scoring.ts` and `packages/engine/src/scoring.test.ts`, and export the module. In `packages/engine/src/actions.ts`, call `endHand` wherever a hand ends (going out, or the empty-pile case), and return its events after the action's own events. Winning is the next task: in this task, never end the game.
+
+### Value
+A game is many hands. Without this, play stops after the first hand.
+
+### Program design
+```ts
+export function endHand(state: GameState): { state: GameState; events: GameEvent[] };
+```
+1. Each player's `penalty += sum(penaltyPoints(card))` over the cards left in their hand.
+2. Fixed order: a player with `laidDown` advances: `milestone += 1`.
+3. Event `handEnded { handNumber, wentOut, penalties: <this hand's points>, advanced }`.
+4. Deal the next hand: shuffle a fresh `createDeck()` with `state.rng`; deal as in `newGame` (10 each, alternating, starter first); flip the first discard. `handStarter = other(previous handStarter)`; `current = handStarter`, or the other player if the first discard is a block. `handNumber += 1`; reset `laidDown`, `melds`, `drawnCardId`, `wentOut`, `reshufflesThisHand`; `step = 'draw'`.
+5. Event `handStarted { handNumber, starter, sharedMilestone }`.
+Move the dealing code out of `newGame` into a shared `dealHand(state, starter)` in `state.ts`, so both use it.
+
+### Test plan
+- A hand where player 0 goes out holding nothing and player 1 holds amber-3, teal-11, block and wild -> penalties `[0, 55]`.
+- Both laid down -> both advance. Only player 0 laid down -> only player 0 advances.
+- The next hand: 10 cards each, `handNumber` 2, `handStarter` flipped, events `handEnded` then `handStarted`.
+- The empty-pile hand end (nobody went out) also scores and deals.
+- `newGame` behavior is unchanged (the state tests still pass).
+- Card conservation holds in the new hand.
+- Determinism: the same game twice gives deep-equal states.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/scoring.test.ts packages/engine/src/state.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["When a hand ends, penalties are added, players who laid down advance, and the next hand is dealt with the other player starting"]
+
+[[goal.slice.task]]
+key = "engine.rules.win"
+type = "feat"
+scope = "engine"
+title = "Detect the winner and play a sudden-death hand on a tie"
+priority = "p1"
+blocked_by = ["engine.rules.handend"]
+body = '''
+### What to build
+In `packages/engine/src/scoring.ts`, end the game when a player completes the final milestone in the fixed-order profiles (Standard, Express). Add tests in a new file `packages/engine/src/scoring.win.test.ts`.
+
+### Value
+A game must end, with a clear winner, as in `DESIGN.md` section 4 "Winning".
+
+### Program design
+In `endHand`, after advancing (fixed order only):
+```ts
+const last = profile.milestones.length;
+const done = players.map((p) => p.milestone >= last); // completed the final milestone
+// sudden death hand: the player who went out wins; nobody went out -> another sudden-death hand
+// one player done            -> that player wins
+// both done, penalties differ -> lower total penalty wins
+// both done, penalties equal  -> suddenDeath = true; both players' milestone = last - 1; deal next hand
+// on a win: status 'finished', winner, endReason 'completed', step 'hand-over',
+//           event 'gameEnded'; do not deal another hand
+```
+In a sudden-death hand, laying down still requires the final milestone.
+
+### Test plan
+- Express: player 0 completes milestone 5 alone -> `status 'finished'`, `winner 0`, `gameEnded` event, no `handStarted` event.
+- Both complete the final milestone, penalties 40 and 55 -> player 0 wins.
+- Both complete with equal penalties -> `suddenDeath` true, both on the final milestone, a new hand is dealt.
+- Sudden-death hand: player 1 goes out -> player 1 wins, even with a higher penalty total.
+- Sudden-death hand ends with nobody going out -> another sudden-death hand.
+- Any action after the game ended -> `game-over`.
+- Isolation: pure unit tests; set `milestone` and `penalty` directly on a copied state to reach the final hand.
+- Command: `npx vitest run packages/engine/src/scoring.win.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["Standard and Express games end when a player completes the final milestone, with ties settled by penalties and then a sudden-death hand"]
+
+[[goal.slice.task]]
+key = "engine.rules.duo"
+type = "feat"
+scope = "engine"
+title = "Play Duo as a race for a shared milestone"
+priority = "p1"
+blocked_by = ["engine.rules.win"]
+body = '''
+### What to build
+Implement the Duo rules of `DESIGN.md` section 5 in `packages/engine/src/scoring.ts`, `packages/engine/src/state.ts` and `packages/engine/src/actions.ts`. Add tests in a new file `packages/engine/src/duo.test.ts`.
+
+### Value
+Duo is the third launch mode: short, head-to-head hands where both players race for the same milestone.
+
+### Program design
+Add to `ActionError`: `'no-hits-in-duo'`.
+```ts
+/** Duo: pick the next shared milestone from those neither player has claimed. */
+export function drawSharedMilestone(state: GameState): [number, RngState];
+// pool = indexes 0..9 not in players[0].claimed or players[1].claimed; pick with nextInt
+```
+- `newGame` and `dealHand` set `sharedMilestone` for a `shared` profile (null otherwise).
+- `layDown` in Duo: as usual, then the player claims the milestone: `claimed.push(sharedMilestone)`, event `claimed`, and the hand ends at once through `endHand` (no discard).
+- `endHand` in Duo: penalties are counted as usual (for stats). Nobody advances (`milestone` is not used). A player with `claimed.length >= claimsToWin` wins: `gameEnded` with reason `completed`. Otherwise deal the next hand with a new shared milestone.
+- `hit` in Duo -> `no-hits-in-duo`.
+- Empty draw pile in Duo: the second reshuffle of a hand (`reshufflesThisHand` would become 2) ends the hand with no claim, through `endHand`.
+
+### Test plan
+- A new Duo game has a `sharedMilestone` in 0..9; Standard and Express have `null`.
+- Player 0 lays down the shared milestone -> `claimed` event, `handEnded`, `handStarted` with a different shared milestone that player 0 has not claimed.
+- 5 claims -> `gameEnded`, winner, `status 'finished'`.
+- Claimed milestones never come back: run 9 hands with forced claims and assert all shared milestones are distinct.
+- `hit` in Duo -> `no-hits-in-duo`.
+- The second reshuffle in one hand ends the hand with no claim.
+- Card conservation and determinism hold.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/duo.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["Duo hands share one milestone, the first to lay it down claims it and ends the hand, and 5 claims win the game"]
+
+[[goal.slice.task]]
+key = "engine.rules.view"
+type = "feat"
+scope = "engine"
+title = "Build the per-player view that hides hidden information"
+priority = "p1"
+blocked_by = ["engine.rules.handend"]
+body = '''
+### What to build
+Create `packages/engine/src/view.ts` and `packages/engine/src/view.test.ts`, and export the module. The server sends only this view to a client, never the `GameState`.
+
+### Value
+A player must never be able to read the opponent's hand or the order of the draw pile from network traffic (`DESIGN.md` section 4, "The server is authoritative").
+
+### Program design
+```ts
+export type PublicPlayer = {
+  handCount: number;
+  milestone: number;
+  laidDown: boolean;
+  melds: LaidMeld[];
+  penalty: number;
+  claimed: number[];
+};
+export type PlayerView = {
+  profileId: ProfileId;
+  you: PlayerIndex;
+  hand: Card[];                       // your own cards
+  players: [PublicPlayer, PublicPlayer];
+  discardTop: Card | null;
+  discardCount: number;
+  drawCount: number;
+  current: PlayerIndex;
+  step: GameState['step'];
+  handNumber: number;
+  handStarter: PlayerIndex;
+  sharedMilestone: number | null;
+  suddenDeath: boolean;
+  status: GameState['status'];
+  winner: PlayerIndex | null;
+  endReason: GameState['endReason'];
+};
+export function viewFor(state: GameState, player: PlayerIndex): PlayerView;
+```
+`rng`, `drawPile`, the rest of `discardPile`, `drawnCardId` and the opponent's `hand` are never copied into the view.
+
+### Test plan
+- `viewFor(state, 0).hand` equals player 0's hand; `players[1].handCount` equals player 1's hand size.
+- No card id from player 1's hand appears anywhere in `JSON.stringify(viewFor(state, 0))` unless it is also in a meld or the discard top. Check for both players over 30 random game states built with `applyAction`.
+- The serialized view has no `rng`, `drawPile` or `drawnCardId` key.
+- `drawCount` and `discardCount` match the state.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/view.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["viewFor returns everything a player may see and nothing else: no opponent cards, no draw pile order, no RNG state"]
+
+[[goal.slice.task]]
+key = "engine.rules.timeout"
+type = "feat"
+scope = "engine"
+title = "Apply turn timeouts, timeout forfeits and resigning"
+priority = "p1"
+blocked_by = ["engine.rules.win"]
+body = '''
+### What to build
+Create `packages/engine/src/timeout.ts` and `packages/engine/src/timeout.test.ts`, and export the module. Add the `resign` action to `Action` in `packages/engine/src/actions.ts`, and reset `timeoutsInARow` there.
+
+### Value
+The server calls `applyTimeout` when a turn timer runs out, so a game never stalls. These counts feed the reliability KPIs (`DESIGN.md` sections 6 and 8).
+
+### Program design
+```ts
+export const TIMEOUTS_TO_FORFEIT = 3;
+
+/** The current player ran out of time. */
+export function applyTimeout(state: GameState): Result<{ state: GameState; events: GameEvent[] }, 'game-over'>;
+// step 'draw': draw from the pile (with reshuffle rules), then discard that same card.
+// step 'play': discard drawnCardId if it is still in hand, otherwise the last card in hand.
+// Then timeoutsInARow += 1 for that player; event 'timedOut'.
+// If timeoutsInARow reaches TIMEOUTS_TO_FORFEIT: status 'finished', winner = other player,
+//   endReason 'timeout-forfeit', event 'gameEnded'.
+// Reuse applyAction for the draw and the discard, so every rule (Block, going out) applies.
+```
+In `actions.ts`:
+- Add `| { type: 'resign' }` to `Action`. Resign is allowed at any time by either player, also when it is not their turn: `status 'finished'`, winner = the other player, `endReason 'resign'`, event `gameEnded`.
+- Any successful action by a player (except through `applyTimeout`) sets that player's `timeoutsInARow` to 0.
+
+### Test plan
+- Timeout in step `draw`: hand size unchanged, the drawn card is on the discard pile, turn passed, `timedOut` with count 1.
+- Timeout in step `play`: the drawn card is discarded.
+- Three timeouts in a row by player 0 -> `gameEnded`, winner 1, reason `timeout-forfeit`.
+- Two timeouts, then a normal discard, then one timeout -> count is 1, no forfeit.
+- Player 1 resigns during player 0's turn -> winner 0, reason `resign`.
+- `applyTimeout` on a finished game -> `game-over`.
+- Card conservation holds.
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/timeout.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["A timeout draws and discards for the player, three in a row forfeit the game, and either player can resign at any time"]
+
+[[goal.slice.task]]
+key = "engine.rules.docs"
+type = "docs"
+scope = "engine"
+title = "Document scoring, winning, Duo, views and timeouts"
+role = "docs"
+changeset = false
+blocked_by = ["engine.rules.handend", "engine.rules.win", "engine.rules.duo", "engine.rules.view", "engine.rules.timeout"]
+body = '''
+### What to build
+Update the pages that this slice changes:
+- `docs/rules.md`: add "Scoring", "Winning", "Duo", "Turn timer" and "Resigning".
+- `docs/engine.md`: add "Ending a hand", "Winning", "Duo", "Player views" (what is hidden and why) and "Timeouts and resigning", and the new events.
+Do not document behavior that the slice does not change.
+
+### Value
+Players, agents and the server goal read the documentation that matches the code.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each new `GameEvent` member appears in `docs/engine.md`.
+- The scoring table in `docs/rules.md` matches `penaltyPoints`.
+- `npm run lint` exits 0.
+- Do not add tests that assert on wording.
+
+### PR proof
+Paste the output of `npm run lint`. List the pages that changed.
+'''
+acceptance = ["docs/rules.md and docs/engine.md describe scoring, winning, Duo, player views and timeouts as implemented"]
+
+[[goal.slice.task]]
+key = "engine.rules.audit"
+type = "refactor"
+scope = "engine"
+title = "Audit the scoring, winning and game modes slice"
+changeset = false
+blocked_by = ["engine.rules.handend", "engine.rules.win", "engine.rules.duo", "engine.rules.view", "engine.rules.timeout", "engine.rules.docs"]
+body = '''
+### What to build
+Audit the completed scoring, winning and game modes slice in `packages/engine/src` and fix small findings.
+
+### Value
+The rules are complete and consistent before the bot and the server build on them.
+
+### Program design
+No interface changes unless small audit fixes require cleanup. Review:
+- coherence with `DESIGN.md` sections 4 to 6,
+- that profile differences live in `profiles.ts` data and in a few clear `order === 'shared'` branches, not scattered checks on `profileId`,
+- duplicated code between `newGame`, `dealHand` and `endHand`,
+- tests of real behavior, card conservation and determinism,
+- documentation: `docs/rules.md` and `docs/engine.md` cover each change of the slice.
+
+### Test plan
+Check that the tests exercise real behavior. Fix small findings here. For larger findings, run `factory file bug` or `factory file suggestion` with `--parent` set to the slice, and keep the slice incomplete until they are resolved. Run `npm run lint && npm run typecheck && npm test`.
+
+### PR proof
+Internal audit task. List the findings and what was done about each. If no code changed, say so.
+'''
+acceptance = ["The slice audit is complete and its findings are resolved or tracked"]
+
+# ---------------------------------------------------------------- slice 4
+
+[[goal.slice]]
+key = "engine.bot"
+title = "Bot opponent"
+priority = "p2"
+body = '''
+### Capability and user flow
+The engine can choose a legal, sensible action for a player from that player's view alone. Two bots can play complete games in every mode. Matchmaking later offers a bot game when no opponent is found (`DESIGN.md` section 7), and the bot simulations test the whole engine.
+
+### Context and background
+Builds on the whole engine: `viewFor`, `applyAction`, `currentMilestone`, `formMeld`, `canHit`, `penaltyPoints`. The bot reads only a `PlayerView`, so it cannot cheat.
+
+### Design and constraints
+```ts
+// src/bot/*.ts, exported from src/index.ts as chooseAction
+export function chooseAction(view: PlayerView): Action;
+```
+- Deterministic: the same view gives the same action. No randomness.
+- It must always return a legal action. If its plan fails, it falls back to drawing from the pile in step `draw`, or discarding the highest-penalty non-Wild card in step `play`.
+- Simple heuristics, not search. Fast: under 5 ms per call on a laptop.
+- Put the bot in `packages/engine/src/bot/` with one file per task.
+
+### Out of scope
+Difficulty levels, learning, and bluffing.
+
+### Slice acceptance criteria
+- [ ] Bot-versus-bot games finish in every mode without an illegal action.
+- [ ] The bot lays down when it can, hits when it can, and keeps cards that help its milestone.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "engine.bot.plan"
+type = "feat"
+scope = "engine"
+title = "Plan the best partial milestone from a hand"
+priority = "p2"
+blocked_by = ["engine.rules.duo", "engine.rules.view"]
+body = '''
+### What to build
+Create `packages/engine/src/bot/plan.ts` and `packages/engine/src/bot/plan.test.ts`. This is the hand analysis that the other bot tasks use.
+
+### Value
+The bot needs to know which cards bring it closer to its milestone, and when it can lay down.
+
+### Program design
+```ts
+export type MilestonePlan = {
+  groups: MeldGroup[] | null;  // a complete lay-down, or null if not possible yet
+  missing: number;             // cards still needed (0 when groups is not null)
+  useful: CardId[];            // cards the best partial plan uses; keep these
+};
+export function planMilestone(hand: readonly Card[], milestone: Milestone): MilestonePlan;
+```
+Algorithm:
+1. Candidates per requirement: a set of size `s` for each value 1..12; a run of size `s` for each start 1..(13 - s); a color group of size `s` for each color.
+2. For a candidate, take natural cards from the hand that fit it (one card per run position, at most `s` for sets and colors).
+3. Try every combination of one candidate per requirement (at most about 12 x 12) with no natural card used twice. Fill the remaining slots with Wilds from the hand. `missing` = empty slots.
+4. Choose the combination with the lowest `missing`; break ties by the lower total penalty of the cards used.
+5. If `missing === 0`, build `groups` (with `runStart` for runs) and check each with `formMeld`.
+
+### Test plan
+| hand | milestone | expected |
+|---|---|---|
+| 7, 7, 7, 3, 3, 3, + 4 others | 2 sets of 3 | `groups` not null, `missing` 0 |
+| 7, 7, 3, 3, wild, + 5 others | 2 sets of 3 | `missing` 1 |
+| 7, 7, 3, 3, wild, wild | 2 sets of 3 | `missing` 0 (wilds fill) |
+| 2..8 mixed colors | run of 7 | `missing` 0, `runStart` 2 |
+| 2, 3, 5, 6, 7, 8 + wild | run of 7 | `missing` 0, the wild stands for 4 |
+| 6 teal + others | 7 of one color | `missing` 1, `useful` holds the 6 teal cards |
+- Each non-null `groups` passes `formMeld` for its requirement.
+- Runs in under 5 ms for a 11-card hand (measure 100 calls).
+- Isolation: pure unit tests.
+- Command: `npx vitest run packages/engine/src/bot/plan.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["planMilestone finds a complete lay-down when one exists, and otherwise the plan with the fewest missing cards"]
+
+[[goal.slice.task]]
+key = "engine.bot.draw"
+type = "feat"
+scope = "engine"
+title = "Choose where the bot draws from"
+priority = "p2"
+blocked_by = ["engine.bot.plan"]
+body = '''
+### What to build
+Create `packages/engine/src/bot/draw.ts` and `packages/engine/src/bot/draw.test.ts`.
+
+### Value
+Taking a useful discard is the main way the bot can beat chance.
+
+### Program design
+```ts
+export function chooseDraw(view: PlayerView): Extract<Action, { type: 'draw' }>;
+```
+- Discard top is a Wild -> take it.
+- Discard top is a block, or the discard pile is empty -> pile.
+- Not laid down yet: take the discard if `planMilestone(hand + discardTop).missing` is lower than `planMilestone(hand).missing`.
+- Laid down: take the discard if it can be hit on any meld on the table (`canHit`).
+- Otherwise -> pile.
+
+### Test plan
+- Wild on top -> discard.
+- Block on top -> pile.
+- A card that completes a set -> discard.
+- A card that does not help -> pile.
+- Laid down, the top card fits the opponent's run -> discard.
+- Isolation: pure unit tests on hand-built `PlayerView` objects.
+- Command: `npx vitest run packages/engine/src/bot/draw.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["chooseDraw takes the discard only when it is a Wild or improves the bot's plan, and never takes a block"]
+
+[[goal.slice.task]]
+key = "engine.bot.play"
+type = "feat"
+scope = "engine"
+title = "Choose the bot's lay-down and hits"
+priority = "p2"
+blocked_by = ["engine.bot.plan"]
+body = '''
+### What to build
+Create `packages/engine/src/bot/play.ts` and `packages/engine/src/bot/play.test.ts`.
+
+### Value
+Laying down as soon as possible and hitting away cards is how the bot gets through milestones and goes out.
+
+### Program design
+```ts
+/** The next lay-down or hit in step 'play', or null when the bot should discard now. */
+export function choosePlay(view: PlayerView): Extract<Action, { type: 'layDown' | 'hit' }> | null;
+```
+- Not laid down and `planMilestone(hand, currentMilestone)` has `groups` -> `layDown`.
+- Laid down and not Duo: the first card in hand (natural cards before Wilds) that fits a meld on the table -> `hit` (own melds before the opponent's). Keep one card for the discard unless the hit empties the hand.
+- Otherwise null.
+Get the current milestone from the view: fixed order uses `players[you].milestone`; Duo uses `sharedMilestone`. Add a `currentMilestoneForView(view)` helper to `src/bot/plan.ts`.
+
+### Test plan
+- A hand with a complete milestone -> `layDown` whose groups pass `formMeld`.
+- Laid down, a card fits own set -> `hit` on own meld.
+- Laid down, a card fits only the opponent's run -> `hit` on the opponent's meld.
+- Duo -> never `hit`.
+- Nothing to do -> null.
+- Isolation: pure unit tests on hand-built `PlayerView` objects.
+- Command: `npx vitest run packages/engine/src/bot/play.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["choosePlay lays down a complete milestone, then hits fitting cards, and returns null when it should discard"]
+
+[[goal.slice.task]]
+key = "engine.bot.discard"
+type = "feat"
+scope = "engine"
+title = "Choose the bot's discard and combine the bot into chooseAction"
+priority = "p2"
+blocked_by = ["engine.bot.draw", "engine.bot.play"]
+body = '''
+### What to build
+Create `packages/engine/src/bot/discard.ts`, `packages/engine/src/bot/index.ts` and `packages/engine/src/bot/bot.test.ts`. Export `chooseAction` from `packages/engine/src/index.ts`.
+
+### Value
+This completes the bot: one function that returns the next action for any view.
+
+### Program design
+```ts
+export function chooseDiscard(view: PlayerView): Extract<Action, { type: 'discard' }>;
+// 1. A block, if the bot holds one (it blocks the opponent).
+// 2. Else the highest-penalty card that is not in planMilestone(...).useful and not a Wild.
+// 3. Else the highest-penalty non-Wild card. 4. Else any card.
+
+export function chooseAction(view: PlayerView): Action;
+// step 'draw' -> chooseDraw(view); step 'play' -> choosePlay(view) ?? chooseDiscard(view)
+```
+Never call `chooseAction` when it is not the bot's turn or the game is over; document that in a comment.
+
+### Test plan
+- Holding a block -> discards the block.
+- A hand with useful and useless cards -> discards the highest-penalty useless card.
+- Never discards a Wild while another card is available.
+- `chooseAction` in step `draw` returns a draw; in step `play` with a complete milestone it returns `layDown`.
+- Isolation: pure unit tests on hand-built `PlayerView` objects.
+- Command: `npx vitest run packages/engine/src/bot/bot.test.ts`
+
+### PR proof
+Internal library change with no user-facing output; proof is not applicable. Paste the output of the test command.
+'''
+acceptance = ["chooseAction returns a draw, lay-down, hit or discard for any view in the bot's turn"]
+
+[[goal.slice.task]]
+key = "engine.bot.sim"
+type = "test"
+scope = "engine"
+title = "Simulate bot-versus-bot games in every mode"
+priority = "p2"
+changeset = false
+blocked_by = ["engine.bot.discard", "engine.rules.timeout"]
+body = '''
+### What to build
+Create `packages/engine/src/simulate.ts` (a test helper, exported from `src/index.ts` for the server's tests later) and `packages/engine/src/simulate.test.ts`. Add `fast-check` as a dev dependency of `packages/engine`.
+
+### Value
+Full games exercise every rule together. They catch bugs that unit tests miss, such as a stuck game or a lost card.
+
+### Program design
+```ts
+export type SimulationResult = {
+  winner: PlayerIndex;
+  hands: number;
+  actions: number;
+  final: GameState;
+};
+/** Plays a full game with chooseAction for both players. Throws if an action is illegal,
+ *  a card is lost, or the game passes maxActions. */
+export function simulateGame(profileId: ProfileId, seed: string, maxActions = 20000): SimulationResult;
+```
+After every action, check card conservation with `allCardIds`.
+
+### Test plan
+- For each profile, 30 seeds (`'sim-0'` .. `'sim-29'`) finish with a winner, no illegal action, and card conservation.
+- fast-check: for any seed string (50 runs per profile), `simulateGame` finishes.
+- The same seed gives the same result twice.
+- Print a summary per profile in the test output (average hands and actions per game). This is information, not an assertion.
+- The whole file runs in under 30 seconds.
+- Command: `npx vitest run packages/engine/src/simulate.test.ts`
+
+### PR proof
+Text output is enough. Paste the output of the test command, with the summary per profile.
+'''
+acceptance = ["Bot-versus-bot games finish in Standard, Express and Duo for every tested seed, with no illegal action and no lost card"]
+
+[[goal.slice.task]]
+key = "engine.bot.docs"
+type = "docs"
+scope = "engine"
+title = "Document the bot and the game simulator"
+role = "docs"
+changeset = false
+blocked_by = ["engine.bot.plan", "engine.bot.draw", "engine.bot.play", "engine.bot.discard", "engine.bot.sim"]
+body = '''
+### What to build
+Update the pages that this slice changes:
+- `docs/engine.md`: add "Bot" (`chooseAction`, the heuristics, the view-only rule) and "Simulation" (`simulateGame` and how to use it in tests).
+Do not document behavior that the slice does not change.
+
+### Value
+The matchmaking goal and future tuning work need to know how the bot decides.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- `chooseAction` and `simulateGame` appear in `docs/engine.md` with an example.
+- `npm run lint` exits 0.
+- Do not add tests that assert on wording.
+
+### PR proof
+Paste the output of `npm run lint`. List the pages that changed.
+'''
+acceptance = ["docs/engine.md describes the bot and the simulator as implemented"]
+
+[[goal.slice.task]]
+key = "engine.bot.audit"
+type = "refactor"
+scope = "engine"
+title = "Audit the bot opponent slice"
+changeset = false
+blocked_by = ["engine.bot.plan", "engine.bot.draw", "engine.bot.play", "engine.bot.discard", "engine.bot.sim", "engine.bot.docs"]
+body = '''
+### What to build
+Audit the completed bot slice in `packages/engine/src/bot` and `src/simulate.ts`, and fix small findings.
+
+### Value
+The bot is legal, deterministic and maintainable before matchmaking uses it.
+
+### Program design
+No interface changes unless small audit fixes require cleanup. Review:
+- the bot reads only `PlayerView`, never `GameState`,
+- determinism and the 5 ms budget,
+- duplicated logic between `draw.ts`, `play.ts` and `discard.ts`,
+- tests of real behavior,
+- documentation: `docs/engine.md` covers the slice.
+
+### Test plan
+Check that the tests exercise real behavior. Fix small findings here. For larger findings, run `factory file bug` or `factory file suggestion` with `--parent` set to the slice, and keep the slice incomplete until they are resolved. Run `npm run lint && npm run typecheck && npm test`.
+
+### PR proof
+Internal audit task. List the findings and what was done about each. If no code changed, say so.
+'''
+acceptance = ["The slice audit is complete and its findings are resolved or tracked"]
+
+# ---------------------------------------------------------------- goal audit
+
+[[goal.task]]
+key = "engine.audit"
+type = "refactor"
+scope = "engine"
+title = "Audit the rules engine goal"
+changeset = false
+blocked_by = ["engine.cards", "engine.play", "engine.rules", "engine.bot"]
+body = '''
+### What to build
+Audit the whole `packages/engine` package across the four slices and fix small findings.
+
+### Value
+The engine is one coherent package with a clean public API, ready for the realtime server goal.
+
+### Program design
+No interface changes unless small audit fixes require cleanup. Check:
+- `src/index.ts` exports exactly the public API that `docs/engine.md` documents,
+- every rule of `DESIGN.md` sections 3 to 6 has a test, and `docs/rules.md` matches them,
+- no mutation, no `Math.random`, no `Date`, no I/O anywhere in `src` (search for them),
+- the package builds to `dist` with type declarations.
+
+### Test plan
+Run `npm run lint && npm run typecheck && npm test && npm run build`. Create follow-up tasks for larger findings.
+
+### PR proof
+Internal audit task. List the findings and what was done about each, and paste the test summary.
+'''
+acceptance = ["The goal audit is complete and its findings are resolved or tracked"]

@@ -28,7 +28,8 @@ model = "sonnet"
 wip_limit = 3
 # Launcher that opens the agent terminals: "herdr" or "none".
 launcher = "herdr"
-warmup_command = [["apm", "install"]]
+# npm ci runs once the foundation task has added package-lock.json.
+warmup_command = [["apm", "install"], ["sh", "-c", "if [ -f package-lock.json ]; then npm ci; fi"]]
 
 [verify]
 # Deterministic verification suite (example):
@@ -36,10 +37,13 @@ warmup_command = [["apm", "install"]]
 #   { name = "fmt",    run = ["cargo", "fmt", "--all", "--check"] },
 #   { name = "test",   run = ["cargo", "test", "--all"] },
 # ]
-steps = []
-# An empty steps list fails with VERIFY_NO_STEPS, so a pass always means a check ran.
-# Set this only for a repository that has no checks to run:
-# allow_empty = true
+# The scripts are defined in the root package.json (foundation task).
+steps = [
+  { name = "lint",      run = ["npm", "run", "lint"] },
+  { name = "typecheck", run = ["npm", "run", "typecheck"] },
+  { name = "test",      run = ["npm", "test"] },
+  { name = "build",     run = ["npm", "run", "build"] },
+]
 
 [repo]
 remote = "origin"

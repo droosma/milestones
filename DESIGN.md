@@ -129,16 +129,23 @@ adding a profile, plus code only for a new special rule.
 
 ### Duo
 
-**Open**: what makes Duo different. Every mode already has two players, so the
-name alone does not set it apart. Our proposal is a strategy mode:
+**Proposed**: a head-to-head race for a shared milestone.
 
-- The ten Standard milestones, completed **in any order**.
-- After the deal, each player has 15 seconds to choose, in secret, which open
-  milestone to attempt this hand. The choice is revealed when they lay it down.
-- **Stash**: once per hand, at the end of your turn, you may set one card from
-  your hand aside, face down. You can hold at most one stashed card. It does not
-  count as a penalty, and you may use it in a later hand to lay down a milestone.
-- Turn timer: 30 seconds.
+- Every hand has one shared milestone. The server draws it at random from the
+  ten Standard milestones that neither player has claimed yet, and shows it to
+  both players before the first turn.
+- Both players try to lay down that same milestone. The first player to lay it
+  down claims it, and the hand ends straight away. The other player gets
+  nothing for that hand.
+- A claimed milestone is out of the pool for the rest of the game.
+- The first player to claim 5 milestones wins.
+- Hitting does not apply in Duo, because the hand ends when a milestone is laid
+  down. Penalty points are still counted for the stats, but they do not decide
+  the winner.
+- If the draw pile runs out twice in one hand, the hand ends with no claim and a
+  new hand starts with a new shared milestone.
+- Turn timer: 25 seconds.
+- Expected length: 10 to 20 minutes.
 
 ## 6. Turn timer, disconnects and leaving
 
@@ -187,8 +194,9 @@ would be matched with weak players, and those players would suffer for it.
 2. Match the pairs whose distance is below a threshold. The threshold grows with
    waiting time: pace is ignored after 20 seconds, region after 40 seconds, and
    after 90 seconds anyone acceptable is matched.
-3. **Open**: a bot opponent when nobody is found after 90 seconds. This matters
-   early on, when few players are online.
+3. **Decided**: when nobody is found after 90 seconds, offer a game against a
+   bot. Bot games are unrated. Their stats are kept apart from games against
+   people and do not count toward the KPIs used for matching.
 
 ## 8. KPIs: player profile and game records
 
@@ -227,7 +235,7 @@ shuffle seed and the event log.
 
 ### Hosting
 
-**Proposed**: Cloudflare, on the free plan.
+**Decided**: Cloudflare, on the free plan.
 
 | Part | Cloudflare product | Free-plan limit (check before launch) |
 |---|---|---|
@@ -257,7 +265,7 @@ Alternatives we rejected:
 
 ### Stack
 
-**Proposed**: TypeScript end to end, in one npm workspaces monorepo.
+**Decided**: TypeScript end to end, in one npm workspaces monorepo. Node 24 LTS or later.
 
 ```
 packages/engine     Game rules: pure functions, no I/O, deterministic with a seeded RNG
@@ -279,23 +287,56 @@ apps/web            React + Vite PWA
 
 ### Sign-in
 
-- **Proposed**: Google sign-in (OpenID Connect), handled in the Worker. The
-  session is an HttpOnly cookie, and the WebSocket upgrade is authenticated with
-  that same cookie.
-- **Open**: more providers (Microsoft, GitHub, email magic link).
+- **Decided**: Sign in with Google, Microsoft or GitHub (OAuth 2.0 / OpenID
+  Connect), handled in the Worker. A player account can link more than one
+  provider.
+- **Proposed**: The session is an HttpOnly cookie, and the WebSocket upgrade is
+  authenticated with that same cookie.
+- **Open**: email magic link.
 
 ### Privacy
 
-- **Proposed**: Store only what play needs: the Google subject id, a display
+- **Proposed**: Store only what play needs: the provider and its subject id, a display
   name, an optional avatar, country, timezone and data center. No IP addresses.
 - **Proposed**: The player can delete their account. Their games stay, with the
   player shown as "deleted player".
 
-## 10. Open questions
+## 10. User interface
 
-- What makes Duo different (section 5).
-- A bot opponent when nobody is found (section 7).
+Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9UaRYfyBY1
+
+- **Proposed**: Phone-first, portrait, 390 px wide as the reference size. One
+  thumb reaches every action: the hand and the action buttons sit at the bottom.
+- **Proposed**: The look: an ink-navy table (`#0F1B2A`), warm paper cards
+  (`#FBF8F1`), and one gold accent (`#F2B544`) for primary actions and "your
+  turn". Headings in Space Grotesk, body text in Inter.
+- **Decided**: Each card color has its own shape, so color is never the only cue:
+  amber circle, teal triangle, violet diamond, coral square. Wild shows all four
+  shapes; Block shows a crossed circle.
+- **Proposed**: Screens: Home (pick a mode), Searching (time waited and the
+  matching criteria as they widen), Match found with the coin toss, Game table,
+  Lay-down sheet (the cards grouped per requirement, the missing card named),
+  Duo table (shared milestone and claims out of 5), Result (rating change, game
+  KPIs, fair-shuffle check) and Profile (ratings per mode, reliability, KPIs).
+- **Proposed**: The turn timer is a ring around the center of the table. The
+  milestone trail (one segment per milestone) shows progress for both players.
+
+## 11. Open questions
+
 - A Play Store listing (section 9).
 - Chat or emotes between players.
 - Monetization (none at launch).
-- More sign-in providers.
+- Email magic link sign-in.
+
+## 12. Roadmap
+
+Each goal becomes a factory plan when the goal before it is close to done.
+
+1. **Foundation**: the monorepo, the verify script and CI.
+2. **Rules engine** (`packages/engine`): cards, melds, hand play, scoring, the
+   three profiles, player views, timeouts and the bot. No I/O.
+3. **Realtime server** (`apps/server`): `GameRoom` Durable Object, the protocol,
+   the turn timer, reconnects. Playable with two browser tabs.
+4. **Web app** (`apps/web`): the PWA shell, the game table UI, install on Android.
+5. **Accounts and stats**: sign-in, D1 schema, the game record and the KPIs.
+6. **Matchmaking**: the `Matchmaker`, ratings, reliability and the bot fallback.
