@@ -1,32 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Card, type Color, type Face, type Side, faceLabel } from './cards.js';
+import { type Card, type Side, faceLabel } from './cards.js';
 import { type RunEnd, canHit, hit } from './hits.js';
 import { type LaidMeld, type MeldRequirement, formMeld } from './melds.js';
-
-let idCounter = 0;
-const nextId = (): number => idCounter++;
-
-/** Number card with a fixed color, e.g. n('amber', 7). */
-const n = (color: Color, value: number): Card => ({
-  id: nextId(),
-  front: { kind: 'number', value, color, flip: false },
-  back: null,
-});
-/** Number card with no fixed color (Flip wild side), e.g. anyN(7). */
-const anyN = (value: number): Card => ({
-  id: nextId(),
-  front: { kind: 'number', value, color: null, flip: false },
-  back: null,
-});
-/** Wild face: wild() is any color, wild('teal') is teal only. */
-const wild = (color: Color | null = null): Card => ({
-  id: nextId(),
-  front: { kind: 'wild', color, flip: false },
-  back: null,
-});
-/** Block card. */
-const block = (): Card => ({ id: nextId(), front: { kind: 'block' }, back: null });
+import { anyN, block, faceLabels, n, wild } from './test-helpers.js';
 
 /** Lays the cards down as the given kind; test setup only. */
 const laid = (
@@ -41,8 +18,6 @@ const laid = (
   return res.value;
 };
 
-const labels = (faces: readonly Face[]): string[] => faces.map((face) => faceLabel(face));
-
 describe('hit set', () => {
   const meld = laid('set', [n('coral', 7), n('amber', 7), n('teal', 7)]);
 
@@ -51,7 +26,7 @@ describe('hit set', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.cards).toHaveLength(4);
-      expect(labels(res.value.faces)).toEqual(['coral-7', 'amber-7', 'teal-7', 'violet-7']);
+      expect(faceLabels(res.value.faces)).toEqual(['coral-7', 'amber-7', 'teal-7', 'violet-7']);
     }
   });
 
@@ -167,7 +142,7 @@ describe('hit run', () => {
       expect(res.value.end).toBe(7);
       expect(res.value.start).toBe(3);
       expect(res.value.cards).toHaveLength(5);
-      expect(labels(res.value.faces)).toEqual([
+      expect(faceLabels(res.value.faces)).toEqual([
         'amber-3',
         'teal-4',
         'violet-5',
@@ -183,7 +158,7 @@ describe('hit run', () => {
     if (res.ok) {
       expect(res.value.start).toBe(2);
       expect(res.value.end).toBe(6);
-      expect(labels(res.value.faces)).toEqual([
+      expect(faceLabels(res.value.faces)).toEqual([
         'amber-2',
         'amber-3',
         'teal-4',
