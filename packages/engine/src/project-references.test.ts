@@ -37,6 +37,18 @@ const readTsConfig = (configPath: string): TsConfig => {
   return config as TsConfig;
 };
 
+/**
+ * A project reference "path" may point at a directory, in which case
+ * TypeScript reads <path>/tsconfig.json, or directly at a config file, such
+ * as "./packages/x/tsconfig.build.json". Match TypeScript's own resolution
+ * (resolveConfigFileProjectName): use the path as-is when it ends in .json.
+ * See https://github.com/droosma/milestones/issues/54.
+ */
+const referenceConfigPath = (refPath: string): string =>
+  refPath.endsWith('.json')
+    ? resolve(repoRoot, refPath)
+    : resolve(repoRoot, refPath, 'tsconfig.json');
+
 describe('project references', () => {
   const rootConfig = readTsConfig(resolve(repoRoot, 'tsconfig.json'));
 
@@ -46,10 +58,25 @@ describe('project references', () => {
   });
 
   it.each(rootConfig.references ?? [])('referenced project $path sets composite: true', (ref) => {
-    const config = readTsConfig(resolve(repoRoot, ref.path, 'tsconfig.json'));
+    const configPath = referenceConfigPath(ref.path);
+    const config = readTsConfig(configPath);
     expect(
       config.compilerOptions?.composite,
-      `${ref.path}/tsconfig.json must set "composite": true (TS6306)`,
+      `${configPath} must set "composite": true (TS6306)`,
     ).toBe(true);
+  });
+});
+
+describe('referenceConfigPath', () => {
+  it('appends tsconfig.json to a directory reference', () => {
+    expect(referenceConfigPath('packages/engine')).toBe(
+      resolve(repoRoot, 'packages/engine', 'tsconfig.json'),
+    );
+  });
+
+  it('uses a .json reference as-is', () => {
+    expect(referenceConfigPath('./packages/engine/tsconfig.build.json')).toBe(
+      resolve(repoRoot, 'packages/engine/tsconfig.build.json'),
+    );
   });
 });
