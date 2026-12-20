@@ -223,13 +223,9 @@ describe('applyAction common rules', () => {
     ).toEqual({ ok: false, error: 'game-over' });
   });
 
-  it('returns not-implemented for layDown and hit', () => {
+  it('returns not-implemented for hit', () => {
     const state = newGame('standard', 'not-implemented', 0);
     const player = state.current;
-    expect(applyAction(state, player, { type: 'layDown', groups: [] })).toEqual({
-      ok: false,
-      error: 'not-implemented',
-    });
     expect(
       applyAction(state, player, {
         type: 'hit',
