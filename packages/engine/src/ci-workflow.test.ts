@@ -69,6 +69,21 @@ describe('ci workflow dependencies', () => {
     }
   });
 
+  it('cancels in-progress runs only for pull requests', () => {
+    // A plain `cancel-in-progress: true` lets a new push to main cancel the
+    // CI run of the previous main commit, so that commit never gets a full
+    // result. Only pull request runs may be superseded.
+    // See https://github.com/droosma/milestones/issues/48.
+    const cancelValues = collect(workflow, /cancel-in-progress:\s*(\S.*)/g);
+    expect(cancelValues.length).toBeGreaterThan(0);
+    for (const value of cancelValues) {
+      expect(
+        value.trim(),
+        'cancel-in-progress must be "${{ github.event_name == \'pull_request\' }}"',
+      ).toBe("${{ github.event_name == 'pull_request' }}");
+    }
+  });
+
   it('provides the scripts the build job runs', () => {
     for (const script of ['lint', 'typecheck', 'test', 'build']) {
       expect(
