@@ -1,3 +1,5 @@
+import { seedRng, shuffle } from './rng.js';
+
 export const COLORS = ['amber', 'teal', 'violet', 'coral'] as const;
 export type Color = (typeof COLORS)[number];
 
@@ -23,12 +25,32 @@ export type DeckId = 'classic' | 'express' | 'flip';
 
 export type ScoringTable = { low: number; high: number; wild: number; block: number };
 
+/** The Flip color side prints a flip mark on copy 1 of these values, per color. */
+const FLIP_MARK_VALUES: Record<Color, readonly number[]> = {
+  amber: [1, 5, 9],
+  teal: [2, 6, 10],
+  violet: [3, 7, 11],
+  coral: [4, 8, 12],
+};
+
+/** Seed of the fixed Flip front-to-back pairing. The pairing is part of the
+ *  game's data: changing the seed changes every recorded Flip game. */
+const FLIP_PAIRING_SEED = 'milestones-flip-deck-v1';
+
 /** Unshuffled deck, ids from 0 in this order:
  *  classic: number cards by color (COLORS order), value 1..12, copy 1..2 (ids 0..95),
  *           8 wilds (96..103), 4 blocks (104..107). 108 cards.
  *  express: number cards by color, value 1..12, one copy (0..47),
  *           3 wilds (48..50), 3 blocks (51..53). 54 cards.
- *  Every face has flip: false; wild faces have color: null; back is null. */
+ *  flip: 104 double-sided cards. Front (color side): number cards by color
+ *        (COLORS order), value 1..12, copy 1..2 (ids 0..95, flip: true on copy 1
+ *        of the FLIP_MARK_VALUES), then 8 wilds with their color (96..103).
+ *        Back (wild side): number cards with color null, value 1..12, copy 1..8
+ *        (flip: true on copy 1 of each value), then 8 wilds with color null
+ *        (flip: true on the first). The backs are paired to the fronts by a
+ *        shuffle with the fixed FLIP_PAIRING_SEED; the pairing never changes.
+ *  classic/express: every face has flip: false; wild faces have color: null;
+ *  back is null. */
 export function createDeck(deck: DeckId): Card[] {
   const cards: Card[] = [];
   const addCard = (front: Face): void => {
@@ -67,7 +89,44 @@ export function createDeck(deck: DeckId): Card[] {
       break;
     }
     case 'flip': {
-      throw new Error('flip deck not implemented');
+      const fronts: Face[] = [];
+      const backs: Face[] = [];
+
+      // Color-side number cards: by color (COLORS order), value 1..12, two
+      // copies. The flip mark is on copy 1 of the marked values (DESIGN.md 3).
+      for (const color of COLORS) {
+        for (let value = 1; value <= 12; value++) {
+          for (let copy = 0; copy < 2; copy++) {
+            fronts.push({
+              kind: 'number',
+              value,
+              color,
+              flip: copy === 0 && FLIP_MARK_VALUES[color].includes(value),
+            });
+          }
+        }
+      }
+      // Color-side wilds (Stars): two per color, COLORS order, color fixed, no flip mark.
+      for (const color of COLORS) {
+        for (let copy = 0; copy < 2; copy++) {
+          fronts.push({ kind: 'wild', color, flip: false });
+        }
+      }
+
+      // Wild-side number cards: color null (the player picks the color),
+      // value 1..12, eight copies. The flip mark is on copy 1 of each value.
+      for (let value = 1; value <= 12; value++) {
+        for (let copy = 0; copy < 8; copy++) {
+          backs.push({ kind: 'number', value, color: null, flip: copy === 0 });
+        }
+      }
+      // Wild-side wilds (Stars): eight, any number and any color, flip mark on the first.
+      for (let copy = 0; copy < 8; copy++) {
+        backs.push({ kind: 'wild', color: null, flip: copy === 0 });
+      }
+
+      const [shuffledBacks] = shuffle(backs, seedRng(FLIP_PAIRING_SEED));
+      return fronts.map((front, i) => ({ id: i, front, back: shuffledBacks[i]! }));
     }
   }
 
