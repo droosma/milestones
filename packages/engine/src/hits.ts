@@ -5,7 +5,8 @@ import { type Result, err, ok } from './result.js';
 export type HitError =
   | 'card-does-not-fit' // the face does not fit the meld
   | 'run-is-full' // a sequence hit with a wild face, but no side has room
-  | 'contains-block'; // a block is never part of a meld
+  | 'contains-block' // a block is never part of a meld
+  | 'invalid-meld'; // a sequence meld has no start or end; formMeld never produces this
 
 export type RunEnd = 'low' | 'high';
 
@@ -57,12 +58,18 @@ function stepOf(kind: LaidMeld['kind']): number | null {
   }
 }
 
-/** The group kinds: the card is appended when its face fits. */
+/** The group kinds: the card is appended when its face fits. A color group
+ *  with an undecided color takes the face's color, like a color run. */
 function hitGroup(meld: LaidMeld, card: Card, face: PlayableFace): Result<LaidMeld, HitError> {
   if (!groupFits(meld, face)) {
     return err('card-does-not-fit');
   }
-  return ok({ ...meld, cards: [...meld.cards, card], faces: [...meld.faces, face] });
+  return ok({
+    ...meld,
+    cards: [...meld.cards, card],
+    faces: [...meld.faces, face],
+    color: meldColor(meld, face),
+  });
 }
 
 function groupFits(meld: LaidMeld, face: PlayableFace): boolean {
@@ -70,7 +77,8 @@ function groupFits(meld: LaidMeld, face: PlayableFace): boolean {
     case 'set':
       return face.kind === 'wild' || face.value === meld.value;
     case 'color':
-      return face.color === null || face.color === meld.color;
+      // An undecided meld color (only colorless faces so far) fits any color.
+      return meld.color === null || face.color === null || face.color === meld.color;
     case 'odd':
       return face.kind === 'wild' || face.value % 2 === 1;
     case 'even':
@@ -97,8 +105,13 @@ function hitSequence(
   ) {
     return err('card-does-not-fit');
   }
-  const front = meld.start! - step; // the value one step below the run
-  const back = meld.end! + step; // the value one step above the run
+  // formMeld always sets the bounds of a sequence; guard against a hand-made
+  // meld so the arithmetic below never sees null.
+  if (meld.start === null || meld.end === null) {
+    return err('invalid-meld');
+  }
+  const front = meld.start - step; // the value one step below the run
+  const back = meld.end + step; // the value one step above the run
   // A wild face joins the given end, else the high end when there is room,
   // else the low end; run-is-full when neither side has room.
   if (face.kind === 'wild') {
@@ -134,7 +147,7 @@ function append(meld: LaidMeld, card: Card, face: PlayableFace, end: number): La
     end,
     cards: [...meld.cards, card],
     faces: [...meld.faces, face],
-    color: runColor(meld, face),
+    color: meldColor(meld, face),
   };
 }
 
@@ -145,12 +158,14 @@ function prepend(meld: LaidMeld, card: Card, face: PlayableFace, start: number):
     start,
     cards: [card, ...meld.cards],
     faces: [face, ...meld.faces],
-    color: runColor(meld, face),
+    color: meldColor(meld, face),
   };
 }
 
-/** The color of a sequence meld after a hit: a color run takes the face's
- *  color when its own color is still undecided; other kinds keep theirs. */
-function runColor(meld: LaidMeld, face: PlayableFace): LaidMeld['color'] {
-  return meld.kind === 'colorRun' ? (meld.color ?? face.color) : meld.color;
+/** The color of a meld after a hit: a color group or color run takes the
+ *  face's color when its own color is still undecided; other kinds keep theirs. */
+function meldColor(meld: LaidMeld, face: PlayableFace): LaidMeld['color'] {
+  return meld.kind === 'color' || meld.kind === 'colorRun'
+    ? (meld.color ?? face.color)
+    : meld.color;
 }

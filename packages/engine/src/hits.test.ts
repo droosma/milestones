@@ -84,6 +84,49 @@ describe('hit color', () => {
   });
 });
 
+describe('hit color with an undecided meld color', () => {
+  // A color group laid from Flip wild-side faces has no color yet.
+  const undecided = laid('color', [anyN(4), anyN(9)], 'wild');
+
+  it('accepts a face of any color and sets the meld color', () => {
+    const res = hit(undecided, n('teal', 7), 'color');
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.color).toBe('teal');
+      expect(res.value.cards).toHaveLength(3);
+    }
+  });
+
+  it('accepts a wild face fixed to a color and sets the meld color', () => {
+    const res = hit(undecided, wild('amber'), 'color');
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.color).toBe('amber');
+    }
+  });
+
+  it('accepts a colorless face and keeps the color undecided', () => {
+    const res = hit(undecided, anyN(5), 'color');
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.color).toBe(null);
+    }
+  });
+
+  it('rejects another color once the meld color is decided', () => {
+    const decided = hit(undecided, n('teal', 7), 'color');
+    if (!decided.ok) {
+      throw new Error('test setup failed');
+    }
+    expect(hit(decided.value, n('amber', 8), 'color')).toEqual({
+      ok: false,
+      error: 'card-does-not-fit',
+    });
+    expect(hit(decided.value, n('teal', 8), 'color').ok).toBe(true);
+    expect(hit(decided.value, wild(), 'color').ok).toBe(true);
+  });
+});
+
 describe('hit odd and even', () => {
   const odd = laid('odd', [n('amber', 3), n('teal', 7), n('violet', 9)]);
   const even = laid('even', [n('amber', 4), n('teal', 8)]);
@@ -210,6 +253,14 @@ describe('hit run', () => {
       expect(res.value.start).toBe(10);
       expect(res.value.end).toBe(12);
     }
+  });
+
+  it('reports invalid-meld when the run bounds are missing', () => {
+    const noStart: LaidMeld = { ...laid('run', [n('amber', 3), n('teal', 4)]), start: null };
+    expect(hit(noStart, n('amber', 5), 'color')).toEqual({ ok: false, error: 'invalid-meld' });
+    expect(hit(noStart, wild(), 'color')).toEqual({ ok: false, error: 'invalid-meld' });
+    const noEnd: LaidMeld = { ...laid('run', [n('amber', 3), n('teal', 4)]), end: null };
+    expect(hit(noEnd, n('amber', 2), 'color')).toEqual({ ok: false, error: 'invalid-meld' });
   });
 });
 
@@ -360,6 +411,11 @@ describe('canHit agrees with hit', () => {
     },
     { meld: laid('color', [n('teal', 2), n('teal', 5)]), card: n('teal', 11), ok: true },
     { meld: laid('color', [n('teal', 2), n('teal', 5)]), card: n('amber', 2), ok: false },
+    {
+      meld: laid('color', [anyN(4), anyN(9)], 'wild'),
+      card: n('teal', 7),
+      ok: true,
+    },
     { meld: laid('odd', [n('amber', 3), n('teal', 7)]), card: n('coral', 9), ok: true },
     { meld: laid('odd', [n('amber', 3), n('teal', 7)]), card: n('coral', 8), ok: false },
     {
