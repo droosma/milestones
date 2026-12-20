@@ -1,0 +1,154 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-20T10:40:00Z"
+  },
+  "title": "Milestones game UI",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Home.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · Home: pick a mode",
+      "is_interactive": true
+    },
+    "Searching.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Searching for an opponent",
+      "is_interactive": true
+    },
+    "MatchFound.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "3 · Match found + coin toss",
+      "is_interactive": true
+    },
+    "Main.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "4 · Game table (Standard)",
+      "is_interactive": true
+    },
+    "LayDown.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "5 · Laying down a milestone",
+      "is_interactive": true
+    },
+    "Result.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "7 · Game result",
+      "is_interactive": true
+    },
+    "Profile.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "8 · Player profile + stats",
+      "is_interactive": true
+    },
+    "Cards.dc.html": {
+      "x": 0,
+      "y": 1300,
+      "w": 1120,
+      "h": 860,
+      "title": "Card faces"
+    },
+    "Card.dc.html": {
+      "x": 1200,
+      "y": 1300,
+      "w": 56,
+      "h": 80,
+      "title": "Card component"
+    },
+    "Flip.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "6 · Flip table (wild side in play)"
+    },
+    "Buddies.dc.html": {
+      "x": 3760,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "9 · Buddies",
+      "is_interactive": true
+    },
+    "Challenge.dc.html": {
+      "x": 4230,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "10 · Challenge a buddy: live or async",
+      "is_interactive": true
+    },
+    "Games.dc.html": {
+      "x": 4700,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "11 · My games (async)",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Home.dc.html",
+    "Searching.dc.html",
+    "MatchFound.dc.html",
+    "LayDown.dc.html",
+    "Flip.dc.html",
+    "Result.dc.html",
+    "Profile.dc.html",
+    "Buddies.dc.html",
+    "Challenge.dc.html",
+    "Games.dc.html",
+    "Cards.dc.html",
+    "Card.dc.html"
+  ],
+  "notes": {
+    "flowTitle": {
+      "x": 0,
+      "y": -300,
+      "text": "Milestones · player flow",
+      "kind": "title1",
+      "maxW": 5090
+    },
+    "cardsTitle": {
+      "x": 0,
+      "y": 1050,
+      "text": "Cards",
+      "kind": "title1",
+      "maxW": 1256
+    },
+    "flowNote": {
+      "x": 5170,
+      "y": 0,
+      "w": 300,
+      "text": "Look: a night-trail table (ink navy) with warm paper cards and one gold accent for actions.\n\nEvery card color also has its own shape (amber circle, teal triangle, violet diamond, coral square), so color-blind players can tell suits apart.\n\nFlip cards: the wild side is a dark face (number in white, four-shape mark = pick a color). A gold curved-arrow badge marks a flip card.\n\nPlay a screen to click through: Home → Searching → Match found → Table → Lay down → Result, and Home → Buddies → Challenge → My games.",
+      "fill": "teal"
+    }
+  },
+  "designSystems": []
+}

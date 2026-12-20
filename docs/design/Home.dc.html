@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 14px 20px 12px">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 21 V10 A5 5 0 0 1 17 10 V21 Z"></path><path d="M4 21 H20"></path><path d="M10 13 H14"></path></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.01em">Milestones</span>
+</div>
+<a href="Profile.dc.html" aria-label="Your profile" style="width: 44px; height: 44px; border-radius: 50%; background: #1F4A47; color: #F4F1EA; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">AR</a>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<div>
+<div style="font-size: 13px; color: #A9B6C6">Welcome back</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px">Alex R.</div>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; background: #12352F; color: #6FE0B0; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z"></path><path d="M8.5 12 L11 14.5 L15.5 9.5"></path></svg>
+Reliable · 98
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #0F1B2A; border-radius: 12px; padding: 10px"><div style="font-size: 11px; color: #A9B6C6">Rating</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px">1540</div></div>
+<div style="background: #0F1B2A; border-radius: 12px; padding: 10px"><div style="font-size: 11px; color: #A9B6C6">Won</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px">58%</div></div>
+<div style="background: #0F1B2A; border-radius: 12px; padding: 10px"><div style="font-size: 11px; color: #A9B6C6">Streak</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px">W3</div></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Choose a mode</div>
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button onClick="{{m.pick}}" aria-pressed="{{m.selected}}" style="text-align: left; width: 100%; box-sizing: border-box; border-radius: 16px; padding: 14px; background: {{m.bg}}; border: 2px solid {{m.border}}; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 12px; cursor: pointer">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: {{m.iconBg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{m.iconInk}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.icon}}"></path></svg>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px">{{m.name}}</div>
+<div style="font-size: 13px; color: #A9B6C6; margin-top: 2px">{{m.desc}}</div>
+</div>
+<div style="font-size: 12px; color: #A9B6C6; text-align: right; flex-shrink: 0">{{m.time}}</div>
+</button>
+</sc-for>
+</div>
+
+<div style="flex: 1"></div>
+<a href="Games.dc.html" style="display: flex; align-items: center; gap: 10px; background: #172638; border: 1px solid #2B4260; border-radius: 14px; padding: 10px 12px; color: #F4F1EA">
+<span style="min-width: 24px; height: 24px; border-radius: 12px; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center">1</span>
+<span style="flex: 1; font-size: 14px">Your turn in 1 of 3 async games</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A9B6C6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6 L15 12 L9 18"></path></svg>
+</a>
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center">
+<a href="Searching.dc.html" style="width: 100%; height: 54px; border-radius: 16px; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">Find {{selectedName}} opponent</a>
+<a href="Buddies.dc.html" style="width: 100%; height: 50px; border-radius: 16px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Challenge a buddy</a>
+</div>
+</div>
+
+<nav aria-label="Main" style="display: flex; border-top: 1px solid #22364F; background: #0C1724; padding: 6px 8px 10px">
+<a href="Home.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #F2B544; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="10" height="14" rx="2"></rect><path d="M10 4 H18 a2 2 0 0 1 2 2 V16"></path></svg>Play</a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #A9B6C6; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5 V12 L15 14"></path></svg>Games</a>
+<a href="Buddies.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #A9B6C6; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20 a6.5 6.5 0 0 1 13 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14 a5 5 0 0 1 5.5 5"></path></svg>Buddies</a>
+<a href="Profile.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #A9B6C6; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20 V10 M10 20 V4 M16 20 V13 M22 20 H2"></path></svg>Stats</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'express' };
+  }
+  renderVals() {
+    const list = [
+      { id: 'express', name: 'Express', desc: '5-card hand · quick milestones', time: '~12 min', icon: 'M13 3 L5 14 H11 L10 21 L19 9 H13 Z' },
+      { id: 'flip', name: 'Flip', desc: 'Double-sided deck · flip to the wild side', time: '~25 min', icon: 'M4.5 11 A7.5 7.5 0 0 1 18 7 M18.5 3 V7.5 H14 M19.5 13 A7.5 7.5 0 0 1 6 17 M5.5 21 V16.5 H10' },
+      { id: 'standard', name: 'Standard', desc: 'All 10 milestones in order', time: '~30 min', icon: 'M7 21 V10 A5 5 0 0 1 17 10 V21 Z M4 21 H20' }
+    ];
+    const modes = list.map((m) => {
+      const selected = this.state.mode === m.id;
+      return {
+        ...m,
+        selected,
+        bg: selected ? '#1F3147' : '#172638',
+        border: selected ? '#F2B544' : '#2B4260',
+        iconBg: selected ? '#F2B544' : '#22364F',
+        iconInk: selected ? '#1A1405' : '#F4F1EA',
+        pick: () => this.setState({ mode: m.id })
+      };
+    });
+    const current = list.find((m) => m.id === this.state.mode) || list[0];
+    return { modes, selectedName: current.name };
+  }
+}
+</script>
+</body>
+</html>

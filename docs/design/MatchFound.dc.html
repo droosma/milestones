@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Match found</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 22px; padding: 16px 20px 24px; overflow: hidden">
+
+<div style="display: flex; align-items: center; justify-content: center; height: 44px">
+<span style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Express · opponent found</span>
+</div>
+
+<div style="display: flex; align-items: stretch; gap: 10px">
+<sc-for list="{{players}}" as="p" hint-placeholder-count="2">
+<div style="flex: 1; background: #172638; border: 2px solid {{p.border}}; border-radius: 18px; padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="width: 64px; height: 64px; border-radius: 50%; background: {{p.avatar}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px">{{p.initials}}</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px">{{p.name}}</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px">{{p.rating}}</div>
+<div style="display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 12px">
+<div style="display: flex; justify-content: space-between"><span style="color: #A9B6C6">Reliability</span><span style="font-weight: 600">{{p.reliability}}</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #A9B6C6">Pace</span><span style="font-weight: 600">{{p.pace}}</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #A9B6C6">Games</span><span style="font-weight: 600">{{p.games}}</span></div>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 8px">
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Coin toss</div>
+<div style="width: 132px; height: 132px; border-radius: 50%; background: #F2B544; box-shadow: inset 0 0 0 8px #D99A27, 0 10px 30px rgba(242,181,68,0.25); display: flex; align-items: center; justify-content: center">
+<svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#1A1405" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 21 V10 A5 5 0 0 1 17 10 V21 Z"></path><path d="M4 21 H20"></path><path d="M10 13 H14"></path></svg>
+</div>
+<div style="text-align: center">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 26px">You start</h1>
+<div style="font-size: 14px; color: #A9B6C6; margin-top: 4px">Stone side up. Mira starts hand 2.</div>
+</div>
+</div>
+
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #A9B6C6">
+<div style="flex: 1; height: 6px; border-radius: 3px; background: #22364F; overflow: hidden"><div style="width: 70%; height: 100%; background: #F2B544"></div></div>
+<span>Dealing 10 cards</span>
+</div>
+<a href="Main.dc.html" style="width: 100%; height: 52px; border-radius: 14px; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">To the table</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      players: [
+        { name: 'You', initials: 'AR', avatar: '#1F4A47', rating: 1540, reliability: '98', pace: 'Fast', games: 212, border: '#F2B544' },
+        { name: 'Mira K.', initials: 'MK', avatar: '#3A2E5C', rating: 1512, reliability: '95', pace: 'Fast', games: 167, border: '#2B4260' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

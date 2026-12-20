@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game table</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; overflow: hidden">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<button aria-label="Game menu" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+</button>
+<div style="text-align: center">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px">Standard · Hand 3</div>
+<div style="font-size: 12px; color: #A9B6C6">You 20 pts · Mira 35 pts</div>
+</div>
+<button aria-label="Rules" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"></path></svg>
+</button>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: #3A2E5C; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">MK</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; font-size: 14px">Mira K. <span style="color: #A9B6C6; font-weight: 500">· 1512</span></div>
+<div style="font-size: 12px; color: #A9B6C6">Milestone 4 · Run of 7 · laid down</div>
+</div>
+<div style="display: flex">
+<sc-for list="{{oppBacks}}" as="b" hint-placeholder-count="7">
+<div style="margin-left: {{b.ml}}px"><dc-import name="Card" kind="back" w="18" hint-size="18px,26px"></dc-import></div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 3px">
+<sc-for list="{{oppMeld}}" as="c" hint-placeholder-count="7">
+<dc-import name="Card" kind="{{c.kind}}" color="{{c.color}}" value="{{c.value}}" w="30" hint-size="30px,43px"></dc-import>
+</sc-for>
+</div>
+<div style="display: flex; gap: 4px" aria-label="Mira's milestones: 3 of 10 done">
+<sc-for list="{{oppTrail}}" as="t" hint-placeholder-count="10">
+<div style="flex: 1; height: 6px; border-radius: 3px; background: {{t.bg}}"></div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: center; gap: 22px; padding: 6px 0">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<dc-import name="Card" kind="back" w="64" hint-size="64px,91px"></dc-import>
+<span style="font-size: 12px; color: #A9B6C6">Draw · 61</span>
+</div>
+<div style="position: relative; width: 92px; height: 92px; display: flex; align-items: center; justify-content: center">
+<svg width="92" height="92" viewBox="0 0 100 100" aria-hidden="true" style="position: absolute; inset: 0; transform: rotate(-90deg)"><circle cx="50" cy="50" r="44" fill="none" stroke="#22364F" stroke-width="7"></circle><circle cx="50" cy="50" r="44" fill="none" stroke="#F2B544" stroke-width="7" stroke-linecap="round" stroke-dasharray="166 277"></circle></svg>
+<div style="text-align: center">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1">18s</div>
+<div style="font-size: 11px; color: #F2B544; font-weight: 600; margin-top: 2px">Your turn</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<dc-import name="Card" kind="number" color="teal" value="7" w="64" hint-size="64px,91px"></dc-import>
+<span style="font-size: 12px; color: #A9B6C6">Discard</span>
+</div>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Your milestone 3 of 10</span>
+<span style="font-size: 12px; color: #F2B544; font-weight: 600">1 card away</span>
+</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px">1 set of 4 + 1 run of 4</div>
+<div style="display: flex; gap: 8px">
+<div style="flex: 1; display: flex; align-items: center; justify-content: space-between; background: #0F1B2A; border-radius: 10px; padding: 8px 10px; font-size: 13px"><span>Set of 4</span><span style="color: #F2B544; font-weight: 600">3/4</span></div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: space-between; background: #0F1B2A; border-radius: 10px; padding: 8px 10px; font-size: 13px"><span>Run of 4</span><span style="color: #6FE0B0; font-weight: 600">4/4</span></div>
+</div>
+<div style="display: flex; gap: 4px" aria-label="Your milestones: 2 of 10 done">
+<sc-for list="{{myTrail}}" as="t" hint-placeholder-count="10">
+<div style="flex: 1; height: 6px; border-radius: 3px; background: {{t.bg}}"></div>
+</sc-for>
+</div>
+</div>
+
+<div style="height: 54px; border: 1.5px dashed #2B4260; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #A9B6C6">Lay down your milestone to play cards here</div>
+
+<div style="flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px">
+<sc-for list="{{hand}}" as="c" hint-placeholder-count="11">
+<div style="margin-left: {{c.ml}}px"><dc-import name="Card" kind="{{c.kind}}" color="{{c.color}}" value="{{c.value}}" raised="{{c.raised}}" selected="{{c.raised}}" w="54" hint-size="54px,77px"></dc-import></div>
+</sc-for>
+</div>
+
+<div style="display: flex; gap: 10px">
+<a href="LayDown.dc.html" style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Lay down</a>
+<a href="Result.dc.html" style="flex: 1.3; height: 52px; border-radius: 14px; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">Discard coral 3</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const trail = (done) => Array.from({ length: 10 }, (_, i) => ({ bg: i < done ? '#F2B544' : (i === done ? '#5C7391' : '#22364F') }));
+    const hand = [
+      ['number', 'amber', '7'], ['number', 'violet', '7'], ['wild', 'teal', ''], ['number', 'teal', '9'],
+      ['number', 'coral', '10'], ['number', 'amber', '11'], ['number', 'violet', '12'], ['number', 'coral', '3'],
+      ['number', 'teal', '5'], ['block', 'teal', ''], ['number', 'amber', '2']
+    ].map(([kind, color, value], i) => ({ kind, color, value, ml: i === 0 ? 0 : -24, raised: i === 7 }));
+    const oppMeld = [
+      ['number', 'teal', '3'], ['number', 'amber', '4'], ['wild', 'teal', ''], ['number', 'coral', '6'],
+      ['number', 'violet', '7'], ['number', 'teal', '8'], ['number', 'amber', '9']
+    ].map(([kind, color, value]) => ({ kind, color, value }));
+    return {
+      hand,
+      oppMeld,
+      oppBacks: Array.from({ length: 7 }, (_, i) => ({ ml: i === 0 ? 0 : -10 })),
+      oppTrail: trail(3),
+      myTrail: trail(2)
+    };
+  }
+}
+</script>
+</body>
+</html>

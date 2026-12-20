@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game result</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 16px; padding: 24px 20px 24px; overflow: hidden">
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; text-align: center">
+<div style="width: 76px; height: 76px; border-radius: 50%; background: #F2B544; display: flex; align-items: center; justify-content: center">
+<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#1A1405" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 H16 V9 A4 4 0 0 1 8 9 Z"></path><path d="M8 6 H5 A3 3 0 0 0 8 10 M16 6 H19 A3 3 0 0 1 16 10"></path><path d="M12 13 V17 M8.5 20 H15.5 L14.5 17 H9.5 Z"></path></svg>
+</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 32px">You win!</h1>
+<div style="font-size: 14px; color: #A9B6C6">Standard · 9 hands · 31 min</div>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: {{r.avatar}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0">{{r.initials}}</div>
+<div style="flex: 1">
+<div style="font-weight: 600; font-size: 15px">{{r.name}}</div>
+<div style="font-size: 12px; color: #A9B6C6">{{r.milestones}}</div>
+</div>
+<div style="text-align: right">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px">{{r.points}}</div>
+<div style="font-size: 11px; color: #A9B6C6">penalty pts</div>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 14px; display: flex; align-items: center; justify-content: space-between">
+<div>
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Standard rating</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; margin-top: 2px">1602 → 1616</div>
+</div>
+<div style="background: #12352F; color: #6FE0B0; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 15px">+14</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="6">
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 12px; padding: 10px">
+<div style="font-size: 11px; color: #A9B6C6">{{k.label}}</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px; margin-top: 2px">{{k.value}}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A9B6C6">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6FE0B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z"></path><path d="M8.5 12 L11 14.5 L15.5 9.5"></path></svg>
+<span>Fair shuffle verified · seed revealed</span>
+<a href="Result.dc.html" style="margin-left: auto; text-decoration: underline">Details</a>
+</div>
+
+<div style="flex: 1"></div>
+<div style="display: flex; gap: 10px">
+<a href="Home.dc.html" style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Home</a>
+<a href="MatchFound.dc.html" style="flex: 1.3; height: 52px; border-radius: 14px; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">Rematch Mira</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rows: [
+        { name: 'You', initials: 'AR', avatar: '#1F4A47', milestones: '10 of 10 milestones', points: 85 },
+        { name: 'Mira K.', initials: 'MK', avatar: '#3A2E5C', milestones: '9 of 10 milestones', points: 120 }
+      ],
+      kpis: [
+        { label: 'Avg turn', value: '6.2 s' },
+        { label: 'Hands won', value: '5 of 9' },
+        { label: 'Hits', value: '14' },
+        { label: 'Blocks played', value: '2' },
+        { label: 'Wilds used', value: '4' },
+        { label: 'Timeouts', value: '0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

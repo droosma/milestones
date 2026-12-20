@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card faces</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1120px; height: 860px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; padding: 40px 48px; display: flex; flex-direction: column; gap: 28px">
+<div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 32px">Card faces</h1>
+<p style="margin: 6px 0 0; font-size: 15px; color: #A9B6C6; max-width: 760px">Standard: 108 cards (numbers 1 to 12, two of each per color, 8 Wilds, 4 Blocks). Express: 54 cards (one of each per color, 3 Wilds, 3 Blocks). Each color has its own shape, so a card never relies on color alone.</p>
+</div>
+<div style="display: flex; gap: 64px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<sc-for list="{{suits}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 120px; display: flex; align-items: center; gap: 8px">
+<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="{{s.shape}}" fill="{{s.light}}"></path></svg>
+<div>
+<div style="font-weight: 600; font-size: 15px">{{s.name}}</div>
+<div style="font-size: 12px; color: #A9B6C6">{{s.shapeName}}</div>
+</div>
+</div>
+<sc-for list="{{s.cards}}" as="c" hint-placeholder-count="4">
+<dc-import name="Card" kind="number" color="{{c.color}}" value="{{c.value}}" w="64" hint-size="64px,91px"></dc-import>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 28px">
+<sc-for list="{{specials}}" as="x" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 10px; width: 120px">
+<dc-import name="Card" kind="{{x.kind}}" w="120" hint-size="120px,170px"></dc-import>
+<div style="font-weight: 600; font-size: 15px">{{x.name}}</div>
+<div style="font-size: 13px; color: #A9B6C6; line-height: 1.4">{{x.desc}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 22px">Flip deck</h2>
+<span style="font-size: 14px; color: #A9B6C6">104 double-sided cards. The gold badge marks a flip card.</span>
+</div>
+<div style="display: flex; gap: 40px; align-items: flex-start">
+<sc-for list="{{flipFaces}}" as="f" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 8px; width: 150px">
+<dc-import name="Card" kind="{{f.kind}}" color="{{f.color}}" value="{{f.value}}" flip="{{f.flip}}" w="76" hint-size="76px,108px"></dc-import>
+<div style="font-weight: 600; font-size: 14px">{{f.name}}</div>
+<div style="font-size: 12px; color: #A9B6C6; line-height: 1.4">{{f.desc}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const values = ['1', '5', '9', '12'];
+    const suits = [
+      { color: 'amber', name: 'Amber', shapeName: 'Circle', light: '#F2B544', shape: 'M12 5 A7 7 0 1 1 11.99 5 Z' },
+      { color: 'teal', name: 'Teal', shapeName: 'Triangle', light: '#3CC6BD', shape: 'M12 4 L20.5 19 H3.5 Z' },
+      { color: 'violet', name: 'Violet', shapeName: 'Diamond', light: '#A887F2', shape: 'M12 3 L20 12 L12 21 L4 12 Z' },
+      { color: 'coral', name: 'Coral', shapeName: 'Square', light: '#F2806E', shape: 'M5 5 H19 V19 H5 Z' }
+    ].map((s) => ({ ...s, cards: values.map((value) => ({ color: s.color, value })) }));
+    const flipFaces = [
+      { kind: 'number', color: 'amber', value: '5', flip: true, name: 'Color side · number', desc: 'Fixed number and color. This one flips the game.' },
+      { kind: 'star', color: 'teal', value: '', flip: false, name: 'Color side · Star', desc: 'Any number, but its color is fixed.' },
+      { kind: 'wildnum', color: 'teal', value: '7', flip: false, name: 'Wild side · number', desc: 'Fixed number; you pick the color.' },
+      { kind: 'wildnum', color: 'teal', value: '11', flip: true, name: 'Wild side · flip', desc: 'Discard it to flip back to the color side.' },
+      { kind: 'wildstar', color: 'teal', value: '', flip: false, name: 'Wild side · Star', desc: 'Any number and any color.' }
+    ];
+    return {
+      flipFaces,
+      suits,
+      specials: [
+        { kind: 'wild', name: 'Wild · 8 cards', desc: 'Any number, any color. A meld needs at least one number card.' },
+        { kind: 'block', name: 'Block · 4 cards', desc: 'Standard and Express. Discard it to take another turn.' },
+        { kind: 'back', name: 'Card back', desc: 'The milestone marker, in gold on ink navy.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

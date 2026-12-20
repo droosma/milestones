@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Searching for an opponent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}
+@keyframes pulse{from{transform:scale(0.6);opacity:0.9}to{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion: reduce){.ring{animation:none !important}}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 22px; padding: 16px 20px 24px; overflow: hidden">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<span style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Express · 5-card hand</span>
+<span style="font-size: 13px; color: #A9B6C6">EU West</span>
+</div>
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 30px">
+<div style="position: relative; width: 220px; height: 220px; display: flex; align-items: center; justify-content: center">
+<div class="ring" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid #F2B544; opacity: 0.25; animation: pulse 2.4s ease-out infinite"></div>
+<div class="ring" style="position: absolute; inset: 30px; border-radius: 50%; border: 2px solid #F2B544; opacity: 0.4; animation: pulse 2.4s ease-out 0.8s infinite"></div>
+<div style="position: absolute; inset: 60px; border-radius: 50%; background: #172638; border: 1px solid #2B4260"></div>
+<div style="position: relative; width: 72px; height: 72px; border-radius: 50%; background: #1F4A47; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 24px">AR</div>
+</div>
+<div style="text-align: center">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px">Looking for an opponent</h1>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; margin-top: 6px; color: #F2B544">0:23</div>
+</div>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Matching on</div>
+<sc-for list="{{criteria}}" as="c" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 14px">
+<span>{{c.label}}</span>
+<span style="font-size: 12px; font-weight: 600; color: {{c.ink}}">{{c.state}}</span>
+</div>
+</sc-for>
+</div>
+
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+<span style="font-size: 13px; color: #A9B6C6; text-align: center">No match after 1:30? We'll offer a game against a bot.</span>
+<a href="MatchFound.dc.html" style="font-size: 13px; color: #A9B6C6; text-decoration: underline">Prototype: skip to match found</a>
+<a href="Home.dc.html" style="width: 100%; height: 52px; border-radius: 14px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Cancel</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      criteria: [
+        { label: 'Skill · rating 1540 ± 120', state: 'Widening', ink: '#F2B544' },
+        { label: 'Reliability · 98', state: 'Matched', ink: '#6FE0B0' },
+        { label: 'Pace · fast turns', state: 'Dropped at 0:20', ink: '#A9B6C6' },
+        { label: 'Region · EU West', state: 'Until 0:40', ink: '#A9B6C6' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
