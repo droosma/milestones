@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My games</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 12px; min-height: 0">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px">My games</h1>
+<span style="font-size: 13px; color: #A9B6C6">3 of 10 async</span>
+</div>
+
+<div style="font-size: 12px; color: #F2B544; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase">Your turn</div>
+<a href="Flip.dc.html" style="display: flex; flex-direction: column; gap: 10px; background: #1F3147; border: 2px solid #F2B544; border-radius: 16px; padding: 12px; color: #F4F1EA">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 40px; height: 40px; border-radius: 50%; background: #3A2E5C; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">MK</div>
+<div style="flex: 1">
+<div style="font-weight: 600; font-size: 15px">Mira K. · Flip</div>
+<div style="font-size: 12px; color: #A9B6C6">Mira discarded a flip card · wild side now</div>
+</div>
+<div style="text-align: right">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; color: #F2B544">18h</div>
+<div style="font-size: 11px; color: #A9B6C6">left</div>
+</div>
+</div>
+<div style="display: flex; gap: 10px; font-size: 12px; color: #A9B6C6">
+<span>You: milestone 3</span><span>Mira: milestone 2</span><span style="margin-left: auto">Hand 2</span>
+</div>
+</a>
+
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 4px">Waiting for them</div>
+<sc-for list="{{waiting}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; background: #172638; border: 1px solid #2B4260; border-radius: 14px; padding: 10px 12px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: {{g.avatar}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">{{g.initials}}</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; font-size: 14px">{{g.title}}</div>
+<div style="font-size: 12px; color: #A9B6C6">{{g.sub}}</div>
+</div>
+<span style="font-size: 12px; color: #A9B6C6">{{g.time}}</span>
+</div>
+</sc-for>
+
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 4px">Invites</div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #172638; border: 1px solid #2B4260; border-radius: 14px; padding: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: #2F4A2A; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">RD</div>
+<div style="flex: 1">
+<div style="font-weight: 600; font-size: 14px">Ruben D. challenges you</div>
+<div style="font-size: 12px; color: #A9B6C6">Async Express · 24 h per turn · expires in 6 days</div>
+</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 42px; border-radius: 12px; border: none; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 14px; font-family: Inter, sans-serif; cursor: pointer">Accept</button>
+<button style="flex: 1; height: 42px; border-radius: 12px; border: 1px solid #2B4260; background: #0F1B2A; color: #F4F1EA; font-weight: 600; font-size: 14px; font-family: Inter, sans-serif; cursor: pointer">Decline</button>
+</div>
+</div>
+
+<div style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 4px">Finished</div>
+<div style="display: flex; align-items: center; justify-content: space-between; background: #172638; border: 1px solid #2B4260; border-radius: 14px; padding: 10px 12px; font-size: 14px">
+<span>Won against Mira K. · Standard</span>
+<span style="font-size: 12px; color: #A9B6C6">2 days ago</span>
+</div>
+</div>
+
+<nav aria-label="Main" style="display: flex; border-top: 1px solid #22364F; background: #0C1724; padding: 6px 8px 10px">
+<a href="Home.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #A9B6C6; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="10" height="14" rx="2"></rect><path d="M10 4 H18 a2 2 0 0 1 2 2 V16"></path></svg>Play</a>
+<a href="Games.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #F2B544; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5 V12 L15 14"></path></svg>Games</a>
+<a href="Buddies.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #A9B6C6; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20 a6.5 6.5 0 0 1 13 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14 a5 5 0 0 1 5.5 5"></path></svg>Buddies</a>
+<a href="Profile.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; color: #A9B6C6; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20 V10 M10 20 V4 M16 20 V13 M22 20 H2"></path></svg>Stats</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      waiting: [
+        { title: 'Jonas V. · Standard', sub: 'You laid down milestone 6', time: '22h left', initials: 'JV', avatar: '#4A3324' },
+        { title: 'Priya S. · Express', sub: 'You played your turn 3 h ago', time: '21h left', initials: 'PS', avatar: '#23415E' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

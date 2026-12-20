@@ -6,3 +6,5 @@ apm_modules
 .factory
 .github
 CHANGELOG.md
+docs/design/*.dc.html
+docs/design/canvas.json

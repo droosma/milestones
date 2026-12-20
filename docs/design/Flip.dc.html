@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flip table</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#F2B544;text-decoration:none}a:hover{color:#FFD27A}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0F1B2A; color: #F4F1EA; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; overflow: hidden">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<button aria-label="Game menu" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+<div style="text-align: center">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px">Flip · Hand 2</div>
+<div style="font-size: 12px; color: #A9B6C6">You 15 pts · Mira 30 pts</div>
+</div>
+<div style="display: flex; align-items: center; gap: 5px; background: #232B3B; border: 1px solid #F2B544; color: #F2B544; border-radius: 999px; padding: 6px 9px; font-size: 11px; font-weight: 700">
+<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11 A7.5 7.5 0 0 1 18 7"></path><path d="M18.5 3 V7.5 H14"></path><path d="M19.5 13 A7.5 7.5 0 0 1 6 17"></path><path d="M5.5 21 V16.5 H10"></path></svg>
+WILD SIDE
+</div>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: #3A2E5C; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">MK</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; font-size: 14px">Mira K. <span style="color: #A9B6C6; font-weight: 500">· 8 cards</span></div>
+<div style="font-size: 12px; color: #A9B6C6">Milestone 2 · color run of 2 + set of 2</div>
+</div>
+</div>
+<div style="font-size: 11px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">You can see the other side of Mira's hand</div>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{oppOther}}" as="c" hint-placeholder-count="8">
+<dc-import name="Card" kind="{{c.kind}}" color="{{c.color}}" value="{{c.value}}" flip="{{c.flip}}" w="34" hint-size="34px,48px"></dc-import>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: center; gap: 20px; padding: 4px 0">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<dc-import name="Card" kind="number" color="teal" value="9" w="62" hint-size="62px,88px"></dc-import>
+<span style="font-size: 11px; color: #A9B6C6; text-align: center">Draw · 61<br>other side shown</span>
+</div>
+<div style="position: relative; width: 88px; height: 88px; display: flex; align-items: center; justify-content: center">
+<svg width="88" height="88" viewBox="0 0 100 100" aria-hidden="true" style="position: absolute; inset: 0; transform: rotate(-90deg)"><circle cx="50" cy="50" r="44" fill="none" stroke="#22364F" stroke-width="7"></circle><circle cx="50" cy="50" r="44" fill="none" stroke="#F2B544" stroke-width="7" stroke-linecap="round" stroke-dasharray="230 277"></circle></svg>
+<div style="text-align: center"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; line-height: 1">25s</div><div style="font-size: 11px; color: #F2B544; font-weight: 600; margin-top: 2px">Your turn</div></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<dc-import name="Card" kind="wildnum" value="5" flip="true" w="62" hint-size="62px,88px"></dc-import>
+<span style="font-size: 11px; color: #A9B6C6; text-align: center">Discard<br>Mira flipped it</span>
+</div>
+</div>
+
+<div style="background: #172638; border: 1px solid #2B4260; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-size: 12px; color: #A9B6C6; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Your milestone 3 of 10</span>
+<span style="font-size: 12px; color: #6FE0B0; font-weight: 600">Ready to lay down</span>
+</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px">1 color run of 2 + 1 set of 3</div>
+<div style="font-size: 12px; color: #A9B6C6">Wild side: pick the color when you lay the cards down.</div>
+</div>
+
+<div style="flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px">
+<sc-for list="{{hand}}" as="c" hint-placeholder-count="10">
+<div style="margin-left: {{c.ml}}px"><dc-import name="Card" kind="{{c.kind}}" color="teal" value="{{c.value}}" flip="{{c.flip}}" raised="{{c.raised}}" selected="{{c.raised}}" w="54" hint-size="54px,77px"></dc-import></div>
+</sc-for>
+</div>
+
+<div style="display: flex; gap: 10px">
+<a href="LayDown.dc.html" style="flex: 1.3; height: 52px; border-radius: 14px; background: #F2B544; color: #1A1405; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">Lay down</a>
+<button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #2B4260; background: #172638; color: #F4F1EA; font-weight: 600; font-size: 15px; font-family: Inter, sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer">Discard 11
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#F2B544" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11 A7.5 7.5 0 0 1 18 7"></path><path d="M18.5 3 V7.5 H14"></path><path d="M19.5 13 A7.5 7.5 0 0 1 6 17"></path><path d="M5.5 21 V16.5 H10"></path></svg>
+</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const opp = [
+      ['number', 'amber', '3', false], ['number', 'teal', '8', false], ['star', 'violet', '', false], ['number', 'coral', '12', true],
+      ['number', 'teal', '1', false], ['number', 'violet', '6', false], ['number', 'amber', '10', false], ['number', 'coral', '4', false]
+    ].map(([kind, color, value, flip]) => ({ kind, color, value, flip }));
+    const hand = [
+      ['wildnum', '4', false], ['wildnum', '5', false], ['wildnum', '9', false], ['wildnum', '9', false],
+      ['wildstar', '', false], ['wildnum', '2', false], ['wildnum', '7', false], ['wildnum', '11', true],
+      ['wildnum', '12', false], ['wildnum', '1', false]
+    ].map(([kind, value, flip], i) => ({ kind, value, flip, ml: i === 0 ? 0 : -21, raised: i === 7 }));
+    return { oppOther: opp, hand };
+  }
+}
+</script>
+</body>
+</html>
