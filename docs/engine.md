@@ -134,8 +134,13 @@ What fits:
   the right parity; **color groups** take a wild or the same color (or any
   color while the group's color is undecided).
 - **Runs** (`run`, `colorRun`, `oddRun`, `evenRun`, `pairRun`) take a number
-  one step below `start` or one step above `end`, within 1..12. A wild joins
-  the given `end`, else the high end when there is room, else the low end.
+  one step below `start` or one step above `end`, within 1..12; the step is 2
+  for `oddRun` and `evenRun`, 1 for the others. A wild joins the given `end`,
+  else the high end when there is room, else the low end.
+- A `pairRun` hit does not re-check the pair structure: one card extends the
+  span by one value, so a hit can leave a single card at an end (`6, 6, 7, 7`
+  plus an 8 becomes `6, 6, 7, 7, 8`). A second card of that value can never
+  join afterwards, because the value is then inside `start`..`end`.
 - **Color runs** keep one color: the added face's color must be `null` or
   equal to the meld's color. A color group or color run whose color is still
   undecided takes the added face's color.

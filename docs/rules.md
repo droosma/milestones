@@ -78,9 +78,15 @@ table — yours or your opponent's — if the card fits that meld.
   number card fits when its value or color matches: the same number for a
   set, the same color for a color group, the right parity for an odd or even
   group.
-- **Runs**: a number card fits one below the lowest number or one above the
-  highest number of the run. A Wild fits on either end. The run never grows
-  past 12 or below 1.
+- **Runs**: a number card fits the next number below the lowest number or the
+  next number above the highest number of the run — two apart for an odd or
+  even run, one apart otherwise. A Wild fits on either end. The run never
+  grows past 12 or below 1.
+- **Run of pairs**: takes a hit like a run: one card below the lowest number
+  or one above the highest number extends the span. Pairs are not re-checked
+  on a hit, so a single card may sit at an end — 6, 6, 7, 7 plus an 8 becomes
+  6, 6, 7, 7, 8 — and a second card of that number can never join later,
+  because the number is then inside the span.
 - A color run keeps one color: the added card's color must be free (a Wild) or
   equal to the run's color. A color group or color run that has no color yet
   takes the color of the first card added to it.
