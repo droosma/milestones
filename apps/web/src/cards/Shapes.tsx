@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { JSX } from 'react';
 
-import type { Color } from '@milestones/engine';
+import { COLORS, type Color } from '@milestones/engine';
 
 export const SHAPE_NAME: Record<Color, 'circle' | 'triangle' | 'diamond' | 'square'> = {
   amber: 'circle',
@@ -25,7 +25,14 @@ const COLOR_FILL: Record<Color, string> = {
   coral: '#F2806E',
 };
 
-const COLORS: readonly Color[] = ['amber', 'teal', 'violet', 'coral'];
+// The wild mark gives each color its own quadrant of the 24x24 viewBox, like
+// the 2x2 grid in docs/design/Card.dc.html.
+const WILD_QUADRANT: Record<Color, { x: number; y: number }> = {
+  amber: { x: 0, y: 0 },
+  teal: { x: 12, y: 0 },
+  violet: { x: 0, y: 12 },
+  coral: { x: 12, y: 12 },
+};
 
 export function ColorShape(props: {
   color: Color;
@@ -52,7 +59,12 @@ export function WildMark(props: { size: number; title?: string }): JSX.Element {
     <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-labelledby={titleId}>
       <title id={titleId}>{name}</title>
       {COLORS.map((color) => (
-        <path key={color} d={SHAPE_PATH[color]} fill={COLOR_FILL[color]} />
+        <g
+          key={color}
+          transform={`translate(${WILD_QUADRANT[color].x} ${WILD_QUADRANT[color].y}) scale(0.5)`}
+        >
+          <path d={SHAPE_PATH[color]} fill={COLOR_FILL[color]} />
+        </g>
       ))}
     </svg>
   );
