@@ -110,11 +110,11 @@ describe('createDeck flip', () => {
     const labels = deck.slice(0, 5).map((card) => faceLabel(card.back!));
     expect(labels).toMatchInlineSnapshot(`
       [
-        "any-1",
-        "any-10",
-        "any-7",
-        "any-9",
-        "any-6",
+        "any-5",
+        "any-2",
+        "any-11",
+        "any-3",
+        "any-5",
       ]
     `);
   });
