@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { parseArgs, routeUrl } from './screenshots';
@@ -20,6 +24,44 @@ describe('parseArgs', () => {
       'home',
       'cards',
     ]);
+  });
+
+  it('throws when --only holds no route names', () => {
+    expect(() => parseArgs(['--out', '/tmp/x', '--only', ','], '/repo')).toThrow('--only');
+    expect(() => parseArgs(['--out', '/tmp/x', '--only', ' '], '/repo')).toThrow('--only');
+  });
+
+  it('resolves a relative --out against the directory the command started from', () => {
+    expect(parseArgs(['--out', 'shots'], '/repo', '/home/dev/project').out).toBe(
+      '/home/dev/project/shots',
+    );
+  });
+
+  it('defaults the --out base to the INIT_CWD environment variable', () => {
+    const previous = process.env.INIT_CWD;
+    process.env.INIT_CWD = '/home/dev/project';
+    try {
+      expect(parseArgs(['--out', 'shots'], '/repo').out).toBe('/home/dev/project/shots');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.INIT_CWD;
+      } else {
+        process.env.INIT_CWD = previous;
+      }
+    }
+  });
+
+  it('rejects an --out that is a symlink into the repository', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'screenshots-test-'));
+    try {
+      const repo = join(tmp, 'repo');
+      const link = join(tmp, 'repo-link');
+      mkdirSync(repo);
+      symlinkSync(repo, link, 'dir');
+      expect(() => parseArgs(['--out', link], repo)).toThrow('outside the repository');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 

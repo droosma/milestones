@@ -32,4 +32,12 @@ describe('App', () => {
     render(<App />);
     expect(screen.getByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
   });
+
+  it('marks the committed route on the root element', () => {
+    history.replaceState(null, '', '/#/table?scene=standard-hand3&sheet=laydown');
+    render(<App />);
+    expect(document.documentElement.dataset.route).toBe(
+      '#/table?scene=standard-hand3&sheet=laydown',
+    );
+  });
 });

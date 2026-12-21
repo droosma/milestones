@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 
-import { type Route, useRoute } from './router';
+import { type Route, formatRoute, useRoute } from './router';
 import { CardsScreen } from './screens/CardsScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
@@ -23,6 +23,12 @@ const SCREEN_TITLES: Record<Route['screen'], string> = {
 export function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<TabId>('play');
   const route = useRoute();
+  // Marks the route the screen committed on the root element. The screenshot
+  // script waits for this signal, so a route that never renders fails the run
+  // instead of producing a stale PNG.
+  useEffect(() => {
+    document.documentElement.dataset.route = formatRoute(route);
+  }, [route]);
   return (
     <AppFrame tabs activeTab={activeTab} onTabChange={setActiveTab}>
       {route.screen === 'cards' ? <CardsScreen /> : <h1>{SCREEN_TITLES[route.screen]}</h1>}
