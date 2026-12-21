@@ -304,6 +304,72 @@ describe('planMilestone', () => {
     );
   });
 
+  it('keeps the wilds and misses one for two sets of 3 with one number card and five wilds (Standard 1)', () => {
+    // One number card and five wilds seed only one of the two sets; the other
+    // set has no number card to fall back on. The plan keeps the number card
+    // and all five wilds and reports the one printed number still missing,
+    // instead of dropping every card because one requirement has no number
+    // card.
+    const hand: VisibleCard[] = [num('amber', 7), star(), star(), star(), star(), star()];
+    const milestone = milestoneOf('standard', 1);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(1);
+    expect(plan.groups).toBeNull();
+    // The plan uses the number card and all five wilds.
+    expect(plan.useful.sort((a, b) => a - b)).toEqual(
+      hand.map((card) => card.id).sort((a, b) => a - b),
+    );
+  });
+
+  it('keeps the wilds and misses one for four odd with four wilds and two evens (Express 1)', () => {
+    // No odd card is in the hand, so the odd requirement gets no number card.
+    // The wilds fill its slots, but a meld needs at least one printed number,
+    // so one card stays missing and the wilds stay useful.
+    const hand: VisibleCard[] = [star(), star(), star(), star(), num('amber', 2), num('teal', 4)];
+    const milestone = milestoneOf('express', 1);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(1);
+    expect(plan.groups).toBeNull();
+    // The plan uses the four wilds and neither even.
+    expect(plan.useful.sort((a, b) => a - b)).toEqual(
+      hand
+        .slice(0, 4)
+        .map((card) => card.id)
+        .sort((a, b) => a - b),
+    );
+  });
+
+  it('keeps the odd cards and misses the whole even requirement for an odd+even milestone', () => {
+    // The four odd cards complete the odd requirement; no card can seed the
+    // even requirement, so it falls back to empty slots and reports its whole
+    // size as missing while the plan keeps the odd cards.
+    const milestone: Milestone = {
+      id: 99,
+      label: '4 odd + 4 even',
+      requirements: [
+        { kind: 'odd', size: 4 },
+        { kind: 'even', size: 4 },
+      ],
+    };
+    const hand: VisibleCard[] = [
+      num('amber', 1),
+      num('teal', 3),
+      num('violet', 9),
+      num('coral', 11),
+    ];
+    const plan = planMilestone(hand, milestone);
+
+    const evenSize = milestone.requirements[1]!.size;
+    expect(plan.missing).toBe(evenSize);
+    expect(plan.groups).toBeNull();
+    // The plan uses the four odd cards.
+    expect(plan.useful.sort((a, b) => a - b)).toEqual(
+      hand.map((card) => card.id).sort((a, b) => a - b),
+    );
+  });
+
   it('never reports missing 0 without a lay-down the rules accept', () => {
     // Express 1 wants 4 odd cards. The hand holds four wilds and two evens, so
     // no odd group can carry a printed number and no complete lay-down exists.

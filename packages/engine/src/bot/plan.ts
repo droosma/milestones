@@ -33,7 +33,10 @@ export type MilestonePlan = {
  *  hand. `numberCards` are the cards taken; `emptySlots` are the slots left
  *  for wild faces. `color` is the color a `colorRun` or `color` candidate is
  *  pinned to; it is null for every other kind. `runStart` is the pinned start
- *  of a sequence kind, null for the group kinds. */
+ *  of a sequence kind, null for the group kinds. A candidate with no
+ *  `numberCards` is the fallback for a requirement no number card can seed:
+ *  its slots stay empty or take wild faces, and the leaf scores it as missing
+ *  at least one card, because a meld needs at least one printed number. */
 type Candidate = {
   requirement: MeldRequirement;
   runStart: number | null;
@@ -175,7 +178,27 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
         }
       }
       const matched = matchWilds(slots, wildColorIdx, slotWild);
-      const missing = slots.length - matched;
+      // A fallback candidate carries no number card, so its meld would hold
+      // wild faces only, and a meld needs at least one printed number. Its
+      // slots already count as missing while they stay empty; when wild faces
+      // fill every one of them, count one missing card so the requirement
+      // never scores a complete lay-down.
+      let missing = slots.length - matched;
+      let slotOffset = 0;
+      for (const candidate of chosen) {
+        if (candidate.numberCards.length === 0) {
+          let filled = 0;
+          for (let i = 0; i < candidate.emptySlots; i++) {
+            if (slotWild[slotOffset + i]! >= 0) {
+              filled++;
+            }
+          }
+          if (filled === candidate.emptySlots) {
+            missing += 1;
+          }
+        }
+        slotOffset += candidate.emptySlots;
+      }
       let penalty = numberPenaltySoFar;
       for (let i = 0; i < slotWild.length; i++) {
         const wildIndex = slotWild[i]!;
@@ -185,9 +208,10 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
       }
 
       // A combination with nothing missing is always a lay-down here: the
-      // assignment only emits candidates that carry at least one number card,
-      // and a meld is refused only when it has no printed number. The winning
-      // plan is checked with `formMeld` once, on the way out.
+      // normal candidates carry at least one number card, a fallback candidate
+      // always keeps `missing` at one, and a meld is refused only when it has
+      // no printed number. The winning plan is checked with `formMeld` once,
+      // on the way out.
       const best = bestBox.current;
       if (
         best === null ||
@@ -245,8 +269,10 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
     // cards with the same empty slots miss the same and fill wilds the same
     // way.
     const seen = new Set<number>();
+    let emitted = false;
     for (const shape of shapesFor(requirements[reqIndex]!)) {
       assignShape(shape, requirements[reqIndex]!, hand, usedIds, (candidate) => {
+        emitted = true;
         let candidateMask = 0;
         for (const card of candidate.numberCards) {
           candidateMask += pow2[bitById.get(card.id)!]!;
@@ -273,6 +299,25 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
         }
       });
     }
+    if (!emitted) {
+      // No number card in the hand can seed this requirement, so no candidate
+      // emits. Fall back to a candidate with no number cards: its slots stay
+      // empty or take wild faces, and the leaf scores it as missing at least
+      // one card. The search still reaches a leaf, so the plan reports the
+      // cards still needed and keeps the cards the other requirements use
+      // instead of dropping every card.
+      const requirement = requirements[reqIndex]!;
+      const fallback: Candidate = {
+        requirement,
+        runStart: null,
+        color: null,
+        numberCards: [],
+        emptySlots: requirement.size,
+      };
+      chosen.push(fallback);
+      search(reqIndex + 1, emptySoFar + fallback.emptySlots, numberPenaltySoFar);
+      chosen.pop();
+    }
   };
 
   search(0, 0, 0);
@@ -283,8 +328,9 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
   }
 
   if (best === null) {
-    // No requirement can be given at least one number card, so no plan can be
-    // built: report the whole milestone as missing.
+    // Unreachable: every requirement emits at least one candidate, a fallback
+    // when no number card can seed it, so the search always reaches a leaf.
+    // Keep the guard so the contract stays total even if the search changes.
     const total = requirements.reduce((sum, requirement) => sum + requirement.size, 0);
     return { groups: null, missing: total, useful: [] };
   }
