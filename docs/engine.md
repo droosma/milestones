@@ -517,6 +517,100 @@ faces — no ids, in a fixed order that does not reveal the hand order — and
 `drawTopOtherSide` the top card's other-side face. Both are `null` outside
 Flip.
 
+## Bot
+
+From `bot/index.ts`. The bot is one pure function that turns a view into the
+next action: no I/O, no state, and deterministic for a given view, so it can
+stand in for a player in tests and, later, as the matchmaking fallback.
+
+| Function                                 | What it does                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chooseAction(view: PlayerView): Action` | The bot's next action for `view`: the draw of step `'draw'`, and of step `'play'` the lay-down or the hit it finds, or the discard when the hand has neither. |
+
+The **view-only rule**: `chooseAction` reads only the `PlayerView`, the same
+public data a client receives. It never sees the `GameState`, the hidden hand
+of the opponent or the order of the draw pile, so the bot can never cheat with
+information the player could not see. Never call `chooseAction` when it is not
+the bot's turn (`view.current` is not `view.you`) or the game is over
+(`view.status` is `'finished'` or `view.step` is `'hand-over'`): the caller
+drives the bot only on the bot's own turn, while the hand is still in play.
+
+The heuristics behind the action, each decided by one module:
+
+- **The draw** (`chooseDraw`, `bot/draw.ts`): the top of the discard pile is
+  taken only when it beats the draw pile. A wild face on top is always taken;
+  a Block never is; before the milestone is down, the discard is taken when it
+  lowers the number of cards the best plan still misses; once the milestone is
+  down, when it can hit a meld on the table, yours or the opponent's.
+- **The plan** (`planMilestone`, `bot/plan.ts`): the analysis both the draw and
+  the play build on. It finds the combination of one meld shape per milestone
+  requirement that leaves the fewest cards missing, breaking ties by the lower
+  penalty of the cards used, and reports the cards the best plan uses (`useful`)
+  so the bot keeps them. A plan with nothing missing is the complete lay-down,
+  checked with `formMeld` before it is reported.
+- **The play** (`choosePlay`, `bot/play.ts`): before the lay-down, the milestone
+  goes down as soon as the plan completes it. After it, the first card in hand
+  that fits a meld on the table is hit — number faces before wild faces, and
+  the bot's own melds before the opponent's. A hit needs the milestone down, so
+  before the lay-down the bot discards, and a hand that fits no meld discards
+  too.
+- **The discard** (`chooseDiscard`, `bot/discard.ts`): a Block goes first, because
+  a discarded Block makes the opponent lose their next turn; else the
+  highest-penalty card the plan drops and that is not a wild face — wild faces
+  are kept while a card the plan drops can go; else the highest-penalty card
+  that is not a wild face, even one the plan uses; else any card. Equal penalties
+  keep the hand order.
+
+```ts
+import { applyAction, chooseAction, newGame, viewFor } from '@milestones/engine';
+
+// The server builds the view with viewFor (see Player views) and passes it to
+// the bot on the bot's turn only.
+let state = newGame('standard', 'game-42', 0);
+const view = viewFor(state, state.current);
+const action = chooseAction(view);
+const result = applyAction(state, state.current, action);
+if (!result.ok) throw new Error(result.error);
+state = result.value.state;
+```
+
+## Simulation
+
+From `simulate.ts`. `simulateGame` plays a full bot-versus-bot game with
+`chooseAction` driving both players, so every rule works together over many
+turns. It is the test helper that catches stuck games, illegal actions and
+lost cards that unit tests miss. Pure: no I/O, and deterministic for a given
+seed — the coin toss that picks the starter comes from the seed, so the same
+seed always gives the same game.
+
+| Function                                                                                 | What it does                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulateGame(profileId: ProfileId, seed: string, maxActions = 20000): SimulationResult` | Plays a full game with the bot for both players; throws on an illegal action, a lost card, a hand that ends while the game plays, or a game that passes `maxActions` without finishing. |
+
+`SimulationResult` holds `winner` (the `PlayerIndex` who won), `hands` (the
+hand number the game ended on), `actions` (the number of actions played),
+`flips` (how many times the side in play switched) and `final` (the finished
+`GameState`). After every action the simulation checks the conservation of the
+deck: every card of the deck is in the game exactly once, and none is lost or
+duplicated.
+
+In tests, run the profiles over a set of fixed seeds and assert on the result:
+
+```ts
+import { simulateGame } from '@milestones/engine';
+
+// Same seed, same game: the result is deterministic.
+const result = simulateGame('standard', 'sim-7');
+expect(result.final.status).toBe('finished');
+expect(result.winner).toBeDefined();
+
+// Over many seeds every profile finishes with a winner, no illegal action
+// and no lost card — a thrown error fails the test.
+for (const seed of ['sim-0', 'sim-1', 'sim-2']) {
+  expect(simulateGame('flip', seed).final.status).toBe('finished');
+}
+```
+
 ## Timeout and resigning
 
 From `timeout.ts` and `actions.ts`. The engine holds no clock: the server calls
