@@ -3,7 +3,7 @@
 // All functions are pure: they return a new state and never mutate their
 // input.
 
-import { type Card, type CardId, faceOf } from './cards.js';
+import { type Card, type CardId, type Side, faceOf } from './cards.js';
 import { type HitError, type RunEnd, hit } from './hits.js';
 import { type LaidMeld, type MeldError, formMeld } from './melds.js';
 import { type Milestone, getProfile } from './profiles.js';
@@ -27,6 +27,7 @@ export type GameEvent =
   | { type: 'laidDown'; player: PlayerIndex; milestone: number }
   | { type: 'hit'; player: PlayerIndex; owner: PlayerIndex; meldIndex: number; cardId: CardId }
   | { type: 'discarded'; player: PlayerIndex; cardId: CardId }
+  | { type: 'flipped'; player: PlayerIndex; side: Side } // Flip: the side in play switched
   | { type: 'blocked'; player: PlayerIndex } // player who loses the next turn
   | { type: 'turnSkipped'; player: PlayerIndex }
   | { type: 'wentOut'; player: PlayerIndex }
@@ -189,26 +190,45 @@ function applyDiscard(
     );
   }
 
+  const face = faceOf(card, state.side);
+
   // A Block that is not the last card makes the opponent lose their next
   // turn: with two players the same player takes another turn straight away.
-  const blocked = faceOf(card, state.side).kind === 'block';
+  const blocked = face.kind === 'block';
+
+  // Flip (DESIGN.md 5): a discarded card that shows a flip mark switches the
+  // side in play and turns both piles over. The card just played ends up at
+  // the bottom of the discard pile. Hands and melds are unchanged: hands are
+  // seen through the new side from now on, melds keep the faces they were
+  // laid with.
+  const flips = face.kind !== 'block' && face.flip;
+  const side: Side = flips ? (state.side === 'color' ? 'wild' : 'color') : state.side;
+  const discardPile = [...state.discardPile, card];
+  if (flips) {
+    discardPile.reverse();
+  }
+
+  const events: GameEvent[] = [{ type: 'discarded', player, cardId: card.id }];
+  if (blocked) {
+    events.push({ type: 'blocked', player: other(player) });
+    events.push({ type: 'turnSkipped', player: other(player) });
+  }
+  if (flips) {
+    events.push({ type: 'flipped', player, side });
+  }
 
   return ok({
     state: {
       ...state,
       players: withHand(state, player, rest),
-      discardPile: [...state.discardPile, card],
+      discardPile,
+      drawPile: flips ? [...state.drawPile].reverse() : state.drawPile,
+      side,
       step: 'draw',
       current: blocked ? state.current : other(player),
       drawnCardId: null,
     },
-    events: blocked
-      ? [
-          { type: 'discarded', player, cardId: card.id },
-          { type: 'blocked', player: other(player) },
-          { type: 'turnSkipped', player: other(player) },
-        ]
-      : [{ type: 'discarded', player, cardId: card.id }],
+    events,
   });
 }
 
