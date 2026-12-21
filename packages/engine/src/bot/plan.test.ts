@@ -52,6 +52,24 @@ function expectGroupIsLayDown(
   expect(formed.ok).toBe(true);
 }
 
+/** Checks the contract of `placed`: one count per requirement, never more
+ *  than the requirement's size, and the counts plus `missing` making up the
+ *  whole milestone. A caller that shows one figure per requirement needs this
+ *  to add up without working out the fitting rules itself. */
+function expectPlacedAddsUp(plan: ReturnType<typeof planMilestone>, milestone: Milestone): void {
+  expect(plan.placed).toHaveLength(milestone.requirements.length);
+  let placed = 0;
+  milestone.requirements.forEach((requirement, index) => {
+    const have = plan.placed[index]!;
+    expect(have).toBeGreaterThanOrEqual(0);
+    expect(have).toBeLessThanOrEqual(requirement.size);
+    placed += have;
+  });
+  expect(placed + plan.missing).toBe(
+    milestone.requirements.reduce((sum, requirement) => sum + requirement.size, 0),
+  );
+}
+
 /** Checks every group of a complete plan against the milestone's
  *  requirements, in order. */
 function expectPlanIsLayDown(
@@ -528,6 +546,105 @@ describe('planMilestone', () => {
     const first = planMilestone(hand, milestone);
     const second = planMilestone(hand, milestone);
     expect(second).toEqual(first);
+  });
+
+  it('counts the cards it places in each requirement (Standard 3)', () => {
+    // The hand of docs/design/Main.dc.html: two 7s and a wild for the set of
+    // 4, and 9, 10, 11, 12 for the run of 4. One card stays away.
+    const hand: VisibleCard[] = [
+      num('amber', 7),
+      num('violet', 7),
+      star(),
+      num('teal', 9),
+      num('coral', 10),
+      num('amber', 11),
+      num('violet', 12),
+      num('coral', 3),
+      num('teal', 5),
+      num('amber', 2),
+    ];
+    const milestone = milestoneOf('standard', 3);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(1);
+    expect(plan.placed).toEqual([3, 4]);
+    expectPlacedAddsUp(plan, milestone);
+  });
+
+  it('counts the wilds it places in a requirement (Standard 1)', () => {
+    // Two sets of 3 from two 7s, two 3s and a wild: the wild fills one slot
+    // of the second set, which stays one card short.
+    const hand: VisibleCard[] = [
+      num('amber', 7),
+      num('teal', 7),
+      num('amber', 3),
+      num('teal', 3),
+      star(),
+      num('violet', 1),
+    ];
+    const milestone = milestoneOf('standard', 1);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.placed).toEqual([3, 2]);
+    expect(plan.missing).toBe(1);
+    expectPlacedAddsUp(plan, milestone);
+  });
+
+  it('counts every slot of a complete lay-down (Standard 4)', () => {
+    const hand: VisibleCard[] = [
+      num('amber', 2),
+      num('teal', 3),
+      num('violet', 4),
+      num('coral', 5),
+      num('amber', 6),
+      num('teal', 7),
+      num('violet', 8),
+    ];
+    const milestone = milestoneOf('standard', 4);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(0);
+    expect(plan.placed).toEqual([7]);
+    expectPlacedAddsUp(plan, milestone);
+  });
+
+  it('counts the wilds of a fallback and reserves its printed number (Express 1)', () => {
+    // No odd number card, so the odd group falls back: three of its four
+    // slots take wild faces and the fourth stays reserved for a printed
+    // number, which is why the plan misses one card.
+    const hand: VisibleCard[] = [star(), star(), star(), star(), num('amber', 2), num('teal', 4)];
+    const milestone = milestoneOf('express', 1);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.placed).toEqual([3]);
+    expect(plan.missing).toBe(1);
+    expectPlacedAddsUp(plan, milestone);
+  });
+
+  it('counts the cards of both requirements of an odd and even milestone', () => {
+    // The four odd cards complete the odd requirement; the even requirement
+    // has no number card and falls back to two wilds and its reserved number.
+    const milestone: Milestone = {
+      id: 99,
+      label: '4 odd + 4 even',
+      requirements: [
+        { kind: 'odd', size: 4 },
+        { kind: 'even', size: 4 },
+      ],
+    };
+    const hand: VisibleCard[] = [
+      num('amber', 1),
+      num('teal', 3),
+      num('violet', 9),
+      num('coral', 11),
+      star(),
+      star(),
+    ];
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.placed).toEqual([4, 2]);
+    expect(plan.missing).toBe(2);
+    expectPlacedAddsUp(plan, milestone);
   });
 
   it('plans an 11-card hand in under 5 ms per call', () => {

@@ -272,10 +272,21 @@ The rules of the seam:
 number, the turn `step` (`'draw'`, `'play'` or `'done'`), the timer
 (`secondsLeft` of `secondsTotal`), the `side` in play for Flip, the local
 player as `YouView` (name, penalty points, milestone, hand, melds, laid
-Down), the opponent as `OpponentView` (the same plus the rating, the hidden
-hand only as `handCount`, and Flip's `otherSide`), the draw count, the
-discard top and count, the card drawn this turn (`drawnCardId`) and the
-`lastEvent` text.
+Down, and the `progress` of the milestone), the opponent as `OpponentView`
+(the same plus the rating, the hidden hand only as `handCount`, and Flip's
+`otherSide`), the draw count, the discard top and count, the card drawn this
+turn (`drawnCardId`) and the `lastEvent` text.
+
+`YouView.progress` is a `MilestoneProgress`: the milestone number and the
+number of milestones the profile holds, the milestone label, one group per
+requirement (the `MeldRequirement` and the `have` cards of the hand the plan
+places in it) and the `away` cards still missing. The client works it out on
+every view with the engine's hand planner (`planMilestone`), which assigns
+the hand's cards across the requirements so no card counts toward more than
+one group. The screens never apply the fitting rules themselves: the planner
+is the one place that knows which cards satisfy which requirement, so the
+progress follows the hand on every draw and discard and cannot drift from the
+engine.
 
 `GameContext` carries the client of the game being played, null outside a
 game. `TableScreen` puts the scene's client in a provider. `useGameView()`
@@ -317,7 +328,9 @@ and the game server exist (DESIGN.md section 13). The real client implements
 the same `GameClient` interface and reads the real game; the screens keep
 calling `useGameView()`, so the swap needs no screen change. The
 `arrangement` is the one field with no server counterpart yet: it is the
-stand-in for the engine's planner that Auto-arrange fills from.
+stand-in for the engine's planner that Auto-arrange fills from. The
+`progress` on the view already comes from the engine's planner, so the real
+client only has to report the plan the server sends.
 
 ## Table
 
@@ -339,13 +352,13 @@ milestone to play cards here" before the lay down. The `sheet` parameter
 
 The milestone panel (`MilestonePanel.tsx`) shows the milestone in progress
 and how many cards are away (`Milestone ready`, `1 card away`, `N cards
-away`, `Laid down`). `milestoneProgress` assigns the hand's cards across the
-requirement groups so no card counts toward more than one group: each group
-takes the best meld it fits from the cards the earlier groups left, and the
-group order is searched so the fewest cards end up away. One have/need chip
-per group, the milestone label and the trail complete the panel. On the wild
-side a note under the requirement: "Wild side: pick the color when you lay
-the cards down."
+away`, `Laid down`). It draws the progress the client reports on the view
+(`view.you.progress`), worked out by the engine's hand planner from the hand,
+so it holds no rule of its own and updates live when the player draws or
+discards. One have/need chip per group — the requirement in words, from
+`requirementLabel`, and `have` of its size — the milestone label and the
+trail complete the panel. On the wild side a note under the requirement:
+"Wild side: pick the color when you lay the cards down."
 
 ### Board
 

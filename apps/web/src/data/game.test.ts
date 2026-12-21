@@ -1,4 +1,4 @@
-import { type Card, type Color, faceOf } from '@milestones/engine';
+import { type Card, type Color, faceOf, getProfile } from '@milestones/engine';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -281,6 +281,78 @@ describe('standard-hand3 layDown', () => {
 
     expect(client.view()).toBe(before); // nothing changed, no new view
     expect(before.you.laidDown).toBe(false);
+  });
+});
+
+describe('you.progress', () => {
+  /** Checks the contract of the progress: one group per requirement, every
+   *  count within its requirement's size, and the counts plus the cards away
+   *  making up the whole milestone. */
+  function expectProgressAddsUp(view: ReturnType<GameClient['view']>): void {
+    const progress = view.you.progress;
+    const { milestones } = getProfile(view.mode);
+    const milestone = milestones[view.you.milestone - 1]!;
+    expect(progress.milestone).toBe(view.you.milestone);
+    expect(progress.total).toBe(milestones.length);
+    expect(progress.label).toBe(milestone.label);
+    expect(progress.groups).toHaveLength(milestone.requirements.length);
+    let placed = 0;
+    milestone.requirements.forEach((requirement, index) => {
+      expect(progress.groups[index]!.requirement).toEqual(requirement);
+      const have = progress.groups[index]!.have;
+      expect(have).toBeGreaterThanOrEqual(0);
+      expect(have).toBeLessThanOrEqual(requirement.size);
+      placed += have;
+    });
+    expect(placed + progress.away).toBe(
+      milestone.requirements.reduce((sum, requirement) => sum + requirement.size, 0),
+    );
+  }
+
+  it('reports the engine plan for the hand of the scene', () => {
+    const view = createFakeGameClient('standard-hand3').view();
+    expectProgressAddsUp(view);
+    // Two 7s and a wild for the set of 4, and 9, 10, 11, 12 for the run.
+    expect(view.you.progress.groups.map((group) => group.have)).toEqual([3, 4]);
+    expect(view.you.progress.away).toBe(1);
+  });
+
+  it('follows the hand when a card is drawn', () => {
+    const client = createFakeGameClient('standard-hand3');
+    expect(client.view().you.progress.away).toBe(1);
+
+    // The scripted draw is a teal 7, which completes the set of 4.
+    client.draw('pile');
+    const view = client.view();
+    expectProgressAddsUp(view);
+    expect(view.you.progress.away).toBe(0);
+    expect(view.you.progress.groups.map((group) => group.have)).toEqual([4, 4]);
+  });
+
+  it('follows the hand when a card is discarded', () => {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    const drawn = client.view().drawnCardId!;
+
+    client.discard(drawn);
+    const view = client.view();
+    expectProgressAddsUp(view);
+    // The drawn 7 was the card that completed the set: it is away again.
+    expect(view.you.progress.away).toBe(1);
+  });
+
+  it('reads the hand from the side in play', () => {
+    const view = createFakeGameClient('flip-wild').view();
+    expect(view.side).toBe('wild');
+    expectProgressAddsUp(view);
+  });
+
+  it('keeps the progress of an old view when the hand changes', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const before = client.view();
+    client.draw('pile');
+    expect(before.you.progress.away).toBe(1);
+    expect(client.view().you.progress.away).toBe(0);
   });
 });
 

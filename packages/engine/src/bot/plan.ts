@@ -30,6 +30,13 @@ export type MilestonePlan = {
   groups: MeldGroup[] | null;
   missing: number;
   useful: CardId[];
+  /** How many cards of the hand the best plan places in each requirement, in
+   *  requirement order and never more than the requirement's size: the number
+   *  cards of the requirement's candidate plus the wild faces that filled its
+   *  slots. The counts add up to the size of the milestone minus `missing`, so
+   *  a caller can show one have/need figure per requirement without working out
+   *  the fitting rules itself. */
+  placed: number[];
 };
 
 /** One way to build one requirement's meld out of the number cards in the
@@ -57,6 +64,8 @@ type Evaluated = {
   combination: Candidate[];
   wilds: readonly VisibleCard[];
   slotWild: number[];
+  /** The cards placed per requirement, in requirement order. */
+  placed: number[];
   missing: number;
   penalty: number;
   usedIds: CardId[];
@@ -261,6 +270,7 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
           combination: [...chosen],
           wilds,
           slotWild: [...slotWild],
+          placed: placedOf(chosen, slotWild),
           missing,
           penalty,
           usedIds: used,
@@ -364,11 +374,11 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
     // when no number card can seed it, so the search always reaches a leaf.
     // Keep the guard so the contract stays total even if the search changes.
     const total = requirements.reduce((sum, requirement) => sum + requirement.size, 0);
-    return { groups: null, missing: total, useful: [] };
+    return { groups: null, missing: total, useful: [], placed: requirements.map(() => 0) };
   }
 
   if (best.missing > 0) {
-    return { groups: null, missing: best.missing, useful: best.usedIds };
+    return { groups: null, missing: best.missing, useful: best.usedIds, placed: best.placed };
   }
 
   // Nothing is missing, so this is a complete lay-down. Every candidate carries
@@ -377,10 +387,34 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
   const groups = buildGroups(best);
   if (!groupsAreLayDown(groups, best.combination, hand)) {
     // Unreachable while candidates carry a number card. Report the plan as
-    // incomplete rather than claim missing 0 without a lay-down.
-    return { groups: null, missing: 1, useful: best.usedIds };
+    // incomplete rather than claim missing 0 without a lay-down; `placed`
+    // still reports the cards the search placed.
+    return { groups: null, missing: 1, useful: best.usedIds, placed: best.placed };
   }
-  return { groups, missing: 0, useful: best.usedIds };
+  return { groups, missing: 0, useful: best.usedIds, placed: best.placed };
+}
+
+/** The cards the plan places in each requirement, in requirement order: the
+ *  number cards of every candidate plus the wild faces matched to its slots.
+ *  `slots` holds one entry per empty slot in candidate order, and a fallback
+ *  reserves one slot for the printed number a meld needs, so its slots start
+ *  one later. */
+function placedOf(chosen: readonly Candidate[], slotWild: readonly number[]): number[] {
+  const placed: number[] = [];
+  let slotOffset = 0;
+  for (const candidate of chosen) {
+    const isFallback = candidate.numberCards.length === 0;
+    const wildSlots = Math.max(0, isFallback ? candidate.emptySlots - 1 : candidate.emptySlots);
+    let matched = 0;
+    for (let i = 0; i < wildSlots; i++) {
+      if (slotWild[slotOffset + i]! >= 0) {
+        matched += 1;
+      }
+    }
+    placed.push(candidate.numberCards.length + matched);
+    slotOffset += wildSlots;
+  }
+  return placed;
 }
 
 /** The milestone the view's player must lay down:

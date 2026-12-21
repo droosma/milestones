@@ -1,6 +1,6 @@
 import { type JSX, useMemo, useState } from 'react';
 
-import { type CardId, getProfile } from '@milestones/engine';
+import { type CardId } from '@milestones/engine';
 
 import { GameContext, createFakeGameClient, useGameView } from '../../data/game';
 import { Board, LaidCards } from './Board';
@@ -8,7 +8,7 @@ import { ActionBar } from './ActionBar';
 import handStyles from './Hand.module.css';
 import { Hand } from './Hand';
 import { LayDownSheet } from './LayDownSheet';
-import { MilestonePanel, milestoneProgress } from './MilestonePanel';
+import { MilestonePanel } from './MilestonePanel';
 import styles from './Table.module.css';
 
 /** The hand slot of the table: the milestone panel, the meld area, the hand
@@ -18,8 +18,6 @@ import styles from './Table.module.css';
 function HandArea(): JSX.Element {
   const view = useGameView();
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
-  const milestones = getProfile(view.mode).milestones;
-  const milestone = milestones[view.you.milestone - 1];
   // A selection that left the hand, by a discard or a lay down, is gone.
   const selected =
     selectedId !== null && view.you.hand.some((card) => card.id === selectedId) ? selectedId : null;
@@ -27,13 +25,7 @@ function HandArea(): JSX.Element {
   return (
     <div className={handStyles.handArea}>
       <MilestonePanel
-        progress={milestoneProgress(
-          view.you.hand,
-          view.side,
-          milestone,
-          view.you.milestone,
-          milestones.length,
-        )}
+        progress={view.you.progress}
         laidDown={view.you.laidDown}
         note={
           view.side === 'wild'

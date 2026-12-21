@@ -2,11 +2,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type Card, type CardId, type Color, faceOf, getProfile } from '@milestones/engine';
+import { type CardId, faceOf } from '@milestones/engine';
 
 import { createFakeGameClient } from '../../data/game';
 import { Hand } from './Hand';
-import { MilestonePanel, milestoneProgress } from './MilestonePanel';
+import { MilestonePanel } from './MilestonePanel';
 import { TableScreen } from './TableScreen';
 
 /** The hand of the standard-hand3 scene, before the draw. */
@@ -24,12 +24,6 @@ function idOf(value: number, color: string): CardId {
     throw new Error('test: the scene hand has no such card');
   }
   return card.id;
-}
-
-/** A hand-built number card, for milestone progress tests that need a hand a
- *  scene does not provide. */
-function numberCard(id: number, value: number, color: Color): Card {
-  return { id, front: { kind: 'number', value, color, flip: false }, back: null };
 }
 
 /** Renders the table of the standard-hand3 scene on its own route. */
@@ -106,18 +100,12 @@ describe('Hand', () => {
 });
 
 describe('MilestonePanel', () => {
-  it('shows the milestone, the cards away and the have/need of each group', () => {
-    const progress = milestoneProgress(
-      sceneHand(),
-      'color',
-      getProfile('standard').milestones[2],
-      3,
-      10,
-    );
-    expect(progress.groups).toEqual([
-      { label: 'Set of 4', have: 3, need: 4 },
-      { label: 'Run of 4', have: 4, need: 4 },
-    ]);
+  it('draws the progress the client reports', () => {
+    const progress = createFakeGameClient('standard-hand3').view().you.progress;
+    expect(progress.milestone).toBe(3);
+    expect(progress.total).toBe(10);
+    expect(progress.label).toBe('1 set of 4 + 1 run of 4');
+    expect(progress.groups.map((group) => group.have)).toEqual([3, 4]);
     expect(progress.away).toBe(1);
 
     render(<MilestonePanel progress={progress} laidDown={false} />);
@@ -131,57 +119,33 @@ describe('MilestonePanel', () => {
   });
 
   it('shows that the milestone is laid down', () => {
-    const progress = milestoneProgress(
-      sceneHand(),
-      'color',
-      getProfile('standard').milestones[2],
-      3,
-      10,
-    );
+    const progress = createFakeGameClient('standard-hand3').view().you.progress;
     render(<MilestonePanel progress={progress} laidDown />);
     expect(screen.getByText('Laid down')).toBeDefined();
     expect(screen.queryByText('1 card away')).toBeNull();
   });
 
-  it('does not count one triple toward two identical set requirements', () => {
-    // One triple of 5s and three singletons: only one set of 3 can be laid,
-    // so the second set is one card short of a number and two cards away.
-    const hand = [
-      numberCard(1, 5, 'amber'),
-      numberCard(2, 5, 'teal'),
-      numberCard(3, 5, 'violet'),
-      numberCard(4, 7, 'amber'),
-      numberCard(5, 9, 'teal'),
-      numberCard(6, 11, 'violet'),
-    ];
-    const progress = milestoneProgress(hand, 'color', getProfile('standard').milestones[0], 1, 10);
-    expect(progress.label).toBe('2 sets of 3');
-    expect(progress.groups).toEqual([
-      { label: 'Set of 3', have: 3, need: 3 },
-      { label: 'Set of 3', have: 1, need: 3 },
-    ]);
-    expect(progress.away).toBe(2);
+  it('shows the milestone as ready when nothing is away', () => {
+    // The scripted draw of the scene is a teal 7, which completes the set.
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    const progress = client.view().you.progress;
+    expect(progress.away).toBe(0);
 
     render(<MilestonePanel progress={progress} laidDown={false} />);
-    expect(screen.getByText('2 cards away')).toBeDefined();
-    expect(screen.queryByText('Milestone ready')).toBeNull();
+    expect(screen.getByText('Milestone ready')).toBeDefined();
+    // Both groups are complete: the set of 4 and the run of 4.
+    expect(screen.getAllByText('4/4')).toHaveLength(2);
   });
 
-  it('does not count an overlapping card toward both a set and a run', () => {
-    // Four 5s, a 4, a 6 and a 7: the set of 4 and the run of 4 both want the
-    // 5s, but the hand holds seven cards for the eight the milestone needs.
-    const hand = [
-      numberCard(1, 5, 'amber'),
-      numberCard(2, 5, 'teal'),
-      numberCard(3, 5, 'violet'),
-      numberCard(4, 5, 'coral'),
-      numberCard(5, 4, 'amber'),
-      numberCard(6, 6, 'teal'),
-      numberCard(7, 7, 'violet'),
-    ];
-    const progress = milestoneProgress(hand, 'color', getProfile('standard').milestones[2], 3, 10);
-    expect(progress.label).toBe('1 set of 4 + 1 run of 4');
-    expect(progress.away).toBe(1);
+  it('words the requirements of another profile', () => {
+    // The Flip scene is on a color run and a set, which the panel words its
+    // own way.
+    const progress = createFakeGameClient('flip-wild').view().you.progress;
+    expect(progress.label).toBe('1 color run of 2 + 1 set of 3');
+    render(<MilestonePanel progress={progress} laidDown={false} />);
+    expect(screen.getByText('Color run of 2')).toBeDefined();
+    expect(screen.getByText('Set of 3')).toBeDefined();
   });
 });
 
