@@ -6,6 +6,7 @@ import { AccountProvider, createFakeAccountClient } from './data/account';
 import { CardsScreen } from './screens/CardsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
+import { ResultScreen } from './screens/ResultScreen';
 import { SearchingScreen } from './screens/SearchingScreen';
 import { TableScreen } from './screens/table/TableScreen';
 import { AppFrame } from './ui/AppFrame';
@@ -45,6 +46,8 @@ export function App(): JSX.Element {
           <SearchingScreen mode={route.mode} hold={route.hold} />
         ) : route.screen === 'table' ? (
           <TableScreen scene={route.scene} sheet={route.sheet} />
+        ) : route.screen === 'result' ? (
+          <ResultScreen scene={route.scene} />
         ) : route.screen === 'cards' ? (
           <CardsScreen />
         ) : route.screen === 'match' ? (

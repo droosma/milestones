@@ -303,15 +303,24 @@ describe('flip-wild', () => {
   });
 });
 
-describe('standard-win', () => {
-  it('is the end state of the result screen', () => {
-    const view = createFakeGameClient('standard-win').view();
-    expect(view.result).not.toBeNull();
-    expect(view.result?.winner).toBe('you');
-    expect(view.result?.handsPlayed).toBe(9);
-    expect(view.result?.handPenalties).toHaveLength(9);
-    const youTotal = view.result?.handPenalties.reduce((sum, row) => sum + row.you, 0);
-    const opponentTotal = view.result?.handPenalties.reduce((sum, row) => sum + row.opponent, 0);
+describe('result()', () => {
+  it('is null while the game runs', () => {
+    expect(createFakeGameClient('standard-hand3').result()).toBeNull();
+    expect(createFakeGameClient('flip-wild').result()).toBeNull();
+  });
+
+  it('returns the end state of standard-win', () => {
+    const client = createFakeGameClient('standard-win');
+    const result = client.result();
+    expect(result).not.toBeNull();
+    expect(result?.winner).toBe('you');
+    expect(result?.hands).toHaveLength(9);
+    expect(result?.minutes).toBe(31);
+    expect(result?.ratingChange).toBe(14);
+    // The hand totals are the penalty points both players carry.
+    const view = client.view();
+    const youTotal = result?.hands.reduce((sum, hand) => sum + hand.you, 0);
+    const opponentTotal = result?.hands.reduce((sum, hand) => sum + hand.opponent, 0);
     expect(youTotal).toBe(view.you.points);
     expect(opponentTotal).toBe(view.opponent.points);
   });

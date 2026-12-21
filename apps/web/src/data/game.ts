@@ -54,15 +54,17 @@ export type OpponentView = {
   otherSide: Card[];
 };
 
-/** The penalty points one hand added for both players. */
-export type HandPenalties = { hand: number; you: number; opponent: number };
-
 /** The end state of a finished game, read by the result screen. */
-export type ResultView = {
+export type GameResult = {
   winner: 'you' | 'opponent';
-  handsPlayed: number;
-  /** One record per hand: the hand penalty points both players carry. */
-  handPenalties: HandPenalties[];
+  /** One record per hand, in play order: the penalty points you and your
+   *  opponent carry for that hand. */
+  hands: { you: number; opponent: number }[];
+  /** The length of the game in minutes. */
+  minutes: number;
+  /** The rating points the game added to your rating; negative when it took
+   *  them away. */
+  ratingChange: number;
 };
 
 /** Everything one table screen renders. Never mutated: every change to the
@@ -81,7 +83,6 @@ export type TableView = {
   discardCount: number;
   drawnCardId: CardId | null; // the card drawn this turn
   lastEvent: string | null; // e.g. "Mira flipped it"
-  result: ResultView | null; // only set in end-state scenes
 };
 
 /** One scripted scene: everything the fake client needs to start a table.
@@ -104,7 +105,8 @@ export type SceneData = {
   discardPile: Card[];
   drawnCardId: CardId | null;
   lastEvent: string | null;
-  result: ResultView | null;
+  /** The end state of the scene, or null while the game runs. */
+  result: GameResult | null;
 };
 
 /** Why a lay down failed. `group` is the index of the group that failed, or
@@ -136,6 +138,8 @@ export type GameClient = {
   /** Lays down the milestone: one group per requirement, each checked with
    *  formMeld. Only in step 'play' and before laidDown; refused otherwise. */
   layDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
+  /** The end state of the game, or null while the game runs. */
+  result(): GameResult | null;
 };
 
 /** Builds the fake client for a scene. Unknown scene ids throw. */
@@ -163,7 +167,7 @@ type FakeState = {
   discardPile: Card[];
   drawnCardId: CardId | null;
   lastEvent: string | null;
-  result: ResultView | null;
+  result: GameResult | null;
 };
 
 function fakeClient(scene: SceneData): GameClient {
@@ -312,6 +316,8 @@ function fakeClient(scene: SceneData): GameClient {
       notify();
       return ok(undefined);
     },
+
+    result: () => state.result,
   };
 }
 
@@ -341,7 +347,6 @@ function render(state: FakeState): TableView {
     discardCount: state.discardPile.length,
     drawnCardId: state.drawnCardId,
     lastEvent: state.lastEvent,
-    result: state.result,
   };
 }
 
