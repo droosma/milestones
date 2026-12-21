@@ -9,12 +9,13 @@ import {
   type Card,
   type CardId,
   type Color,
+  type NumberFace,
   COLORS,
   isNumber,
   penaltyPoints,
   type ScoringTable,
 } from '../cards.js';
-import { type MeldKind, type MeldRequirement, formMeld } from '../melds.js';
+import { type MeldRequirement, formMeld } from '../melds.js';
 import { type Milestone, getProfile } from '../profiles.js';
 import { type PlayerView, type VisibleCard } from '../view.js';
 
@@ -41,10 +42,6 @@ type Candidate = {
   emptySlots: number;
 };
 
-/** One slot left to fill with a wild face. `color` is the color the wild must
- *  match, or null when any wild fits the slot. */
-type Slot = { color: Color | null };
-
 /** The outcome of one candidate combination: the cards it uses, how many
  *  slots stay empty and the penalty of the cards it uses (only to break ties
  *  between combinations with the same `missing`). */
@@ -56,6 +53,30 @@ type Evaluated = {
   penalty: number;
   usedIds: CardId[];
 };
+
+/** One concrete meld shape a requirement can take, before cards are assigned.
+ *  A `group` takes any number of matching cards up to `size` (a set, a color
+ *  group, an odd or even group). A `sequence` takes one card per position of a
+ *  run (a run, color run, odd run or even run). A `pairRun` takes up to two
+ *  cards per value of a run of pairs. The search assigns actual cards to each
+ *  shape, so the same shape can draw from many disjoint subsets of the hand. */
+type Shape =
+  | {
+      kind: 'group';
+      size: number;
+      color: Color | null;
+      runStart: null;
+      matches: (face: NumberFace) => boolean;
+    }
+  | {
+      kind: 'sequence';
+      size: number;
+      color: Color | null;
+      runStart: number;
+      start: number;
+      step: number;
+    }
+  | { kind: 'pairRun'; size: number; runStart: number; start: number; pairs: number };
 
 /** Penalty used only to break ties between plans that miss the same number of
  *  cards. The plan does not know the profile's scoring table, so a neutral
@@ -70,7 +91,6 @@ const TIE_BREAK_SCORING: ScoringTable = { low: 5, high: 10, wild: 25, block: 15 
  *  `missing` counts the cards still needed. */
 export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone): MilestonePlan {
   const requirements = milestone.requirements;
-  const candidateLists = requirements.map((requirement) => candidatesFor(requirement, hand));
 
   // A wild face is never a number card, so no combination consumes one as a
   // number card: every wild in the hand is available to fill slots in every
@@ -81,42 +101,208 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
     penaltyById.set(card.id, penaltyPoints(card.face, TIE_BREAK_SCORING));
   }
 
-  let best: Evaluated | null = null;
-  for (const combination of cartesian(candidateLists)) {
-    const evaluated = evaluateCombination(combination, wilds, penaltyById);
-    if (evaluated === null) {
-      continue; // a card is used by two requirements
-    }
-    if (
-      best === null ||
-      evaluated.missing < best.missing ||
-      (evaluated.missing === best.missing && evaluated.penalty < best.penalty)
-    ) {
-      best = evaluated;
-    }
+  // The fewest empty slots each requirement can leave on its own, and the
+  // suffix sums of them: a lower bound on the empty slots the requirements not
+  // placed yet still have to leave, which tightens the missing-card prune.
+  const remainingMinEmpty = new Array<number>(requirements.length + 1).fill(0);
+  for (let i = requirements.length - 1; i >= 0; i--) {
+    remainingMinEmpty[i] = remainingMinEmpty[i + 1]! + minEmptyFor(requirements[i]!, hand);
   }
 
+  // Every remaining requirement must still place at least one number card, so
+  // the cheapest number card in the hand bounds the penalty each one adds: a
+  // lower bound on the penalty the requirements not placed yet add, which
+  // tightens the penalty prune once a complete plan is in hand.
+  let cheapestNumber = 0;
+  for (const card of hand) {
+    if (isNumber(card.face)) {
+      const penalty = penaltyById.get(card.id)!;
+      if (cheapestNumber === 0 || penalty < cheapestNumber) {
+        cheapestNumber = penalty;
+      }
+    }
+  }
+  const remainingMinPenalty = new Array<number>(requirements.length + 1).fill(0);
+  for (let i = requirements.length - 1; i >= 0; i--) {
+    remainingMinPenalty[i] = remainingMinPenalty[i + 1]! + cheapestNumber;
+  }
+
+  // Tables for the numeric candidate key: one bit per hand card, and the color
+  // index a pinned color maps to. The key stays an exact integer while the hand
+  // holds up to 41 cards, far beyond any hand size.
+  const bitById = new Map<CardId, number>();
+  const pow2: number[] = [];
+  for (let i = 0; i < hand.length; i++) {
+    bitById.set(hand[i]!.id, i);
+    pow2.push(2 ** i);
+  }
+  const colorIndexOf = new Map<Color, number>();
+  COLORS.forEach((color, index) => colorIndexOf.set(color, index));
+  const wildColorIdx = wilds.map((wild) => {
+    const face = wild.face;
+    return face.kind === 'wild' && face.color !== null ? (colorIndexOf.get(face.color) ?? -1) : -1;
+  });
+  const wildPenalty = wilds.map((wild) => penaltyPoints(wild.face, TIE_BREAK_SCORING));
+
+  // Scratch buffers the leaf evaluation fills and reuses: the color of each
+  // empty slot (-1 when any wild fits) and the wild matched to each slot.
+  const slots: number[] = [];
+  const slotWild: number[] = [];
+
+  // The best plan lives in a box so the recursive search can update it; reading
+  // a property (instead of a `let`) keeps TypeScript from narrowing it to null
+  // across the recursive calls.
+  const bestBox: { current: Evaluated | null } = { current: null };
+  const chosen: Candidate[] = [];
+  const usedIds = new Set<CardId>();
+  let usedMask = 0;
+
+  // Assigns one candidate per requirement with backtracking. Cards are handed
+  // out across requirements through `usedIds` and `usedMask`, so two
+  // requirements never share a card and every disjoint assignment of every
+  // shape's subsets is tried.
+  const search = (reqIndex: number, emptySoFar: number, numberPenaltySoFar: number): void => {
+    if (reqIndex === requirements.length) {
+      // Score the leaf: the color of every empty slot, the wild faces matched
+      // to them, and the penalty of the cards used. The chosen candidates are
+      // disjoint by construction: each one only draws cards `usedIds` still
+      // holds, so no overlap check is needed here.
+      slots.length = 0;
+      for (const candidate of chosen) {
+        const colorIndex = candidate.color === null ? -1 : colorIndexOf.get(candidate.color)!;
+        for (let i = 0; i < candidate.emptySlots; i++) {
+          slots.push(colorIndex);
+        }
+      }
+      const matched = matchWilds(slots, wildColorIdx, slotWild);
+      const missing = slots.length - matched;
+      let penalty = numberPenaltySoFar;
+      for (let i = 0; i < slotWild.length; i++) {
+        const wildIndex = slotWild[i]!;
+        if (wildIndex >= 0) {
+          penalty += wildPenalty[wildIndex]!;
+        }
+      }
+
+      // A combination with nothing missing is always a lay-down here: the
+      // assignment only emits candidates that carry at least one number card,
+      // and a meld is refused only when it has no printed number. The winning
+      // plan is checked with `formMeld` once, on the way out.
+      const best = bestBox.current;
+      if (
+        best === null ||
+        missing < best.missing ||
+        (missing === best.missing && penalty < best.penalty)
+      ) {
+        // Materialise the winning plan: copies of the scratch buffers and of
+        // the chosen candidates, which the backtracking below mutates.
+        const used: CardId[] = [];
+        for (const candidate of chosen) {
+          for (const card of candidate.numberCards) {
+            used.push(card.id);
+          }
+        }
+        for (let i = 0; i < slotWild.length; i++) {
+          const wildIndex = slotWild[i]!;
+          if (wildIndex >= 0) {
+            used.push(wilds[wildIndex]!.id);
+          }
+        }
+        bestBox.current = {
+          combination: [...chosen],
+          wilds,
+          slotWild: [...slotWild],
+          missing,
+          penalty,
+          usedIds: used,
+        };
+      }
+      return;
+    }
+
+    const best = bestBox.current;
+    if (best !== null) {
+      // Prune: the final missing is at least the empty slots already placed
+      // plus the fewest the requirements not placed yet can leave, minus the
+      // wild faces that could fill them.
+      if (emptySoFar + remainingMinEmpty[reqIndex]! - wilds.length > best.missing) {
+        return;
+      }
+      // Prune: with a complete plan already in hand, the final penalty is at
+      // least the number-card penalty placed so far plus the cheapest number
+      // card every remaining requirement still has to place, so a branch that
+      // already costs at least as much cannot win the tie-break.
+      if (
+        best.missing === 0 &&
+        numberPenaltySoFar + remainingMinPenalty[reqIndex]! >= best.penalty
+      ) {
+        return;
+      }
+    }
+
+    // Equivalent candidates for this requirement are tried once: two color or
+    // color-run shapes often draw the very same colorless cards, and the same
+    // cards with the same empty slots miss the same and fill wilds the same
+    // way.
+    const seen = new Set<number>();
+    for (const shape of shapesFor(requirements[reqIndex]!)) {
+      assignShape(shape, requirements[reqIndex]!, hand, usedIds, (candidate) => {
+        let candidateMask = 0;
+        for (const card of candidate.numberCards) {
+          candidateMask += pow2[bitById.get(card.id)!]!;
+        }
+        const key = candidateKey(usedMask + candidateMask, candidate, colorIndexOf);
+        if (seen.has(key)) {
+          return;
+        }
+        seen.add(key);
+        for (const card of candidate.numberCards) {
+          usedIds.add(card.id);
+        }
+        chosen.push(candidate);
+        usedMask += candidateMask;
+        search(
+          reqIndex + 1,
+          emptySoFar + candidate.emptySlots,
+          numberPenaltySoFar + penaltyOf(candidate.numberCards, penaltyById),
+        );
+        usedMask -= candidateMask;
+        chosen.pop();
+        for (const card of candidate.numberCards) {
+          usedIds.delete(card.id);
+        }
+      });
+    }
+  };
+
+  search(0, 0, 0);
+
+  const best = bestBox.current;
   if (best !== null) {
     best.usedIds.sort((a, b) => a - b);
   }
 
   if (best === null) {
-    // Unreachable for a real milestone: every requirement has at least one
-    // candidate, and a candidate that takes no card is disjoint from all.
+    // No requirement can be given at least one number card, so no plan can be
+    // built: report the whole milestone as missing.
     const total = requirements.reduce((sum, requirement) => sum + requirement.size, 0);
     return { groups: null, missing: total, useful: [] };
   }
 
-  if (best.missing === 0) {
-    const groups = buildGroups(best);
-    // A meld needs at least one printed number (DESIGN.md 3), so a group the
-    // rules refuse is not a lay-down: report the plan as incomplete instead.
-    if (groupsAreLayDown(groups, best.combination, hand)) {
-      return { groups, missing: 0, useful: best.usedIds };
-    }
+  if (best.missing > 0) {
+    return { groups: null, missing: best.missing, useful: best.usedIds };
   }
 
-  return { groups: null, missing: best.missing, useful: best.usedIds };
+  // Nothing is missing, so this is a complete lay-down. Every candidate carries
+  // a printed number, so `formMeld` accepts every group; the check is a guard
+  // that upholds the contract that missing 0 implies a lay-down.
+  const groups = buildGroups(best);
+  if (!groupsAreLayDown(groups, best.combination, hand)) {
+    // Unreachable while candidates carry a number card. Report the plan as
+    // incomplete rather than claim missing 0 without a lay-down.
+    return { groups: null, missing: 1, useful: best.usedIds };
+  }
+  return { groups, missing: 0, useful: best.usedIds };
 }
 
 /** The milestone the view's player must lay down:
@@ -126,60 +312,91 @@ export function currentMilestoneForView(view: PlayerView): Milestone {
   return milestones[view.players[view.you]!.milestone]!;
 }
 
-/** Evaluates one candidate combination, or returns null when two requirements
- *  would use the same card. Wild faces from the hand fill the empty slots
- *  (respecting a wild's fixed color in color runs and color groups); the
- *  slots that stay empty are the plan's `missing`. */
-function evaluateCombination(
-  combination: Candidate[],
-  wilds: readonly VisibleCard[],
+/** Sums the tie-break penalty of a list of cards. */
+function penaltyOf(
+  cards: readonly VisibleCard[],
   penaltyById: ReadonlyMap<CardId, number>,
-): Evaluated | null {
-  const usedIds = new Set<CardId>();
-  for (const candidate of combination) {
-    for (const card of candidate.numberCards) {
-      if (usedIds.has(card.id)) {
-        return null;
+): number {
+  let total = 0;
+  for (const card of cards) {
+    total += penaltyById.get(card.id)!;
+  }
+  return total;
+}
+
+/** Identifies a candidate by what the search can tell apart: the mask of the
+ *  hand cards the placed candidates and this one together use, its empty
+ *  slots and - only when it leaves slots for wild faces - its pinned color.
+ *  Two candidates with the same key use the same cards, miss the same number
+ *  of cards and fill wilds the same way, so the search needs to try only one
+ *  of them; the run start is left out because any start a shape generates fits
+ *  the cards it places, so the start cannot change the outcome. The color is
+ *  left out when there are no empty slots, because no wild is matched against
+ *  it. */
+function candidateKey(
+  mask: number,
+  candidate: Candidate,
+  colorIndexOf: ReadonlyMap<Color, number>,
+): number {
+  // Color index 0..4 and empty slots < 16 keep the fields from bleeding into
+  // each other; the mask stays an exact integer up to 41 cards.
+  const colorIndex =
+    candidate.emptySlots > 0 && candidate.color !== null
+      ? colorIndexOf.get(candidate.color)! + 1
+      : 0;
+  return (mask * 8 + colorIndex) * 16 + candidate.emptySlots;
+}
+
+/** The fewest empty slots one requirement can leave, giving it the best number
+ *  cards in `hand` and setting card disjointness and wild faces aside. Every
+ *  plan must leave at least this many empty slots for the requirement, so the
+ *  value is a lower bound the search prunes with. */
+function minEmptyFor(requirement: MeldRequirement, hand: readonly VisibleCard[]): number {
+  let mostCards = 0;
+  for (const shape of shapesFor(requirement)) {
+    let cards: number;
+    if (shape.kind === 'group') {
+      let matching = 0;
+      for (const card of hand) {
+        if (isNumber(card.face) && shape.matches(card.face)) {
+          matching++;
+        }
       }
-      usedIds.add(card.id);
+      cards = Math.min(shape.size, matching);
+    } else if (shape.kind === 'sequence') {
+      let filled = 0;
+      for (let position = 0; position < shape.size; position++) {
+        const value = shape.start + shape.step * position;
+        const hasCard = hand.some(
+          (card) =>
+            isNumber(card.face) &&
+            card.face.value === value &&
+            (shape.color === null || card.face.color === null || card.face.color === shape.color),
+        );
+        if (hasCard) {
+          filled++;
+        }
+      }
+      cards = Math.min(shape.size, filled);
+    } else {
+      let filled = 0;
+      for (let pair = 0; pair < shape.pairs; pair++) {
+        const value = shape.start + pair;
+        let matching = 0;
+        for (const card of hand) {
+          if (isNumber(card.face) && card.face.value === value) {
+            matching++;
+          }
+        }
+        filled += Math.min(2, matching);
+      }
+      cards = Math.min(shape.size, filled);
+    }
+    if (cards > mostCards) {
+      mostCards = cards;
     }
   }
-
-  const slots: Slot[] = [];
-  for (const candidate of combination) {
-    for (let i = 0; i < candidate.emptySlots; i++) {
-      slots.push({ color: candidate.color });
-    }
-  }
-
-  // With no empty slots or no wild faces in the hand there is nothing to
-  // match: every slot stays empty (or there are none) and no wild is used.
-  const { wildForSlot, matched } =
-    slots.length === 0 || wilds.length === 0
-      ? { wildForSlot: [] as number[], matched: 0 }
-      : matchWilds(slots, wilds);
-  const missing = slots.length - matched;
-
-  const used = new Set(usedIds);
-  for (const wildIndex of wildForSlot) {
-    if (wildIndex >= 0) {
-      used.add(wilds[wildIndex]!.id);
-    }
-  }
-
-  let penalty = 0;
-  for (const id of used) {
-    penalty += penaltyById.get(id)!;
-  }
-
-  return {
-    combination,
-    wilds,
-    slotWild: wildForSlot,
-    missing,
-    penalty,
-    usedIds: [...used],
-  };
+  return requirement.size - mostCards;
 }
 
 /** Builds the lay-down groups of a complete plan: the number cards of each
@@ -241,27 +458,32 @@ function groupsAreLayDown(
   return true;
 }
 
-/** Generates every candidate for one requirement: the concrete meld shapes
- *  (a set per value, a run per start, a color run per start and color, ...)
- *  each filled with the number cards from `hand` that fit it. */
-function candidatesFor(requirement: MeldRequirement, hand: readonly VisibleCard[]): Candidate[] {
+/** Lists every meld shape one requirement can take, in a fixed order so the
+ *  search is deterministic. */
+function shapesFor(requirement: MeldRequirement): Shape[] {
   const { kind, size } = requirement;
-  const candidates: Candidate[] = [];
+  const shapes: Shape[] = [];
   switch (kind) {
     case 'set':
       for (let value = 1; value <= 12; value++) {
-        candidates.push(setCandidate(value, size, hand));
+        shapes.push({
+          kind: 'group',
+          size,
+          color: null,
+          runStart: null,
+          matches: (face) => face.value === value,
+        });
       }
       break;
     case 'run':
       for (let start = 1; start + size - 1 <= 12; start++) {
-        candidates.push(sequenceCandidate('run', start, size, 1, null, hand));
+        shapes.push({ kind: 'sequence', size, color: null, runStart: start, start, step: 1 });
       }
       break;
     case 'colorRun':
       for (let start = 1; start + size - 1 <= 12; start++) {
         for (const color of COLORS) {
-          candidates.push(sequenceCandidate('colorRun', start, size, 1, color, hand));
+          shapes.push({ kind: 'sequence', size, color, runStart: start, start, step: 1 });
         }
       }
       break;
@@ -269,217 +491,266 @@ function candidatesFor(requirement: MeldRequirement, hand: readonly VisibleCard[
       // An odd run starts at an odd value and steps by 2, so stepping the
       // start by 2 keeps every start odd and visits each valid one.
       for (let start = 1; start + 2 * (size - 1) <= 12; start += 2) {
-        candidates.push(sequenceCandidate('oddRun', start, size, 2, null, hand));
+        shapes.push({ kind: 'sequence', size, color: null, runStart: start, start, step: 2 });
       }
       break;
     case 'evenRun':
       // An even run starts at an even value and steps by 2, so stepping the
       // start by 2 keeps every start even and visits each valid one.
       for (let start = 2; start + 2 * (size - 1) <= 12; start += 2) {
-        candidates.push(sequenceCandidate('evenRun', start, size, 2, null, hand));
+        shapes.push({ kind: 'sequence', size, color: null, runStart: start, start, step: 2 });
       }
       break;
     case 'pairRun':
       for (let start = 1; start + size / 2 - 1 <= 12; start++) {
-        candidates.push(pairRunCandidate(start, size, hand));
+        shapes.push({ kind: 'pairRun', size, runStart: start, start, pairs: size / 2 });
       }
       break;
     case 'color':
       for (const color of COLORS) {
-        candidates.push(colorCandidate(color, size, hand));
+        shapes.push({
+          kind: 'group',
+          size,
+          color,
+          runStart: null,
+          matches: (face) => face.color === color || face.color === null,
+        });
       }
       break;
     case 'odd':
-      candidates.push(parityCandidate(1, size, hand));
+      shapes.push({
+        kind: 'group',
+        size,
+        color: null,
+        runStart: null,
+        matches: (face) => face.value % 2 === 1,
+      });
       break;
     case 'even':
-      candidates.push(parityCandidate(0, size, hand));
+      shapes.push({
+        kind: 'group',
+        size,
+        color: null,
+        runStart: null,
+        matches: (face) => face.value % 2 === 0,
+      });
       break;
   }
-  return dedupeCandidates(candidates);
+  return shapes;
 }
 
-/** Drops candidates that cannot change the outcome. Two candidates that use
- *  the same number cards and carry the same color leave the same empty slots
- *  with the same colors, so they miss the same number of cards and use the
- *  same cards; only `runStart` can differ, and any valid start lays the same
- *  meld. Keeping the first of each kind collapses the many shapes a hand
- *  cannot seed (which use no number card) into one per color, which is what
- *  keeps the combination search small on the multi-requirement milestones. */
-function dedupeCandidates(candidates: Candidate[]): Candidate[] {
-  const seen = new Set<string>();
-  const kept: Candidate[] = [];
-  for (const candidate of candidates) {
-    const ids = candidate.numberCards.map((card) => card.id).sort((a, b) => a - b);
-    const key = `${ids.join(',')}\u0000${candidate.color ?? ''}`;
-    if (seen.has(key)) {
+/** Assigns number cards of `hand` to one shape and emits a candidate for each
+ *  disjoint way to do it. A shape that matches no card emits nothing: a meld
+ *  needs at least one printed number, so a candidate built only from wild
+ *  faces could never form a lay-down and is never worth considering. */
+function assignShape(
+  shape: Shape,
+  requirement: MeldRequirement,
+  hand: readonly VisibleCard[],
+  usedIds: ReadonlySet<CardId>,
+  emit: (candidate: Candidate) => void,
+): void {
+  switch (shape.kind) {
+    case 'group':
+      assignGroup(shape, requirement, hand, usedIds, emit);
+      break;
+    case 'sequence':
+      assignSequence(shape, requirement, hand, usedIds, emit);
+      break;
+    case 'pairRun':
+      assignPairRun(shape, requirement, hand, usedIds, emit);
+      break;
+  }
+}
+
+/** A group shape (set, color, odd, even): every non-empty subset of the
+ *  matching hand cards, up to `size` cards. */
+function assignGroup(
+  shape: Extract<Shape, { kind: 'group' }>,
+  requirement: MeldRequirement,
+  hand: readonly VisibleCard[],
+  usedIds: ReadonlySet<CardId>,
+  emit: (candidate: Candidate) => void,
+): void {
+  const cards: VisibleCard[] = [];
+  for (const card of hand) {
+    if (usedIds.has(card.id)) {
       continue;
     }
-    seen.add(key);
-    kept.push(candidate);
-  }
-  return kept;
-}
-
-/** A set of `size` cards of one value: takes the hand's cards of that value,
- *  up to `size`. */
-function setCandidate(value: number, size: number, hand: readonly VisibleCard[]): Candidate {
-  const numberCards: VisibleCard[] = [];
-  for (const card of hand) {
-    if (numberCards.length >= size) {
-      break;
-    }
-    if (isNumber(card.face) && card.face.value === value) {
-      numberCards.push(card);
+    if (isNumber(card.face) && shape.matches(card.face)) {
+      cards.push(card);
     }
   }
-  return makeCandidate({ kind: 'set', size }, null, null, numberCards, size);
+  const maxTake = Math.min(shape.size, cards.length);
+  const taken: VisibleCard[] = [];
+  const walk = (start: number): void => {
+    if (taken.length >= 1) {
+      emit(makeCandidate(requirement, null, shape.color, taken, shape.size));
+    }
+    if (taken.length === maxTake) {
+      return;
+    }
+    for (let i = start; i < cards.length; i++) {
+      taken.push(cards[i]!);
+      walk(i + 1);
+      taken.pop();
+    }
+  };
+  walk(0);
 }
 
-/** A sequence kind (run, color run, odd run, even run): takes one number card
- *  per position. `step` is 1 for run and color run, 2 for odd and even run.
- *  `color` pins a color run; a number card fits when it has no fixed color or
- *  that exact color. */
-function sequenceCandidate(
-  kind: MeldKind,
-  start: number,
-  size: number,
-  step: number,
-  color: Color | null,
+/** A sequence shape (run, color run, odd run, even run): one card per
+ *  position, or an empty slot, so a run can draw from many disjoint subsets.
+ *  `taken` holds the cards this requirement already placed so the same card is
+ *  not used at two positions. */
+function assignSequence(
+  shape: Extract<Shape, { kind: 'sequence' }>,
+  requirement: MeldRequirement,
   hand: readonly VisibleCard[],
-): Candidate {
-  const numberCards: VisibleCard[] = [];
-  const used = new Set<CardId>();
-  for (let position = 0; position < size; position++) {
-    const value = start + step * position;
+  usedIds: ReadonlySet<CardId>,
+  emit: (candidate: Candidate) => void,
+): void {
+  const taken = new Set<CardId>();
+  const placed: VisibleCard[] = [];
+  const walk = (position: number): void => {
+    if (position === shape.size) {
+      if (placed.length >= 1) {
+        emit(makeCandidate(requirement, shape.runStart, shape.color, placed, shape.size));
+      }
+      return;
+    }
+    const value = shape.start + shape.step * position;
     for (const card of hand) {
-      if (used.has(card.id)) {
+      if (taken.has(card.id) || usedIds.has(card.id)) {
         continue;
       }
       if (!isNumber(card.face) || card.face.value !== value) {
         continue;
       }
-      if (color !== null && card.face.color !== null && card.face.color !== color) {
+      if (shape.color !== null && card.face.color !== null && card.face.color !== shape.color) {
         continue;
       }
-      used.add(card.id);
-      numberCards.push(card);
-      break;
+      taken.add(card.id);
+      placed.push(card);
+      walk(position + 1);
+      placed.pop();
+      taken.delete(card.id);
     }
-  }
-  return makeCandidate({ kind, size }, start, color, numberCards, size);
+    // Leave this position for a wild face (or empty).
+    walk(position + 1);
+  };
+  walk(0);
 }
 
-/** A run of pairs: takes up to two number cards per value of the pairs. */
-function pairRunCandidate(start: number, size: number, hand: readonly VisibleCard[]): Candidate {
-  const pairs = size / 2;
-  const numberCards: VisibleCard[] = [];
-  const used = new Set<CardId>();
-  for (let pair = 0; pair < pairs; pair++) {
-    const value = start + pair;
-    let taken = 0;
+/** A run of pairs: for each value of the pairs, take no card, one card or two
+ *  cards of that value, so the shape can draw from many disjoint subsets. */
+function assignPairRun(
+  shape: Extract<Shape, { kind: 'pairRun' }>,
+  requirement: MeldRequirement,
+  hand: readonly VisibleCard[],
+  usedIds: ReadonlySet<CardId>,
+  emit: (candidate: Candidate) => void,
+): void {
+  const taken = new Set<CardId>();
+  const placed: VisibleCard[] = [];
+  const walk = (pair: number): void => {
+    if (pair === shape.pairs) {
+      if (placed.length >= 1) {
+        emit(makeCandidate(requirement, shape.runStart, null, placed, shape.size));
+      }
+      return;
+    }
+    const value = shape.start + pair;
+    const options: VisibleCard[] = [];
     for (const card of hand) {
-      if (taken >= 2) {
-        break;
-      }
-      if (used.has(card.id)) {
+      if (taken.has(card.id) || usedIds.has(card.id)) {
         continue;
       }
-      if (!isNumber(card.face) || card.face.value !== value) {
-        continue;
+      if (isNumber(card.face) && card.face.value === value) {
+        options.push(card);
       }
-      used.add(card.id);
-      numberCards.push(card);
-      taken++;
     }
-  }
-  return makeCandidate({ kind: 'pairRun', size }, start, null, numberCards, size);
-}
-
-/** A color group: takes the hand's cards of one color (or no fixed color),
- *  up to `size`. */
-function colorCandidate(color: Color, size: number, hand: readonly VisibleCard[]): Candidate {
-  const numberCards: VisibleCard[] = [];
-  for (const card of hand) {
-    if (numberCards.length >= size) {
-      break;
+    // Take no card of this value.
+    walk(pair + 1);
+    // Take one card of this value.
+    for (let i = 0; i < options.length; i++) {
+      taken.add(options[i]!.id);
+      placed.push(options[i]!);
+      walk(pair + 1);
+      placed.pop();
+      taken.delete(options[i]!.id);
     }
-    if (isNumber(card.face) && (card.face.color === color || card.face.color === null)) {
-      numberCards.push(card);
+    // Take two cards of this value.
+    for (let i = 0; i < options.length; i++) {
+      for (let j = i + 1; j < options.length; j++) {
+        taken.add(options[i]!.id);
+        taken.add(options[j]!.id);
+        placed.push(options[i]!, options[j]!);
+        walk(pair + 1);
+        placed.pop();
+        placed.pop();
+        taken.delete(options[i]!.id);
+        taken.delete(options[j]!.id);
+      }
     }
-  }
-  return makeCandidate({ kind: 'color', size }, null, color, numberCards, size);
-}
-
-/** An odd or even group: takes the hand's cards of one parity, up to `size`. */
-function parityCandidate(parity: 0 | 1, size: number, hand: readonly VisibleCard[]): Candidate {
-  const kind: MeldKind = parity === 1 ? 'odd' : 'even';
-  const numberCards: VisibleCard[] = [];
-  for (const card of hand) {
-    if (numberCards.length >= size) {
-      break;
-    }
-    if (isNumber(card.face) && card.face.value % 2 === parity) {
-      numberCards.push(card);
-    }
-  }
-  return makeCandidate({ kind, size }, null, null, numberCards, size);
+  };
+  walk(0);
 }
 
 function makeCandidate(
   requirement: MeldRequirement,
   runStart: number | null,
   color: Color | null,
-  numberCards: VisibleCard[],
+  numberCards: readonly VisibleCard[],
   size: number,
 ): Candidate {
-  return { requirement, runStart, color, numberCards, emptySlots: size - numberCards.length };
+  return {
+    requirement,
+    runStart,
+    color,
+    numberCards: [...numberCards],
+    emptySlots: size - numberCards.length,
+  };
 }
 
-/** The Cartesian product of the candidate lists: one candidate per
- *  requirement. The lists are small (a few thousand combinations at most for
- *  the three profiles), so the full product is cheap. */
-function cartesian(lists: Candidate[][]): Candidate[][] {
-  let result: Candidate[][] = [[]];
-  for (const list of lists) {
-    const next: Candidate[][] = [];
-    for (const prefix of result) {
-      for (const item of list) {
-        next.push([...prefix, item]);
-      }
-    }
-    result = next;
-  }
-  return result;
-}
-
-/** Matches wild faces to empty slots with Kuhn's augmenting-path algorithm
- *  and returns, per slot, the index of the wild that fills it (-1 when the
- *  slot stays empty) plus the number of filled slots. A wild fills a slot
- *  when it has no fixed color or the slot's color; a slot without a color
- *  constraint takes any wild. */
+/** Matches wild faces to empty slots with Kuhn's augmenting-path algorithm and
+ *  returns the number of filled slots, writing into `slotWild`, per slot, the
+ *  index of the wild that fills it (-1 when the slot stays empty). `slots` and
+ *  `wildColorIdx` hold color indexes, -1 standing for "any color": a wild
+ *  fills a slot when it has no fixed color or the slot's color. */
 function matchWilds(
-  slots: Slot[],
-  wilds: readonly VisibleCard[],
-): { wildForSlot: number[]; matched: number } {
-  const wildForSlot = new Array<number>(slots.length).fill(-1);
-  const slotForWild = new Array<number>(wilds.length).fill(-1);
-  const visited = new Array<boolean>(wilds.length).fill(false);
+  slots: readonly number[],
+  wildColorIdx: readonly number[],
+  slotWild: number[],
+): number {
+  const slotCount = slots.length;
+  const wildCount = wildColorIdx.length;
+  slotWild.length = slotCount;
+  for (let i = 0; i < slotCount; i++) {
+    slotWild[i] = -1;
+  }
+  if (slotCount === 0 || wildCount === 0) {
+    return 0;
+  }
+
+  const slotForWild = new Array<number>(wildCount).fill(-1);
+  const visited = new Array<boolean>(wildCount).fill(false);
 
   const augment = (slotIndex: number): boolean => {
-    const slot = slots[slotIndex]!;
-    for (let wildIndex = 0; wildIndex < wilds.length; wildIndex++) {
+    const slotColor = slots[slotIndex]!;
+    for (let wildIndex = 0; wildIndex < wildCount; wildIndex++) {
       if (visited[wildIndex]) {
         continue;
       }
-      if (!wildFitsSlot(wilds[wildIndex]!, slot)) {
+      const wildColor = wildColorIdx[wildIndex]!;
+      if (slotColor !== -1 && wildColor !== -1 && wildColor !== slotColor) {
         continue;
       }
       visited[wildIndex] = true;
       const currentSlot = slotForWild[wildIndex]!;
       if (currentSlot === -1 || augment(currentSlot)) {
         slotForWild[wildIndex] = slotIndex;
-        wildForSlot[slotIndex] = wildIndex;
+        slotWild[slotIndex] = wildIndex;
         return true;
       }
     }
@@ -487,23 +758,12 @@ function matchWilds(
   };
 
   let matched = 0;
-  for (let slotIndex = 0; slotIndex < slots.length; slotIndex++) {
+  for (let slotIndex = 0; slotIndex < slotCount; slotIndex++) {
     visited.fill(false);
     if (augment(slotIndex)) {
       matched++;
     }
   }
 
-  return { wildForSlot, matched };
-}
-
-function wildFitsSlot(wild: VisibleCard, slot: Slot): boolean {
-  if (slot.color === null) {
-    return true;
-  }
-  const face = wild.face;
-  if (face.kind !== 'wild') {
-    return false;
-  }
-  return face.color === null || face.color === slot.color;
+  return matched;
 }
