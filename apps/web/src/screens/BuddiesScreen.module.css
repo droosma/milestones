@@ -1,0 +1,260 @@
+/* The buddies screen of docs/design/Buddies.dc.html, at the phone-first width. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 24px;
+}
+
+.addButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.invite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+}
+
+.inviteLabel {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inviteRow {
+  display: flex;
+  gap: 8px;
+}
+
+.shareButton {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.codeBox {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  border-radius: var(--radius-md);
+  background: var(--color-table);
+}
+
+.codeLabel {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.code {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+
+.shareNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.request {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-gold);
+  border-radius: 14px;
+  background: var(--color-card-selected);
+}
+
+.requestText {
+  font-size: 14px;
+}
+
+.requestName {
+  font-weight: 600;
+}
+
+.requestWants {
+  color: var(--color-text-muted);
+}
+
+.requestActions {
+  display: flex;
+  gap: 6px;
+}
+
+.acceptButton {
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.declineButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.buddyRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-card);
+}
+
+.avatarWrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.presenceDot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-card);
+  border-radius: 50%;
+}
+
+.presenceOnline {
+  background: var(--color-reliable);
+}
+
+.presenceInGame {
+  background: var(--color-gold);
+}
+
+.presenceOffline {
+  background: #5c7391;
+}
+
+.buddyInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.buddyName {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.buddyStatus {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.challengeButton {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.challengeActive {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--color-gold);
+  border-radius: 10px;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+}

@@ -187,8 +187,8 @@ function flipWild(): SceneData {
   };
 }
 
-/** The end state of the result screen: Standard, 9 hands, you win with 85
- *  penalty points against Mira's 120. */
+/** The end state of the result screen: Standard, 9 hands, 31 minutes, you win
+ *  with 85 penalty points against Mira's 120 and gain 14 rating points. */
 function standardWin(): SceneData {
   return {
     mode: 'standard',
@@ -222,18 +222,19 @@ function standardWin(): SceneData {
     lastEvent: null,
     result: {
       winner: 'you',
-      handsPlayed: 9,
-      handPenalties: [
-        { hand: 1, you: 0, opponent: 20 },
-        { hand: 2, you: 12, opponent: 0 },
-        { hand: 3, you: 0, opponent: 18 },
-        { hand: 4, you: 8, opponent: 0 },
-        { hand: 5, you: 0, opponent: 22 },
-        { hand: 6, you: 25, opponent: 0 },
-        { hand: 7, you: 0, opponent: 30 },
-        { hand: 8, you: 40, opponent: 0 },
-        { hand: 9, you: 0, opponent: 30 },
+      hands: [
+        { you: 0, opponent: 20 },
+        { you: 12, opponent: 0 },
+        { you: 0, opponent: 18 },
+        { you: 8, opponent: 0 },
+        { you: 0, opponent: 22 },
+        { you: 25, opponent: 0 },
+        { you: 0, opponent: 30 },
+        { you: 40, opponent: 0 },
+        { you: 0, opponent: 30 },
       ],
+      minutes: 31,
+      ratingChange: 14,
     },
   };
 }

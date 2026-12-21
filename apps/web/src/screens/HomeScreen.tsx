@@ -15,7 +15,8 @@ export function HomeScreen(): JSX.Element {
   const me = account.me();
   const asyncGames = account.asyncGames();
   const yourTurn = asyncGames.filter((game) => game.yourTurn).length;
-  const [selectedId, setSelectedId] = useState<ProfileId>('standard');
+  // The design mock of Home.dc.html opens with Express selected.
+  const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const selected = MODES[selectedId];
 
   return (

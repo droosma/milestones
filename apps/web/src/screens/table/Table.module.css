@@ -200,21 +200,8 @@
   background: var(--color-surface);
 }
 
-.milestoneHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.milestoneCaption {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* The hand slot: empty until the hand task fills it. */
+/* The hand slot at the bottom: the hand task fills it with the milestone
+   panel, the meld area, the hand and the action bar (Hand.module.css). */
 .handSlot {
   flex: 1;
   min-height: 88px;

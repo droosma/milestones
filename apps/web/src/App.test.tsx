@@ -15,10 +15,10 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
   });
 
-  it('renders the title of the screen for the current route', () => {
+  it('renders the result screen on the result route', () => {
     history.replaceState(null, '', '/#/result?scene=standard-win');
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Result' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'You win!' })).toBeDefined();
   });
 
   it('renders the game table on the table route', () => {
@@ -45,6 +45,13 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Looking for an opponent' }),
     ).toBeDefined();
+  });
+
+  it('renders the buddies screen on the buddies route', () => {
+    history.replaceState(null, '', '/#/buddies');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Buddies' })).toBeDefined();
+    expect(screen.getByText('Invite a buddy')).toBeDefined();
   });
 
   it('renders the Milestones heading for an unknown route', () => {
