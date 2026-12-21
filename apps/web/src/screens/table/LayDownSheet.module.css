@@ -1,0 +1,196 @@
+/* The lay-down sheet of docs/design/LayDown.dc.html: a bottom sheet over the
+   dimmed table, at the phone-first width. */
+
+/* The dimmed table behind the sheet. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  /* Above any positioned app chrome, such as a bottom nav or a sticky
+     header, so nothing paints over the sheet. */
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(4 8 13 / 0.6);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 390px;
+  padding: 10px 16px 18px;
+  background: var(--color-card);
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: 24px 24px 0 0;
+}
+
+.handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #3a5070;
+  align-self: center;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.caption {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 4px 0 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 21px;
+}
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: var(--color-table);
+  color: var(--color-text);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* One group per requirement: a solid green border when the cards form the
+   meld, a dashed gold one while it still needs cards. The highlighted group
+   lifts its background. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--color-table);
+}
+
+.groupReady {
+  border: 1.5px solid #2f7d63;
+}
+
+.groupOpen {
+  border: 1.5px dashed var(--color-gold);
+}
+
+.groupActive {
+  background: var(--color-card-selected);
+}
+
+.groupHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupLabel {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.statusOk {
+  color: var(--color-reliable);
+  font-weight: 600;
+}
+
+.statusOpen {
+  color: var(--color-gold);
+  font-weight: 600;
+}
+
+.groupCards {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* A slot the group still misses, as docs/design/LayDown.dc.html draws it. */
+.emptySlot {
+  width: 52px;
+  height: 74px;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--color-gold);
+  border-radius: 6px;
+}
+
+.handSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.handHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.handCards {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* The button row: Auto-arrange beside the wider Lay down button. */
+.buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.autoArrangeButton {
+  flex: 1;
+  height: 52px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.layDownButton {
+  flex: 1.3;
+  height: 52px;
+  border: none;
+  border-radius: 14px;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.layDownButton:disabled {
+  cursor: default;
+  background: #3b3424;
+  color: #b8ac8c;
+}

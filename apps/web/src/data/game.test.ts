@@ -326,6 +326,37 @@ describe('result()', () => {
   });
 });
 
+describe('arrangement()', () => {
+  it('returns the scripted arrangement of standard-hand3', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const arrangement = client.arrangement();
+    expect(arrangement).not.toBeNull();
+    // Milestone 3 has two requirements: the set of 4 and the run of 4.
+    expect(arrangement).toHaveLength(2);
+    // The set of 4 takes three cards of the hand plus the scripted teal 7,
+    // which is not in the hand until the draw.
+    const handIds = new Set(client.view().you.hand.map((card) => card.id));
+    const setGroup = arrangement?.[0] ?? [];
+    expect(setGroup).toHaveLength(4);
+    expect(setGroup.filter((id) => handIds.has(id))).toHaveLength(3);
+    // The run of 4 takes three cards of the hand; the amber 11 stays out.
+    expect(arrangement?.[1]).toHaveLength(3);
+    expect(arrangement?.[1]?.every((id) => handIds.has(id))).toBe(true);
+  });
+
+  it('returns a copy that does not touch the client', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const first = client.arrangement();
+    first?.[0]?.push(999999);
+    expect(client.arrangement()?.[0]).not.toContain(999999);
+  });
+
+  it('is null for the scenes without an arrangement', () => {
+    expect(createFakeGameClient('flip-wild').arrangement()).toBeNull();
+    expect(createFakeGameClient('standard-win').arrangement()).toBeNull();
+  });
+});
+
 describe('card conservation', () => {
   it('keeps hand + melds + discard + draw constant across scripted actions', () => {
     const client = createFakeGameClient('standard-hand3');
