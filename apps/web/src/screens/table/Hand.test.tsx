@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type CardId, faceOf, getProfile } from '@milestones/engine';
+import { type Card, type CardId, type Color, faceOf, getProfile } from '@milestones/engine';
 
 import { createFakeGameClient } from '../../data/game';
 import { Hand } from './Hand';
@@ -24,6 +24,12 @@ function idOf(value: number, color: string): CardId {
     throw new Error('test: the scene hand has no such card');
   }
   return card.id;
+}
+
+/** A hand-built number card, for milestone progress tests that need a hand a
+ *  scene does not provide. */
+function numberCard(id: number, value: number, color: Color): Card {
+  return { id, front: { kind: 'number', value, color, flip: false }, back: null };
 }
 
 /** Renders the table of the standard-hand3 scene on its own route. */
@@ -135,6 +141,47 @@ describe('MilestonePanel', () => {
     render(<MilestonePanel progress={progress} laidDown />);
     expect(screen.getByText('Laid down')).toBeDefined();
     expect(screen.queryByText('1 card away')).toBeNull();
+  });
+
+  it('does not count one triple toward two identical set requirements', () => {
+    // One triple of 5s and three singletons: only one set of 3 can be laid,
+    // so the second set is one card short of a number and two cards away.
+    const hand = [
+      numberCard(1, 5, 'amber'),
+      numberCard(2, 5, 'teal'),
+      numberCard(3, 5, 'violet'),
+      numberCard(4, 7, 'amber'),
+      numberCard(5, 9, 'teal'),
+      numberCard(6, 11, 'violet'),
+    ];
+    const progress = milestoneProgress(hand, 'color', getProfile('standard').milestones[0], 1, 10);
+    expect(progress.label).toBe('2 sets of 3');
+    expect(progress.groups).toEqual([
+      { label: 'Set of 3', have: 3, need: 3 },
+      { label: 'Set of 3', have: 1, need: 3 },
+    ]);
+    expect(progress.away).toBe(2);
+
+    render(<MilestonePanel progress={progress} laidDown={false} />);
+    expect(screen.getByText('2 cards away')).toBeDefined();
+    expect(screen.queryByText('Milestone ready')).toBeNull();
+  });
+
+  it('does not count an overlapping card toward both a set and a run', () => {
+    // Four 5s, a 4, a 6 and a 7: the set of 4 and the run of 4 both want the
+    // 5s, but the hand holds seven cards for the eight the milestone needs.
+    const hand = [
+      numberCard(1, 5, 'amber'),
+      numberCard(2, 5, 'teal'),
+      numberCard(3, 5, 'violet'),
+      numberCard(4, 5, 'coral'),
+      numberCard(5, 4, 'amber'),
+      numberCard(6, 6, 'teal'),
+      numberCard(7, 7, 'violet'),
+    ];
+    const progress = milestoneProgress(hand, 'color', getProfile('standard').milestones[2], 3, 10);
+    expect(progress.label).toBe('1 set of 4 + 1 run of 4');
+    expect(progress.away).toBe(1);
   });
 });
 

@@ -20,7 +20,7 @@ export function Hand(props: {
   onSelect: (id: CardId) => void;
 }): JSX.Element {
   return (
-    <div className={styles.hand} aria-label="Your hand">
+    <div className={styles.hand} role="group" aria-label="Your hand">
       {props.cards.map((card) => {
         const selected = card.id === props.selectedId;
         return (
