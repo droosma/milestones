@@ -1,0 +1,208 @@
+/* The challenge sheet of docs/design/Challenge.dc.html: a bottom sheet over
+   the dimmed buddies list, at the phone-first width. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(4 8 13 / 0.6);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 390px;
+  padding: 10px 18px 20px;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: 24px 24px 0 0;
+  background: var(--color-card);
+}
+
+.grabber {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border-strong);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 21px;
+}
+
+.presence {
+  color: var(--color-reliable);
+  font-size: 13px;
+}
+
+.closeButton {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-table);
+  color: var(--color-text);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.groupLabel {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.modeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.paceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hoursGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.option {
+  height: 46px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.optionSelected {
+  height: 46px;
+  border: 2px solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background: var(--color-card-selected);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pace {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+.paceSelected {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 2px solid var(--color-gold);
+  border-radius: 14px;
+  background: var(--color-card-selected);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+.paceName {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.paceDescription {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.quietNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.unrated {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.sentNote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  margin: 0;
+  color: var(--color-reliable);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.sendButton {
+  height: 54px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 16px;
+}

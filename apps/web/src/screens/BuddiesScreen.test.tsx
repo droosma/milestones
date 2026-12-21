@@ -108,11 +108,11 @@ describe('BuddiesScreen', () => {
     expect(window.location.hash).toBe(`#/buddies?challenge=${mira.id}`);
   });
 
-  it('keeps the list and leaves a slot for the challenge sheet when a challenge is set', () => {
+  it('keeps the list and opens the challenge sheet over it when a challenge is set', () => {
     renderBuddies('mira');
 
     expect(screen.getByRole('region', { name: 'Your buddies' })).toBeDefined();
-    expect(document.querySelector('[data-challenge="mira"]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Challenge Mira K.' })).toBeDefined();
   });
 });
 

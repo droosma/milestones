@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import { type Buddy, type BuddyRequest, type Presence, useAccount } from '../data/account';
 import { navigate } from '../router';
 import styles from './BuddiesScreen.module.css';
+import { ChallengeSheet } from './ChallengeSheet';
 
 /** The accessible label of the presence dot, one per presence value. */
 const PRESENCE_LABELS: Record<Presence, string> = {
@@ -35,8 +36,8 @@ export async function shareInvite(
 
 /** The buddies screen of docs/design/Buddies.dc.html: the title with Add, the
  *  invite panel, the pending buddy request and the buddy list. When a challenge
- *  is set, the list stays visible and a slot for the Challenge sheet follows;
- *  the sheet itself is the next task. */
+ *  is set, the list stays visible and the Challenge sheet of
+ *  docs/design/Challenge.dc.html shows over it, dimmed. */
 export function BuddiesScreen(props: { challenge: string | null }): JSX.Element {
   const account = useAccount();
   const code = account.inviteCode();
@@ -230,10 +231,7 @@ export function BuddiesScreen(props: { challenge: string | null }): JSX.Element 
         </ul>
       </section>
 
-      {props.challenge !== null && (
-        // Slot for the Challenge sheet, which the next task builds.
-        <div data-challenge={props.challenge} />
-      )}
+      {props.challenge !== null && <ChallengeSheet buddyId={props.challenge} />}
     </div>
   );
 }
