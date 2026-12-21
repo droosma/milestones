@@ -27,6 +27,14 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Card faces' })).toBeDefined();
   });
 
+  it('renders the searching screen on the searching route', () => {
+    history.replaceState(null, '', '/#/searching?mode=standard&hold=1');
+    render(<App />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Looking for an opponent' }),
+    ).toBeDefined();
+  });
+
   it('renders the Milestones heading for an unknown route', () => {
     history.replaceState(null, '', '/#/whatever');
     render(<App />);

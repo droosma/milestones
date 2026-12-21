@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react';
+import type { JSX } from 'react';
+
+import type { ProfileId } from '@milestones/engine';
+
+import { useAccount } from '../data/account';
+import { navigate } from '../router';
+import { MODES } from './modes';
+import styles from './SearchingScreen.module.css';
+
+/** Seconds until the fake match is found, until real matchmaking exists. */
+export const FAKE_MATCH_SECONDS = 4;
+
+/** Seconds after which the design offers a game against a bot. */
+export const BOT_OFFER_SECONDS = 90;
+
+/** Formats the wait as m:ss, e.g. 2 as `0:02` and 65 as `1:05`. */
+export function formatWaited(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}:${String(rest).padStart(2, '0')}`;
+}
+
+/** The searching screen of docs/design/Searching.dc.html: the mode name, the
+ *  pulsing search indicator, the time waited counting up each second and
+ *  Cancel. After FAKE_MATCH_SECONDS the fake match is found and the screen
+ *  opens Match. At BOT_OFFER_SECONDS the design offers a game against a bot;
+ *  the bot is a later goal, so the button is disabled. `hold` keeps the screen
+ *  searching, for screenshots and design review. */
+export function SearchingScreen(props: { mode: ProfileId; hold?: boolean }): JSX.Element {
+  const { mode, hold = false } = props;
+  const account = useAccount();
+  const me = account.me();
+  const modeInfo = MODES[mode];
+  const [waited, setWaited] = useState(0);
+  const [cancelled, setCancelled] = useState(false);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setWaited((seconds) => seconds + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (cancelled || hold || waited < FAKE_MATCH_SECONDS) {
+      return;
+    }
+    navigate({ screen: 'match', mode });
+  }, [waited, cancelled, hold, mode]);
+
+  const botOffered = waited >= BOT_OFFER_SECONDS;
+
+  return (
+    <div className={styles.screen}>
+      <header className={styles.header}>
+        <span className={styles.modeLabel}>{modeInfo.name}</span>
+      </header>
+
+      <section className={styles.search} aria-label="Searching for an opponent">
+        <div className={styles.rings} aria-hidden="true">
+          <span className={styles.ring} />
+          <span className={styles.ringDelayed} />
+          <span className={styles.disc} />
+          <span className={styles.avatar} style={{ backgroundColor: me.avatarColor }}>
+            {me.initials}
+          </span>
+        </div>
+        <div className={styles.statusText}>
+          <h1 className={styles.title}>Looking for an opponent</h1>
+          <div className={styles.timer}>{formatWaited(waited)}</div>
+        </div>
+      </section>
+
+      <div className={styles.actions}>
+        <p className={styles.botHint}>
+          No match after 1:30? We&apos;ll offer a game against a bot.
+        </p>
+        {botOffered ? (
+          <button type="button" className={styles.botButton} disabled>
+            Play the bot
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={styles.cancelButton}
+          onClick={() => {
+            setCancelled(true);
+            navigate({ screen: 'home' });
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
