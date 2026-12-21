@@ -37,7 +37,8 @@ export type GameEvent =
       penalties: [number, number]; // points each player scores this hand
       advanced: [boolean, boolean]; // who laid down and advances
     }
-  | { type: 'handStarted'; handNumber: number; starter: PlayerIndex };
+  | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }
+  | { type: 'gameEnded'; winner: PlayerIndex };
 
 export type ActionError =
   | 'game-over'
