@@ -256,6 +256,70 @@ describe('planMilestone', () => {
     expectPlanIsLayDown(plan.groups, milestone, hand);
   });
 
+  it('finds the complete lay-down when both requirements compete for cards (Flip 2)', () => {
+    // The color run of 2 and the set of 2 both want the 4s: the color run takes
+    // teal-4 and teal-5, so the set must draw amber-4 and violet-4 instead of
+    // the first 4s in hand order. A planner that gives each shape only one card
+    // subset reports a card missing here.
+    const hand: VisibleCard[] = [num('teal', 4), num('teal', 5), num('amber', 4), num('violet', 4)];
+    const milestone = milestoneOf('flip', 2);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(0);
+    expect(plan.groups).not.toBeNull();
+    expectPlanIsLayDown(plan.groups, milestone, hand);
+    // The lay-down uses all four cards.
+    expect([...plan.useful].sort((a, b) => a - b)).toEqual(
+      hand.map((card) => card.id).sort((a, b) => a - b),
+    );
+  });
+
+  it('finds two sets when both demand the same value (Standard 1, six 7s)', () => {
+    // Two sets of 3 both draw from the six 7s. Each set must take a disjoint
+    // three of them; giving the set shape only one subset makes the second set
+    // collide and report cards missing.
+    const hand: VisibleCard[] = [
+      num('amber', 7),
+      num('teal', 7),
+      num('violet', 7),
+      num('coral', 7),
+      num('amber', 7),
+      num('teal', 7),
+      num('violet', 2),
+      num('coral', 3),
+      num('amber', 4),
+      num('teal', 5),
+    ];
+    const milestone = milestoneOf('standard', 1);
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(0);
+    expect(plan.groups).not.toBeNull();
+    expectPlanIsLayDown(plan.groups, milestone, hand);
+    // The lay-down is exactly the six 7s.
+    const laidIds = plan.groups!.flatMap((group) => group.cardIds);
+    const sevens = hand.filter((card) => card.face.kind === 'number' && card.face.value === 7);
+    expect(laidIds.sort((a, b) => a - b)).toEqual(
+      sevens.map((card) => card.id).sort((a, b) => a - b),
+    );
+  });
+
+  it('never reports missing 0 without a lay-down the rules accept', () => {
+    // Express 1 wants 4 odd cards. The hand holds four wilds and two evens, so
+    // no odd group can carry a printed number and no complete lay-down exists.
+    // The contract is that missing is 0 only when groups is the lay-down, so a
+    // wild-only group must never come back as missing 0 with null groups.
+    const hand: VisibleCard[] = [star(), star(), star(), star(), num('amber', 2), num('teal', 4)];
+    const milestone = milestoneOf('express', 1);
+    const plan = planMilestone(hand, milestone);
+
+    if (plan.missing === 0) {
+      expect(plan.groups).not.toBeNull();
+    }
+    expect(plan.groups).toBeNull();
+    expect(plan.missing).toBeGreaterThan(0);
+  });
+
   it('keeps the six teal cards for 7 of one color but misses one (Standard 8)', () => {
     const teal = [
       num('teal', 1),
