@@ -16,9 +16,15 @@ describe('App', () => {
   });
 
   it('renders the title of the screen for the current route', () => {
-    history.replaceState(null, '', '/#/table?scene=standard-hand3&sheet=laydown');
+    history.replaceState(null, '', '/#/result?scene=standard-win');
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Table' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Result' })).toBeDefined();
+  });
+
+  it('renders the game table on the table route', () => {
+    history.replaceState(null, '', '/#/table?scene=standard-hand3');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Standard · Hand 3' })).toBeDefined();
   });
 
   it('renders the match found screen on the match route', () => {

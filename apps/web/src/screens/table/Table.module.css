@@ -1,0 +1,221 @@
+/* The game table of docs/design/Main.dc.html, at the phone-first width. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Header: the mode and hand number, centred, with the penalty points of
+   both players below. */
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 44px;
+  justify-content: center;
+}
+
+.headerTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.headerPoints {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* The cards panels: opponent strip and your milestone. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  background: var(--color-card);
+}
+
+.opponentTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The avatar colour of docs/design/Main.dc.html. */
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #3a2e5c;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.opponentInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.opponentName {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.opponentRating {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.opponentMilestone {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* The opponent's hand as small card backs, fanned to the left. */
+.backs {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.backCard + .backCard {
+  margin-left: -10px;
+}
+
+/* The laid-down melds as small cards. */
+.melds {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+/* The piles row: draw pile, turn timer, discard pile. */
+.piles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 6px 0;
+}
+
+.pileColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pileButton {
+  display: flex;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.pileButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.pileLabel {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* The turn timer ring, as docs/design/Main.dc.html draws it. */
+.timer {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.timerSvg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.timerCenter {
+  text-align: center;
+}
+
+.timerSeconds {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.timerLabel {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--color-gold);
+  font-weight: 600;
+}
+
+/* The milestone trail: one segment per milestone. The current-milestone
+   colour is from docs/design/Main.dc.html. */
+.trail {
+  display: flex;
+  gap: 4px;
+}
+
+.trail > div {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.trailDone {
+  background: var(--color-gold);
+}
+
+.trailCurrent {
+  background: #5c7391;
+}
+
+.trailTodo {
+  background: var(--color-surface);
+}
+
+.milestoneHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.milestoneCaption {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The hand slot: empty until the hand task fills it. */
+.handSlot {
+  flex: 1;
+  min-height: 88px;
+}
