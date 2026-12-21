@@ -1,5 +1,6 @@
+import { realpathSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright';
@@ -17,11 +18,41 @@ const DEVICE_SCALE_FACTOR = 1;
 
 const USAGE = 'Usage: tsx scripts/screenshots.ts --out <dir> [--only <name,name>]';
 
-/** Parses the script arguments. `--out` is resolved against the working
- *  directory and must point outside `repoRoot`, so proof files never become
- *  commits. Throws on a missing `--out`, an `--out` inside the repository or
- *  an unknown argument. */
-export function parseArgs(argv: string[], repoRoot: string): Options {
+/** The physical form of a path: the real path of the nearest existing
+ *  ancestor, joined with the parts below it. A part that does not exist yet
+ *  cannot be a symlink, so this is the closest physical path we can know.
+ *  Comparing physical forms lets the inside-the-repository guard see through
+ *  symlinks and letter case differences on case-insensitive filesystems. */
+function physicalPath(path: string): string {
+  let current = path;
+  const below: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(current), ...below.reverse());
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) {
+        return path; // nothing on disk resolves; keep the given path
+      }
+      below.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
+/** Parses the script arguments. `--out` is resolved against the directory the
+ *  command was started from: npm exports `INIT_CWD` for the directory the
+ *  user ran `npm run` in, so a relative `--out` lands where the user expects
+ *  it under `npm run screenshots -w apps/web` as well. The path must point
+ *  outside `repoRoot`, compared by physical path, so proof files never become
+ *  commits and a symlink or letter case cannot point into the repository.
+ *  Throws on a missing `--out`, an `--only` without route names, an `--out`
+ *  inside the repository or an unknown argument. */
+export function parseArgs(
+  argv: string[],
+  repoRoot: string,
+  startDir: string = process.env.INIT_CWD ?? process.cwd(),
+): Options {
   let out: string | null = null;
   let only: string[] | null = null;
   for (let index = 0; index < argv.length; index += 1) {
@@ -32,12 +63,15 @@ export function parseArgs(argv: string[], repoRoot: string): Options {
         throw new Error(`${arg} needs a value. ${USAGE}`);
       }
       if (arg === '--out') {
-        out = resolve(value);
+        out = resolve(startDir, value);
       } else {
         only = value
           .split(',')
           .map((name) => name.trim())
           .filter((name) => name !== '');
+        if (only.length === 0) {
+          throw new Error(`--only needs at least one route name. ${USAGE}`);
+        }
       }
       index += 1; // the value belongs to the flag, it is not an argument
     } else {
@@ -47,8 +81,9 @@ export function parseArgs(argv: string[], repoRoot: string): Options {
   if (out === null) {
     throw new Error(`Missing --out <dir>. ${USAGE}`);
   }
-  const root = resolve(repoRoot);
-  if (out === root || out.startsWith(`${root}${sep}`)) {
+  const root = physicalPath(resolve(repoRoot));
+  const realOut = physicalPath(out);
+  if (realOut === root || realOut.startsWith(`${root}${sep}`)) {
     throw new Error(`--out must be outside the repository: ${out}`);
   }
   return { out, only };
@@ -63,8 +98,10 @@ export function routeUrl(baseUrl: string, route: Route): string {
 }
 
 /** Starts the dev server, opens Chromium, captures one PNG per route and
- *  writes `manifest.json`, then closes the browser and the server. A route
- *  that answers with an HTTP error or throws while rendering fails the run. */
+ *  writes `manifest.json`, then closes the browser and the server. Every
+ *  route gets a fresh page, so the PNGs never depend on route order. A route
+ *  that answers with an HTTP error, throws while rendering or does not mark
+ *  itself rendered fails the run. */
 async function main(): Promise<void> {
   const webRoot = fileURLToPath(new URL('..', import.meta.url));
   const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -97,26 +134,41 @@ async function main(): Promise<void> {
         viewport: VIEWPORT,
         deviceScaleFactor: DEVICE_SCALE_FACTOR,
       });
-      const page = await context.newPage();
-      const pageErrors: string[] = [];
-      page.on('pageerror', (error: Error) => {
-        pageErrors.push(error.message);
-      });
       const entries: { name: string; after: string }[] = [];
       for (const { name, route } of routes) {
-        pageErrors.length = 0;
-        const url = routeUrl(baseUrl, route);
-        const response = await page.goto(url);
-        if (response !== null && !response.ok()) {
-          throw new Error(`Route ${name} answered HTTP ${response.status()} at ${url}`);
+        // One fresh page per route: the URLs differ only in the hash, so
+        // reusing a page would navigate in-document, carry the app state of
+        // the previous route over and miss errors thrown after the last
+        // check.
+        const page = await context.newPage();
+        try {
+          const pageErrors: string[] = [];
+          page.on('pageerror', (error: Error) => {
+            pageErrors.push(error.message);
+          });
+          const url = routeUrl(baseUrl, route);
+          const response = await page.goto(url);
+          if (response !== null && !response.ok()) {
+            throw new Error(`Route ${name} answered HTTP ${response.status()} at ${url}`);
+          }
+          // The app marks the route it committed on the root element
+          // (data-route). Waiting for it fails the run when rendering throws
+          // before the marker appears.
+          await page.waitForFunction(
+            (expected: string) => document.documentElement.dataset.route === expected,
+            formatRoute(route),
+            { timeout: 10_000 },
+          );
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          if (pageErrors.length > 0) {
+            throw new Error(`Route ${name} threw while rendering: ${pageErrors.join('; ')}`);
+          }
+          await page.screenshot({ path: join(out, `${name}.png`) });
+          entries.push({ name, after: `${name}.png` });
+          console.log(`captured ${name}`);
+        } finally {
+          await page.close();
         }
-        await page.evaluate(() => document.fonts.ready.then(() => undefined));
-        if (pageErrors.length > 0) {
-          throw new Error(`Route ${name} threw while rendering: ${pageErrors.join('; ')}`);
-        }
-        await page.screenshot({ path: join(out, `${name}.png`) });
-        entries.push({ name, after: `${name}.png` });
-        console.log(`captured ${name}`);
       }
       await writeFile(join(out, 'manifest.json'), `${JSON.stringify({ entries }, null, 2)}\n`);
       console.log(`wrote ${entries.length} PNGs and manifest.json to ${out}`);
