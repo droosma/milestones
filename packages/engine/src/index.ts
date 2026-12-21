@@ -10,3 +10,4 @@ export * from './rng.js';
 export * from './scoring.js';
 export * from './state.js';
 export * from './timeout.js';
+export * from './view.js';
