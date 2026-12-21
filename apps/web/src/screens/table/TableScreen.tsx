@@ -7,6 +7,7 @@ import { Board, LaidCards } from './Board';
 import { ActionBar } from './ActionBar';
 import handStyles from './Hand.module.css';
 import { Hand } from './Hand';
+import { LayDownSheet } from './LayDownSheet';
 import { MilestonePanel, milestoneProgress } from './MilestonePanel';
 import styles from './Table.module.css';
 
@@ -56,8 +57,8 @@ function HandArea(): JSX.Element {
 
 /** The table screen: a `GameContext` provider over the scripted scene of the
  *  route, the board and the hand slot at the bottom. The `sheet` prop names
- *  the lay-down sheet; the sheet itself is a later task, so it stays null
- *  here and changes nothing on screen yet. */
+ *  the sheet over the dimmed table; 'laydown' opens the lay-down sheet of
+ *  LayDownSheet.tsx. */
 export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): JSX.Element {
   // One fake client per scene, rebuilt only when the scene changes.
   const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
@@ -68,6 +69,7 @@ export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): 
         <div className={styles.handSlot}>
           <HandArea key={props.scene} />
         </div>
+        {props.sheet === 'laydown' ? <LayDownSheet /> : null}
       </div>
     </GameContext.Provider>
   );

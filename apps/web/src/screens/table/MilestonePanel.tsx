@@ -39,8 +39,9 @@ export type MilestoneProgress = {
 };
 
 /** The words of one requirement, as the group chip and the milestone label
- *  of the profiles phrase them. */
-function requirementLabel(requirement: MeldRequirement): string {
+ *  of the profiles phrase them. The lay-down sheet reuses them for its group
+ *  rows. */
+export function requirementLabel(requirement: MeldRequirement): string {
   switch (requirement.kind) {
     case 'set':
       return `Set of ${requirement.size}`;

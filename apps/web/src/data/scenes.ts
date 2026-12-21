@@ -87,6 +87,15 @@ function standardHand3(): SceneData {
     throw new Error('scene: the design cards do not form the run of 7');
   }
 
+  // The lay-down sheet's scripted arrangement, as docs/design/LayDown.dc.html
+  // draws it: the set of 4 takes the two 7s, the wild and the scripted teal 7
+  // draw; the run of 4 takes the 9, 10 and 12, leaving the 11 in the hand.
+  // Before the draw the sheet skips the teal 7, which is not in the hand yet.
+  const arrangement: CardId[][] = [
+    [hand[0]!.id, hand[1]!.id, hand[2]!.id, scriptedDraws[0]!.id],
+    [hand[3]!.id, hand[4]!.id, hand[6]!.id],
+  ];
+
   return {
     mode: 'standard',
     handNumber: 3,
@@ -118,6 +127,7 @@ function standardHand3(): SceneData {
     drawnCardId: null,
     lastEvent: null,
     result: null,
+    arrangement,
   };
 }
 
@@ -184,6 +194,7 @@ function flipWild(): SceneData {
     drawnCardId: null,
     lastEvent: 'Mira flipped it',
     result: null,
+    arrangement: null,
   };
 }
 
@@ -236,6 +247,7 @@ function standardWin(): SceneData {
       minutes: 31,
       ratingChange: 14,
     },
+    arrangement: null,
   };
 }
 

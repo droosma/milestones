@@ -107,6 +107,12 @@ export type SceneData = {
   lastEvent: string | null;
   /** The end state of the scene, or null while the game runs. */
   result: GameResult | null;
+  /** The scripted placement of hand cards into the milestone's requirement
+   *  groups, one list of card ids per requirement in order: the fake's
+   *  stand-in for the engine's planner. Ids of cards not in the hand, a
+   *  scripted draw for example, are skipped when the sheet applies it. Null
+   *  when the scene has no arrangement. */
+  arrangement: CardId[][] | null;
 };
 
 /** Why a lay down failed. `group` is the index of the group that failed, or
@@ -138,6 +144,9 @@ export type GameClient = {
   /** Lays down the milestone: one group per requirement, each checked with
    *  formMeld. Only in step 'play' and before laidDown; refused otherwise. */
   layDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
+  /** The scripted arrangement of the scene, or null: the stand-in for the
+   *  engine's planner that the lay-down sheet's Auto-arrange fills from. */
+  arrangement(): CardId[][] | null;
   /** The end state of the game, or null while the game runs. */
   result(): GameResult | null;
 };
@@ -168,6 +177,7 @@ type FakeState = {
   drawnCardId: CardId | null;
   lastEvent: string | null;
   result: GameResult | null;
+  arrangement: CardId[][] | null;
 };
 
 function fakeClient(scene: SceneData): GameClient {
@@ -190,6 +200,7 @@ function fakeClient(scene: SceneData): GameClient {
     drawnCardId: scene.drawnCardId,
     lastEvent: scene.lastEvent,
     result: scene.result,
+    arrangement: scene.arrangement,
   };
 
   let view = render(state);
@@ -316,6 +327,9 @@ function fakeClient(scene: SceneData): GameClient {
       notify();
       return ok(undefined);
     },
+
+    arrangement: () =>
+      state.arrangement === null ? null : state.arrangement.map((ids) => [...ids]),
 
     result: () => state.result,
   };
