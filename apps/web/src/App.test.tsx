@@ -21,6 +21,12 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Table' })).toBeDefined();
   });
 
+  it('renders the card gallery on the cards route', () => {
+    history.replaceState(null, '', '/#/cards');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Card faces' })).toBeDefined();
+  });
+
   it('renders the Milestones heading for an unknown route', () => {
     history.replaceState(null, '', '/#/whatever');
     render(<App />);
