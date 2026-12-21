@@ -49,18 +49,6 @@
   border: 2px solid var(--color-gold);
 }
 
-.avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  color: var(--color-text);
-  font-weight: 700;
-  font-size: 22px;
-}
-
 .playerName {
   font-family: var(--font-heading);
   font-weight: 600;

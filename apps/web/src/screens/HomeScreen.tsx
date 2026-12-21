@@ -5,6 +5,7 @@ import type { ProfileId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
 import { MODES, MODE_ORDER } from './modes';
 import styles from './HomeScreen.module.css';
 
@@ -39,9 +40,7 @@ export function HomeScreen(): JSX.Element {
           </svg>
           <h1 className={styles.brandName}>Milestones</h1>
         </div>
-        <div className={styles.avatar} style={{ backgroundColor: me.avatarColor }}>
-          {me.initials}
-        </div>
+        <Avatar initials={me.initials} color={me.avatarColor} size={44} />
       </header>
 
       <section className={styles.playerCard}>

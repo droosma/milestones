@@ -88,17 +88,10 @@
   border: 1px solid var(--color-border-strong);
 }
 
+/* The placement of the shared Avatar inside the rings: it must sit above the
+   absolutely positioned disc. The shape comes from Avatar (issue #157). */
 .avatar {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  color: var(--color-text);
-  font-weight: 700;
-  font-size: 24px;
 }
 
 .statusText {

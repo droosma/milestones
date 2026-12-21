@@ -1,0 +1,12 @@
+/* The avatar circle every screen shares (issue #157). The width, height,
+   background colour and font size come from the Avatar props. */
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--color-text);
+  font-weight: 700;
+}

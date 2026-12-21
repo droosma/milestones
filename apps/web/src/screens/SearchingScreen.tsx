@@ -5,6 +5,7 @@ import { type ProfileId, getProfile } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
 import styles from './SearchingScreen.module.css';
 
@@ -65,9 +66,12 @@ export function SearchingScreen(props: { mode: ProfileId; hold?: boolean }): JSX
           <span className={styles.ring} />
           <span className={styles.ringDelayed} />
           <span className={styles.disc} />
-          <span className={styles.avatar} style={{ backgroundColor: me.avatarColor }}>
-            {me.initials}
-          </span>
+          <Avatar
+            initials={me.initials}
+            color={me.avatarColor}
+            size={72}
+            className={styles.avatar}
+          />
         </div>
         <div className={styles.statusText}>
           <h1 className={styles.title}>Looking for an opponent</h1>

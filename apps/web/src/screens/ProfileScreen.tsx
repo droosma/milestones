@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import { useAccount } from '../data/account';
+import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
 import styles from './ProfileScreen.module.css';
 
@@ -15,9 +16,7 @@ export function ProfileScreen(): JSX.Element {
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
-        <div className={styles.avatar} style={{ backgroundColor: me.avatarColor }}>
-          {me.initials}
-        </div>
+        <Avatar initials={me.initials} color={me.avatarColor} size={56} />
         <div className={styles.identity}>
           <h1 className={styles.name}>{me.name}</h1>
           <p className={styles.meta}>

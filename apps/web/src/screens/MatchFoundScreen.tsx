@@ -5,6 +5,7 @@ import { type ProfileId, getProfile } from '@milestones/engine';
 
 import { type PlayerCard, useAccount } from '../data/account';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
 import styles from './MatchFoundScreen.module.css';
 
@@ -34,9 +35,7 @@ function PlayerCard(props: { player: PlayerCard; highlight: boolean }): JSX.Elem
   const { player, highlight } = props;
   return (
     <div className={highlight ? styles.playerCardHighlight : styles.playerCard}>
-      <div className={styles.avatar} style={{ backgroundColor: player.avatarColor }}>
-        {player.initials}
-      </div>
+      <Avatar initials={player.initials} color={player.avatarColor} size={64} />
       <div className={styles.playerName}>{player.name}</div>
       <div className={styles.playerRating}>{player.rating}</div>
       <div className={styles.statRows}>

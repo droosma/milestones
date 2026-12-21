@@ -165,10 +165,9 @@
   list-style: none;
 }
 
+/* The row chrome of the buddy row: the row layout, the info column and the
+   avatar come from the shared ListRow and Avatar (issue #157). */
 .buddyRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: 14px;
@@ -180,18 +179,6 @@
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-}
-
-.avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: var(--color-text);
-  font-weight: 700;
-  font-size: 14px;
 }
 
 .presenceDot {
@@ -214,21 +201,6 @@
 
 .presenceOffline {
   background: #5c7391;
-}
-
-.buddyInfo {
-  flex: 1;
-  min-width: 0;
-}
-
-.buddyName {
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.buddyStatus {
-  color: var(--color-text-muted);
-  font-size: 12px;
 }
 
 .challengeButton {

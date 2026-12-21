@@ -90,19 +90,8 @@
   gap: 10px;
 }
 
-/* The avatar colour of docs/design/Main.dc.html. */
-.avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #3a2e5c;
-  font-weight: 700;
-  font-size: 14px;
-  flex-shrink: 0;
-}
+/* The opponent strip avatar is the shared Avatar component
+   (src/ui/Avatar.tsx, issue #157); its colour and sizes come from the props. */
 
 .opponentInfo {
   flex: 1;

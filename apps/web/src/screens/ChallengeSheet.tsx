@@ -5,6 +5,7 @@ import { type ProfileId } from '@milestones/engine';
 
 import { type Presence, useAccount } from '../data/account';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
 import { MODES, MODE_ORDER } from './modes';
 import styles from './ChallengeSheet.module.css';
 
@@ -164,9 +165,7 @@ export function ChallengeSheet(props: {
         <div className={styles.grabber} />
 
         <header className={styles.header}>
-          <div className={styles.avatar} style={{ backgroundColor: buddy.avatarColor }}>
-            {buddy.initials}
-          </div>
+          <Avatar initials={buddy.initials} color={buddy.avatarColor} size={48} />
           <div className={styles.headerText}>
             <h1 id={TITLE_ID} className={styles.title}>
               Challenge {buddy.name}

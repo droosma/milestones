@@ -4,14 +4,21 @@ import { type LaidMeld, type Side, faceOf, getProfile } from '@milestones/engine
 
 import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, type TableView, useGameView } from '../../data/game';
+import { Avatar } from '../../ui/Avatar';
 import { MODES } from '../modes';
 import { FlipStatus } from './FlipStatus';
 import { MilestoneTrail } from './MilestoneTrail';
 import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
 
+/** The avatar colour of docs/design/Main.dc.html. The opponent view of the
+ *  table carries no avatar colour of its own, unlike PlayerCard. */
+const OPPONENT_AVATAR_COLOR = '#3A2E5C';
+
 /** The initials of a player name, as the avatar of the opponent strip shows
- *  them: the first letter of the first two words, in upper case. */
+ *  them: the first letter of the first two words, in upper case. The table
+ *  keeps deriving them from the name: the opponent view of the table carries
+ *  no `initials` field, unlike `PlayerCard` (issue #157). */
 function initials(name: string): string {
   return name
     .split(' ')
@@ -83,9 +90,13 @@ export function Board(): JSX.Element {
 
       <section className={styles.panel} aria-label={`Opponent ${view.opponent.name}`}>
         <div className={styles.opponentTop}>
-          <div className={styles.avatar} aria-hidden="true">
-            {initials(view.opponent.name)}
-          </div>
+          <Avatar
+            initials={initials(view.opponent.name)}
+            color={OPPONENT_AVATAR_COLOR}
+            size={36}
+            fontSize={14}
+            ariaHidden
+          />
           <div className={styles.opponentInfo}>
             <div className={styles.opponentName}>
               {view.opponent.name}{' '}
