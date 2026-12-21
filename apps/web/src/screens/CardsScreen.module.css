@@ -1,0 +1,100 @@
+/* The card gallery of docs/design/Cards.dc.html, at the phone-first width. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4);
+}
+
+.title {
+  margin: 0;
+  font-size: 26px;
+}
+
+.intro {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 20px;
+}
+
+.sideTitle {
+  margin: var(--space-2) 0 0;
+  font-size: 16px;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.colorLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.colorName {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.shapeName {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.sideNote {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.specialRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.special {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 140px;
+}
+
+.specialName {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.specialDesc {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}

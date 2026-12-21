@@ -11,7 +11,7 @@ export const SHAPE_NAME: Record<Color, 'circle' | 'triangle' | 'diamond' | 'squa
 };
 
 // Paths come from docs/design/Card.dc.html (24 x 24 viewBox).
-const SHAPE_PATH: Record<Color, string> = {
+export const SHAPE_PATH: Record<Color, string> = {
   amber: 'M12 5 A7 7 0 1 1 11.99 5 Z',
   teal: 'M12 4 L20.5 19 H3.5 Z',
   violet: 'M12 3 L20 12 L12 21 L4 12 Z',

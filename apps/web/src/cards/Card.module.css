@@ -1,0 +1,66 @@
+/* One card face, following docs/design/Card.dc.html. Sizes that depend on the
+   card width are set inline by Card.tsx; this file holds the static parts. */
+
+.card {
+  position: relative;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  color: var(--color-text);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+.button {
+  padding: 0;
+  margin: 0;
+  appearance: none;
+}
+
+.corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.mark {
+  position: absolute;
+  display: flex;
+}
+
+.label {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+.backInner {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(242 181 68 / 55%);
+}
+
+.flipBadge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
