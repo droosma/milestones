@@ -319,8 +319,9 @@ Async games work the same way: each turn has a deadline, chosen when the game
 is created, and the deadline length is a server setting, not part of the game
 rules. A missed deadline plays the same timeout move.
 
-Three timeouts in a row forfeit the game: the other player wins. A player who
-takes a turn without timing out clears their streak of timeouts.
+Three timeouts in a row forfeit the game: the other player wins. Any move the
+rules accept clears a player's streak of timeouts, and only a timeout grows
+it; the streak carries over to the next hand.
 
 ## Resigning
 

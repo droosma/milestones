@@ -395,7 +395,12 @@ What `endHand` does, in order:
    players advanced past it in the same hand, the player with the lower
    penalty total wins; when the totals are equal nobody wins: `suddenDeath`
    becomes `true`, both players are set back to the final milestone and a
-   sudden-death hand is dealt.
+   sudden-death hand is dealt — the events hold a `handEnded` and a
+   `handStarted`, and no `gameEnded`. A sudden-death hand is decided by going
+   out, not by scoring: the player who went out wins even with a higher
+   penalty total, with a `handEnded` and a `gameEnded`; when nobody went out,
+   another sudden-death hand is dealt even if a player laid down, with a
+   `handEnded` and a `handStarted`.
 4. Otherwise the next hand is dealt with `dealHand`: the other player starts,
    `handNumber` grows by one and `side` resets to `'color'`. The events hold a
    `handEnded` (hand number, who went out or `null`, the points each player
