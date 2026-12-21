@@ -37,16 +37,23 @@ function paceLabel(invite: Invite): string {
 export function GamesScreen(): JSX.Element {
   const account = useAccount();
   const asyncGames = account.asyncGames();
-  // Accepted invites live here until the account client serves the games.
+  // Accepted async invites live here until the account client serves the games.
   const [accepted, setAccepted] = useState<AsyncGame[]>([]);
-  const [declined, setDeclined] = useState<string[]>([]);
+  // Invite ids the player already handled, accepted or declined.
+  const [handled, setHandled] = useState<string[]>([]);
 
   const yourTurn = asyncGames.filter((game) => game.yourTurn);
   const waiting = [...asyncGames.filter((game) => !game.yourTurn), ...accepted];
-  const invites = account.invites().filter((invite) => !declined.includes(invite.id));
+  const invites = account.invites().filter((invite) => !handled.includes(invite.id));
   const finished = account.finishedGames();
 
   function accept(invite: Invite): void {
+    setHandled((current) => [...current, invite.id]);
+    // Only async invites become waiting games; a live invite starts a live
+    // game once both players are at the table.
+    if (invite.pace !== 'async') {
+      return;
+    }
     setAccepted((current) => [
       ...current,
       {
@@ -62,14 +69,14 @@ export function GamesScreen(): JSX.Element {
   }
 
   function decline(invite: Invite): void {
-    setDeclined((current) => [...current, invite.id]);
+    setHandled((current) => [...current, invite.id]);
   }
 
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
         <h1 className={styles.title}>My games</h1>
-        <span className={styles.count}>{asyncGames.length} of 10 async</span>
+        <span className={styles.count}>{asyncGames.length + accepted.length} of 10 async</span>
       </header>
 
       <section className={styles.section} aria-label="Your turn">
