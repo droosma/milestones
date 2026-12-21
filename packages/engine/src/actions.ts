@@ -19,7 +19,8 @@ export type Action =
   | { type: 'draw'; source: 'pile' | 'discard' }
   | { type: 'layDown'; groups: MeldGroup[] }
   | { type: 'hit'; cardId: CardId; owner: PlayerIndex; meldIndex: number; end?: RunEnd }
-  | { type: 'discard'; cardId: CardId };
+  | { type: 'discard'; cardId: CardId }
+  | { type: 'resign' };
 
 export type GameEvent =
   | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'discard'; cardId: CardId }
@@ -39,6 +40,7 @@ export type GameEvent =
       advanced: [boolean, boolean]; // who laid down and advances
     }
   | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }
+  | { type: 'timedOut'; player: PlayerIndex; count: number } // timeouts this player has in a row
   | { type: 'gameEnded'; winner: PlayerIndex };
 
 export type ActionError =
@@ -58,7 +60,12 @@ export type ActionError =
   | HitError;
 
 /** Applies `action` for `player` to `state`. Returns the new state and the
- *  events that describe what happened, or the first rule the action breaks. */
+ *  events that describe what happened, or the first rule the action breaks.
+ *
+ *  `resign` is allowed at any time by either player, also when it is not
+ *  their turn: the game ends and the other player wins (DESIGN.md section 6).
+ *  Any other successful action clears that player's streak of timeouts in a
+ *  row; only `applyTimeout` grows it. */
 export function applyAction(
   state: GameState,
   player: PlayerIndex,
@@ -70,10 +77,31 @@ export function applyAction(
   if (state.step === 'hand-over') {
     return err('hand-over');
   }
+  if (action.type === 'resign') {
+    return ok(endByResign(state, player));
+  }
   if (player !== state.current) {
     return err('not-your-turn');
   }
 
+  const applied = applyToState(state, player, action);
+  if (!applied.ok) {
+    return applied;
+  }
+  // A successful action clears the player's timeout streak (DESIGN.md 6).
+  const { state: next, events } = applied.value;
+  return ok({
+    state: { ...next, players: withPlayer(next, player, { timeoutsInARow: 0 }) },
+    events,
+  });
+}
+
+/** Applies the turn actions; `resign` is handled by `applyAction` itself. */
+function applyToState(
+  state: GameState,
+  player: PlayerIndex,
+  action: Exclude<Action, { type: 'resign' }>,
+): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
   switch (action.type) {
     case 'draw':
       return applyDraw(state, player, action.source);
@@ -84,6 +112,24 @@ export function applyAction(
     case 'hit':
       return applyHit(state, player, action.cardId, action.owner, action.meldIndex, action.end);
   }
+}
+
+/** Ends the game: `resigning` resigns and the other player wins. */
+function endByResign(
+  state: GameState,
+  resigning: PlayerIndex,
+): { state: GameState; events: GameEvent[] } {
+  const winner = other(resigning);
+  return {
+    state: {
+      ...state,
+      status: 'finished',
+      winner,
+      endReason: 'resign',
+      step: 'hand-over',
+    },
+    events: [{ type: 'gameEnded', winner }],
+  };
 }
 
 /** The milestone the player must lay down this hand:
