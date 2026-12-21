@@ -6,7 +6,7 @@ import { type ProfileId, PROFILES } from '@milestones/engine';
  *  script can open it directly. A route is data, not code. */
 export type Route =
   | { screen: 'home' }
-  | { screen: 'searching'; mode: ProfileId }
+  | { screen: 'searching'; mode: ProfileId; hold: boolean }
   | { screen: 'match'; mode: ProfileId }
   | { screen: 'table'; scene: string; sheet: 'laydown' | null }
   | { screen: 'result'; scene: string }
@@ -19,7 +19,7 @@ export type Route =
  *  later are `standard-hand3`, `flip-wild` and `standard-win`. */
 export const ROUTES: { name: string; route: Route }[] = [
   { name: 'home', route: { screen: 'home' } },
-  { name: 'searching', route: { screen: 'searching', mode: 'express' } },
+  { name: 'searching', route: { screen: 'searching', mode: 'standard', hold: true } },
   { name: 'match', route: { screen: 'match', mode: 'express' } },
   { name: 'table', route: { screen: 'table', scene: 'standard-hand3', sheet: 'laydown' } },
   { name: 'result', route: { screen: 'result', scene: 'standard-win' } },
@@ -48,7 +48,7 @@ export function parseRoute(hash: string): Route {
     case 'searching': {
       const mode = params.get('mode');
       if (mode !== null && isProfileId(mode)) {
-        return { screen: 'searching', mode };
+        return { screen: 'searching', mode, hold: params.get('hold') === '1' };
       }
       return { screen: 'home' };
     }
@@ -96,8 +96,13 @@ export function formatRoute(route: Route): string {
   switch (route.screen) {
     case 'home':
       return '#/';
-    case 'searching':
-      return withQuery('/searching', { mode: route.mode });
+    case 'searching': {
+      const params: Record<string, string> = { mode: route.mode };
+      if (route.hold) {
+        params.hold = '1';
+      }
+      return withQuery('/searching', params);
+    }
     case 'match':
       return withQuery('/match', { mode: route.mode });
     case 'table': {

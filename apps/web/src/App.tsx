@@ -5,6 +5,7 @@ import { type Route, formatRoute, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { CardsScreen } from './screens/CardsScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { SearchingScreen } from './screens/SearchingScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
@@ -38,6 +39,8 @@ export function App(): JSX.Element {
       <AppFrame tabs activeTab={activeTab} onTabChange={setActiveTab}>
         {route.screen === 'home' ? (
           <HomeScreen />
+        ) : route.screen === 'searching' ? (
+          <SearchingScreen mode={route.mode} hold={route.hold} />
         ) : route.screen === 'cards' ? (
           <CardsScreen />
         ) : (

@@ -153,7 +153,7 @@ export function HomeScreen(): JSX.Element {
           type="button"
           className={styles.findButton}
           onClick={() => {
-            navigate({ screen: 'searching', mode: selectedId });
+            navigate({ screen: 'searching', mode: selectedId, hold: false });
           }}
         >
           Find {selected.name} opponent

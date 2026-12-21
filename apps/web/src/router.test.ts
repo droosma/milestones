@@ -18,6 +18,15 @@ describe('parseRoute', () => {
     expect(parseRoute('#/searching?mode=express')).toEqual({
       screen: 'searching',
       mode: 'express',
+      hold: false,
+    });
+  });
+
+  it('parses searching with hold', () => {
+    expect(parseRoute('#/searching?mode=standard&hold=1')).toEqual({
+      screen: 'searching',
+      mode: 'standard',
+      hold: true,
     });
   });
 
@@ -61,6 +70,15 @@ describe('formatRoute', () => {
   it('omits the sheet parameter when the sheet is null', () => {
     expect(formatRoute({ screen: 'table', scene: 'standard-hand3', sheet: null })).toBe(
       '#/table?scene=standard-hand3',
+    );
+  });
+
+  it('formats the searching route with hold=1 only when hold is set', () => {
+    expect(formatRoute({ screen: 'searching', mode: 'flip', hold: false })).toBe(
+      '#/searching?mode=flip',
+    );
+    expect(formatRoute({ screen: 'searching', mode: 'flip', hold: true })).toBe(
+      '#/searching?mode=flip&hold=1',
     );
   });
 });
