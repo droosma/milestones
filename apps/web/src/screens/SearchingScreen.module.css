@@ -12,7 +12,13 @@
 .header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   height: 44px;
+}
+
+.region {
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 .modeLabel {

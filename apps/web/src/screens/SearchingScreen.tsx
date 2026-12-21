@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import { type ProfileId, getProfile } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
 import { navigate } from '../router';
@@ -54,7 +54,10 @@ export function SearchingScreen(props: { mode: ProfileId; hold?: boolean }): JSX
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
-        <span className={styles.modeLabel}>{modeInfo.name}</span>
+        <span className={styles.modeLabel}>
+          {modeInfo.name} · {getProfile(mode).handSize}-card hand
+        </span>
+        <span className={styles.region}>{me.region}</span>
       </header>
 
       <section className={styles.search} aria-label="Searching for an opponent">
@@ -74,7 +77,7 @@ export function SearchingScreen(props: { mode: ProfileId; hold?: boolean }): JSX
 
       <div className={styles.actions}>
         <p className={styles.botHint}>
-          No match after 1:30? We&apos;ll offer a game against a bot.
+          No match after {formatWaited(BOT_OFFER_SECONDS)}? We&apos;ll offer a game against a bot.
         </p>
         {botOffered ? (
           <button type="button" className={styles.botButton} disabled>

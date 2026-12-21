@@ -26,10 +26,11 @@ afterEach(() => {
 });
 
 describe('SearchingScreen', () => {
-  it('shows the mode name and the wait counting up each second', () => {
+  it('shows the mode with its hand size and the region in the header', () => {
     vi.useFakeTimers();
     renderSearching({ mode: 'flip' });
-    expect(screen.getByText('Flip')).toBeDefined();
+    expect(screen.getByText('Flip · 10-card hand')).toBeDefined();
+    expect(screen.getByText('EU West')).toBeDefined();
     expect(screen.getByText('0:00')).toBeDefined();
     advance(2000);
     expect(screen.getByText('0:02')).toBeDefined();
@@ -65,6 +66,9 @@ describe('SearchingScreen', () => {
   it('offers a disabled Play the bot button at 90 seconds only', () => {
     vi.useFakeTimers();
     renderSearching({ mode: 'flip', hold: true });
+    expect(
+      screen.getByText("No match after 1:30? We'll offer a game against a bot."),
+    ).toBeDefined();
     advance((BOT_OFFER_SECONDS - 1) * 1000);
     expect(screen.queryByRole('button', { name: 'Play the bot' })).toBeNull();
     advance(1000);
