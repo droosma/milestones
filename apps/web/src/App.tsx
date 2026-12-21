@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { JSX } from 'react';
 
-import { type Route, formatRoute, useRoute } from './router';
+import { type Route, formatRoute, navigate, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { CardsScreen } from './screens/CardsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
+import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SearchingScreen } from './screens/SearchingScreen';
 import { TableScreen } from './screens/table/TableScreen';
@@ -26,9 +27,26 @@ const SCREEN_TITLES: Record<Route['screen'], string> = {
   games: 'Games',
 };
 
+/** The route each tab opens: the tab bar navigates between the four screens. */
+export const TAB_ROUTES: Record<TabId, Route> = {
+  play: { screen: 'home' },
+  games: { screen: 'games' },
+  buddies: { screen: 'buddies', challenge: null },
+  stats: { screen: 'profile' },
+};
+
+/** The tab a screen belongs to, so the tab bar highlights the current tab. */
+const SCREEN_TABS: Partial<Record<Route['screen'], TabId>> = {
+  home: 'play',
+  games: 'games',
+  buddies: 'buddies',
+  profile: 'stats',
+};
+
 export function App(): JSX.Element {
-  const [activeTab, setActiveTab] = useState<TabId>('play');
   const route = useRoute();
+  // The tab bar follows the route, so a deep link highlights its tab too.
+  const activeTab = SCREEN_TABS[route.screen] ?? 'play';
   // The fake account until the accounts goal wires a real client.
   const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
@@ -39,7 +57,13 @@ export function App(): JSX.Element {
   }, [route]);
   return (
     <AccountProvider client={account}>
-      <AppFrame tabs={route.screen !== 'table'} activeTab={activeTab} onTabChange={setActiveTab}>
+      <AppFrame
+        tabs={route.screen !== 'table'}
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          navigate(TAB_ROUTES[tab]);
+        }}
+      >
         {route.screen === 'home' ? (
           <HomeScreen />
         ) : route.screen === 'searching' ? (
@@ -52,6 +76,8 @@ export function App(): JSX.Element {
           <CardsScreen />
         ) : route.screen === 'match' ? (
           <MatchFoundScreen mode={route.mode} />
+        ) : route.screen === 'profile' ? (
+          <ProfileScreen />
         ) : (
           <h1>{SCREEN_TITLES[route.screen]}</h1>
         )}
