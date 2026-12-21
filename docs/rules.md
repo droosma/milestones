@@ -207,3 +207,19 @@ The hand ends when a player has no cards left:
 The hand is over: no further action is accepted, for either player. A hand can
 also end when neither pile can supply a draw (see _Your turn_); then nobody
 went out.
+
+## End of a hand
+
+When a hand ends — a player went out, or neither pile can supply a draw — the
+hand is scored and the next one is dealt:
+
+- **Scoring**: each player scores the penalty points of the cards left in
+  hand, from the mode's scoring table (see `docs/engine.md`, _Profiles_).
+  Numbers 1–9 score `low`, numbers 10–12 score `high`, a Wild or Star scores
+  `wild` and a Block scores `block`. The points are added to the player's
+  penalty total. The player who went out has an empty hand and scores 0.
+- **Advancing**: a player who laid down their milestone this hand moves to the
+  next one. A player who did not repeats it.
+- **The next hand**: the other player starts, and the hands, melds and piles
+  are dealt fresh. The milestone and penalty totals carry over; the side in
+  play resets to the color side.

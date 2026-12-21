@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { type Route, useRoute } from './router';
+import { CardsScreen } from './screens/CardsScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
@@ -24,7 +25,7 @@ export function App(): JSX.Element {
   const route = useRoute();
   return (
     <AppFrame tabs activeTab={activeTab} onTabChange={setActiveTab}>
-      <h1>{SCREEN_TITLES[route.screen]}</h1>
+      {route.screen === 'cards' ? <CardsScreen /> : <h1>{SCREEN_TITLES[route.screen]}</h1>}
     </AppFrame>
   );
 }
