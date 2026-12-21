@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { type AccountClient, AccountProvider, createFakeAccountClient } from '../data/account';
 import { GamesScreen, sceneForMode } from './GamesScreen';
 
 const client = createFakeAccountClient();
@@ -15,12 +15,9 @@ function renderGames(): void {
   );
 }
 
-/** The section of the screen by its accessible label. */
+/** The section of the screen by its accessible label. Throws when it is gone. */
 function section(name: string): HTMLElement {
   const region = screen.getByRole('region', { name });
-  if (region === null) {
-    throw new Error(`No section named ${name}`);
-  }
   return region;
 }
 
@@ -69,7 +66,8 @@ describe('GamesScreen', () => {
     expect(
       within(section('Waiting for them')).getByText(invite.from.name, { exact: false }),
     ).toBeDefined();
-    expect(screen.queryByText('challenges you')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull();
+    expect(screen.queryByText(/challenges you/)).toBeNull();
   });
 
   it('removes a declined invite from the screen', async () => {
@@ -78,10 +76,34 @@ describe('GamesScreen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Decline' }));
 
-    expect(screen.queryByText('challenges you')).toBeNull();
+    expect(screen.queryByText(/challenges you/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull();
     expect(
       within(section('Waiting for them')).queryByText(client.invites()[0]?.from.name ?? ''),
+    ).toBeNull();
+  });
+
+  it('accepts a live invite without adding an async waiting game', async () => {
+    const user = userEvent.setup();
+    const sample = client.invites()[0];
+    if (sample === undefined) {
+      throw new Error('The sample account has one invite');
+    }
+    const liveClient: AccountClient = {
+      ...createFakeAccountClient(),
+      invites: () => [{ ...sample, id: 'invite-live', pace: 'live', detail: 'Right now' }],
+    };
+    render(
+      <AccountProvider client={liveClient}>
+        <GamesScreen />
+      </AccountProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+
+    expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull();
+    expect(
+      within(section('Waiting for them')).queryByText(sample.from.name, { exact: false }),
     ).toBeNull();
   });
 
