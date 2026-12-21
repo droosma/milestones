@@ -5,14 +5,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-import { ROUTES, formatRoute } from '../src/router';
+import { type Route, ROUTES, formatRoute } from '../src/router';
 
 export type Options = { out: string; only: string[] | null };
 
-/** The reference phone size and pixel density every screenshot uses, so the
- *  PNGs match the reference designs in `docs/design/`. */
+/** The reference phone size every screenshot uses, so the PNGs match the
+ *  reference designs in `docs/design/`. The scale factor stays at 1, so every
+ *  PNG is exactly VIEWPORT pixels wide and tall. */
 const VIEWPORT = { width: 390, height: 844 };
-const DEVICE_SCALE_FACTOR = 2;
+const DEVICE_SCALE_FACTOR = 1;
 
 const USAGE = 'Usage: tsx scripts/screenshots.ts --out <dir> [--only <name,name>]';
 
@@ -53,8 +54,17 @@ export function parseArgs(argv: string[], repoRoot: string): Options {
   return { out, only };
 }
 
+/** Builds the absolute URL of one route on the dev server. `formatRoute`
+ *  returns a location hash such as `#/table?scene=flip-wild`, so the hash is
+ *  resolved against the base URL instead of pasted after a slash: a value that
+ *  starts with `/` would otherwise make a double slash. */
+export function routeUrl(baseUrl: string, route: Route): string {
+  return new URL(formatRoute(route), `${baseUrl}/`).href;
+}
+
 /** Starts the dev server, opens Chromium, captures one PNG per route and
- *  writes `manifest.json`, then closes the browser and the server. */
+ *  writes `manifest.json`, then closes the browser and the server. A route
+ *  that answers with an HTTP error or throws while rendering fails the run. */
 async function main(): Promise<void> {
   const webRoot = fileURLToPath(new URL('..', import.meta.url));
   const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -70,7 +80,9 @@ async function main(): Promise<void> {
 
   await mkdir(out, { recursive: true });
 
-  const server = await createServer({ root: webRoot, server: { port: 0 } });
+  // Bind explicitly to 127.0.0.1: on Node 17+ the default 'localhost' can
+  // resolve to ::1 only, while the browser URL below uses 127.0.0.1.
+  const server = await createServer({ root: webRoot, server: { port: 0, host: '127.0.0.1' } });
   try {
     await server.listen();
     const address = server.httpServer?.address();
@@ -86,10 +98,22 @@ async function main(): Promise<void> {
         deviceScaleFactor: DEVICE_SCALE_FACTOR,
       });
       const page = await context.newPage();
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error: Error) => {
+        pageErrors.push(error.message);
+      });
       const entries: { name: string; after: string }[] = [];
       for (const { name, route } of routes) {
-        await page.goto(`${baseUrl}/${formatRoute(route)}`);
+        pageErrors.length = 0;
+        const url = routeUrl(baseUrl, route);
+        const response = await page.goto(url);
+        if (response !== null && !response.ok()) {
+          throw new Error(`Route ${name} answered HTTP ${response.status()} at ${url}`);
+        }
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        if (pageErrors.length > 0) {
+          throw new Error(`Route ${name} threw while rendering: ${pageErrors.join('; ')}`);
+        }
         await page.screenshot({ path: join(out, `${name}.png`) });
         entries.push({ name, after: `${name}.png` });
         console.log(`captured ${name}`);
