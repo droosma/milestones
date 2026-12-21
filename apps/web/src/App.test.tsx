@@ -21,6 +21,12 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Table' })).toBeDefined();
   });
 
+  it('renders the match found screen on the match route', () => {
+    history.replaceState(null, '', '/#/match?mode=express');
+    render(<App />);
+    expect(screen.getByText('Express · opponent found')).toBeDefined();
+  });
+
   it('renders the card gallery on the cards route', () => {
     history.replaceState(null, '', '/#/cards');
     render(<App />);

@@ -16,6 +16,12 @@ export type Options = { out: string; only: string[] | null };
 const VIEWPORT = { width: 390, height: 844 };
 const DEVICE_SCALE_FACTOR = 1;
 
+/** Routes whose content appears after an in-app animation wait this many
+ *  milliseconds after the route commits, so the capture shows the settled
+ *  screen. The match screen reveals its coin toss result 1.2 s after it
+ *  commits. */
+const SETTLE_MS: Record<string, number> = { match: 1500 };
+
 const USAGE = 'Usage: tsx scripts/screenshots.ts --out <dir> [--only <name,name>]';
 
 /** The physical form of a path: the real path of the nearest existing
@@ -160,6 +166,10 @@ async function main(): Promise<void> {
             { timeout: 10_000 },
           );
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          const settle = SETTLE_MS[name];
+          if (settle !== undefined) {
+            await page.waitForTimeout(settle);
+          }
           if (pageErrors.length > 0) {
             throw new Error(`Route ${name} threw while rendering: ${pageErrors.join('; ')}`);
           }

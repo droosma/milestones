@@ -5,6 +5,7 @@ import { type Route, formatRoute, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { CardsScreen } from './screens/CardsScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { MatchFoundScreen } from './screens/MatchFoundScreen';
 import { SearchingScreen } from './screens/SearchingScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
@@ -43,6 +44,8 @@ export function App(): JSX.Element {
           <SearchingScreen mode={route.mode} hold={route.hold} />
         ) : route.screen === 'cards' ? (
           <CardsScreen />
+        ) : route.screen === 'match' ? (
+          <MatchFoundScreen mode={route.mode} />
         ) : (
           <h1>{SCREEN_TITLES[route.screen]}</h1>
         )}
