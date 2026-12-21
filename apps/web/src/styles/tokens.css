@@ -22,6 +22,19 @@
   --color-card-violet: #a887f2;
   --color-card-coral: #f2806e;
 
+  /* Card faces: the dark ink per color and the dark faces, from
+     docs/design/Card.dc.html */
+  --color-card-ink-amber: #a35300;
+  --color-card-ink-teal: #0a716c;
+  --color-card-ink-violet: #673bba;
+  --color-card-ink-coral: #bd3727;
+  --color-card-wild-face: #1c1a26;
+  --color-card-block-face: #34475e;
+  --color-card-back-face: #16324f;
+  --color-card-wild-side: #232b3b;
+  --color-card-border: #e4dcca;
+  --color-card-border-dark: rgb(255 255 255 / 16%);
+
   /* Text */
   --color-text: #f4f1ea;
   --color-text-muted: #a9b6c6;

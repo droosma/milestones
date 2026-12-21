@@ -48,7 +48,7 @@ The modules of the app shell:
 - `src/ui/TabBar.tsx` — the bottom tab bar: Play, Games, Buddies, Stats.
 - `src/cards/Card.tsx` — the `Card` component and `cardLabel`. See _Cards_.
 - `src/cards/Shapes.tsx` — the SVG marks `ColorShape`, `WildMark`,
-  `BlockMark` and `FlipMark`. See _Cards_.
+  `StarMark`, `BlockMark` and `FlipMark`. See _Cards_.
 - `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
   distinct face of the Classic and the Flip deck, built from the engine decks.
 - `src/data/` — the fake data seam. `game.ts` defines the `GameClient` and
@@ -91,7 +91,8 @@ route by setting `window.location.hash`.
 ## Cards
 
 Two modules draw cards: `src/cards/Card.tsx` and `src/cards/Shapes.tsx`. The
-colors, sizes and marks follow `docs/design/Card.dc.html`.
+colors, sizes and marks follow `docs/design/Card.dc.html`. Every color is a
+token of `src/styles/tokens.css`: no component holds a color value of its own.
 
 ### Card
 
@@ -145,6 +146,8 @@ readers announce it:
 - `ColorShape` — one color's shape, filled with the color fill or an ink
   color.
 - `WildMark` — all four shapes, one per quadrant of a 2 x 2 grid.
+- `StarMark` — the Star of a Flip card, filled with the ink color the card
+  passes.
 - `BlockMark` — a circle with a slash.
 - `FlipMark` — the flip badge of a Flip card.
 

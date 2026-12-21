@@ -34,6 +34,7 @@ describe('cardLabel', () => {
     expect(cardLabel({ kind: 'number', value: 7, color: 'teal', flip: true })).toBe(
       'teal 7, flip card',
     );
+    expect(cardLabel({ kind: 'wild', color: 'teal', flip: true })).toBe('teal star, flip card');
   });
 });
 
@@ -93,7 +94,9 @@ describe('Card', () => {
     render(<Card face={WILD} side="wild" />);
     const card = screen.getByRole('img', { name: 'wild' });
     expect(card.textContent).toContain('STAR');
-    expect(card.style.background).toBe('rgb(35, 43, 59)');
+    // jsdom does not resolve CSS variables: the card carries the wild-side
+    // token of styles/tokens.css.
+    expect(card.style.background).toBe('var(--color-card-wild-side)');
   });
 
   it('sizes the card from its width, with height = width x 80 / 56', () => {
@@ -113,7 +116,7 @@ describe('Card', () => {
     render(<Card face={TEAL_7} selected />);
     const card = screen.getByRole('img', { name: 'teal 7' });
     expect(card.style.borderWidth).toBe('2px');
-    expect(card.style.borderColor).toBe('rgb(242, 181, 68)');
+    expect(card.style.borderColor).toBe('var(--color-gold)');
   });
 
   it('renders a plain div with role img when there is no onClick', () => {

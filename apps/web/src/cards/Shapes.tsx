@@ -18,12 +18,17 @@ export const SHAPE_PATH: Record<Color, string> = {
   coral: 'M5 5 H19 V19 H5 Z',
 };
 
+// The fills are the card color tokens of styles/tokens.css, so a color lives
+// in one place. They go through the style property, which resolves var().
 const COLOR_FILL: Record<Color, string> = {
-  amber: '#F2B544',
-  teal: '#3CC6BD',
-  violet: '#A887F2',
-  coral: '#F2806E',
+  amber: 'var(--color-card-amber)',
+  teal: 'var(--color-card-teal)',
+  violet: 'var(--color-card-violet)',
+  coral: 'var(--color-card-coral)',
 };
+
+const STAR_PATH =
+  'M12 2.5 L14.9 8.6 L21.5 9.3 L16.6 13.8 L18 20.4 L12 17 L6 20.4 L7.4 13.8 L2.5 9.3 L9.1 8.6 Z';
 
 // The wild mark gives each color its own quadrant of the 24x24 viewBox, like
 // the 2x2 grid in docs/design/Card.dc.html.
@@ -46,7 +51,7 @@ export function ColorShape(props: {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-labelledby={titleId}>
       <title id={titleId}>{name}</title>
-      <path d={SHAPE_PATH[color]} fill={fill ?? COLOR_FILL[color]} />
+      <path d={SHAPE_PATH[color]} style={{ fill: fill ?? COLOR_FILL[color] }} />
     </svg>
   );
 }
@@ -63,9 +68,21 @@ export function WildMark(props: { size: number; title?: string }): JSX.Element {
           key={color}
           transform={`translate(${WILD_QUADRANT[color].x} ${WILD_QUADRANT[color].y}) scale(0.5)`}
         >
-          <path d={SHAPE_PATH[color]} fill={COLOR_FILL[color]} />
+          <path d={SHAPE_PATH[color]} style={{ fill: COLOR_FILL[color] }} />
         </g>
       ))}
+    </svg>
+  );
+}
+
+export function StarMark(props: { size: number; fill?: string; title?: string }): JSX.Element {
+  const { size, fill, title } = props;
+  const titleId = useId();
+  const name = title ?? 'star';
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-labelledby={titleId}>
+      <title id={titleId}>{name}</title>
+      <path d={STAR_PATH} style={{ fill: fill ?? 'currentColor' }} />
     </svg>
   );
 }

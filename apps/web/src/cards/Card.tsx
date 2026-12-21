@@ -3,37 +3,34 @@ import type { CSSProperties, JSX } from 'react';
 import { type Color, type Face, type Side } from '@milestones/engine';
 
 import styles from './Card.module.css';
-import { BlockMark, ColorShape, FlipMark, WildMark } from './Shapes';
+import { BlockMark, ColorShape, FlipMark, StarMark, WildMark } from './Shapes';
 
 /** How a card is drawn: the engine face plus the side in play decides the
  *  style, following the kinds of docs/design/Card.dc.html. */
 type CardKind = 'number' | 'star' | 'wildnum' | 'wildstar' | 'wild' | 'block' | 'back';
 
-/** Dark ink per color, for the text and shapes of a paper face.
- *  From docs/design/Card.dc.html. */
+/** Dark ink per color, for the text and shapes of a paper face. The tokens
+ *  hold the values of docs/design/Card.dc.html. */
 const INK: Record<Color, string> = {
-  amber: '#A35300',
-  teal: '#0A716C',
-  violet: '#673BBA',
-  coral: '#BD3727',
+  amber: 'var(--color-card-ink-amber)',
+  teal: 'var(--color-card-ink-teal)',
+  violet: 'var(--color-card-ink-violet)',
+  coral: 'var(--color-card-ink-coral)',
 };
 
-/** Card background per kind. From docs/design/Card.dc.html. */
+/** Card background per kind, as tokens of docs/design/Card.dc.html. */
 const BACKGROUND: Record<CardKind, string> = {
-  number: '#FBF8F1',
-  star: '#FBF8F1',
-  wild: '#1C1A26',
-  block: '#34475E',
-  back: '#16324F',
-  wildnum: '#232B3B',
-  wildstar: '#232B3B',
+  number: 'var(--color-paper)',
+  star: 'var(--color-paper)',
+  wild: 'var(--color-card-wild-face)',
+  block: 'var(--color-card-block-face)',
+  back: 'var(--color-card-back-face)',
+  wildnum: 'var(--color-card-wild-side)',
+  wildstar: 'var(--color-card-wild-side)',
 };
 
 /** The light text and marks on a dark card face. */
-const PAPER_INK = '#F4F1EA';
-
-const STAR_PATH =
-  'M12 2.5 L14.9 8.6 L21.5 9.3 L16.6 13.8 L18 20.4 L12 17 L6 20.4 L7.4 13.8 L2.5 9.3 L9.1 8.6 Z';
+const PAPER_INK = 'var(--color-text)';
 
 export type CardProps = {
   /** The face to draw. `null` draws the card back. */
@@ -90,14 +87,6 @@ function kindOf(face: Face | null, side: Side): CardKind {
   }
 }
 
-function Star(props: { size: number; fill: string }): JSX.Element {
-  return (
-    <svg width={props.size} height={props.size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={STAR_PATH} fill={props.fill} />
-    </svg>
-  );
-}
-
 export function Card(props: CardProps): JSX.Element {
   const { face, side = 'color', width = 56, raised = false, selected = false, onClick } = props;
   const kind = kindOf(face, side);
@@ -121,7 +110,11 @@ export function Card(props: CardProps): JSX.Element {
     background: BACKGROUND[kind],
     borderWidth: selected ? 2 : 1,
     borderStyle: 'solid',
-    borderColor: selected ? '#F2B544' : paper ? '#E4DCCA' : 'rgba(255,255,255,0.16)',
+    borderColor: selected
+      ? 'var(--color-gold)'
+      : paper
+        ? 'var(--color-card-border)'
+        : 'var(--color-card-border-dark)',
     marginTop: raised ? -14 : 0,
   };
 
@@ -139,7 +132,7 @@ export function Card(props: CardProps): JSX.Element {
           height={bigIcon}
           viewBox="0 0 24 24"
           fill="none"
-          stroke="#F2B544"
+          stroke="currentColor"
           strokeWidth={1.8}
           strokeLinejoin="round"
         >
@@ -186,7 +179,7 @@ export function Card(props: CardProps): JSX.Element {
       content = (
         <>
           <div className={styles.center} aria-hidden="true" style={{ gap: pad }}>
-            <Star size={bigIcon} fill={ink} />
+            <StarMark size={bigIcon} fill={ink} />
             {showLabel && (
               <span className={styles.label} style={{ fontSize: labelSize, color: ink }}>
                 STAR
@@ -202,7 +195,7 @@ export function Card(props: CardProps): JSX.Element {
       // The Flip wild-side Star: any number and any color, on the dark face.
       content = (
         <div className={styles.center} aria-hidden="true" style={{ gap: pad }}>
-          <Star size={bigIcon} fill={PAPER_INK} />
+          <StarMark size={bigIcon} fill={PAPER_INK} />
           {showLabel && (
             <span className={styles.label} style={{ fontSize: labelSize }}>
               STAR
