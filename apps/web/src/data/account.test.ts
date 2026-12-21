@@ -48,6 +48,22 @@ describe('createFakeAccountClient', () => {
     }
   });
 
+  it('me(), the buddies and opponentFor() carry the pace and games of the design', () => {
+    // MatchFound.dc.html: You, pace Fast, 212 games.
+    const me = client.me();
+    expect(me.pace).toBe('Fast');
+    expect(me.games).toBe(212);
+    // MatchFound.dc.html: Mira, pace Fast, 167 games.
+    const mira = client.buddies().find((buddy) => buddy.name === 'Mira K.');
+    expect(mira).toMatchObject({ pace: 'Fast', games: 167 });
+    // Every fake opponent carries both fields for the Match found rows.
+    for (const mode of ['standard', 'express', 'flip'] as const) {
+      const opponent = client.opponentFor(mode);
+      expect(opponent.pace).not.toBe('');
+      expect(opponent.games).toBeGreaterThan(0);
+    }
+  });
+
   it('ratings lists exactly the three modes', () => {
     const modes = client.profileStats().ratings.map((rating) => rating.mode);
     expect([...modes].sort()).toEqual(['express', 'flip', 'standard']);

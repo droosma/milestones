@@ -137,17 +137,17 @@ through one client, never through fetches of their own.
 
 ### AccountClient
 
-| Method              | What it returns                                                                                                            |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `me()`              | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, win rate, streak, games played, region |
-| `profileStats()`    | the reliability record, the stat rows and the per-mode ratings as `ProfileStats`                                           |
-| `buddies()`         | the buddy list as `Buddy[]`: presence, status and the record against you                                                   |
-| `buddyRequests()`   | the incoming buddy requests as `BuddyRequest[]`, one player each                                                           |
-| `inviteCode()`      | the invite code the player shares, a string                                                                                |
-| `asyncGames()`      | the async games as `AsyncGame[]`: whose turn it is, the summary and the time left                                          |
-| `invites()`         | the game invites as `Invite[]`: from, mode, pace and the deadline detail                                                   |
-| `finishedGames()`   | the finished games as `FinishedGame[]`: opponent, mode, won and when                                                       |
-| `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard`, one per profile id                                                           |
+| Method              | What it returns                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `me()`              | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, pace, games, win rate, streak, games played, region |
+| `profileStats()`    | the reliability record, the stat rows and the per-mode ratings as `ProfileStats`                                                        |
+| `buddies()`         | the buddy list as `Buddy[]`: presence, status and the record against you                                                                |
+| `buddyRequests()`   | the incoming buddy requests as `BuddyRequest[]`, one player each                                                                        |
+| `inviteCode()`      | the invite code the player shares, a string                                                                                             |
+| `asyncGames()`      | the async games as `AsyncGame[]`: whose turn it is, the summary and the time left                                                       |
+| `invites()`         | the game invites as `Invite[]`: from, mode, pace and the deadline detail                                                                |
+| `finishedGames()`   | the finished games as `FinishedGame[]`: opponent, mode, won and when                                                                    |
+| `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard` — rating, reliability, pace and games — one per profile id                                 |
 
 The find-a-game screens read `me()` and `asyncGames()` on Home, `me()` on
 Searching and `me()` and `opponentFor(mode)` on Match found. The account
@@ -207,6 +207,10 @@ toss, the deal of the first hand and the way to the table.
 - `fakeCoinToss(mode)` decides who starts hand 1 until the server tosses the
   coin (DESIGN.md section 2, step 6): Standard and Flip start with you,
   Express starts with the opponent.
+- Each player card shows the design's three rows — Reliability, Pace and
+  Games — from `me()` and the opponent.
+- Under the result, the coin-toss subtitle names who starts hand 2: the
+  starting player alternates each hand (DESIGN.md section 2, step 6).
 - The coin flips for 1.2 s and then the result shows. Reduced motion
   (`prefers-reduced-motion`) shows the result at once.
 - The deal bar shows the hand size of the mode, from the engine profile

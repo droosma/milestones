@@ -73,15 +73,24 @@
   font-size: 26px;
 }
 
-.reliability {
+.statRows {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-reliable-bg);
-  color: var(--color-reliable);
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
   font-size: 12px;
+}
+
+.statRow {
+  display: flex;
+  justify-content: space-between;
+}
+
+.statLabel {
+  color: var(--color-text-muted);
+}
+
+.statValue {
   font-weight: 600;
 }
 
@@ -142,6 +151,12 @@
   font-family: var(--font-heading);
   font-weight: 600;
   font-size: 26px;
+}
+
+.tossSubtitle {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
 }
 
 .tossing {
