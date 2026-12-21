@@ -3,6 +3,8 @@ import type { JSX } from 'react';
 
 import { type Buddy, type BuddyRequest, type Presence, useAccount } from '../data/account';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
+import { ListRow } from '../ui/ListRow';
 import styles from './BuddiesScreen.module.css';
 import { ChallengeSheet } from './ChallengeSheet';
 
@@ -193,39 +195,41 @@ export function BuddiesScreen(props: { challenge: string | null }): JSX.Element 
         <ul className={styles.list}>
           {buddies.map((buddy) => (
             <li className={styles.buddyRow} key={buddy.id}>
-              <div className={styles.avatarWrap}>
-                <div className={styles.avatar} style={{ backgroundColor: buddy.avatarColor }}>
-                  {buddy.initials}
-                </div>
-                <span
-                  className={`${styles.presenceDot} ${
-                    buddy.presence === 'online'
-                      ? styles.presenceOnline
-                      : buddy.presence === 'in-game'
-                        ? styles.presenceInGame
-                        : styles.presenceOffline
-                  }`}
-                  role="img"
-                  aria-label={PRESENCE_LABELS[buddy.presence]}
-                />
-              </div>
-              <div className={styles.buddyInfo}>
-                <div className={styles.buddyName}>{buddy.name}</div>
-                {/* The status text carries the record against you, e.g.
-                    "Online · 4 W · 3 L against you". */}
-                <div className={styles.buddyStatus}>{buddy.status}</div>
-              </div>
-              <button
-                type="button"
-                className={
-                  buddy.presence === 'online' ? styles.challengeActive : styles.challengeButton
+              <ListRow
+                avatar={
+                  <div className={styles.avatarWrap}>
+                    <Avatar initials={buddy.initials} color={buddy.avatarColor} size={40} />
+                    <span
+                      className={`${styles.presenceDot} ${
+                        buddy.presence === 'online'
+                          ? styles.presenceOnline
+                          : buddy.presence === 'in-game'
+                            ? styles.presenceInGame
+                            : styles.presenceOffline
+                      }`}
+                      role="img"
+                      aria-label={PRESENCE_LABELS[buddy.presence]}
+                    />
+                  </div>
                 }
-                onClick={() => {
-                  navigate({ screen: 'buddies', challenge: buddy.id });
-                }}
-              >
-                Challenge
-              </button>
+                title={buddy.name}
+                /* The status text carries the record against you, e.g.
+                   "Online · 4 W · 3 L against you". */
+                subtitle={buddy.status}
+                trailing={
+                  <button
+                    type="button"
+                    className={
+                      buddy.presence === 'online' ? styles.challengeActive : styles.challengeButton
+                    }
+                    onClick={() => {
+                      navigate({ screen: 'buddies', challenge: buddy.id });
+                    }}
+                  >
+                    Challenge
+                  </button>
+                }
+              />
             </li>
           ))}
         </ul>

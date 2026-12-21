@@ -5,6 +5,8 @@ import type { ProfileId } from '@milestones/engine';
 
 import { type AsyncGame, type Invite, useAccount } from '../data/account';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
+import { ListRow } from '../ui/ListRow';
 import styles from './GamesScreen.module.css';
 import { MODES } from './modes';
 
@@ -91,24 +93,23 @@ export function GamesScreen(): JSX.Element {
                   openGame(game.mode);
                 }}
               >
-                <span className={styles.gameRow}>
-                  <span
-                    className={styles.avatar}
-                    style={{ backgroundColor: game.opponent.avatarColor }}
-                  >
-                    {game.opponent.initials}
-                  </span>
-                  <span className={styles.gameInfo}>
-                    <span className={styles.gameName}>
-                      {rowTitle(game.opponent.name, game.mode)}
+                <ListRow
+                  avatar={
+                    <Avatar
+                      initials={game.opponent.initials}
+                      color={game.opponent.avatarColor}
+                      size={40}
+                    />
+                  }
+                  title={rowTitle(game.opponent.name, game.mode)}
+                  subtitle={game.summary}
+                  trailing={
+                    <span className={styles.timeWrap}>
+                      <span className={styles.timeLeft}>{game.timeLeft}</span>
+                      <span className={styles.timeUnit}>left</span>
                     </span>
-                    <span className={styles.gameSummary}>{game.summary}</span>
-                  </span>
-                  <span className={styles.timeWrap}>
-                    <span className={styles.timeLeft}>{game.timeLeft}</span>
-                    <span className={styles.timeUnit}>left</span>
-                  </span>
-                </span>
+                  }
+                />
                 <span className={styles.progressRow}>
                   {game.progress.split(' · Hand ').map((part, index) => (
                     <span key={part} className={index === 1 ? styles.progressHand : undefined}>
@@ -134,19 +135,18 @@ export function GamesScreen(): JSX.Element {
                   openGame(game.mode);
                 }}
               >
-                <span
-                  className={styles.avatarSmall}
-                  style={{ backgroundColor: game.opponent.avatarColor }}
-                >
-                  {game.opponent.initials}
-                </span>
-                <span className={styles.gameInfo}>
-                  <span className={styles.waitTitle}>
-                    {rowTitle(game.opponent.name, game.mode)}
-                  </span>
-                  <span className={styles.gameSummary}>{game.summary}</span>
-                </span>
-                <span className={styles.waitTime}>{game.timeLeft} left</span>
+                <ListRow
+                  avatar={
+                    <Avatar
+                      initials={game.opponent.initials}
+                      color={game.opponent.avatarColor}
+                      size={36}
+                    />
+                  }
+                  title={rowTitle(game.opponent.name, game.mode)}
+                  subtitle={game.summary}
+                  trailing={<span className={styles.waitTime}>{game.timeLeft} left</span>}
+                />
               </button>
             </li>
           ))}
@@ -158,20 +158,17 @@ export function GamesScreen(): JSX.Element {
           <h2 className={styles.sectionLabel}>Invites</h2>
           {invites.map((invite) => (
             <div className={styles.invite} key={invite.id}>
-              <div className={styles.gameRow}>
-                <span
-                  className={styles.avatarSmall}
-                  style={{ backgroundColor: invite.from.avatarColor }}
-                >
-                  {invite.from.initials}
-                </span>
-                <span className={styles.gameInfo}>
-                  <span className={styles.waitTitle}>{invite.from.name} challenges you</span>
-                  <span className={styles.gameSummary}>
-                    {paceLabel(invite)} {MODES[invite.mode].name} · {invite.detail}
-                  </span>
-                </span>
-              </div>
+              <ListRow
+                avatar={
+                  <Avatar
+                    initials={invite.from.initials}
+                    color={invite.from.avatarColor}
+                    size={36}
+                  />
+                }
+                title={`${invite.from.name} challenges you`}
+                subtitle={`${paceLabel(invite)} ${MODES[invite.mode].name} · ${invite.detail}`}
+              />
               <div className={styles.inviteActions}>
                 <button
                   type="button"
