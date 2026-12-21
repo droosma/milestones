@@ -140,6 +140,39 @@ describe('timeout forfeit', () => {
     }
   });
 
+  it('counts a timeout after a manual draw: three draw-then-timeout turns forfeit', () => {
+    let state = controlledState({
+      hand0: [n('amber', 1), n('teal', 2)],
+      hand1: [n('violet', 3)],
+      drawPile: [n('coral', 4), n('coral', 5), n('coral', 6)],
+      discardPile: [n('amber', 5)],
+    });
+
+    for (let i = 0; i < TIMEOUTS_TO_FORFEIT; i++) {
+      // The player draws by hand first: the draw does not end the turn, so
+      // it must not clear the streak.
+      const drawn = unwrap(applyAction(state, 0, { type: 'draw', source: 'pile' }));
+      expect(drawn.state.players[0]!.timeoutsInARow).toBe(i);
+      // The turn then times out in the play step.
+      const result = unwrap(applyTimeout(drawn.state));
+      expect(result.state.players[0]!.timeoutsInARow).toBe(i + 1);
+      if (i < TIMEOUTS_TO_FORFEIT - 1) {
+        expect(result.state.status).toBe('playing');
+        // Put the turn back on player 0 for the next timeout.
+        state = { ...result.state, current: 0 };
+      } else {
+        expect(result.state.status).toBe('finished');
+        expect(result.state.winner).toBe(1);
+        expect(result.state.endReason).toBe('timeout-forfeit');
+        expect(result.state.step).toBe('hand-over');
+        expect(result.events[result.events.length - 1]).toEqual({
+          type: 'gameEnded',
+          winner: 1,
+        });
+      }
+    }
+  });
+
   it('keeps the streak at one after a normal action in between', () => {
     let state = controlledState({
       hand0: [n('amber', 1), n('teal', 2)],
@@ -153,8 +186,10 @@ describe('timeout forfeit', () => {
     state = { ...unwrap(applyTimeout(state)).state, current: 0 };
     expect(state.players[0]!.timeoutsInARow).toBe(2);
 
-    // A normal draw and discard by player 0 clears the streak.
+    // A normal draw does not end the turn and keeps the streak; the discard
+    // ends the turn without a timeout and clears it.
     const drawn = unwrap(applyAction(state, 0, { type: 'draw', source: 'pile' }));
+    expect(drawn.state.players[0]!.timeoutsInARow).toBe(2);
     const discarded = unwrap(
       applyAction(drawn.state, 0, { type: 'discard', cardId: drawn.state.drawnCardId! }),
     );
