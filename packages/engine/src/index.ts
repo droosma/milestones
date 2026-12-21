@@ -1,6 +1,7 @@
 export const ENGINE_VERSION = '0.1.0';
 
 export * from './actions.js';
+export * from './bot/index.js';
 export * from './cards.js';
 export * from './hits.js';
 export * from './melds.js';

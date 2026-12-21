@@ -33,6 +33,10 @@ describe('the package entry point', () => {
     }
   });
 
+  it('re-exports the bot API', () => {
+    expect(engine.chooseAction).toBeDefined();
+  });
+
   it('builds a deck, forms a meld and hits it through the index exports', () => {
     // Classic deck ids run by color, value 1..12, two copies each: amber 1
     // is 0, teal 2 is 26, violet 3 is 52 and violet 4 is 54.
