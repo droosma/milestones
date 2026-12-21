@@ -42,6 +42,8 @@ export type YouView = {
  *  count is shown. */
 export type OpponentView = {
   name: string;
+  /** The opponent's rating, shown next to the name in the opponent strip. */
+  rating: number;
   points: number;
   milestone: number;
   handCount: number;

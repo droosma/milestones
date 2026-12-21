@@ -6,6 +6,7 @@ import { AccountProvider, createFakeAccountClient } from './data/account';
 import { CardsScreen } from './screens/CardsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { SearchingScreen } from './screens/SearchingScreen';
+import { TableScreen } from './screens/table/TableScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
@@ -36,11 +37,13 @@ export function App(): JSX.Element {
   }, [route]);
   return (
     <AccountProvider client={account}>
-      <AppFrame tabs activeTab={activeTab} onTabChange={setActiveTab}>
+      <AppFrame tabs={route.screen !== 'table'} activeTab={activeTab} onTabChange={setActiveTab}>
         {route.screen === 'home' ? (
           <HomeScreen />
         ) : route.screen === 'searching' ? (
           <SearchingScreen mode={route.mode} hold={route.hold} />
+        ) : route.screen === 'table' ? (
+          <TableScreen scene={route.scene} sheet={route.sheet} />
         ) : route.screen === 'cards' ? (
           <CardsScreen />
         ) : (

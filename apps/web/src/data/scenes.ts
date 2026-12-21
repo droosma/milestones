@@ -104,6 +104,7 @@ function standardHand3(): SceneData {
     },
     opponent: {
       name: 'Mira K.',
+      rating: 1512,
       points: 35,
       milestone: 4,
       handCount: 8,
@@ -168,6 +169,7 @@ function flipWild(): SceneData {
     },
     opponent: {
       name: 'Mira K.',
+      rating: 1512,
       points: 30,
       milestone: 2,
       handCount: otherSide.length,
@@ -205,6 +207,7 @@ function standardWin(): SceneData {
     },
     opponent: {
       name: 'Mira K.',
+      rating: 1512,
       points: 120,
       milestone: 10,
       handCount: 3,
