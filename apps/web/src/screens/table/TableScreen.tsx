@@ -1,8 +1,58 @@
-import { type JSX, useMemo } from 'react';
+import { type JSX, useMemo, useState } from 'react';
 
-import { GameContext, createFakeGameClient } from '../../data/game';
-import { Board } from './Board';
+import { type CardId, getProfile } from '@milestones/engine';
+
+import { GameContext, createFakeGameClient, useGameView } from '../../data/game';
+import { Board, LaidCards } from './Board';
+import { ActionBar } from './ActionBar';
+import handStyles from './Hand.module.css';
+import { Hand } from './Hand';
+import { MilestonePanel, milestoneProgress } from './MilestonePanel';
 import styles from './Table.module.css';
+
+/** The hand slot of the table: the milestone panel, the meld area, the hand
+ *  and the action bar, as the bottom of docs/design/Main.dc.html draws
+ *  them. The selection lives here, so the hand and the action bar share it.
+ *  The `key` of the scene resets it when the scene changes. */
+function HandArea(): JSX.Element {
+  const view = useGameView();
+  const [selectedId, setSelectedId] = useState<CardId | null>(null);
+  const milestones = getProfile(view.mode).milestones;
+  const milestone = milestones[view.you.milestone - 1];
+  // A selection that left the hand, by a discard or a lay down, is gone.
+  const selected =
+    selectedId !== null && view.you.hand.some((card) => card.id === selectedId) ? selectedId : null;
+
+  return (
+    <div className={handStyles.handArea}>
+      <MilestonePanel
+        progress={milestoneProgress(
+          view.you.hand,
+          view.side,
+          milestone,
+          view.you.milestone,
+          milestones.length,
+        )}
+        laidDown={view.you.laidDown}
+      />
+      {view.you.laidDown ? (
+        <div className={handStyles.meldAreaFilled}>
+          <LaidCards melds={view.you.melds} side={view.side} label="Your laid-down melds" />
+        </div>
+      ) : (
+        <div className={handStyles.meldArea}>Lay down your milestone to play cards here</div>
+      )}
+      <Hand
+        cards={view.you.hand}
+        side={view.side}
+        selectedId={selected}
+        raisedId={view.drawnCardId}
+        onSelect={setSelectedId}
+      />
+      <ActionBar selectedId={selected} />
+    </div>
+  );
+}
 
 /** The table screen: a `GameContext` provider over the scripted scene of the
  *  route, the board and the hand slot at the bottom. The `sheet` prop names
@@ -15,8 +65,9 @@ export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): 
     <GameContext.Provider value={client}>
       <div className={styles.screen}>
         <Board />
-        {/* The hand slot: the next task fills it with the player's hand. */}
-        <div className={styles.handSlot} />
+        <div className={styles.handSlot}>
+          <HandArea key={props.scene} />
+        </div>
       </div>
     </GameContext.Provider>
   );

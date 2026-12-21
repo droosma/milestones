@@ -5,6 +5,7 @@ import { type LaidMeld, faceOf, getProfile } from '@milestones/engine';
 import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, type TableView, useGameView } from '../../data/game';
 import { MODES } from '../modes';
+import { MilestoneTrail } from './MilestoneTrail';
 import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
 
@@ -26,34 +27,15 @@ function firstName(name: string): string {
   return name.split(' ')[0] ?? name;
 }
 
-/** One segment per milestone of the profile. The segments before the current
- *  milestone are gold, the current one lighter, the rest dark, as the trails
- *  of docs/design/Main.dc.html draw them. */
-function MilestoneTrail(props: { label: string; current: number; total: number }): JSX.Element {
-  const done = Math.max(0, props.current - 1);
-  return (
-    <div className={styles.trail} role="img" aria-label={props.label}>
-      {Array.from({ length: props.total }, (_, index) => (
-        <div
-          key={index}
-          className={
-            index < done
-              ? styles.trailDone
-              : index === done
-                ? styles.trailCurrent
-                : styles.trailTodo
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
 /** The laid-down melds of one player as small cards: one card per card the
  *  melds hold, in display order. */
-function LaidCards(props: { melds: readonly LaidMeld[]; side: TableView['side'] }): JSX.Element {
+export function LaidCards(props: {
+  melds: readonly LaidMeld[];
+  side: TableView['side'];
+  label?: string;
+}): JSX.Element {
   return (
-    <div className={styles.melds} role="group" aria-label="Laid-down melds">
+    <div className={styles.melds} role="group" aria-label={props.label ?? 'Laid-down melds'}>
       {props.melds.flatMap((meld) =>
         meld.cards.map((card) => (
           <Card key={card.id} face={faceOf(card, props.side)} side={props.side} width={30} />
@@ -162,19 +144,6 @@ export function Board(): JSX.Element {
           </button>
           <span className={styles.pileLabel}>Discard</span>
         </div>
-      </section>
-
-      <section className={styles.panel} aria-label="Your milestone">
-        <div className={styles.milestoneHead}>
-          <span className={styles.milestoneCaption}>
-            Your milestone {view.you.milestone} of {milestones.length}
-          </span>
-        </div>
-        <MilestoneTrail
-          label={`Your milestones: ${view.you.milestone - 1} of ${milestones.length} done`}
-          current={view.you.milestone}
-          total={milestones.length}
-        />
       </section>
     </div>
   );
