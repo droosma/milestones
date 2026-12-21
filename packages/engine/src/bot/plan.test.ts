@@ -370,6 +370,70 @@ describe('planMilestone', () => {
     );
   });
 
+  it('scores the fallback the same whichever order the requirements come in', () => {
+    // The odd requirement has no number card and falls back, and the hand
+    // holds fewer wilds (4) than empty slots (6). A planner that lets the
+    // matching fill the fallback slots first scores the fallback as fully
+    // wild-filled and overstates the missing cards; the best plan moves one
+    // wild to an open even slot. The score must not depend on the order of the
+    // requirements.
+    const oddFirst: Milestone = {
+      id: 98,
+      label: '4 odd + 4 even',
+      requirements: [
+        { kind: 'odd', size: 4 },
+        { kind: 'even', size: 4 },
+      ],
+    };
+    const evenFirst: Milestone = {
+      id: 99,
+      label: '4 even + 4 odd',
+      requirements: [
+        { kind: 'even', size: 4 },
+        { kind: 'odd', size: 4 },
+      ],
+    };
+    const hand: VisibleCard[] = [num('amber', 2), num('teal', 4), star(), star(), star(), star()];
+
+    const oddPlan = planMilestone(hand, oddFirst);
+    const evenPlan = planMilestone(hand, evenFirst);
+
+    // The two evens and four wilds fill six slots; the odd fallback reserves
+    // one slot for its printed number, so two cards stay missing either way.
+    expect(oddPlan.missing).toBe(2);
+    expect(evenPlan.missing).toBe(2);
+    expect(oddPlan.groups).toBeNull();
+    expect(evenPlan.groups).toBeNull();
+    // The plan keeps the two evens and all four wilds.
+    const useful = new Set(oddPlan.useful);
+    for (const card of hand) {
+      expect(useful.has(card.id)).toBe(true);
+    }
+  });
+
+  it('pins a color fallback to one color and never fills it with another color wild', () => {
+    // No number card can seed the color group, so it falls back. The hand
+    // holds one amber and one teal wild: a color meld takes one color, so the
+    // best plan keeps one wild and misses two, where an unpinned fallback
+    // would count both wilds and miss only one.
+    const milestone: Milestone = {
+      id: 97,
+      label: 'color group of 3',
+      requirements: [{ kind: 'color', size: 3 }],
+    };
+    const amberWild = star('amber');
+    const tealWild = star('teal');
+    const hand: VisibleCard[] = [amberWild, tealWild];
+    const plan = planMilestone(hand, milestone);
+
+    expect(plan.missing).toBe(2);
+    expect(plan.groups).toBeNull();
+    // The plan keeps the wild of the winning color and not the other one: the
+    // teal wild can never fill an amber meld.
+    expect(plan.useful).toHaveLength(1);
+    expect(plan.useful).not.toContain(tealWild.id);
+  });
+
   it('never reports missing 0 without a lay-down the rules accept', () => {
     // Express 1 wants 4 odd cards. The hand holds four wilds and two evens, so
     // no odd group can carry a printed number and no complete lay-down exists.

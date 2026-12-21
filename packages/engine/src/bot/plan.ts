@@ -22,7 +22,10 @@ import { type PlayerView, type VisibleCard } from '../view.js';
 /** The best plan for one milestone. `groups` is the complete lay-down when the
  *  hand can finish the milestone (`missing` is 0 then), and null while cards
  *  are still missing. `useful` lists the cards the best plan uses; the bot
- *  keeps these and discards or hits with the rest. */
+ *  keeps these and discards or hits with the rest. A plan that falls back on a
+ *  requirement also lists the wild faces that fit the fallback's color: the
+ *  plan reserves one slot for a printed number, and the bot keeps wilds it
+ *  could still play. */
 export type MilestonePlan = {
   groups: MeldGroup[] | null;
   missing: number;
@@ -35,8 +38,10 @@ export type MilestonePlan = {
  *  pinned to; it is null for every other kind. `runStart` is the pinned start
  *  of a sequence kind, null for the group kinds. A candidate with no
  *  `numberCards` is the fallback for a requirement no number card can seed:
- *  its slots stay empty or take wild faces, and the leaf scores it as missing
- *  at least one card, because a meld needs at least one printed number. */
+ *  one slot stays reserved for the printed number every meld needs and always
+ *  counts as missing, and the other slots stay empty or take wild faces. A
+ *  fallback for a `color` or `colorRun` requirement is pinned to a color like
+ *  every other candidate of those kinds. */
 type Candidate = {
   requirement: MeldRequirement;
   runStart: number | null;
@@ -148,7 +153,8 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
   const wildPenalty = wilds.map((wild) => penaltyPoints(wild.face, TIE_BREAK_SCORING));
 
   // Scratch buffers the leaf evaluation fills and reuses: the color of each
-  // empty slot (-1 when any wild fits) and the wild matched to each slot.
+  // slot a wild face can fill (-1 when any wild fits) and the wild matched to
+  // each slot.
   const slots: number[] = [];
   const slotWild: number[] = [];
 
@@ -171,34 +177,28 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
       // disjoint by construction: each one only draws cards `usedIds` still
       // holds, so no overlap check is needed here.
       slots.length = 0;
+      const fallbackColorIndexes: number[] = [];
       for (const candidate of chosen) {
         const colorIndex = candidate.color === null ? -1 : colorIndexOf.get(candidate.color)!;
-        for (let i = 0; i < candidate.emptySlots; i++) {
+        const isFallback = candidate.numberCards.length === 0;
+        if (isFallback) {
+          fallbackColorIndexes.push(colorIndex);
+        }
+        // A fallback meld needs at least one printed number and the hand holds
+        // none, so reserve one of its slots for that number: the reserved slot
+        // never takes a wild face and always counts as missing. Reserving the
+        // slot keeps the score independent of the matching: a fallback can
+        // hold at most one wild face fewer than its size, whichever slots the
+        // matching happens to fill first, so the best assignment always wins.
+        const wildSlots = isFallback ? candidate.emptySlots - 1 : candidate.emptySlots;
+        for (let i = 0; i < wildSlots; i++) {
           slots.push(colorIndex);
         }
       }
       const matched = matchWilds(slots, wildColorIdx, slotWild);
-      // A fallback candidate carries no number card, so its meld would hold
-      // wild faces only, and a meld needs at least one printed number. Its
-      // slots already count as missing while they stay empty; when wild faces
-      // fill every one of them, count one missing card so the requirement
-      // never scores a complete lay-down.
-      let missing = slots.length - matched;
-      let slotOffset = 0;
-      for (const candidate of chosen) {
-        if (candidate.numberCards.length === 0) {
-          let filled = 0;
-          for (let i = 0; i < candidate.emptySlots; i++) {
-            if (slotWild[slotOffset + i]! >= 0) {
-              filled++;
-            }
-          }
-          if (filled === candidate.emptySlots) {
-            missing += 1;
-          }
-        }
-        slotOffset += candidate.emptySlots;
-      }
+      // Every reserved slot is a printed number still missing, so each
+      // fallback adds one on top of the wild slots that stay empty.
+      const missing = slots.length - matched + fallbackColorIndexes.length;
       let penalty = numberPenaltySoFar;
       for (let i = 0; i < slotWild.length; i++) {
         const wildIndex = slotWild[i]!;
@@ -230,6 +230,31 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
           const wildIndex = slotWild[i]!;
           if (wildIndex >= 0) {
             used.push(wilds[wildIndex]!.id);
+          }
+        }
+        // The reserved slots keep wild faces out of the plan: a fallback
+        // cannot use every wild in the hand. A wild that fits a fallback's
+        // color is still a card the bot keeps even though this plan cannot
+        // place it; a wild that fits no fallback is not.
+        if (fallbackColorIndexes.length > 0) {
+          const placed = new Set<number>();
+          for (let i = 0; i < slotWild.length; i++) {
+            const wildIndex = slotWild[i]!;
+            if (wildIndex >= 0) {
+              placed.add(wildIndex);
+            }
+          }
+          for (let wildIndex = 0; wildIndex < wilds.length; wildIndex++) {
+            if (placed.has(wildIndex)) {
+              continue;
+            }
+            const wildColor = wildColorIdx[wildIndex]!;
+            const keeps = fallbackColorIndexes.some(
+              (slotColor) => slotColor === -1 || wildColor === -1 || slotColor === wildColor,
+            );
+            if (keeps) {
+              used.push(wilds[wildIndex]!.id);
+            }
           }
         }
         bestBox.current = {
@@ -301,22 +326,29 @@ export function planMilestone(hand: readonly VisibleCard[], milestone: Milestone
     }
     if (!emitted) {
       // No number card in the hand can seed this requirement, so no candidate
-      // emits. Fall back to a candidate with no number cards: its slots stay
-      // empty or take wild faces, and the leaf scores it as missing at least
-      // one card. The search still reaches a leaf, so the plan reports the
+      // emits. Fall back to candidates with no number cards: one slot stays
+      // reserved for the printed number a meld needs, and the other slots stay
+      // empty or take wild faces. A `color` or `colorRun` fallback is pinned to
+      // a color like every other candidate of those kinds, so the search tries
+      // one per color and picks the best; wild faces of other colors never fill
+      // its slots. The search still reaches a leaf, so the plan reports the
       // cards still needed and keeps the cards the other requirements use
       // instead of dropping every card.
       const requirement = requirements[reqIndex]!;
-      const fallback: Candidate = {
-        requirement,
-        runStart: null,
-        color: null,
-        numberCards: [],
-        emptySlots: requirement.size,
-      };
-      chosen.push(fallback);
-      search(reqIndex + 1, emptySoFar + fallback.emptySlots, numberPenaltySoFar);
-      chosen.pop();
+      const fallbackColors: (Color | null)[] =
+        requirement.kind === 'color' || requirement.kind === 'colorRun' ? [...COLORS] : [null];
+      for (const color of fallbackColors) {
+        const fallback: Candidate = {
+          requirement,
+          runStart: null,
+          color,
+          numberCards: [],
+          emptySlots: requirement.size,
+        };
+        chosen.push(fallback);
+        search(reqIndex + 1, emptySoFar + fallback.emptySlots, numberPenaltySoFar);
+        chosen.pop();
+      }
     }
   };
 
