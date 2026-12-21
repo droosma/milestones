@@ -14,7 +14,7 @@ import {
 } from './actions.js';
 import { type Card, type CardId, faceLabel, faceOf } from './cards.js';
 import * as engine from './index.js';
-import { formMeld } from './melds.js';
+import { type LaidMeld, formMeld } from './melds.js';
 import { type ProfileId } from './profiles.js';
 import { type Result } from './result.js';
 import { type RngState, nextFloat, nextInt, seedRng } from './rng.js';
@@ -47,6 +47,20 @@ function moveToHand(state: GameState, player: PlayerIndex, card: Card): GameStat
     ...state,
     drawPile,
     players: setHand(state, player, [...state.players[player]!.hand, card]),
+  };
+}
+
+/** The meld as it appears in a view: every field, but each card reduced to
+ *  its id and the face that lies up on the table (the face it was laid with). */
+function viewMeldOf(meld: LaidMeld) {
+  return {
+    kind: meld.kind,
+    cards: meld.cards.map((card, index) => ({ id: card.id, face: meld.faces[index]! })),
+    faces: meld.faces,
+    value: meld.value,
+    color: meld.color,
+    start: meld.start,
+    end: meld.end,
   };
 }
 
@@ -197,14 +211,14 @@ describe('viewFor', () => {
         handCount: state.players[0]!.hand.length,
         milestone: state.players[0]!.milestone,
         laidDown: state.players[0]!.laidDown,
-        melds: state.players[0]!.melds,
+        melds: state.players[0]!.melds.map(viewMeldOf),
         penalty: state.players[0]!.penalty,
       },
       {
         handCount: state.players[1]!.hand.length,
         milestone: state.players[1]!.milestone,
         laidDown: state.players[1]!.laidDown,
-        melds: state.players[1]!.melds,
+        melds: state.players[1]!.melds.map(viewMeldOf),
         penalty: state.players[1]!.penalty,
       },
     ]);
@@ -277,11 +291,61 @@ describe('viewFor', () => {
     const meldIds = laid.players[0]!.melds[0]!.cards.map((card) => card.id);
     for (const viewer of [0, 1] as const) {
       const view = viewFor(laid, viewer);
-      expect(view.players[0]!.melds).toEqual(laid.players[0]!.melds);
+      expect(view.players[0]!.melds).toEqual(laid.players[0]!.melds.map(viewMeldOf));
       expect(view.players[0]!.laidDown).toBe(true);
       const json = JSON.stringify(view);
       for (const id of meldIds) {
         expect(json).toContain(`"id":${id}`);
+      }
+    }
+  });
+
+  it('in Flip, a meld laid before a flip shows its laid faces, not the other side', () => {
+    let state = newGame('flip', 'view-flip-meld', 0);
+    // Lay a set of two 7s on the color side: the cards leave the hand and
+    // the meld keeps the color faces it was laid with (DESIGN.md 5).
+    const sevens: Card[] = [];
+    for (let i = 0; i < 2; i++) {
+      const card = state.drawPile.find(
+        (candidate) => candidate.front.kind === 'number' && candidate.front.value === 7,
+      )!;
+      state = moveToHand(state, 0, card);
+      sevens.push(card);
+    }
+    const meld = unwrap(formMeld({ kind: 'set', size: 2 }, sevens, 'color'));
+    state = {
+      ...state,
+      players: [
+        {
+          ...state.players[0]!,
+          hand: state.players[0]!.hand.filter((card) => !sevens.includes(card)),
+          melds: [meld],
+        },
+        state.players[1]!,
+      ],
+    };
+
+    // Discard a flip-marked card: the side in play switches to wild, while
+    // the meld keeps the faces it was laid with (flip.test.ts).
+    const marked = state.drawPile.find((card) => card.front.kind !== 'block' && card.front.flip)!;
+    state = moveToHand(state, 0, marked);
+    state = { ...state, step: 'play', current: 0 };
+    state = unwrap(applyAction(state, 0, { type: 'discard', cardId: marked.id })).state;
+    expect(state.side).toBe('wild');
+    expect(state.players[0]!.melds[0]).toEqual(meld);
+
+    // The view shows the laid faces; the face-down wild side of the laid
+    // cards never reaches the client, even though the wild side is now in
+    // play: faceOf(card, state.side) would be that hidden wild side here,
+    // because the meld was laid on the color side.
+    const laid = state.players[0]!.melds[0]!;
+    for (const viewer of [0, 1] as const) {
+      const view = viewFor(state, viewer);
+      expect(view.players[0]!.melds).toEqual([viewMeldOf(laid)]);
+      for (const card of laid.cards) {
+        const shown = view.players[0]!.melds[0]!.cards.find((item) => item.id === card.id)!;
+        expect(shown.face).toEqual(card.front);
+        expect(JSON.stringify(shown.face)).not.toEqual(JSON.stringify(card.back));
       }
     }
   });
