@@ -36,10 +36,12 @@ describe('TableScreen', () => {
     expect(screen.getByText('61')).toBeDefined();
     expect(screen.getByRole('img', { name: 'coral 3' })).toBeDefined();
 
-    // The timer ring of the scene: 18 of 60 seconds left.
+    // The timer ring of the scene: 18 of the 30-second Standard turn left, as
+    // docs/design/Main.dc.html draws it.
     expect(screen.getByText('18s')).toBeDefined();
     expect(screen.getByText('Your turn')).toBeDefined();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('18');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('30');
 
     // The milestone trail of both players: one segment per milestone.
     expect(screen.getByRole('img', { name: "Mira K.'s milestones: 3 of 10 done" })).toBeDefined();
