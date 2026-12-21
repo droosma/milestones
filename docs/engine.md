@@ -36,8 +36,7 @@ Key types: `Color` (`'amber' | 'teal' | 'violet' | 'coral'`), `Side`
 (`'color' | 'wild'`), `Face` (`NumberFace` with a value and color, `WildFace`
 with an optional fixed color, or `BlockFace`), and `Card` with `id`, `front`
 and an optional `back`. Every `NumberFace` and `WildFace` carries a `flip`
-flag: the Flip deck marks the cards that switch the side in play (see
-`DESIGN.md` section 5).
+flag: the Flip deck marks the cards that switch the side in play (see _Flip_).
 
 ```ts
 import { createDeck, faceLabel, faceOf, type Color } from '@milestones/engine';
@@ -226,36 +225,35 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 
 `GameState` holds:
 
-| Field                                          | What it holds                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `profileId`                                    | The mode of the game.                                                                 |
-| `rng`                                          | The RNG state; the deal and the reshuffles go through it.                             |
-| `players`                                      | The two `PlayerState`s.                                                               |
-| `drawPile`, `discardPile`                      | The piles; the top is the last element.                                               |
-| `side`                                         | The side in play; always `'color'` for now — the Flip side switch is not implemented. |
-| `current`                                      | Whose turn it is.                                                                     |
-| `step`                                         | `'draw'`, `'play'` or `'hand-over'`.                                                  |
-| `drawnCardId`                                  | The card drawn this turn.                                                             |
-| `handNumber`                                   | The hand number, 1-based.                                                             |
-| `handStarter`                                  | Who started the hand.                                                                 |
-| `wentOut`                                      | Who went out this hand; `null` while nobody has.                                      |
-| `reshufflesThisHand`                           | Reshuffles so far this hand.                                                          |
-| `suddenDeath`, `status`, `winner`, `endReason` | The end of the game; nothing changes them yet.                                        |
+| Field                                          | What it holds                                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `profileId`                                    | The mode of the game.                                                                                                                     |
+| `rng`                                          | The RNG state; the deal and the reshuffles go through it.                                                                                 |
+| `players`                                      | The two `PlayerState`s.                                                                                                                   |
+| `drawPile`, `discardPile`                      | The piles; the top is the last element.                                                                                                   |
+| `side`                                         | The side in play: `'color'` or `'wild'`. Always `'color'` outside Flip; in Flip a discarded flip-marked card switches it (see _Flip_).    |
+| `current`                                      | Whose turn it is.                                                                                                                         |
+| `step`                                         | `'draw'`, `'play'` or `'hand-over'`.                                                                                                      |
+| `drawnCardId`                                  | The card drawn this turn.                                                                                                                 |
+| `handNumber`                                   | The hand number, 1-based.                                                                                                                 |
+| `handStarter`                                  | Who started the hand.                                                                                                                     |
+| `wentOut`                                      | Who went out this hand; `null` while nobody has.                                                                                          |
+| `reshufflesThisHand`                           | Reshuffles so far this hand.                                                                                                              |
+| `suddenDeath`, `status`, `winner`, `endReason` | The end of the game: `endHand` sets them on a win; resign and a timeout forfeit set them too (see _Winning_ and _Timeout and resigning_). |
 
 `PlayerState` holds:
 
-| Field            | What it holds                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| `hand`           | The cards in hand.                                                                  |
-| `milestone`      | The index of the next milestone to complete, into the profile's list.               |
-| `laidDown`       | Laid down this hand.                                                                |
-| `melds`          | The melds laid down this hand.                                                      |
-| `penalty`        | Total penalty points so far; `endHand` adds the points of the hand that just ended. |
-| `timeoutsInARow` | Timeouts in a row; nothing raises it yet.                                           |
+| Field            | What it holds                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hand`           | The cards in hand.                                                                                                                                |
+| `milestone`      | The index of the next milestone to complete, into the profile's list.                                                                             |
+| `laidDown`       | Laid down this hand.                                                                                                                              |
+| `melds`          | The melds laid down this hand.                                                                                                                    |
+| `penalty`        | Total penalty points so far; `endHand` adds the points of the hand that just ended.                                                               |
+| `timeoutsInARow` | Timeouts in a row; `applyTimeout` raises it, any successful action clears it, and it carries over to the next hand (see _Timeout and resigning_). |
 
-When a hand is over, `endHand` scores it, advances the players and deals the
-next one (see _Scoring_). What is not implemented yet is the end of the game:
-nothing sets `status`, `winner`, `endReason` or `suddenDeath` yet.
+When a hand is over, `endHand` scores it, advances the players and either ends
+the game or deals the next one (see _Ending a hand_ and _Winning_).
 
 ## Actions
 
@@ -270,28 +268,34 @@ return a new state and never mutate their input.
 
 The contract:
 
-- The checks run in a fixed order: the game must be playing (`game-over`), the
-  hand must not be over (`hand-over`), and the acting player must be the
-  current player (`not-your-turn`).
+- `resign` is checked right after the game is checked to be playing: it is
+  allowed at any time, also when it is not the player's turn and also between
+  hands, and it ends the game (see _Timeout and resigning_).
+- Every other action runs the checks in a fixed order: the game must be
+  playing (`game-over`), the hand must not be over (`hand-over`), and the
+  acting player must be the current player (`not-your-turn`).
 - Each action then checks the step: `draw` needs the `draw` step; `layDown`,
   `hit` and `discard` need the `play` step. Otherwise `wrong-step`.
 - A rejected action leaves the state untouched. An accepted one returns a new
   state plus the `GameEvent`s of what happened, in order.
 - When a hand ends — a player went out, or neither pile can supply a draw —
-  `applyAction` calls `endHand`, which scores the hand and deals the next one
-  (see _Scoring_), and the events hold the hand's own events before the
-  `handEnded` and `handStarted` events.
+  `applyAction` calls `endHand`, which scores the hand and either ends the
+  game or deals the next one (see _Ending a hand_), and the events hold the
+  hand's own events before the `handEnded` and `handStarted` events.
+- A successful action clears the acting player's streak of timeouts in a row;
+  only `applyTimeout` grows it (see _Timeout and resigning_).
 - A `layDown` error can be any `MeldError` and a `hit` error any `HitError`,
   from `formMeld` and `hit` (see _Melds_ and _Hits_).
 
-The `Action` type has four members:
+The `Action` type has five members:
 
 | Action    | Fields                                 | What it does                                                                                                                                                                                                                                                                                                                                                       |
 | --------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `draw`    | `source: 'pile' \| 'discard'`          | Takes the top card of the draw pile or of the discard pile into the hand. Taking a Block from the discard pile fails (`cannot-take-block`); an empty discard pile fails (`discard-pile-empty`). An empty draw pile reshuffles the discard pile, except its top card, into a new draw pile (`reshuffled`); a discard pile with at most that top card ends the hand. |
 | `layDown` | `groups: MeldGroup[]`                  | Lays down the current milestone: one group per requirement, each group checked against it. A `MeldGroup` is `{ cardIds, runStart? }`; `runStart` pins the start of a run group. Fails with `already-laid-down`, `wrong-group-count`, `card-not-in-hand`, `duplicate-card` or a `MeldError`. If the lay down empties the hand, the player goes out.                 |
 | `hit`     | `cardId`, `owner`, `meldIndex`, `end?` | Adds the card to the meld at `meldIndex` of `owner`'s melds, as in _Hits_; `end` picks the end a wild joins. Needs the player's own lay down (`must-lay-down-first`); fails with `no-such-meld`, `card-not-in-hand` or a `HitError`. If the hit empties the hand, the player goes out.                                                                             |
-| `discard` | `cardId`                               | Discards a card from the hand onto the discard pile and passes the turn. Passing the last card ends the hand (`wentOut`). Discarding a Block that is not the last card makes the opponent lose their next turn (`blocked`, `turnSkipped`): the same player acts again.                                                                                             |
+| `discard` | `cardId`                               | Discards a card from the hand onto the discard pile and passes the turn. Passing the last card ends the hand (`wentOut`). Discarding a Block that is not the last card makes the opponent lose their next turn (`blocked`, `turnSkipped`): the same player acts again. Discarding a flip-marked card in Flip switches the side in play (`flipped`, see _Flip_).    |
+| `resign`  | —                                      | Ends the game at once: the other player wins (`gameEnded`). Allowed at any time by either player, also when it is not their turn and also between hands (see _Timeout and resigning_).                                                                                                                                                                             |
 
 ### ActionError
 
@@ -326,11 +330,14 @@ Every `GameEvent`:
 | `laidDown`    | `player`, `milestone`                            | The player laid down the milestone; `milestone` is the player's milestone index.                                     |
 | `hit`         | `player`, `owner`, `meldIndex`, `cardId`         | A card joined a meld on the table.                                                                                   |
 | `discarded`   | `player`, `cardId`                               | A card went to the discard pile.                                                                                     |
+| `flipped`     | `player`, `side`                                 | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                     |
 | `blocked`     | `player`                                         | The player loses the next turn: the opponent of the one who discarded the Block.                                     |
 | `turnSkipped` | `player`                                         | The player's turn was skipped.                                                                                       |
 | `wentOut`     | `player`                                         | The player has no cards left; the hand is over.                                                                      |
 | `handEnded`   | `handNumber`, `wentOut`, `penalties`, `advanced` | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances. |
 | `handStarted` | `handNumber`, `starter`                          | The next hand was dealt: the new hand number and its starter.                                                        |
+| `timedOut`    | `player`, `count`                                | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).              |
+| `gameEnded`   | `winner`                                         | The game ended and `winner` won: a completed final milestone, a resign or a timeout forfeit (see _Winning_).         |
 
 ### An example of a turn
 
@@ -361,15 +368,16 @@ if (!discarded.ok) throw new Error(discarded.error);
 state = discarded.value.state;
 ```
 
-## Scoring
+## Ending a hand
 
 From `scoring.ts`. When a hand ends — a player went out, or neither pile can
-supply a draw — `endHand` ends it and deals the next one. All functions are
-pure: they return a new state and never mutate their input.
+supply a draw — `endHand` scores it, advances the players and either ends the
+game or deals the next one. All functions are pure: they return a new state and
+never mutate their input.
 
-| Function                                                               | What it does                                                                                                              |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `endHand(state: GameState): { state: GameState; events: GameEvent[] }` | Ends the hand `state` is in: scores the hands, advances the players, deals the next hand and returns the two hand events. |
+| Function                                                               | What it does                                                                                                        |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `endHand(state: GameState): { state: GameState; events: GameEvent[] }` | Ends the hand `state` is in: scores the hands, advances the players, ends the game on a win or deals the next hand. |
 
 What `endHand` does, in order:
 
@@ -379,21 +387,179 @@ What `endHand` does, in order:
 2. The hand points are added to each player's penalty total, and a player who
    laid down this hand advances to the next milestone; a player who did not
    repeats it.
-3. The next hand is dealt with `dealHand`: the other player starts, `handNumber`
-   grows by one and `side` resets to `'color'`.
-4. The events hold a `handEnded` (hand number, who went out or `null`, the
-   points each player scores, who advances) and a `handStarted` (the new hand
-   number and its starter).
+3. A player who advanced past the final milestone wins the game (see
+   _Winning_): `status` becomes `'finished'`, `winner` and
+   `endReason: 'completed'` are set, `step` becomes `'hand-over'` and the
+   events hold the `handEnded` and a `gameEnded`. No hand is dealt.
+4. Otherwise the next hand is dealt with `dealHand`: the other player starts,
+   `handNumber` grows by one and `side` resets to `'color'`. The events hold a
+   `handEnded` (hand number, who went out or `null`, the points each player
+   scores, who advances) and a `handStarted` (the new hand number and its
+   starter).
 
-`endHand` never ends the game: `status` stays `'playing'` and nothing sets
-`winner`, `endReason` or `suddenDeath` yet. `applyAction` calls it for you when
-an action ends the hand, so the server usually does not call it directly.
+`applyAction` calls `endHand` when an action ends the hand, so the server
+usually does not call it directly. A finished game refuses every action
+(`game-over`), so no hand is ever dealt after a win.
 
 ```ts
 import { applyAction, endHand, newGame } from '@milestones/engine';
 
-// A hand in the hand-over step, or any state: endHand scores and deals on.
+// A hand in the hand-over step, or any state: endHand scores and deals on —
+// or ends the game when a player completed the final milestone.
 const state = newGame('standard', 'game-42', 0);
 const { state: next, events } = endHand(state);
 // events[0] is a 'handEnded', events[1] a 'handStarted' for hand 2.
+```
+
+## Winning
+
+From `scoring.ts`, inside `endHand`. The game ends when a player completes the
+final milestone — the milestone with the highest id in the profile's list:
+
+- **One player completes it this hand**: that player wins.
+- **Both players complete it in the same hand**: the player with the lower
+  penalty total wins.
+- **The penalty totals are equal too**: the players play a sudden-death hand.
+  `suddenDeath` becomes `true`, both players are set back to the final
+  milestone and the next hand is dealt. In a sudden-death hand the player who
+  went out wins; when the hand ends with nobody going out, another
+  sudden-death hand is dealt.
+
+A win sets `status` to `'finished'`, `winner`, `endReason` to `'completed'` and
+`step` to `'hand-over'`, emits a `gameEnded` event and deals no hand. The
+player who went out in a sudden-death hand wins even with a higher penalty
+total: the sudden-death result is decided by going out, not by scoring.
+
+A finished game refuses every action with `game-over`, for either player.
+
+## Flip
+
+From `actions.ts` and `state.ts`. The Flip deck is double-sided, so a Flip game
+tracks the **side in play** — `'color'` or `'wild'` — in `state.side`. The
+hands and the discard top are read through the side in play with `faceOf`.
+
+**Discarding a flip-marked card** — a card whose face on the side in play has
+`flip: true` — switches the side in play:
+
+- The discard pile turns over: the card just played ends up at the bottom.
+- The draw pile turns over as well.
+- From now on both hands are seen through the new side.
+- The events hold the `discarded` and a `flipped` with the new side.
+
+What does not turn over:
+
+- **Melds on the table keep the side they were laid with.** A meld card shows
+  the face it was laid with, never the face of the current side in play (see
+  _Player views_).
+- **A new hand always starts with the color side in play**: `endHand` deals
+  through `dealHand`, which resets `side` to `'color'`.
+
+No flip happens when:
+
+- the flip-marked card is the card that starts the discard pile — it is dealt,
+  not discarded;
+- the flip-marked card is the last card of the hand — going out ends the hand
+  before the flip, and the next hand starts on the color side.
+
+The new side stays in play until another flip-marked card is discarded. In
+Standard and Express no card carries a flip mark, so `side` is always
+`'color'`.
+
+## Player views
+
+From `view.ts`. The server is authoritative: it sends each client only that
+player's view, never the `GameState`. A player must never be able to read
+hidden information from network traffic, so `viewFor` returns everything the
+player may see and nothing else.
+
+| Function                                                     | What it does                                   |
+| ------------------------------------------------------------ | ---------------------------------------------- |
+| `viewFor(state: GameState, player: PlayerIndex): PlayerView` | Builds the view of `state` for `player`; pure. |
+
+What stays hidden, and what the view carries instead:
+
+| Hidden                             | Shown instead                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| The rng                            | Nothing: the deal order must not leak.                                 |
+| The draw pile                      | `drawCount`, the pile's size; its order and ids stay hidden.           |
+| The rest of the discard pile       | `discardTop` (id and the face on the side in play) and `discardCount`. |
+| `drawnCardId`                      | Nothing: which card was drawn this turn stays out of the view.         |
+| The opponent's hand, ids and faces | `handCount` only.                                                      |
+| The player's own other side        | The hand is shown on the side in play only.                            |
+| The other side of a laid meld card | The meld shows the face that lies up (see below).                      |
+
+What the view holds: `profileId`, `you`, `side`, the player's own `hand` (id
+and face on the side in play), `players` — for both players the `handCount`,
+`milestone`, `laidDown`, `melds` and `penalty` — `discardTop`, `discardCount`,
+`drawCount`, `current`, `step`, `handNumber`, `handStarter`, `suddenDeath`,
+`status`, `winner` and `endReason`.
+
+Meld cards are reduced to a `VisibleCard`: the card's id and the face that lies
+up on the table — the face the card was laid with, which after a Flip is not
+always the face of the side in play. The other side of a laid card stays face
+down. `ViewMeld` lists the meld's fields one by one, so a new field on
+`LaidMeld` does not reach the client on its own.
+
+In Flip each player legitimately sees the other side of the opponent's hand and
+of the draw pile's top card: `opponentOtherSide` holds the opponent's other-side
+faces — no ids, in a fixed order that does not reveal the hand order — and
+`drawTopOtherSide` the top card's other-side face. Both are `null` outside
+Flip.
+
+## Timeout and resigning
+
+From `timeout.ts` and `actions.ts`. The engine holds no clock: the server calls
+`applyTimeout` when a live turn timer — the profile's `turnSeconds` — or an
+async deadline runs out, so a game never stalls. A missed async deadline plays
+the same timeout move; the deadline length is a server setting.
+
+| Function / constant                                                                               | What it does                                                       |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `applyTimeout(state: GameState): Result<{ state: GameState; events: GameEvent[] }, TimeoutError>` | Plays the timed-out player's turn for them and counts the timeout. |
+| `TIMEOUTS_TO_FORFEIT`                                                                             | Timeouts in a row that forfeit the game: `3`.                      |
+
+The timeout move reuses `applyAction`, so every rule — Block, Flip, going out —
+applies:
+
+- In the `draw` step the player draws from the draw pile and discards the card
+  it drew. When the draw ends the hand, there is nothing to discard.
+- In the `play` step the player discards the card it drew when that card is
+  still in hand, and the last card in hand otherwise; with an empty hand only
+  the timeout itself counts.
+- When a rule rejects the preferred card, the timeout falls back to another
+  legal card in hand and still counts.
+
+The timeout grows the player's streak of timeouts in a row
+(`timeoutsInARow`); any successful action clears it, and the streak carries
+over to the next hand. When the streak reaches `TIMEOUTS_TO_FORFEIT` the game
+ends: the other player wins with `endReason: 'timeout-forfeit'`, and the
+events hold a `timedOut` — with the count — and a `gameEnded`.
+
+`TimeoutError` has two members:
+
+| Error                            | When it is returned                                                                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `game-over`                      | There is no turn to time out: the game is finished or the hand is over.                                                                         |
+| `{ type: 'move-failed', cause }` | No forced move can be applied. `cause` is the rule that rejected it, so the server never mistakes a turn it cannot advance for a finished game. |
+
+**Resigning** is the `resign` action of `applyAction`: allowed at any time by
+either player, also when it is not their turn and also between hands, while the
+game is `'playing'`. The game ends at once: the other player wins, `endReason`
+is `'resign'` and the events hold a `gameEnded`. On a finished game it fails
+with `game-over`.
+
+```ts
+import { applyAction, applyTimeout, newGame } from '@milestones/engine';
+
+let state = newGame('standard', 'game-42', 0);
+
+// The server calls applyTimeout when the turn timer runs out: the current
+// player draws from the pile, discards the card it drew and takes one
+// timeout on the streak.
+const timedOut = applyTimeout(state);
+if (timedOut.ok) state = timedOut.value.state;
+
+// Either player may resign at any time; the other player wins.
+const resigned = applyAction(state, 1, { type: 'resign' });
+// resigned.value.state.status is 'finished', winner is 0, endReason 'resign'.
 ```

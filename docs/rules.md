@@ -211,15 +211,92 @@ went out.
 ## End of a hand
 
 When a hand ends — a player went out, or neither pile can supply a draw — the
-hand is scored and the next one is dealt:
+hand is scored (see _Scoring_) and the players advance: a player who laid down
+their milestone this hand moves to the next one; a player who did not repeats
+it. The game ends when a player completes the final milestone (see _Winning_).
+Otherwise the next hand is dealt: the other player starts, and the hands,
+melds and piles are dealt fresh. The milestone and penalty totals carry over;
+the side in play resets to the color side.
 
-- **Scoring**: each player scores the penalty points of the cards left in
-  hand, from the mode's scoring table (see `docs/engine.md`, _Profiles_).
-  Numbers 1–9 score `low`, numbers 10–12 score `high`, a Wild or Star scores
-  `wild` and a Block scores `block`. The points are added to the player's
-  penalty total. The player who went out has an empty hand and scores 0.
-- **Advancing**: a player who laid down their milestone this hand moves to the
-  next one. A player who did not repeats it.
-- **The next hand**: the other player starts, and the hands, melds and piles
-  are dealt fresh. The milestone and penalty totals carry over; the side in
-  play resets to the color side.
+## Scoring
+
+When a hand ends, each player scores the penalty points of the cards left in
+hand, on the side in play (see _Flip_). Numbers 1–9 score `low`, numbers 10–12
+score `high`, a Wild or Star scores `wild` and a Block scores `block`. The
+points are added to the player's penalty total. The player who went out has an
+empty hand and scores 0.
+
+The scoring table is part of the mode's profile:
+
+| Mode     | Numbers 1–9 | Numbers 10–12 | Wild or Star | Block |
+| -------- | ----------- | ------------- | ------------ | ----- |
+| Standard | 5           | 10            | 25           | 15    |
+| Express  | 5           | 10            | 25           | 15    |
+| Flip     | 5           | 10            | 20           | 0     |
+
+The Flip deck has no Blocks, so its Block score never applies.
+
+## Winning
+
+The game ends when a player completes the final milestone:
+
+- One player completes the final milestone this hand: that player wins.
+- Both players complete it in the same hand: the player with the lower penalty
+  total wins.
+- The penalty totals are equal too: the players play a sudden-death hand. Both
+  are set back to the final milestone and a new hand is dealt. In a
+  sudden-death hand the player who went out wins; when the hand ends with
+  nobody going out, another sudden-death hand is dealt.
+
+A win ends the game at once: no further hand is dealt and no further action is
+accepted, for either player.
+
+## Flip
+
+The Flip deck is double-sided, so a Flip game tracks the **side in play** —
+the color side or the wild side. Hands and the top of the discard pile are
+read through the side in play.
+
+Discarding a card that shows a **flip mark** on the side in play switches the
+side in play. The new side stays in play until another flip-marked card is
+discarded.
+
+What turns over:
+
+- The discard pile: it is turned over, so the card just played ends up at the
+  bottom.
+- The draw pile: it is turned over as well.
+- Both hands: from now on each hand is seen through the new side.
+
+What stays:
+
+- The melds on the table keep the side they were laid with; they never turn
+  over, and the faces they were laid with stay face up.
+- A new hand always starts with the color side in play.
+
+No flip happens when:
+
+- the flip-marked card is the card that starts the discard pile — it is dealt,
+  not discarded;
+- the flip-marked card is the last card of the hand — going out ends the hand
+  before the flip, and the next hand starts on the color side.
+
+## Turn timer and async deadlines
+
+Every mode has a turn timer — 30 seconds in Standard and Flip, 20 seconds in
+Express. When the timer runs out, the server plays the turn for the player: it
+draws from the draw pile and discards the card it drew. This is recorded as a
+timeout.
+
+Async games work the same way: each turn has a deadline, chosen when the game
+is created, and the deadline length is a server setting, not part of the game
+rules. A missed deadline plays the same timeout move.
+
+Three timeouts in a row forfeit the game: the other player wins. A player who
+takes a turn without timing out clears their streak of timeouts.
+
+## Resigning
+
+A player may resign at any time — also when it is not their turn, and also
+between hands. Resigning is a normal loss: the game ends at once and the other
+player wins.
