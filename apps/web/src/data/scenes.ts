@@ -101,7 +101,7 @@ function standardHand3(): SceneData {
     handNumber: 3,
     step: 'draw',
     secondsLeft: 18,
-    secondsTotal: 60,
+    secondsTotal: 30,
     side: 'color',
     you: {
       name: 'You',
