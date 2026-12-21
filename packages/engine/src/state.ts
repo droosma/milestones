@@ -116,30 +116,19 @@ function dealPlayer(player: PlayerState, hand: Card[]): PlayerState {
   return { ...player, hand, laidDown: false, melds: [] };
 }
 
+/** A player at the start of a game: an empty hand, the first milestone and
+ *  no progress yet. */
+function freshPlayer(): PlayerState {
+  return { hand: [], milestone: 0, laidDown: false, melds: [], penalty: 0, timeoutsInARow: 0 };
+}
+
 /** Builds a new game: seeds the rng with `seed` and deals the first hand.
  *  The server calls this with a secret seed and the coin-toss result. */
 export function newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState {
   const base: GameState = {
     profileId,
     rng: seedRng(seed),
-    players: [
-      {
-        hand: [],
-        milestone: 0,
-        laidDown: false,
-        melds: [],
-        penalty: 0,
-        timeoutsInARow: 0,
-      },
-      {
-        hand: [],
-        milestone: 0,
-        laidDown: false,
-        melds: [],
-        penalty: 0,
-        timeoutsInARow: 0,
-      },
-    ],
+    players: [freshPlayer(), freshPlayer()],
     drawPile: [],
     discardPile: [],
     side: 'color',

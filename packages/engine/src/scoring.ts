@@ -59,6 +59,12 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     scorePlayer(second, penalties[1]),
   ];
 
+  /** Both players back on the final milestone, for a sudden-death hand. */
+  const onFinalMilestone: [PlayerState, PlayerState] = [
+    { ...scored[0], milestone: last - 1 },
+    { ...scored[1], milestone: last - 1 },
+  ];
+
   const handEnded: GameEvent = {
     type: 'handEnded',
     handNumber: state.handNumber,
@@ -80,14 +86,15 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     events: [handEnded, { type: 'gameEnded', winner }],
   });
 
-  /** Deals the next sudden-death hand: both players are on the final milestone. */
-  const dealSuddenDeath = (): { state: GameState; events: GameEvent[] } => {
-    const players: [PlayerState, PlayerState] = [
-      { ...scored[0], milestone: last - 1 },
-      { ...scored[1], milestone: last - 1 },
-    ];
+  /** Deals the next hand with `players` and `suddenDeath`, the other player
+   *  starting, paired with the `handEnded` event of the hand that ended and
+   *  the `handStarted` event of the hand that begins. */
+  const dealNextHand = (
+    players: [PlayerState, PlayerState],
+    suddenDeath: boolean,
+  ): { state: GameState; events: GameEvent[] } => {
     const next = dealHand(
-      { ...state, players, suddenDeath: true, handNumber: state.handNumber + 1 },
+      { ...state, players, suddenDeath, handNumber: state.handNumber + 1 },
       other(state.handStarter),
     );
     return {
@@ -102,7 +109,7 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
   // A sudden-death hand on the final milestone: the player who went out wins;
   // when nobody went out, another sudden-death hand is dealt.
   if (state.suddenDeath) {
-    return state.wentOut === null ? dealSuddenDeath() : gameWon(state.wentOut);
+    return state.wentOut === null ? dealNextHand(onFinalMilestone, true) : gameWon(state.wentOut);
   }
 
   // A player who completed the final milestone this hand.
@@ -124,20 +131,9 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     if (totals[1] < totals[0]) {
       return gameWon(1);
     }
-    return dealSuddenDeath();
+    return dealNextHand(onFinalMilestone, true);
   }
 
   // Nobody completed the final milestone: deal the next hand.
-  const next = dealHand(
-    { ...state, players: scored, handNumber: state.handNumber + 1 },
-    other(state.handStarter),
-  );
-
-  return {
-    state: next,
-    events: [
-      handEnded,
-      { type: 'handStarted', handNumber: next.handNumber, starter: next.handStarter },
-    ],
-  };
+  return dealNextHand(scored, false);
 }

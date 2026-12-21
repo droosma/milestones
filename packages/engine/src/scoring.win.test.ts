@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { type Action, applyAction } from './actions.js';
 import { type ProfileId, PROFILES } from './profiles.js';
 import { endHand } from './scoring.js';
-import { type GameState, type PlayerIndex, newGame } from './state.js';
-import { n } from './test-helpers.js';
+import { type GameState, type PlayerIndex, allCardIds, newGame } from './state.js';
+import { deckIds, n, sorted } from './test-helpers.js';
 
 /** The profile's milestone count: the index one past the final milestone. */
 const lastMilestone = (profileId: ProfileId): number => PROFILES[profileId].milestones.length;
@@ -129,6 +129,9 @@ describe('endHand winning', () => {
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
     expect(events.some((event) => event.type === 'gameEnded')).toBe(false);
+    // The sudden-death hand is dealt from a fresh copy of the deck: every
+    // card of the deck is in the game exactly once.
+    expect(sorted(allCardIds(next))).toEqual(sorted(deckIds('standard')));
   });
 
   it('lets the player who went out win a sudden-death hand, even with a higher penalty total', () => {
@@ -192,6 +195,8 @@ describe('endHand winning', () => {
     expect(events[0]).toMatchObject({ type: 'handEnded', handNumber: 1, wentOut: null });
     expect(events[1]).toMatchObject({ type: 'handStarted', handNumber: 2 });
     expect(events.some((event) => event.type === 'gameEnded')).toBe(false);
+    // The next sudden-death hand is dealt from a fresh copy of the deck.
+    expect(sorted(allCardIds(next))).toEqual(sorted(deckIds('standard')));
   });
 
   it('refuses every action after the game ended', () => {
