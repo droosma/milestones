@@ -244,14 +244,14 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 
 `PlayerState` holds:
 
-| Field            | What it holds                                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hand`           | The cards in hand.                                                                                                                                |
-| `milestone`      | The index of the next milestone to complete, into the profile's list.                                                                             |
-| `laidDown`       | Laid down this hand.                                                                                                                              |
-| `melds`          | The melds laid down this hand.                                                                                                                    |
-| `penalty`        | Total penalty points so far; `endHand` adds the points of the hand that just ended.                                                               |
-| `timeoutsInARow` | Timeouts in a row; `applyTimeout` raises it, any successful action clears it, and it carries over to the next hand (see _Timeout and resigning_). |
+| Field            | What it holds                                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hand`           | The cards in hand.                                                                                                                                                                                         |
+| `milestone`      | The index of the next milestone to complete, into the profile's list.                                                                                                                                      |
+| `laidDown`       | Laid down this hand.                                                                                                                                                                                       |
+| `melds`          | The melds laid down this hand.                                                                                                                                                                             |
+| `penalty`        | Total penalty points so far; `endHand` adds the points of the hand that just ended.                                                                                                                        |
+| `timeoutsInARow` | Timeouts in a row; `applyTimeout` raises it, a turn that ends without a timeout clears it — the discard that ends the turn clears it — and it carries over to the next hand (see _Timeout and resigning_). |
 
 When a hand is over, `endHand` scores it, advances the players and either ends
 the game or deals the next one (see _Ending a hand_ and _Winning_).
@@ -283,8 +283,9 @@ The contract:
   `applyAction` calls `endHand`, which scores the hand and either ends the
   game or deals the next one (see _Ending a hand_), and the events hold the
   hand's own events before the `handEnded` and `handStarted` events.
-- A successful action clears the acting player's streak of timeouts in a row;
-  only `applyTimeout` grows it (see _Timeout and resigning_).
+- A turn that ends without a timeout clears the acting player's streak of
+  timeouts in a row: the discard that ends the turn clears it; only
+  `applyTimeout` grows it (see _Timeout and resigning_).
 - A `layDown` error can be any `MeldError` and a `hit` error any `HitError`,
   from `formMeld` and `hit` (see _Melds_ and _Hits_).
 
@@ -540,8 +541,9 @@ applies:
   legal card in hand and still counts.
 
 The timeout grows the player's streak of timeouts in a row
-(`timeoutsInARow`); any successful action clears it, and the streak carries
-over to the next hand. When the streak reaches `TIMEOUTS_TO_FORFEIT` the game
+(`timeoutsInARow`); a turn that ends without a timeout clears it — the
+discard that ends the turn clears it — and the streak carries over to the
+next hand. When the streak reaches `TIMEOUTS_TO_FORFEIT` the game
 ends: the other player wins with `endReason: 'timeout-forfeit'`, and the
 events hold a `timedOut` — with the count — and a `gameEnded`.
 
