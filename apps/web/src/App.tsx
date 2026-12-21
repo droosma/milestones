@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { type Route, formatRoute, navigate, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
+import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
@@ -78,6 +79,8 @@ export function App(): JSX.Element {
           <MatchFoundScreen mode={route.mode} />
         ) : route.screen === 'profile' ? (
           <ProfileScreen />
+        ) : route.screen === 'buddies' ? (
+          <BuddiesScreen challenge={route.challenge} />
         ) : (
           <h1>{SCREEN_TITLES[route.screen]}</h1>
         )}
