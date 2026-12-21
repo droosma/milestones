@@ -63,7 +63,8 @@ export type ActionError =
  *  events that describe what happened, or the first rule the action breaks.
  *
  *  `resign` is allowed at any time by either player, also when it is not
- *  their turn: the game ends and the other player wins (DESIGN.md section 6).
+ *  their turn and also between hands: the game ends and the other player
+ *  wins (DESIGN.md section 6).
  *  Any other successful action clears that player's streak of timeouts in a
  *  row; only `applyTimeout` grows it. */
 export function applyAction(
@@ -74,11 +75,13 @@ export function applyAction(
   if (state.status === 'finished') {
     return err('game-over');
   }
-  if (state.step === 'hand-over') {
-    return err('hand-over');
-  }
+  // Resign is allowed at any time, also between hands while the game is
+  // still 'playing': only a finished game refuses it (DESIGN.md section 6).
   if (action.type === 'resign') {
     return ok(endByResign(state, player));
+  }
+  if (state.step === 'hand-over') {
+    return err('hand-over');
   }
   if (player !== state.current) {
     return err('not-your-turn');

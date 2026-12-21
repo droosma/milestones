@@ -4,22 +4,32 @@
 // three timeouts in a row forfeit the game. All functions are pure: they
 // return a new state and never mutate their input.
 
-import { type GameEvent, applyAction } from './actions.js';
+import { type ActionError, type GameEvent, applyAction } from './actions.js';
+import { type CardId } from './cards.js';
 import { type Result, err, ok } from './result.js';
 import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
 
 /** Timeouts in a row that forfeit the game (DESIGN.md section 6). */
 export const TIMEOUTS_TO_FORFEIT = 3;
 
+/** Why `applyTimeout` failed: `game-over` when there is no turn to time out;
+ *  `move-failed` when a rule rejected the forced draw or discard, keeping the
+ *  rule that rejected it, so the server never mistakes a turn it cannot
+ *  advance for a finished game. */
+export type TimeoutError = 'game-over' | { type: 'move-failed'; cause: ActionError };
+
 /** The current player ran out of time: they draw from the pile and discard
  *  the card they drew, reusing `applyAction` so every rule (Block, Flip,
- *  going out) applies. Their streak of timeouts in a row grows by one; when
- *  it reaches `TIMEOUTS_TO_FORFEIT`, the game ends and the other player wins
- *  with end reason `timeout-forfeit`. Returns the new state and the events,
- *  or `game-over` when there is no turn to time out. */
+ *  going out) applies. When a rule rejects the preferred card, the timeout
+ *  falls back to another legal card in hand and still counts. Their streak of
+ *  timeouts in a row grows by one; when it reaches `TIMEOUTS_TO_FORFEIT`, the
+ *  game ends and the other player wins with end reason `timeout-forfeit`.
+ *  Returns the new state and the events, or `game-over` when there is no turn
+ *  to time out, or `move-failed` with the cause when no forced move can be
+ *  applied. */
 export function applyTimeout(
   state: GameState,
-): Result<{ state: GameState; events: GameEvent[] }, 'game-over'> {
+): Result<{ state: GameState; events: GameEvent[] }, TimeoutError> {
   if (state.status === 'finished' || state.step === 'hand-over') {
     return err('game-over');
   }
@@ -31,17 +41,14 @@ export function applyTimeout(
     // hand (nothing left to draw), there is nothing to discard.
     const drawn = applyAction(state, player, { type: 'draw', source: 'pile' });
     if (!drawn.ok) {
-      return err('game-over');
+      return err({ type: 'move-failed', cause: drawn.error });
     }
     let next = drawn.value.state;
     let events = drawn.value.events;
     if (next.status === 'playing' && next.step === 'play') {
-      const discarded = applyAction(next, player, {
-        type: 'discard',
-        cardId: next.drawnCardId!,
-      });
+      const discarded = discardForTimeout(next, player, next.drawnCardId);
       if (!discarded.ok) {
-        return err('game-over');
+        return err({ type: 'move-failed', cause: discarded.error });
       }
       next = discarded.value.state;
       events = [...events, ...discarded.value.events];
@@ -52,18 +59,47 @@ export function applyTimeout(
   // Step 'play': discard the drawn card when it is still in hand, otherwise
   // the last card in hand.
   const hand = state.players[player]!.hand;
-  const drawnStillInHand =
-    state.drawnCardId !== null && hand.some((card) => card.id === state.drawnCardId);
-  const cardId = drawnStillInHand ? state.drawnCardId! : hand[hand.length - 1]?.id;
-  if (cardId === undefined) {
+  if (hand.length === 0) {
     // No card to discard; only the timeout itself counts.
     return countTimeout(state, player, state, []);
   }
-  const discarded = applyAction(state, player, { type: 'discard', cardId });
+  const discarded = discardForTimeout(state, player, state.drawnCardId);
   if (!discarded.ok) {
-    return err('game-over');
+    return err({ type: 'move-failed', cause: discarded.error });
   }
   return countTimeout(discarded.value.state, player, state, discarded.value.events);
+}
+
+/** Discards `preferred` when the player holds it and the last card in hand
+ *  otherwise; when a rule rejects a card, the next card in hand is tried, so
+ *  the timeout still passes the turn. Returns the last rejection when no card
+ *  in hand can be discarded. */
+function discardForTimeout(
+  state: GameState,
+  player: PlayerIndex,
+  preferred: CardId | null,
+): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
+  const hand = state.players[player]!.hand;
+  if (hand.length === 0) {
+    return err('card-not-in-hand');
+  }
+  const preferredId =
+    preferred !== null && hand.some((card) => card.id === preferred)
+      ? preferred
+      : hand[hand.length - 1]!.id;
+  const candidates = [
+    preferredId,
+    ...hand.filter((card) => card.id !== preferredId).map((card) => card.id),
+  ];
+  let cause: ActionError = 'card-not-in-hand';
+  for (const cardId of candidates) {
+    const result = applyAction(state, player, { type: 'discard', cardId });
+    if (result.ok) {
+      return result;
+    }
+    cause = result.error;
+  }
+  return err(cause);
 }
 
 /** Adds the timeout to `player`'s streak and forfeits the game when the

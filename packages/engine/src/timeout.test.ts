@@ -1,24 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ActionError, applyAction } from './actions.js';
-import { type Card, type CardId, createDeck } from './cards.js';
-import { type ProfileId, PROFILES } from './profiles.js';
-import { type Result } from './result.js';
+import { applyAction } from './actions.js';
+import { type Card, type CardId } from './cards.js';
 import { TIMEOUTS_TO_FORFEIT, applyTimeout } from './timeout.js';
 import { type GameState, type PlayerIndex, allCardIds, newGame } from './state.js';
-import { n } from './test-helpers.js';
-
-const deckIds = (profileId: ProfileId): CardId[] =>
-  createDeck(PROFILES[profileId].deck).map((card) => card.id);
-
-const sorted = (ids: CardId[]): CardId[] => ids.slice().sort((a, b) => a - b);
-
-function unwrap<T>(result: Result<T, ActionError | 'game-over'>): T {
-  if (!result.ok) {
-    throw new Error(`unexpected error: ${result.error}`);
-  }
-  return result.value;
-}
+import { deckIds, n, sorted, unwrap } from './test-helpers.js';
 
 /** A game state built from the dealt cards of `newGame`, with hands, piles,
  *  turn and timeout counters replaced by the test's own cards. */
@@ -209,6 +195,21 @@ describe('resign', () => {
     expect(result.state.winner).toBe(1);
     expect(result.state.endReason).toBe('resign');
     expect(result.events).toEqual([{ type: 'gameEnded', winner: 1 }]);
+  });
+
+  it('lets a player resign between hands, while the step is hand-over', () => {
+    const state = newGame('standard', 'resign-hand-over', 0);
+    // Between two hands the game is still 'playing', but the step is
+    // 'hand-over': resign is still allowed at any time.
+    const betweenHands: GameState = { ...state, step: 'hand-over' };
+
+    const result = unwrap(applyAction(betweenHands, 1, { type: 'resign' }));
+
+    expect(result.state.status).toBe('finished');
+    expect(result.state.winner).toBe(0);
+    expect(result.state.endReason).toBe('resign');
+    expect(result.state.step).toBe('hand-over');
+    expect(result.events).toEqual([{ type: 'gameEnded', winner: 0 }]);
   });
 });
 
