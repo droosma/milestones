@@ -148,8 +148,9 @@ player card of `account.me()` â€” name, reliability, rating, win rate, streak â€
 the mode picker, the async-games banner and the two ways to start a game.
 
 - The mode picker lists the three launch modes in `MODE_ORDER` (Express,
-  Flip, Standard), each with its description and typical length. Standard is
-  selected by default; the find button names the selected mode.
+  Flip, Standard), each with its description and typical length. Express is
+  selected by default, the mode the design mock opens with; the find button
+  names the selected mode.
 - The banner counts the async games where it is your turn
   (`account.asyncGames()`) and opens `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
@@ -158,15 +159,18 @@ the mode picker, the async-games banner and the two ways to start a game.
 ### Searching
 
 `src/screens/SearchingScreen.tsx`, the design of
-`docs/design/Searching.dc.html`: the mode name, the pulsing search indicator
-with your avatar, the time waited counting up each second as m:ss
+`docs/design/Searching.dc.html`: the header with the mode name and its hand
+size on the left and the player region on the right, the pulsing search
+indicator with your avatar, the time waited counting up each second as m:ss
 (`formatWaited`) and Cancel, which opens Home and ends the search.
 
 - `FAKE_MATCH_SECONDS` (4): after this many seconds the fake match is found
   and the screen opens Match found with the same mode. It stands in for real
   matchmaking until the Matchmaker exists (DESIGN.md section 13).
 - `BOT_OFFER_SECONDS` (90): after this the design offers a game against a
-  bot; the button is disabled, the bot is a later goal.
+  bot; the button is disabled, the bot is a later goal. The bot hint names
+  the same time, formatted with `formatWaited`, so the copy follows the
+  constant.
 - `hold`, the route parameter `hold=1`, keeps the screen searching instead of
   opening Match found. The screenshot route uses it, so the capture shows
   the searching screen.

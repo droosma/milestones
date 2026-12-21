@@ -25,30 +25,30 @@ describe('HomeScreen', () => {
     expect(screen.getByText('1540')).toBeDefined();
   });
 
-  it('selects Standard by default and offers to find a Standard opponent', () => {
+  it('selects Express by default and offers to find an Express opponent', () => {
     renderHome();
-    expect(screen.getByRole('button', { name: /^Standard/ }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Find Standard opponent' })).toBeDefined();
-  });
-
-  it('marks Express selected on click and updates the find button', async () => {
-    const user = userEvent.setup();
-    renderHome();
-    await user.click(screen.getByRole('button', { name: /^Express/ }));
     expect(screen.getByRole('button', { name: /^Express/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     expect(screen.getByRole('button', { name: 'Find Express opponent' })).toBeDefined();
   });
 
+  it('marks Standard selected on click and updates the find button', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await user.click(screen.getByRole('button', { name: /^Standard/ }));
+    expect(screen.getByRole('button', { name: /^Standard/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Find Standard opponent' })).toBeDefined();
+  });
+
   it('opens Searching for the selected mode on the find button', async () => {
     const user = userEvent.setup();
     renderHome();
-    await user.click(screen.getByRole('button', { name: /^Express/ }));
-    await user.click(screen.getByRole('button', { name: 'Find Express opponent' }));
-    expect(window.location.hash).toBe('#/searching?mode=express');
+    await user.click(screen.getByRole('button', { name: /^Standard/ }));
+    await user.click(screen.getByRole('button', { name: 'Find Standard opponent' }));
+    expect(window.location.hash).toBe('#/searching?mode=standard');
   });
 
   it('shows the count of async games on your turn in the banner', () => {
