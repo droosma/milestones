@@ -208,12 +208,12 @@ are pure: they return a new state and never mutate their input. The state is
 plain data that survives JSON serialization, so a game can be stored and
 replayed.
 
-| Function                                                                       | What it does                                                                 |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState` | Builds a new game: seeds the rng with `seed` and deals the first hand.       |
-| `dealHand(state: GameState, starter: PlayerIndex): GameState`                  | Deals a hand into `state`: used by `newGame` now and by the next hand later. |
-| `other(player: PlayerIndex): PlayerIndex`                                      | The other player.                                                            |
-| `allCardIds(state: GameState): CardId[]`                                       | All card ids in the game, for conservation checks in tests.                  |
+| Function                                                                       | What it does                                                                               |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState` | Builds a new game: seeds the rng with `seed` and deals the first hand.                     |
+| `dealHand(state: GameState, starter: PlayerIndex): GameState`                  | Deals a hand into `state`: used by `newGame` and by `endHand` when the next hand is dealt. |
+| `other(player: PlayerIndex): PlayerIndex`                                      | The other player.                                                                          |
+| `allCardIds(state: GameState): CardId[]`                                       | All card ids in the game, for conservation checks in tests.                                |
 
 `dealHand` shuffles the profile's deck with the state's rng, deals `handSize`
 cards to each player one at a time, alternating, the starter first, from the
@@ -244,17 +244,18 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 
 `PlayerState` holds:
 
-| Field            | What it holds                                                         |
-| ---------------- | --------------------------------------------------------------------- |
-| `hand`           | The cards in hand.                                                    |
-| `milestone`      | The index of the next milestone to complete, into the profile's list. |
-| `laidDown`       | Laid down this hand.                                                  |
-| `melds`          | The melds laid down this hand.                                        |
-| `penalty`        | Total penalty points so far; nothing adds to it yet.                  |
-| `timeoutsInARow` | Timeouts in a row; nothing raises it yet.                             |
+| Field            | What it holds                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| `hand`           | The cards in hand.                                                                  |
+| `milestone`      | The index of the next milestone to complete, into the profile's list.               |
+| `laidDown`       | Laid down this hand.                                                                |
+| `melds`          | The melds laid down this hand.                                                      |
+| `penalty`        | Total penalty points so far; `endHand` adds the points of the hand that just ended. |
+| `timeoutsInARow` | Timeouts in a row; nothing raises it yet.                                           |
 
-The engine plays a hand until it is over, but what comes next is not
-implemented yet: hand scoring, milestone advancement and the end of the game.
+When a hand is over, `endHand` scores it, advances the players and deals the
+next one (see _Scoring_). What is not implemented yet is the end of the game:
+nothing sets `status`, `winner`, `endReason` or `suddenDeath` yet.
 
 ## Actions
 
@@ -276,6 +277,10 @@ The contract:
   `hit` and `discard` need the `play` step. Otherwise `wrong-step`.
 - A rejected action leaves the state untouched. An accepted one returns a new
   state plus the `GameEvent`s of what happened, in order.
+- When a hand ends — a player went out, or neither pile can supply a draw —
+  `applyAction` calls `endHand`, which scores the hand and deals the next one
+  (see _Scoring_), and the events hold the hand's own events before the
+  `handEnded` and `handStarted` events.
 - A `layDown` error can be any `MeldError` and a `hit` error any `HitError`,
   from `formMeld` and `hit` (see _Melds_ and _Hits_).
 
@@ -314,16 +319,18 @@ unions are listed in _Melds_ and _Hits_.
 
 Every `GameEvent`:
 
-| Event         | Fields                                   | When it is emitted                                                                    |
-| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `drew`        | `player`, `source`, `cardId`             | A card was drawn from the pile or the discard pile.                                   |
-| `reshuffled`  | `drawCount`                              | The draw pile was empty; the discard pile, except its top card, was shuffled into it. |
-| `laidDown`    | `player`, `milestone`                    | The player laid down the milestone; `milestone` is the player's milestone index.      |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId` | A card joined a meld on the table.                                                    |
-| `discarded`   | `player`, `cardId`                       | A card went to the discard pile.                                                      |
-| `blocked`     | `player`                                 | The player loses the next turn: the opponent of the one who discarded the Block.      |
-| `turnSkipped` | `player`                                 | The player's turn was skipped.                                                        |
-| `wentOut`     | `player`                                 | The player has no cards left; the hand is over.                                       |
+| Event         | Fields                                           | When it is emitted                                                                                                   |
+| ------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `drew`        | `player`, `source`, `cardId`                     | A card was drawn from the pile or the discard pile.                                                                  |
+| `reshuffled`  | `drawCount`                                      | The draw pile was empty; the discard pile, except its top card, was shuffled into it.                                |
+| `laidDown`    | `player`, `milestone`                            | The player laid down the milestone; `milestone` is the player's milestone index.                                     |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`         | A card joined a meld on the table.                                                                                   |
+| `discarded`   | `player`, `cardId`                               | A card went to the discard pile.                                                                                     |
+| `blocked`     | `player`                                         | The player loses the next turn: the opponent of the one who discarded the Block.                                     |
+| `turnSkipped` | `player`                                         | The player's turn was skipped.                                                                                       |
+| `wentOut`     | `player`                                         | The player has no cards left; the hand is over.                                                                      |
+| `handEnded`   | `handNumber`, `wentOut`, `penalties`, `advanced` | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances. |
+| `handStarted` | `handNumber`, `starter`                          | The next hand was dealt: the new hand number and its starter.                                                        |
 
 ### An example of a turn
 
@@ -352,4 +359,41 @@ const cardId = state.players[player]!.hand[0]!.id;
 const discarded = applyAction(state, player, { type: 'discard', cardId });
 if (!discarded.ok) throw new Error(discarded.error);
 state = discarded.value.state;
+```
+
+## Scoring
+
+From `scoring.ts`. When a hand ends — a player went out, or neither pile can
+supply a draw — `endHand` ends it and deals the next one. All functions are
+pure: they return a new state and never mutate their input.
+
+| Function                                                               | What it does                                                                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `endHand(state: GameState): { state: GameState; events: GameEvent[] }` | Ends the hand `state` is in: scores the hands, advances the players, deals the next hand and returns the two hand events. |
+
+What `endHand` does, in order:
+
+1. Each player's hand is worth the penalty points of the cards left in hand on
+   the side in play (`faceOf` + `penaltyPoints`, with the profile's scoring
+   table). The player who went out has an empty hand and scores 0.
+2. The hand points are added to each player's penalty total, and a player who
+   laid down this hand advances to the next milestone; a player who did not
+   repeats it.
+3. The next hand is dealt with `dealHand`: the other player starts, `handNumber`
+   grows by one and `side` resets to `'color'`.
+4. The events hold a `handEnded` (hand number, who went out or `null`, the
+   points each player scores, who advances) and a `handStarted` (the new hand
+   number and its starter).
+
+`endHand` never ends the game: `status` stays `'playing'` and nothing sets
+`winner`, `endReason` or `suddenDeath` yet. `applyAction` calls it for you when
+an action ends the hand, so the server usually does not call it directly.
+
+```ts
+import { applyAction, endHand, newGame } from '@milestones/engine';
+
+// A hand in the hand-over step, or any state: endHand scores and deals on.
+const state = newGame('standard', 'game-42', 0);
+const { state: next, events } = endHand(state);
+// events[0] is a 'handEnded', events[1] a 'handStarted' for hand 2.
 ```
