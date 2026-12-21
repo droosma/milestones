@@ -1,14 +1,14 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
-import { ChallengeSheet, challengeSummary } from './ChallengeSheet';
+import { type ChallengeChoice, ChallengeSheet, challengeSummary } from './ChallengeSheet';
 
-function renderSheet(buddyId = 'mira'): void {
+function renderSheet(buddyId = 'mira', onSend?: (choice: ChallengeChoice) => void): void {
   render(
     <AccountProvider client={createFakeAccountClient()}>
-      <ChallengeSheet buddyId={buddyId} />
+      <ChallengeSheet buddyId={buddyId} onSend={onSend} />
     </AccountProvider>,
   );
 }
@@ -121,5 +121,67 @@ describe('ChallengeSheet', () => {
     renderSheet('nobody');
 
     expect(window.location.hash).toBe('#/buddies');
+  });
+
+  it('opens as a modal dialog labelled by its title', () => {
+    renderSheet();
+
+    const dialog = screen.getByRole('dialog', { name: 'Challenge Mira K.' });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+  });
+
+  it('moves focus into the sheet when it opens', () => {
+    renderSheet();
+
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+  });
+
+  it('closes the sheet on Escape', async () => {
+    const user = userEvent.setup();
+    history.replaceState(null, '', '/#/buddies?challenge=mira');
+    renderSheet();
+
+    await user.keyboard('{Escape}');
+
+    expect(window.location.hash).toBe('#/buddies');
+  });
+
+  it('keeps the focus inside the sheet', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+
+    // Tab from the last control wraps to the first one.
+    screen.getByRole('button', { name: /^Send/ }).focus();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+
+    // Shift+Tab from the first control wraps to the last one.
+    screen.getByRole('button', { name: 'Close' }).focus();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Send/ }));
+  });
+
+  it('colours the presence line after the presence', () => {
+    renderSheet('mira');
+    expect(screen.getByText('Online now').className).toContain('presenceOnline');
+    cleanup();
+
+    renderSheet('jonas');
+    expect(screen.getByText('In a game').className).toContain('presenceInGame');
+    cleanup();
+
+    renderSheet('priya');
+    expect(screen.getByText('Offline').className).toContain('presenceOffline');
+  });
+
+  it('hands the picked challenge to onSend', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    renderSheet('mira', onSend);
+
+    await user.click(screen.getByRole('button', { name: 'Send Async Flip · 24 h challenge' }));
+
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledWith({ mode: 'flip', pace: 'async', hours: 24 });
   });
 });
