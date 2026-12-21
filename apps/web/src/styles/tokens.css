@@ -11,6 +11,10 @@
   --color-surface: #22364f;
   --color-border: #22364f;
   --color-border-strong: #2b4260;
+  --color-card: #172638;
+  --color-card-selected: #1f3147;
+  --color-reliable-bg: #12352f;
+  --color-reliable: #6fe0b0;
 
   /* Card colors: each color has its own shape, so color is never the only cue */
   --color-card-amber: #f2b544;

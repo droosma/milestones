@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 
 import { type Route, formatRoute, useRoute } from './router';
+import { AccountProvider, createFakeAccountClient } from './data/account';
 import { CardsScreen } from './screens/CardsScreen';
+import { HomeScreen } from './screens/HomeScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
@@ -23,6 +25,8 @@ const SCREEN_TITLES: Record<Route['screen'], string> = {
 export function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<TabId>('play');
   const route = useRoute();
+  // The fake account until the accounts goal wires a real client.
+  const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
   // script waits for this signal, so a route that never renders fails the run
   // instead of producing a stale PNG.
@@ -30,8 +34,16 @@ export function App(): JSX.Element {
     document.documentElement.dataset.route = formatRoute(route);
   }, [route]);
   return (
-    <AppFrame tabs activeTab={activeTab} onTabChange={setActiveTab}>
-      {route.screen === 'cards' ? <CardsScreen /> : <h1>{SCREEN_TITLES[route.screen]}</h1>}
-    </AppFrame>
+    <AccountProvider client={account}>
+      <AppFrame tabs activeTab={activeTab} onTabChange={setActiveTab}>
+        {route.screen === 'home' ? (
+          <HomeScreen />
+        ) : route.screen === 'cards' ? (
+          <CardsScreen />
+        ) : (
+          <h1>{SCREEN_TITLES[route.screen]}</h1>
+        )}
+      </AppFrame>
+    </AccountProvider>
   );
 }
