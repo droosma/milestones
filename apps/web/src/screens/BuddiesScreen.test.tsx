@@ -116,6 +116,82 @@ describe('BuddiesScreen', () => {
   });
 });
 
+/** Stubs the browser share and clipboard APIs on the jsdom navigator, which
+ *  has neither. Returns the removal, so the next test starts plain. */
+function stubNavigator(apis: { share?: unknown; clipboard?: unknown }): () => void {
+  if ('share' in apis) {
+    Object.defineProperty(navigator, 'share', { value: apis.share, configurable: true });
+  }
+  if ('clipboard' in apis) {
+    Object.defineProperty(navigator, 'clipboard', { value: apis.clipboard, configurable: true });
+  }
+  return () => {
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'clipboard');
+  };
+}
+
+describe('the share outcome of the invite panel', () => {
+  let restoreNavigator: (() => void) | null = null;
+
+  afterEach(() => {
+    restoreNavigator?.();
+    restoreNavigator = null;
+  });
+
+  it('reports a shared invite link when the browser has a share sheet', async () => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockResolvedValue(undefined);
+    restoreNavigator = stubNavigator({ share });
+    renderBuddies();
+
+    await user.click(screen.getByRole('button', { name: 'Share link' }));
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite link shared');
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ url: expect.stringContaining(client.inviteCode()) }),
+    );
+  });
+
+  it('reports a copied invite link when the browser has no share sheet', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    restoreNavigator = stubNavigator({ clipboard: { writeText } });
+    renderBuddies();
+
+    await user.click(screen.getByRole('button', { name: 'Share link' }));
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite link copied');
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(client.inviteCode()));
+  });
+
+  it('reports an invite link that was not shared when the share sheet is dismissed', async () => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockRejectedValue(new Error('The share sheet was dismissed'));
+    restoreNavigator = stubNavigator({ share });
+    renderBuddies();
+
+    await user.click(screen.getByRole('button', { name: 'Share link' }));
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite link was not shared');
+  });
+
+  it('shares the invite link from the Add button too', async () => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockResolvedValue(undefined);
+    restoreNavigator = stubNavigator({ share });
+    renderBuddies();
+
+    await user.click(screen.getByRole('button', { name: 'Add a buddy' }));
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Invite link shared');
+  });
+});
+
 describe('shareInvite', () => {
   it('shares the invite link with the share sheet when the navigator has one', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
