@@ -6,23 +6,42 @@
 // card ids, the opponent's side in play and the player's own other side are
 // never copied into the view. In Flip (DESIGN.md section 5) each player
 // legitimately sees the other side of the opponent's hand and of the top card
-// of the draw pile.
+// of the draw pile. The other side of a card in a meld stays face down on the
+// table: a meld card in the view carries only its id and the face that lies up.
 
-import { type CardId, type Face, type Side, faceLabel, faceOf } from './cards.js';
+import { type CardId, type Color, type Face, type Side, faceLabel, faceOf } from './cards.js';
 import { type LaidMeld } from './melds.js';
 import { type ProfileId, getProfile } from './profiles.js';
 import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
 
-/** A card the player may see: its id and its face on the side in play. */
+/** A card the player may see: its id and its face. The face is the side in
+ *  play for your hand and the discard top, and the face that lies up on the
+ *  table for a meld card. */
 export type VisibleCard = { id: CardId; face: Face };
 
+/** A meld on the table, as a player may see it: the meld's public fields with
+ *  every card reduced to its id and the face that lies up on the table. The
+ *  other side of a laid card stays face down and is never copied into the
+ *  view. The fields are listed one by one, so a new field on `LaidMeld` does
+ *  not reach the client on its own. */
+export type ViewMeld = {
+  kind: LaidMeld['kind'];
+  cards: VisibleCard[]; // id and the face that lies up, same order
+  faces: Face[]; // the face of each card as laid, same order; equals cards[i].face
+  value: number | null;
+  color: Color | null;
+  start: number | null;
+  end: number | null;
+};
+
 /** What a player may know about a player. The hand itself stays hidden: only
- *  its size. Melds are public: they lie on the table, face up. */
+ *  its size. Melds are public: they lie on the table, face up; a meld card in
+ *  the view carries only its id and the face that lies up. */
 export type PublicPlayer = {
   handCount: number;
   milestone: number;
   laidDown: boolean;
-  melds: LaidMeld[];
+  melds: ViewMeld[];
   penalty: number;
 };
 
@@ -54,13 +73,40 @@ function otherSide(side: Side): Side {
   return side === 'color' ? 'wild' : 'color';
 }
 
-/** Orders faces by `faceLabel`, so the opponent's other-side faces are listed
- *  in a fixed order that does not reveal the hand order. */
+/** Orders faces in a fixed total order that does not reveal the hand order:
+ *  by `faceLabel`, then by their JSON as the tiebreak, so faces with equal
+ *  labels but different fields also get a fixed place. */
 function byFaceLabel(a: Face, b: Face): number {
   const left = faceLabel(a);
   const right = faceLabel(b);
-  if (left < right) return -1;
-  return left > right ? 1 : 0;
+  if (left !== right) {
+    return left < right ? -1 : 1;
+  }
+  const leftJson = JSON.stringify(a);
+  const rightJson = JSON.stringify(b);
+  if (leftJson !== rightJson) {
+    return leftJson < rightJson ? -1 : 1;
+  }
+  return 0;
+}
+
+/** A meld as a player may see it: every field of the laid meld, but each card
+ *  reduced to its id and the face that lies up on the table. That face is the
+ *  face the card was laid with (`LaidMeld.faces`), which is not always the
+ *  face of the side in play: after a Flip, melds keep the side they were laid
+ *  with (DESIGN.md 5), so `faceOf(card, state.side)` would be the face-down
+ *  side of a meld laid before the flip. The other side of every laid card
+ *  stays out of the view. */
+function publicMeld(meld: LaidMeld): ViewMeld {
+  return {
+    kind: meld.kind,
+    cards: meld.cards.map((card, index) => ({ id: card.id, face: meld.faces[index]! })),
+    faces: meld.faces,
+    value: meld.value,
+    color: meld.color,
+    start: meld.start,
+    end: meld.end,
+  };
 }
 
 function publicPlayer(player: PlayerState): PublicPlayer {
@@ -68,7 +114,7 @@ function publicPlayer(player: PlayerState): PublicPlayer {
     handCount: player.hand.length,
     milestone: player.milestone,
     laidDown: player.laidDown,
-    melds: player.melds,
+    melds: player.melds.map(publicMeld),
     penalty: player.penalty,
   };
 }
