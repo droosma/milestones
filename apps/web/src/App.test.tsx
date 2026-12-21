@@ -47,6 +47,13 @@ describe('App', () => {
     ).toBeDefined();
   });
 
+  it('renders the buddies screen on the buddies route', () => {
+    history.replaceState(null, '', '/#/buddies');
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Buddies' })).toBeDefined();
+    expect(screen.getByText('Invite a buddy')).toBeDefined();
+  });
+
   it('renders the Milestones heading for an unknown route', () => {
     history.replaceState(null, '', '/#/whatever');
     render(<App />);
