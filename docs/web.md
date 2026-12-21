@@ -37,10 +37,11 @@ The modules of the app shell:
   from `@fontsource`, imports `styles/tokens.css`, and mounts `App` into
   `#root` inside `StrictMode`.
 - `src/App.tsx` — reads the current route with `useRoute` and renders the
-  screen inside `AppFrame`. Only the `cards` screen is built; every other
-  route renders a placeholder title from `SCREEN_TITLES`. It also writes the
-  committed route to `<html data-route>`, the signal the screenshot script
-  waits for.
+  screen inside `AppFrame`, wrapped in `AccountProvider` with the fake
+  account client. Home, Searching, Match found and Cards are built; every
+  other route renders a placeholder title from `SCREEN_TITLES`. It also
+  writes the committed route to `<html data-route>`, the signal the
+  screenshot script waits for. See _Find a game_.
 - `src/router.ts` — the hash router: `ROUTES`, `parseRoute`, `formatRoute`,
   `navigate` and `useRoute`. See _Routes_.
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
@@ -49,13 +50,23 @@ The modules of the app shell:
 - `src/cards/Card.tsx` — the `Card` component and `cardLabel`. See _Cards_.
 - `src/cards/Shapes.tsx` — the SVG marks `ColorShape`, `WildMark`,
   `StarMark`, `BlockMark` and `FlipMark`. See _Cards_.
+- `src/screens/HomeScreen.tsx` — the home screen of `#/`: the player card,
+  the mode picker and the ways to start a game. See _Find a game_.
+- `src/screens/SearchingScreen.tsx` — the searching screen of `#/searching`:
+  the wait timer, the bot offer and Cancel. See _Find a game_.
+- `src/screens/MatchFoundScreen.tsx` — the match found screen of `#/match`:
+  the two players, the coin toss and the way to the table. See _Find a
+  game_.
+- `src/screens/modes.ts` — the three launch modes as screen data: `MODES`,
+  `MODE_ORDER` and the `Mode` type.
 - `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
   distinct face of the Classic and the Flip deck, built from the engine decks.
 - `src/data/` — the fake data seam. `game.ts` defines the `GameClient` and
   `TableView` types the table screens read; `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
-  `account.ts` holds the fake player, buddy and profile data. The real engine
-  client replaces this seam later without screen changes.
+  `account.ts` defines the `AccountClient` seam and the fake account data.
+  See _Account data_. The real engine client replaces this seam later
+  without screen changes.
 - `src/styles/tokens.css` — the design tokens (palette, fonts, radii,
   spacing) of `DESIGN.md` section 11.
 - `scripts/screenshots.ts` — the Playwright screenshot script. See
@@ -69,17 +80,17 @@ screenshot script can open it directly. `src/router.ts` holds the routes as
 data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 `formatRoute` writes one back. An unknown or empty hash opens home.
 
-| Name        | Hash                                  | Parameters                                                                                                        |
-| ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `home`      | `#/`                                  | none                                                                                                              |
-| `searching` | `#/searching?mode=<mode>`             | `mode`: a game profile, `standard`, `express` or `flip`. An unknown mode opens home.                              |
-| `match`     | `#/match?mode=<mode>`                 | `mode`: as `searching`. An unknown mode opens home.                                                               |
-| `table`     | `#/table?scene=<scene>&sheet=<sheet>` | `scene`: required, a scene id. `sheet`: optional, `laydown` opens the lay-down sheet. A missing scene opens home. |
-| `result`    | `#/result?scene=<scene>`              | `scene`: required, a scene id. A missing scene opens home.                                                        |
-| `cards`     | `#/cards`                             | none                                                                                                              |
-| `profile`   | `#/profile`                           | none                                                                                                              |
-| `buddies`   | `#/buddies?challenge=<id>`            | `challenge`: optional, the id of the buddy to challenge.                                                          |
-| `games`     | `#/games`                             | none                                                                                                              |
+| Name        | Hash                                  | Parameters                                                                                                                                                                                         |
+| ----------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `home`      | `#/`                                  | none                                                                                                                                                                                               |
+| `searching` | `#/searching?mode=<mode>&hold=1`      | `mode`: a game profile, `standard`, `express` or `flip`. `hold`: optional, `1` keeps the screen searching instead of opening match, for screenshots and design review. An unknown mode opens home. |
+| `match`     | `#/match?mode=<mode>`                 | `mode`: as `searching`. An unknown mode opens home.                                                                                                                                                |
+| `table`     | `#/table?scene=<scene>&sheet=<sheet>` | `scene`: required, a scene id. `sheet`: optional, `laydown` opens the lay-down sheet. A missing scene opens home.                                                                                  |
+| `result`    | `#/result?scene=<scene>`              | `scene`: required, a scene id. A missing scene opens home.                                                                                                                                         |
+| `cards`     | `#/cards`                             | none                                                                                                                                                                                               |
+| `profile`   | `#/profile`                           | none                                                                                                                                                                                               |
+| `buddies`   | `#/buddies?challenge=<id>`            | `challenge`: optional, the id of the buddy to challenge.                                                                                                                                           |
+| `games`     | `#/games`                             | none                                                                                                                                                                                               |
 
 The `Name` column is the route name of `ROUTES`, the name the screenshot
 script uses. The scene ids come from `SCENES` in `src/data/scenes.ts`:
@@ -87,6 +98,95 @@ script uses. The scene ids come from `SCENES` in `src/data/scenes.ts`:
 
 The `useRoute` hook re-renders the app on `hashchange`; `navigate` opens a
 route by setting `window.location.hash`.
+
+## Account data
+
+`src/data/account.ts` is the account seam: the screens read the account
+through one client, never through fetches of their own.
+
+- `AccountClient` — the interface of the client: one method per piece of
+  account data, listed below.
+- `AccountContext` — the React context that carries the client.
+  `AccountProvider` puts a client in the tree; `useAccount()` reads it and
+  throws outside a provider. `App` creates the client once and wraps the app
+  in `AccountProvider`.
+- `createFakeAccountClient()` — the fake client. It serves the sample data
+  of the account screens in `docs/design/`: one signed-in player, fictional
+  buddies and one opponent per mode. The accounts goal replaces it with a
+  real client that reads the server (DESIGN.md sections 10 and 13); the
+  screens keep calling `useAccount()`, so the swap needs no screen change.
+
+### AccountClient
+
+| Method              | What it returns                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `me()`              | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, win rate, streak, games played, region |
+| `profileStats()`    | the reliability record, the stat rows and the per-mode ratings as `ProfileStats`                                           |
+| `buddies()`         | the buddy list as `Buddy[]`: presence, status and the record against you                                                   |
+| `buddyRequests()`   | the incoming buddy requests as `BuddyRequest[]`, one player each                                                           |
+| `inviteCode()`      | the invite code the player shares, a string                                                                                |
+| `asyncGames()`      | the async games as `AsyncGame[]`: whose turn it is, the summary and the time left                                          |
+| `invites()`         | the game invites as `Invite[]`: from, mode, pace and the deadline detail                                                   |
+| `finishedGames()`   | the finished games as `FinishedGame[]`: opponent, mode, won and when                                                       |
+| `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard`, one per profile id                                                           |
+
+The find-a-game screens read `me()` and `asyncGames()` on Home, `me()` on
+Searching and `me()` and `opponentFor(mode)` on Match found. The Profile,
+Buddies and My games screens read the other methods when they are built.
+
+## Find a game
+
+The three screens from the mode pick to the table: Home (`#/`), Searching
+(`#/searching`) and Match found (`#/match`). They read the account with
+`useAccount`, look modes up in `MODES` from `src/screens/modes.ts` and move
+with `navigate` from `src/router.ts`.
+
+### Home
+
+`src/screens/HomeScreen.tsx`, the design of `docs/design/Home.dc.html`: the
+player card of `account.me()` — name, reliability, rating, win rate, streak —
+the mode picker, the async-games banner and the two ways to start a game.
+
+- The mode picker lists the three launch modes in `MODE_ORDER` (Express,
+  Flip, Standard), each with its description and typical length. Standard is
+  selected by default; the find button names the selected mode.
+- The banner counts the async games where it is your turn
+  (`account.asyncGames()`) and opens `#/games`.
+- **Find <mode> opponent** opens Searching with the selected mode.
+- **Challenge a buddy** opens Buddies.
+
+### Searching
+
+`src/screens/SearchingScreen.tsx`, the design of
+`docs/design/Searching.dc.html`: the mode name, the pulsing search indicator
+with your avatar, the time waited counting up each second as m:ss
+(`formatWaited`) and Cancel, which opens Home and ends the search.
+
+- `FAKE_MATCH_SECONDS` (4): after this many seconds the fake match is found
+  and the screen opens Match found with the same mode. It stands in for real
+  matchmaking until the Matchmaker exists (DESIGN.md section 13).
+- `BOT_OFFER_SECONDS` (90): after this the design offers a game against a
+  bot; the button is disabled, the bot is a later goal.
+- `hold`, the route parameter `hold=1`, keeps the screen searching instead of
+  opening Match found. The screenshot route uses it, so the capture shows
+  the searching screen.
+
+### Match found
+
+`src/screens/MatchFoundScreen.tsx`, the design of
+`docs/design/MatchFound.dc.html`: the two player cards — you from
+`account.me()`, the opponent from `account.opponentFor(mode)` — the coin
+toss, the deal of the first hand and the way to the table.
+
+- `fakeCoinToss(mode)` decides who starts hand 1 until the server tosses the
+  coin (DESIGN.md section 2, step 6): Standard and Flip start with you,
+  Express starts with the opponent.
+- The coin flips for 1.2 s and then the result shows. Reduced motion
+  (`prefers-reduced-motion`) shows the result at once.
+- The deal bar shows the hand size of the mode, from the engine profile
+  (`getProfile(mode).handSize`).
+- **To the table** opens the table route: the `flip-wild` scene for Flip,
+  `standard-hand3` for the other two modes.
 
 ## Cards
 
@@ -171,7 +271,9 @@ npm run screenshots -w apps/web -- --out <dir> [--only <name,name>]
 A run starts the Vite dev server on a free port, opens Chromium and gives
 every route a fresh page. It waits for the app to mark the route on
 `<html data-route>` and for the fonts to load, and fails the run when a route
-answers with an HTTP error or throws while rendering. It then writes:
+answers with an HTTP error or throws while rendering. A route with an in-app
+animation waits for it to settle first: `match` waits 1.5 s after the route
+commits, so the capture shows the coin toss result. It then writes:
 
 - `<name>.png` — one screenshot per captured route, named after the route.
 - `manifest.json` — `{ "entries": [{ "name": "...", "after": "<name>.png" }] }`,
