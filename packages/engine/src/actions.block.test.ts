@@ -4,23 +4,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { type ActionError, applyAction } from './actions.js';
-import { type Card, type CardId, createDeck, faceOf } from './cards.js';
-import { type ProfileId, PROFILES } from './profiles.js';
-import { type Result } from './result.js';
+import { applyAction } from './actions.js';
+import { type Card, faceOf } from './cards.js';
 import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
-
-const deckIds = (profileId: ProfileId): CardId[] =>
-  createDeck(PROFILES[profileId].deck).map((card) => card.id);
-
-const sorted = (ids: CardId[]): CardId[] => ids.slice().sort((a, b) => a - b);
-
-function unwrap<T>(result: Result<T, ActionError>): T {
-  if (!result.ok) {
-    throw new Error(`unexpected error: ${result.error}`);
-  }
-  return result.value;
-}
+import { deckIds, sorted, unwrap, withEmptyPile } from './test-helpers.js';
 
 const isBlock = (card: Card, state: GameState): boolean =>
   faceOf(card, state.side).kind === 'block';
@@ -159,19 +146,6 @@ describe('applyAction discard of a block', () => {
 });
 
 describe('applyAction draw with an empty draw pile', () => {
-  /** An empty draw pile and the given discard pile, in the draw step. The
-   *  cards of the old draw pile go to player 0's hand, so every card of the
-   *  deck stays in the game and the conservation checks hold. */
-  function withEmptyPile(state: GameState, discardPile: Card[]): GameState {
-    const moved = state.drawPile;
-    return {
-      ...state,
-      players: setHand(state, 0, [...state.players[0]!.hand, ...moved]),
-      drawPile: [],
-      discardPile,
-    };
-  }
-
   it('reshuffles the discard pile and draws from it', () => {
     const state = newGame('standard', 'reshuffle', 0);
     // Move 9 cards from the top of the draw pile onto the discard pile: 10 discards, 0 draws.

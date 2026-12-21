@@ -6,16 +6,11 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { type CardId, createDeck, faceOf, penaltyPoints } from './cards.js';
-import { type ProfileId, PROFILES } from './profiles.js';
+import { createDeck, faceOf, penaltyPoints } from './cards.js';
+import { PROFILES } from './profiles.js';
 import { endHand } from './scoring.js';
 import { type GameState, allCardIds, newGame, other } from './state.js';
-import { block, n, wild } from './test-helpers.js';
-
-const deckIds = (profileId: ProfileId): CardId[] =>
-  createDeck(PROFILES[profileId].deck).map((card) => card.id);
-
-const sorted = (ids: CardId[]): CardId[] => ids.slice().sort((a, b) => a - b);
+import { block, deckIds, n, sorted, wild } from './test-helpers.js';
 
 describe('endHand scoring', () => {
   it('scores the hand of the player who did not go out: 5 + 10 + 15 + 25 = 55', () => {

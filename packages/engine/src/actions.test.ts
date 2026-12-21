@@ -1,24 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ActionError, applyAction } from './actions.js';
-import { type CardId, createDeck, faceOf } from './cards.js';
-import { type ProfileId, PROFILES } from './profiles.js';
-import { type Result } from './result.js';
+import { applyAction } from './actions.js';
+import { faceOf } from './cards.js';
 import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
-
-const PROFILE_IDS: ProfileId[] = ['standard', 'express', 'flip'];
-
-const deckIds = (profileId: ProfileId): CardId[] =>
-  createDeck(PROFILES[profileId].deck).map((card) => card.id);
-
-const sorted = (ids: CardId[]): CardId[] => ids.slice().sort((a, b) => a - b);
-
-function unwrap<T>(result: Result<T, ActionError>): T {
-  if (!result.ok) {
-    throw new Error(`unexpected error: ${result.error}`);
-  }
-  return result.value;
-}
+import { PROFILE_IDS, deckIds, sorted, unwrap, withEmptyPile } from './test-helpers.js';
 
 describe('applyAction draw', () => {
   it('takes the top card of the draw pile into the hand', () => {
@@ -34,6 +19,7 @@ describe('applyAction draw', () => {
     expect(result.state.step).toBe('play');
     expect(result.state.drawnCardId).toBe(top.id);
     expect(result.events).toEqual([{ type: 'drew', player, source: 'pile', cardId: top.id }]);
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
   it('takes the top card of the discard pile', () => {
@@ -50,6 +36,7 @@ describe('applyAction draw', () => {
     expect(result.state.step).toBe('play');
     expect(result.state.drawnCardId).toBe(top.id);
     expect(result.events).toEqual([{ type: 'drew', player, source: 'discard', cardId: top.id }]);
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
   it('refuses to take a block from the discard pile', () => {
@@ -89,8 +76,9 @@ describe('applyAction draw', () => {
 
   it('ends the hand and deals the next when the draw pile and the discard pile cannot supply a draw', () => {
     const state = newGame('standard', 'empty-pile', 0);
-    // An empty draw pile with only the starting discard: nobody can draw.
-    const edited: GameState = { ...state, drawPile: [] };
+    // An empty draw pile with only the starting discard: nobody can draw. The
+    // old draw pile goes to player 0's hand, so every card stays in the game.
+    const edited = withEmptyPile(state, state.discardPile);
     const result = unwrap(applyAction(edited, edited.current, { type: 'draw', source: 'pile' }));
     // The hand ends with nobody going out: both hands score and the next
     // hand is dealt with the other player starting.
@@ -108,11 +96,19 @@ describe('applyAction draw', () => {
       },
       { type: 'handStarted', handNumber: 2, starter: other(state.handStarter) },
     ]);
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
   it('refuses to draw from an empty discard pile', () => {
     const state = newGame('standard', 'empty-discard', 0);
-    const edited: GameState = { ...state, discardPile: [] };
+    // Move the discard to the top of the draw pile: the discard pile is empty
+    // and every card stays in the game.
+    const edited: GameState = {
+      ...state,
+      drawPile: [...state.drawPile, ...state.discardPile],
+      discardPile: [],
+    };
+    expect(sorted(allCardIds(edited))).toEqual(sorted(deckIds('standard')));
     expect(applyAction(edited, edited.current, { type: 'draw', source: 'discard' })).toEqual({
       ok: false,
       error: 'discard-pile-empty',
@@ -154,6 +150,7 @@ describe('applyAction discard', () => {
     expect(result.state.discardPile[result.state.discardPile.length - 1]!.id).toBe(cardId);
     expect(result.state.wentOut).toBeNull();
     expect(result.events).toEqual([{ type: 'discarded', player, cardId }]);
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
   it('scores the hand and deals the next when the last card is discarded', () => {

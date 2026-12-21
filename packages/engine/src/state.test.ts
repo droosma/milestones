@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CardId, createDeck, faceOf } from './cards.js';
-import { type ProfileId, PROFILES } from './profiles.js';
+import { createDeck, faceOf } from './cards.js';
+import { PROFILES } from './profiles.js';
 import { type GameState, allCardIds, dealHand, newGame, other } from './state.js';
-
-const PROFILE_IDS: ProfileId[] = ['standard', 'express', 'flip'];
-
-const deckIds = (profileId: ProfileId): CardId[] =>
-  createDeck(PROFILES[profileId].deck).map((card) => card.id);
-
-const sorted = (ids: CardId[]): CardId[] => ids.slice().sort((a, b) => a - b);
+import { PROFILE_IDS, deckIds, sorted } from './test-helpers.js';
 
 describe('other', () => {
   it('swaps the two players', () => {
