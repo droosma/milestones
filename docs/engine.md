@@ -225,21 +225,22 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 
 `GameState` holds:
 
-| Field                                          | What it holds                                                                                                                             |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `profileId`                                    | The mode of the game.                                                                                                                     |
-| `rng`                                          | The RNG state; the deal and the reshuffles go through it.                                                                                 |
-| `players`                                      | The two `PlayerState`s.                                                                                                                   |
-| `drawPile`, `discardPile`                      | The piles; the top is the last element.                                                                                                   |
-| `side`                                         | The side in play: `'color'` or `'wild'`. Always `'color'` outside Flip; in Flip a discarded flip-marked card switches it (see _Flip_).    |
-| `current`                                      | Whose turn it is.                                                                                                                         |
-| `step`                                         | `'draw'`, `'play'` or `'hand-over'`.                                                                                                      |
-| `drawnCardId`                                  | The card drawn this turn.                                                                                                                 |
-| `handNumber`                                   | The hand number, 1-based.                                                                                                                 |
-| `handStarter`                                  | Who started the hand.                                                                                                                     |
-| `wentOut`                                      | Who went out this hand; `null` while nobody has.                                                                                          |
-| `reshufflesThisHand`                           | Reshuffles so far this hand.                                                                                                              |
-| `suddenDeath`, `status`, `winner`, `endReason` | The end of the game: `endHand` sets them on a win; resign and a timeout forfeit set them too (see _Winning_ and _Timeout and resigning_). |
+| Field                           | What it holds                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `profileId`                     | The mode of the game.                                                                                                                     |
+| `rng`                           | The RNG state; the deal and the reshuffles go through it.                                                                                 |
+| `players`                       | The two `PlayerState`s.                                                                                                                   |
+| `drawPile`, `discardPile`       | The piles; the top is the last element.                                                                                                   |
+| `side`                          | The side in play: `'color'` or `'wild'`. Always `'color'` outside Flip; in Flip a discarded flip-marked card switches it (see _Flip_).    |
+| `current`                       | Whose turn it is.                                                                                                                         |
+| `step`                          | `'draw'`, `'play'` or `'hand-over'`.                                                                                                      |
+| `drawnCardId`                   | The card drawn this turn.                                                                                                                 |
+| `handNumber`                    | The hand number, 1-based.                                                                                                                 |
+| `handStarter`                   | Who started the hand.                                                                                                                     |
+| `wentOut`                       | Who went out this hand; `null` while nobody has.                                                                                          |
+| `reshufflesThisHand`            | Reshuffles so far this hand.                                                                                                              |
+| `suddenDeath`                   | `true` once both players completed the final milestone with equal penalty totals; the game then plays sudden-death hands (see _Winning_). |
+| `status`, `winner`, `endReason` | The end of the game: `endHand` sets them on a win; resign and a timeout forfeit set them too (see _Winning_ and _Timeout and resigning_). |
 
 `PlayerState` holds:
 
@@ -390,7 +391,11 @@ What `endHand` does, in order:
 3. A player who advanced past the final milestone wins the game (see
    _Winning_): `status` becomes `'finished'`, `winner` and
    `endReason: 'completed'` are set, `step` becomes `'hand-over'` and the
-   events hold the `handEnded` and a `gameEnded`. No hand is dealt.
+   events hold the `handEnded` and a `gameEnded`. No hand is dealt. When both
+   players advanced past it in the same hand, the player with the lower
+   penalty total wins; when the totals are equal nobody wins: `suddenDeath`
+   becomes `true`, both players are set back to the final milestone and a
+   sudden-death hand is dealt.
 4. Otherwise the next hand is dealt with `dealHand`: the other player starts,
    `handNumber` grows by one and `side` resets to `'color'`. The events hold a
    `handEnded` (hand number, who went out or `null`, the points each player
