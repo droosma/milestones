@@ -54,11 +54,14 @@ describe('TableScreen', () => {
     expect(within(melds).getAllByRole('img')).toHaveLength(7);
   });
 
-  it('leaves the hand slot empty at the bottom', () => {
-    const { container } = render(<TableScreen scene="standard-hand3" sheet={null} />);
-    const slot = container.lastElementChild?.lastElementChild;
-    expect(slot?.className).toContain('handSlot');
-    expect(slot?.childElementCount).toBe(0);
+  it('fills the hand slot with the milestone panel, the meld area, the hand and the action bar', () => {
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+
+    expect(screen.getByText('Your milestone 3 of 10')).toBeDefined();
+    expect(screen.getByText('Lay down your milestone to play cards here')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'amber 7' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Lay down' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeDefined();
   });
 });
 
