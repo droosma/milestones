@@ -77,6 +77,57 @@ describe('TimerRing', () => {
   });
 });
 
+describe('Flip table', () => {
+  it('shows the WILD SIDE banner on the wild side and not on the standard table', () => {
+    const wild = render(<TableScreen scene="flip-wild" sheet={null} />);
+    expect(screen.getByText('WILD SIDE')).toBeDefined();
+    wild.unmount();
+
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+    expect(screen.queryByText('WILD SIDE')).toBeNull();
+  });
+
+  it("shows the opponent's other side as a row of small cards with their faces", () => {
+    render(<TableScreen scene="flip-wild" sheet={null} />);
+
+    expect(screen.getByText("You can see the other side of Mira's hand")).toBeDefined();
+    const row = screen.getByRole('group', { name: "The other side of Mira K.'s hand" });
+    // One small card per card of the opponent's hand, named by their faces.
+    expect(within(row).getAllByRole('img')).toHaveLength(8);
+    expect(within(row).getByRole('img', { name: 'amber 3' })).toBeDefined();
+    expect(within(row).getByRole('img', { name: 'teal 8' })).toBeDefined();
+    expect(within(row).getByRole('img', { name: 'violet star' })).toBeDefined();
+    expect(within(row).getByRole('img', { name: 'coral 12, flip card' })).toBeDefined();
+  });
+
+  it('shows the wild-side hand, the draw pile note and the last event', () => {
+    render(<TableScreen scene="flip-wild" sheet={null} />);
+
+    // The hand holds the wild-side faces, named like "wild 9".
+    expect(screen.getAllByRole('button', { name: 'wild 9' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'wild 4' })).toBeDefined();
+
+    // The draw pile shows that its other side is visible, and the discard
+    // carries the last event of the hand.
+    expect(screen.getByText('other side shown')).toBeDefined();
+    expect(screen.getByText('Mira flipped it')).toBeDefined();
+
+    // The milestone panel reminds that the color is picked on lay down.
+    expect(
+      screen.getByText('Wild side: pick the color when you lay the cards down.'),
+    ).toBeDefined();
+  });
+
+  it('shows no other side, draw note or milestone note on the standard table', () => {
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+
+    expect(screen.queryByText(/other side of/)).toBeNull();
+    expect(screen.queryByText('other side shown')).toBeNull();
+    expect(screen.queryByText('Mira flipped it')).toBeNull();
+    expect(screen.queryByText('Wild side: pick the color when you lay the cards down.')).toBeNull();
+  });
+});
+
 describe('Board piles', () => {
   it('calls draw("pile") on the draw pile in the draw step', async () => {
     const user = userEvent.setup();

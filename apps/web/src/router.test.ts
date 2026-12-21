@@ -94,6 +94,7 @@ describe('ROUTES', () => {
       'match',
       'table',
       'laydown',
+      'flip',
       'result',
       'cards',
       'profile',
@@ -103,6 +104,7 @@ describe('ROUTES', () => {
     ]);
     // The challenge entry shares the buddies screen: it captures the sheet.
     // The laydown entry shares the table screen: it captures the sheet.
+    // The flip entry shares the table screen: it captures the Flip table.
     expect(new Set(screens)).toEqual(
       new Set([
         'home',

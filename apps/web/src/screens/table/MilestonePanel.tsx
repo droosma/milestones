@@ -584,10 +584,13 @@ function awayLabel(progress: MilestoneProgress, laidDown: boolean): string {
 
 /** The milestone panel at the bottom of docs/design/Main.dc.html: the
  *  milestone and how many cards are away, the requirement in words, one
- *  have/need chip per group and the milestone trail. */
+ *  have/need chip per group and the milestone trail. `note` adds the
+ *  reminder line docs/design/Flip.dc.html draws under the requirement. */
 export function MilestonePanel(props: {
   progress: MilestoneProgress;
   laidDown: boolean;
+  /** A note under the requirement, or undefined for no note. */
+  note?: string;
 }): JSX.Element {
   const { progress, laidDown } = props;
   return (
@@ -599,6 +602,7 @@ export function MilestonePanel(props: {
         <span className={styles.milestoneAway}>{awayLabel(progress, laidDown)}</span>
       </div>
       <div className={styles.milestoneRequirement}>{progress.label}</div>
+      {props.note === undefined ? null : <div className={styles.milestoneNote}>{props.note}</div>}
       <div className={styles.milestoneGroups}>
         {progress.groups.map((group, index) => (
           <div key={`${group.label}-${index}`} className={styles.milestoneGroup}>

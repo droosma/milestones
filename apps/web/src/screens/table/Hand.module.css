@@ -47,6 +47,13 @@
   font-size: 17px;
 }
 
+/* The flip note under the requirement: docs/design/Flip.dc.html shows
+   "Wild side: pick the color when you lay the cards down." on the wild side. */
+.milestoneNote {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
 .milestoneGroups {
   display: flex;
   gap: 8px;
