@@ -67,6 +67,9 @@ export type FinishedGame = {
 export interface AccountClient {
   me(): Me;
   profileStats(): ProfileStats;
+  /** The buddy list. Synchronous by contract: it returns the current list,
+   *  never a promise, so screens can rely on it on their first render. A
+   *  real client serves it from its local store. */
   buddies(): Buddy[];
   buddyRequests(): BuddyRequest[];
   inviteCode(): string;

@@ -4,6 +4,9 @@
 .overlay {
   position: fixed;
   inset: 0;
+  /* Above any positioned app chrome, such as a bottom nav or a sticky
+     header, so nothing paints over the sheet. */
+  z-index: 20;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -61,8 +64,21 @@
 }
 
 .presence {
-  color: var(--color-reliable);
   font-size: 13px;
+}
+
+/* The presence cue of the line, the same colours as the presence dots of
+   the buddies list. */
+.presenceOnline {
+  color: var(--color-reliable);
+}
+
+.presenceInGame {
+  color: var(--color-gold);
+}
+
+.presenceOffline {
+  color: #5c7391;
 }
 
 .closeButton {

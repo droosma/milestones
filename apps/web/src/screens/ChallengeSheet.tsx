@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { JSX } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { JSX, KeyboardEvent } from 'react';
 
 import { type ProfileId } from '@milestones/engine';
 
@@ -13,6 +13,10 @@ export type Pace = 'live' | 'async';
 
 /** The async time per turn in hours (DESIGN.md section 6). */
 export type TurnHours = 8 | 24 | 72;
+
+/** The challenge the player picked on the sheet: the mode, the pace and the
+ *  async time per turn. */
+export type ChallengeChoice = { mode: ProfileId; pace: Pace; hours: TurnHours };
 
 /** The time-per-turn choices of the async picker, DESIGN.md section 6. */
 const TURN_HOURS: readonly TurnHours[] = [8, 24, 72];
@@ -31,6 +35,9 @@ const PRESENCE_TEXT: Record<Presence, string> = {
   offline: 'Offline',
 };
 
+/** The id of the sheet title, so the dialog can label itself with it. */
+const TITLE_ID = 'challenge-sheet-title';
+
 /** How long "Challenge sent" stays on the sheet before it closes back to the
  *  buddies list, so the player sees that the challenge went out. */
 const SENT_CLOSE_MS = 700;
@@ -46,7 +53,13 @@ export function challengeSummary(mode: ProfileId, pace: Pace, hours: TurnHours):
  *  Buddies list: the buddy with its presence, the mode picker, the pace picker,
  *  the async time-per-turn picker with the quiet-hours note, the unrated line
  *  and the send button. An unknown buddy id navigates back to #/buddies. */
-export function ChallengeSheet(props: { buddyId: string }): JSX.Element {
+export function ChallengeSheet(props: {
+  buddyId: string;
+  /** Receives the challenge when the player sends it. Delivering the challenge
+   *  through the account layer is a later goal (DESIGN.md section 7); until
+   *  then the parent can keep the picked values instead of losing them. */
+  onSend?: (choice: ChallengeChoice) => void;
+}): JSX.Element {
   const account = useAccount();
   const buddy = account.buddies().find((candidate) => candidate.id === props.buddyId);
   // The design opens on Flip, Async and 24 h, its default state.
@@ -54,13 +67,39 @@ export function ChallengeSheet(props: { buddyId: string }): JSX.Element {
   const [pace, setPace] = useState<Pace>('async');
   const [hours, setHours] = useState<TurnHours>(24);
   const [sent, setSent] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
 
   // An unknown id has no sheet to show: back to the plain buddies list.
+  // AccountClient.buddies() is synchronous by contract (it returns Buddy[],
+  // never a promise), so the list is never still loading here: a deep link
+  // cannot bounce before data arrives.
   useEffect(() => {
     if (buddy === undefined) {
       navigate({ screen: 'buddies', challenge: null });
     }
   }, [buddy]);
+
+  // Focus moves into the sheet when it opens, so keyboard and screen-reader
+  // users start inside the dialog instead of on the dimmed list behind it.
+  useEffect(() => {
+    if (buddy !== undefined) {
+      sheetRef.current?.focus();
+    }
+  }, [buddy]);
+
+  // Escape closes the sheet wherever the focus is: the listener sits on the
+  // document, so a click on the dimmed overlay cannot strand the player.
+  useEffect(() => {
+    function onKeyDown(event: globalThis.KeyboardEvent): void {
+      if (event.key === 'Escape') {
+        navigate({ screen: 'buddies', challenge: null });
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   // The sheet closes a beat after "Challenge sent" shows, back to the
   // buddies list without the challenge.
@@ -82,9 +121,46 @@ export function ChallengeSheet(props: { buddyId: string }): JSX.Element {
 
   const summary = challengeSummary(mode, pace, hours);
 
+  // Keep the focus inside the sheet: Tab from the last control wraps to the
+  // first one, Shift+Tab from the first one (or the sheet itself) wraps to
+  // the last, so the dimmed list behind the sheet stays out of reach.
+  function onSheetKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (event.key !== 'Tab' || sheetRef.current === null) {
+      return;
+    }
+    const controls = Array.from(
+      sheetRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const first = controls.at(0);
+    const last = controls.at(-1);
+    if (first === undefined || last === undefined) {
+      return;
+    }
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === sheetRef.current) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   return (
     <div className={styles.overlay}>
-      <section className={styles.sheet} aria-label={`Challenge ${buddy.name}`}>
+      <section
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={TITLE_ID}
+        tabIndex={-1}
+        className={styles.sheet}
+        onKeyDown={onSheetKeyDown}
+      >
         <div className={styles.grabber} />
 
         <header className={styles.header}>
@@ -92,8 +168,22 @@ export function ChallengeSheet(props: { buddyId: string }): JSX.Element {
             {buddy.initials}
           </div>
           <div className={styles.headerText}>
-            <h1 className={styles.title}>Challenge {buddy.name}</h1>
-            <div className={styles.presence}>{PRESENCE_TEXT[buddy.presence]}</div>
+            <h1 id={TITLE_ID} className={styles.title}>
+              Challenge {buddy.name}
+            </h1>
+            <div
+              className={`${styles.presence} ${
+                // The presence cue, the same colours as the presence dots of
+                // the buddies list behind the sheet.
+                buddy.presence === 'online'
+                  ? styles.presenceOnline
+                  : buddy.presence === 'in-game'
+                    ? styles.presenceInGame
+                    : styles.presenceOffline
+              }`}
+            >
+              {PRESENCE_TEXT[buddy.presence]}
+            </div>
           </div>
           <button
             type="button"
@@ -207,6 +297,9 @@ export function ChallengeSheet(props: { buddyId: string }): JSX.Element {
             type="button"
             className={styles.sendButton}
             onClick={() => {
+              // TODO: hand the challenge to the account layer once it can
+              // deliver one; until then the parent keeps the picked values.
+              props.onSend?.({ mode, pace, hours });
               setSent(true);
             }}
           >
