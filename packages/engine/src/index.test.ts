@@ -35,6 +35,7 @@ describe('the package entry point', () => {
 
   it('re-exports the bot API', () => {
     expect(engine.chooseAction).toBeDefined();
+    expect(engine.planMilestone).toBeDefined();
   });
 
   it('builds a deck, forms a meld and hits it through the index exports', () => {

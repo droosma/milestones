@@ -13,13 +13,16 @@ import {
   type LaidMeld,
   type MeldError,
   type MeldGroup,
+  type MeldRequirement,
   type ProfileId,
   type Result,
   type Side,
   err,
+  faceOf,
   formMeld,
   getProfile,
   ok,
+  planMilestone,
 } from '@milestones/engine';
 import { createContext, type Context, useCallback, useContext, useSyncExternalStore } from 'react';
 
@@ -28,14 +31,47 @@ import { SCENES } from './scenes';
 /** The turn steps the screens see. */
 export type Step = 'draw' | 'play' | 'done';
 
-/** The local player, as the screens see it. */
-export type YouView = {
+/** How close the hand is to one requirement of the milestone: the cards the
+ *  engine's hand planner places in it. */
+export type MilestoneGroupProgress = {
+  /** The requirement the group is about, so a screen can word it. */
+  requirement: MeldRequirement;
+  /** Cards of the hand the plan places in the requirement, at most the
+   *  requirement's size. */
+  have: number;
+};
+
+/** The progress of the milestone in hand, as the engine's hand planner
+ *  (`planMilestone`) reports it for the hand. The screens never work the
+ *  fitting rules out themselves: the planner is the one place that knows which
+ *  cards satisfy which requirement. */
+export type MilestoneProgress = {
+  /** The 1-based milestone number in progress. */
+  milestone: number;
+  /** The milestones the profile holds. */
+  total: number;
+  /** The milestone label, e.g. "1 set of 4 + 1 run of 4". */
+  label: string;
+  /** One entry per requirement, in order. */
+  groups: MilestoneGroupProgress[];
+  /** The cards still missing across the groups. */
+  away: number;
+};
+
+/** The local player as a scene writes it: what the client starts from. */
+export type YouSeat = {
   name: string;
   points: number; // penalty points so far
   milestone: number; // 1-based number of the milestone in progress
   hand: Card[];
   melds: LaidMeld[];
   laidDown: boolean; // laid down this hand
+};
+
+/** The local player, as the screens see it: the seat plus the milestone
+ *  progress the client derives from the hand on every view. */
+export type YouView = YouSeat & {
+  progress: MilestoneProgress;
 };
 
 /** The opponent, as the screens see it. The hand stays hidden: only the
@@ -94,7 +130,7 @@ export type SceneData = {
   secondsLeft: number;
   secondsTotal: number;
   side: Side;
-  you: YouView;
+  you: YouSeat;
   opponent: OpponentView;
   /** Cards left in the draw pile. */
   drawCount: number;
@@ -169,7 +205,7 @@ type FakeState = {
   secondsLeft: number;
   secondsTotal: number;
   side: Side;
-  you: YouView;
+  you: YouSeat;
   opponent: OpponentView;
   drawCount: number;
   scriptedDraws: Card[];
@@ -335,6 +371,31 @@ function fakeClient(scene: SceneData): GameClient {
   };
 }
 
+/** The progress of the milestone in hand, from the engine's hand planner: the
+ *  planner assigns the hand's cards across the requirements so no card counts
+ *  toward more than one group, and reports how many cards are still away. The
+ *  hand is seen from the side in play, the way the planner takes it. A profile
+ *  with no milestone of that number reports no groups. */
+function milestoneProgress(state: FakeState): MilestoneProgress {
+  const { milestones } = getProfile(state.mode);
+  const milestone = milestones[state.you.milestone - 1];
+  const base = { milestone: state.you.milestone, total: milestones.length };
+  if (milestone === undefined) {
+    return { ...base, label: '', groups: [], away: 0 };
+  }
+  const hand = state.you.hand.map((card) => ({ id: card.id, face: faceOf(card, state.side) }));
+  const plan = planMilestone(hand, milestone);
+  return {
+    ...base,
+    label: milestone.label,
+    groups: milestone.requirements.map((requirement, index) => ({
+      requirement,
+      have: plan.placed[index] ?? 0,
+    })),
+    away: plan.missing,
+  };
+}
+
 /** Builds a fresh view object from the state. The views the screens hold are
  *  never mutated; every change replaces the whole object. */
 function render(state: FakeState): TableView {
@@ -349,6 +410,7 @@ function render(state: FakeState): TableView {
       ...state.you,
       hand: [...state.you.hand],
       melds: [...state.you.melds],
+      progress: milestoneProgress(state),
     },
     opponent: {
       ...state.opponent,

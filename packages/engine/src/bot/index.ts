@@ -9,6 +9,11 @@ import { chooseDiscard } from './discard.js';
 import { chooseDraw } from './draw.js';
 import { choosePlay } from './play.js';
 
+// The hand planner is part of the public API too: a caller that shows how far
+// a hand is from its milestone reads the plan instead of working the fitting
+// rules out a second time.
+export { type MilestonePlan, planMilestone } from './plan.js';
+
 /** The bot's next action for `view`: the draw of step 'draw', and of step
  *  'play' the lay-down or the hit `choosePlay` finds, or the discard when the
  *  hand has neither.
