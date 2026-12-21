@@ -25,6 +25,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'match', route: { screen: 'match', mode: 'express' } },
   { name: 'table', route: { screen: 'table', scene: 'standard-hand3', sheet: null } },
   { name: 'laydown', route: { screen: 'table', scene: 'standard-hand3', sheet: 'laydown' } },
+  { name: 'flip', route: { screen: 'table', scene: 'flip-wild', sheet: null } },
   { name: 'result', route: { screen: 'result', scene: 'standard-win' } },
   { name: 'cards', route: { screen: 'cards' } },
   { name: 'profile', route: { screen: 'profile' } },

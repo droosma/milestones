@@ -14,13 +14,17 @@
 }
 
 /* Header: the mode and hand number, centred, with the penalty points of
-   both players below. */
+   both players below, and the flip banner at the right edge. */
 .header {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  height: 44px;
-  justify-content: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.headerTitles {
+  flex: 1;
+  text-align: center;
 }
 
 .headerTitle {
@@ -34,6 +38,39 @@
   margin: 0;
   font-size: 12px;
   color: var(--color-text-muted);
+}
+
+/* The "WILD SIDE" banner of docs/design/Flip.dc.html: a gold pill on the
+   dark wild-side colour, with the flip mark. */
+.flipBanner {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  background: var(--color-card-wild-side);
+  border: 1px solid var(--color-gold);
+  color: var(--color-gold);
+  border-radius: 999px;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* The caption above the opponent's other side, in small caps as
+   docs/design/Flip.dc.html draws it. */
+.otherSideCaption {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The opponent's other side as a row of small cards. */
+.otherSideRow {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 /* The cards panels: opponent strip and your milestone. */

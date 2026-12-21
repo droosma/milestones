@@ -1,10 +1,11 @@
 import { type JSX, useContext } from 'react';
 
-import { type LaidMeld, faceOf, getProfile } from '@milestones/engine';
+import { type LaidMeld, type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, type TableView, useGameView } from '../../data/game';
 import { MODES } from '../modes';
+import { FlipStatus } from './FlipStatus';
 import { MilestoneTrail } from './MilestoneTrail';
 import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
@@ -25,6 +26,13 @@ function initials(name: string): string {
  *  shows "Mira 35 pts" for "Mira K.". */
 function firstName(name: string): string {
   return name.split(' ')[0] ?? name;
+}
+
+/** The side that is not in play: in Flip each player sees the other side of
+ *  the opponent's hand, and that other side lies on the side not in play
+ *  (DESIGN.md 5). */
+function flippedSide(side: Side): Side {
+  return side === 'color' ? 'wild' : 'color';
 }
 
 /** The laid-down melds of one player as small cards: one card per card the
@@ -56,16 +64,21 @@ export function Board(): JSX.Element {
   const milestones = getProfile(view.mode).milestones;
   const opponentMilestone = milestones[view.opponent.milestone - 1];
   const discardFace = view.discardTop === null ? null : faceOf(view.discardTop, view.side);
+  const flip = getProfile(view.mode).deck === 'flip';
+  const opponentOtherSide = view.opponent.otherSide;
 
   return (
     <div className={styles.board}>
       <header className={styles.header}>
-        <h1 className={styles.headerTitle}>
-          {MODES[view.mode].name} · Hand {view.handNumber}
-        </h1>
-        <p className={styles.headerPoints}>
-          You {view.you.points} pts · {firstName(view.opponent.name)} {view.opponent.points} pts
-        </p>
+        <div className={styles.headerTitles}>
+          <h1 className={styles.headerTitle}>
+            {MODES[view.mode].name} · Hand {view.handNumber}
+          </h1>
+          <p className={styles.headerPoints}>
+            You {view.you.points} pts · {firstName(view.opponent.name)} {view.opponent.points} pts
+          </p>
+        </div>
+        <FlipStatus side={view.side} lastEvent={view.lastEvent} />
       </header>
 
       <section className={styles.panel} aria-label={`Opponent ${view.opponent.name}`}>
@@ -84,18 +97,41 @@ export function Board(): JSX.Element {
               {view.opponent.laidDown ? ' · laid down' : ''}
             </div>
           </div>
-          <div
-            className={styles.backs}
-            role="img"
-            aria-label={`${view.opponent.name} holds ${view.opponent.handCount} cards`}
-          >
-            {Array.from({ length: view.opponent.handCount }, (_, index) => (
-              <span key={index} className={styles.backCard} aria-hidden="true">
-                <Card face={null} width={18} />
-              </span>
-            ))}
-          </div>
+          {opponentOtherSide.length === 0 && (
+            <div
+              className={styles.backs}
+              role="img"
+              aria-label={`${view.opponent.name} holds ${view.opponent.handCount} cards`}
+            >
+              {Array.from({ length: view.opponent.handCount }, (_, index) => (
+                <span key={index} className={styles.backCard} aria-hidden="true">
+                  <Card face={null} width={18} />
+                </span>
+              ))}
+            </div>
+          )}
         </div>
+        {opponentOtherSide.length > 0 && (
+          <>
+            <div className={styles.otherSideCaption}>
+              You can see the other side of {firstName(view.opponent.name)}'s hand
+            </div>
+            <div
+              className={styles.otherSideRow}
+              role="group"
+              aria-label={`The other side of ${view.opponent.name}'s hand`}
+            >
+              {opponentOtherSide.map((card) => (
+                <Card
+                  key={card.id}
+                  face={faceOf(card, flippedSide(view.side))}
+                  side={flippedSide(view.side)}
+                  width={28}
+                />
+              ))}
+            </div>
+          </>
+        )}
         <LaidCards melds={view.opponent.melds} side={view.side} />
         <MilestoneTrail
           label={`${view.opponent.name}'s milestones: ${view.opponent.milestone - 1} of ${milestones.length} done`}
@@ -120,6 +156,7 @@ export function Board(): JSX.Element {
           <span className={styles.pileLabel}>
             Draw · <span>{view.drawCount}</span>
           </span>
+          {flip && <span className={styles.pileLabel}>other side shown</span>}
         </div>
         <TimerRing
           secondsLeft={view.secondsLeft}
@@ -143,6 +180,7 @@ export function Board(): JSX.Element {
             <Card face={discardFace} side={view.side} width={64} />
           </button>
           <span className={styles.pileLabel}>Discard</span>
+          {view.lastEvent !== null && <span className={styles.pileLabel}>{view.lastEvent}</span>}
         </div>
       </section>
     </div>

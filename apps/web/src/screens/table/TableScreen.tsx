@@ -35,6 +35,11 @@ function HandArea(): JSX.Element {
           milestones.length,
         )}
         laidDown={view.you.laidDown}
+        note={
+          view.side === 'wild'
+            ? 'Wild side: pick the color when you lay the cards down.'
+            : undefined
+        }
       />
       {view.you.laidDown ? (
         <div className={handStyles.meldAreaFilled}>
