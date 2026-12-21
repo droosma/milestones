@@ -281,12 +281,39 @@ No flip happens when:
 - the flip-marked card is the last card of the hand — going out ends the hand
   before the flip, and the next hand starts on the color side.
 
+## What each player sees
+
+The server is the authority: it shows each player their own view of the game,
+and nothing else. A player sees:
+
+- their own hand, read through the side in play;
+- the melds on the table, each card showing the face it was laid with;
+- the top card of the discard pile, and the sizes of the draw and discard
+  piles;
+- the opponent's hand size, milestone, melds and penalty total.
+
+The order of the draw pile, the rest of the discard pile, the card drawn this
+turn and the opponent's cards stay hidden — of the opponent's hand only the
+size is public.
+
+In Flip, a player also sees the other side of the opponent's hand and the
+other side of the top card of the draw pile. A player never sees the other
+side of their own hand: their hand is read through the side in play only, and
+the other side of a laid meld card stays face down.
+
 ## Turn timer and async deadlines
 
 Every mode has a turn timer — 30 seconds in Standard and Flip, 20 seconds in
-Express. When the timer runs out, the server plays the turn for the player: it
-draws from the draw pile and discards the card it drew. This is recorded as a
-timeout.
+Express. When the timer runs out, the server plays the turn for the player:
+
+- If the player has not drawn yet, they draw from the draw pile and discard
+  the card they drew. When the draw ends the hand, there is nothing to
+  discard.
+- If the player has already drawn, they discard the card they drew when it is
+  still in hand, and their last card otherwise. When a rule rejects that
+  card, the turn discards another legal card in hand instead.
+
+The move is recorded as a timeout.
 
 Async games work the same way: each turn has a deadline, chosen when the game
 is created, and the deadline length is a server setting, not part of the game
