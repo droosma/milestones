@@ -84,12 +84,11 @@ describe('formatRoute', () => {
 });
 
 describe('ROUTES', () => {
-  it('has exactly one entry per screen, each with a unique name', () => {
+  it('gives every entry a unique name and a route for every screen', () => {
     const screens = ROUTES.map(({ route }) => route.screen);
     const names = ROUTES.map(({ name }) => name);
-    expect(new Set(screens).size).toBe(screens.length);
     expect(new Set(names).size).toBe(names.length);
-    expect(screens).toEqual([
+    expect(names).toEqual([
       'home',
       'searching',
       'match',
@@ -98,8 +97,23 @@ describe('ROUTES', () => {
       'cards',
       'profile',
       'buddies',
+      'challenge',
       'games',
     ]);
+    // The challenge entry shares the buddies screen: it captures the sheet.
+    expect(new Set(screens)).toEqual(
+      new Set([
+        'home',
+        'searching',
+        'match',
+        'table',
+        'result',
+        'cards',
+        'profile',
+        'buddies',
+        'games',
+      ]),
+    );
   });
 });
 

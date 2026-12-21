@@ -16,7 +16,9 @@ export type Route =
   | { screen: 'games' };
 
 /** One entry per screenshot: the name is the PNG file name. Scene names used
- *  later are `standard-hand3`, `flip-wild` and `standard-win`. */
+ *  later are `standard-hand3`, `flip-wild` and `standard-win`. The `challenge`
+ *  entry shares the buddies screen: it captures the Challenge sheet over the
+ *  list. */
 export const ROUTES: { name: string; route: Route }[] = [
   { name: 'home', route: { screen: 'home' } },
   { name: 'searching', route: { screen: 'searching', mode: 'standard', hold: true } },
@@ -26,6 +28,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'cards', route: { screen: 'cards' } },
   { name: 'profile', route: { screen: 'profile' } },
   { name: 'buddies', route: { screen: 'buddies', challenge: null } },
+  { name: 'challenge', route: { screen: 'buddies', challenge: 'mira' } },
   { name: 'games', route: { screen: 'games' } },
 ];
 

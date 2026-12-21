@@ -1,0 +1,125 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { ChallengeSheet, challengeSummary } from './ChallengeSheet';
+
+function renderSheet(buddyId = 'mira'): void {
+  render(
+    <AccountProvider client={createFakeAccountClient()}>
+      <ChallengeSheet buddyId={buddyId} />
+    </AccountProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  history.replaceState(null, '', '/');
+});
+
+describe('challengeSummary', () => {
+  it.each([
+    ['standard', 'live', 24, 'Live Standard'],
+    ['express', 'async', 24, 'Async Express · 24 h'],
+    ['flip', 'async', 72, 'Async Flip · 72 h'],
+  ] as const)('summarises %s %s %s h as "%s"', (mode, pace, hours, expected) => {
+    expect(challengeSummary(mode, pace, hours)).toBe(expected);
+  });
+});
+
+describe('ChallengeSheet', () => {
+  it('shows the buddy with its presence and the unrated line', () => {
+    renderSheet();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Challenge Mira K.' })).toBeDefined();
+    expect(screen.getByText('Online now')).toBeDefined();
+    expect(screen.getByText('Buddy games are unrated. Your rating does not change.')).toBeDefined();
+  });
+
+  it('opens on the design defaults: Flip, Async and 24 h', () => {
+    renderSheet();
+
+    expect(screen.getByRole('button', { name: 'Flip' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Async/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '24 h' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Send Async Flip · 24 h challenge' })).toBeDefined();
+  });
+
+  it('names the send button after the picked mode', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(screen.getByRole('button', { name: 'Express' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Send Async Express · 24 h challenge' }),
+    ).toBeDefined();
+  });
+
+  it('names the send button after the picked pace', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(screen.getByRole('button', { name: /^Live/ }));
+
+    expect(screen.getByRole('button', { name: 'Send Live Flip challenge' })).toBeDefined();
+  });
+
+  it('names the send button after the picked time per turn', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(screen.getByRole('button', { name: '72 h' }));
+
+    expect(screen.getByRole('button', { name: 'Send Async Flip · 72 h challenge' })).toBeDefined();
+  });
+
+  it('shows the time-per-turn picker and the quiet-hours note only for Async', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    expect(screen.getByText('Time per turn')).toBeDefined();
+    expect(
+      screen.getByText(
+        'Turns are sent as notifications. Quiet hours 22:00 to 08:00 are respected.',
+      ),
+    ).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: /^Live/ }));
+
+    expect(screen.queryByText('Time per turn')).toBeNull();
+    expect(screen.queryByText('8 h')).toBeNull();
+  });
+
+  it('shows "Challenge sent" and closes the sheet back to #/buddies', async () => {
+    const user = userEvent.setup();
+    history.replaceState(null, '', '/#/buddies?challenge=mira');
+    renderSheet();
+
+    await user.click(screen.getByRole('button', { name: 'Send Async Flip · 24 h challenge' }));
+
+    expect(screen.getByText('Challenge sent')).toBeDefined();
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/buddies');
+    });
+  });
+
+  it('closes the sheet with the close button', async () => {
+    const user = userEvent.setup();
+    history.replaceState(null, '', '/#/buddies?challenge=mira');
+    renderSheet();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(window.location.hash).toBe('#/buddies');
+  });
+
+  it('returns to #/buddies for an unknown buddy id', () => {
+    history.replaceState(null, '', '/#/buddies?challenge=nobody');
+    renderSheet('nobody');
+
+    expect(window.location.hash).toBe('#/buddies');
+  });
+});
