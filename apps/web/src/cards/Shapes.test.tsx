@@ -5,7 +5,7 @@ afterEach(cleanup);
 
 import { COLORS, type Color } from '@milestones/engine';
 
-import { BlockMark, ColorShape, FlipMark, SHAPE_NAME, WildMark } from './Shapes';
+import { BlockMark, ColorShape, FlipMark, SHAPE_NAME, StarMark, WildMark } from './Shapes';
 
 describe('SHAPE_NAME', () => {
   it('maps each color to its shape name', () => {
@@ -37,7 +37,17 @@ describe('ColorShape', () => {
   it('uses a custom fill when given', () => {
     render(<ColorShape color="teal" size={24} fill="#000000" />);
     const path = screen.getByRole('img', { name: 'teal triangle' }).querySelector('path');
-    expect(path?.getAttribute('fill')).toBe('#000000');
+    // jsdom normalizes the hex to rgb; the fill goes through the style
+    // property so the browser can resolve tokens and custom values alike.
+    expect(path?.style.fill).toBe('rgb(0, 0, 0)');
+  });
+
+  it('fills with the card color token by default', () => {
+    render(<ColorShape color="teal" size={24} />);
+    const path = screen.getByRole('img', { name: 'teal triangle' }).querySelector('path');
+    // jsdom does not resolve CSS variables: the path carries the token of
+    // styles/tokens.css.
+    expect(path?.style.fill).toBe('var(--color-card-teal)');
   });
 });
 
@@ -58,6 +68,20 @@ describe('WildMark', () => {
     for (const group of groups) {
       expect(group.querySelector('path')).not.toBeNull();
     }
+  });
+});
+
+describe('StarMark', () => {
+  it('renders an accessible star with one path', () => {
+    render(<StarMark size={24} />);
+    const svg = screen.getByRole('img', { name: 'star' });
+    expect(svg.tagName.toLowerCase()).toBe('svg');
+    expect(svg.querySelectorAll('path')).toHaveLength(1);
+  });
+
+  it('uses a custom title when given', () => {
+    render(<StarMark size={24} title="my star" />);
+    expect(screen.getByRole('img', { name: 'my star' })).toBeDefined();
   });
 });
 

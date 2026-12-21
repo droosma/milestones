@@ -52,7 +52,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(242 181 68 / 55%);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  color: var(--color-gold);
 }
 
 .flipBadge {
