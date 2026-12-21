@@ -38,10 +38,10 @@ The modules of the app shell:
   `#root` inside `StrictMode`.
 - `src/App.tsx` — reads the current route with `useRoute` and renders the
   screen inside `AppFrame`, wrapped in `AccountProvider` with the fake
-  account client. Home, Searching, Match found and Cards are built; every
-  other route renders a placeholder title from `SCREEN_TITLES`. It also
-  writes the committed route to `<html data-route>`, the signal the
-  screenshot script waits for. See _Find a game_.
+  account client. Every screen is built; the table and result screens take
+  the scene id from the route, and the table route draws `AppFrame` without
+  the tab bar. It also writes the committed route to `<html data-route>`, the
+  signal the screenshot script waits for. See _Find a game_ and _Table_.
 - `src/router.ts` — the hash router: `ROUTES`, `parseRoute`, `formatRoute`,
   `navigate` and `useRoute`. See _Routes_.
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
@@ -65,8 +65,14 @@ The modules of the app shell:
   `TableView` types the table screens read; `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
   `account.ts` defines the `AccountClient` seam and the fake account data.
-  See _Account data_. The real engine client replaces this seam later
-  without screen changes.
+  See _Account data_ and _Game data_. The real engine client replaces this
+  seam later without screen changes.
+- `src/screens/table/` — the table screens: `TableScreen.tsx` and its parts
+  (`Board.tsx`, `Hand.tsx`, `ActionBar.tsx`, `LayDownSheet.tsx`,
+  `MilestonePanel.tsx`, `MilestoneTrail.tsx`, `FlipStatus.tsx`,
+  `TimerRing.tsx`). See _Table_.
+- `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
+  _Table_.
 - `src/styles/tokens.css` — the design tokens (palette, fonts, radii,
   spacing) of `DESIGN.md` section 11.
 - `scripts/screenshots.ts` — the Playwright screenshot script. See
@@ -191,6 +197,209 @@ toss, the deal of the first hand and the way to the table.
   (`getProfile(mode).handSize`).
 - **To the table** opens the table route: the `flip-wild` scene for Flip,
   `standard-hand3` for the other two modes.
+
+## Game data
+
+`src/data/game.ts` is the seam between the table screens and the game: every
+table screen reads one `GameClient`, and `src/data/scenes.ts` holds the
+scripted scenes that drive the fake client. The real engine client replaces
+the fake client later without screen changes (DESIGN.md section 13).
+
+### GameClient
+
+The one interface every table screen reads:
+
+| Method                | What it does                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view()`              | the current `TableView`, the same object until the next change                                                                                    |
+| `subscribe(listener)` | registers a listener for the next change and returns the removal                                                                                  |
+| `draw(source)`        | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise. |
+| `discard(cardId)`     | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                    |
+| `layDown(groups)`     | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                         |
+| `arrangement()`       | the scripted arrangement of the scene, or null: the stand-in for the engine's planner that the lay-down sheet's Auto-arrange fills from.          |
+| `result()`            | the `GameResult` end state of the game, or null while the game runs                                                                               |
+
+`createFakeGameClient(sceneId)` builds the fake client for a scene; an
+unknown scene id throws.
+
+The rules of the seam:
+
+- Never mutate a view: every change produces a new `TableView` object and
+  notifies the subscribers.
+- Calls in the wrong step are ignored; they never throw. `layDown` is the one
+  method that answers a refusal: it returns an `err` with a `LayDownError`
+  that names the failed group — the index of the group, or `-1` when the
+  whole call was refused before any group was checked — and its `MeldError`
+  or refusal code (`wrong-step`, `already-laid-down`, `unknown-card`,
+  `unknown-milestone`, `wrong-group-count`, `too-many-groups`).
+
+### TableView, GameContext and useGameView
+
+`TableView` is everything one table screen renders: the mode and hand
+number, the turn `step` (`'draw'`, `'play'` or `'done'`), the timer
+(`secondsLeft` of `secondsTotal`), the `side` in play for Flip, the local
+player as `YouView` (name, penalty points, milestone, hand, melds, laid
+Down), the opponent as `OpponentView` (the same plus the rating, the hidden
+hand only as `handCount`, and Flip's `otherSide`), the draw count, the
+discard top and count, the card drawn this turn (`drawnCardId`) and the
+`lastEvent` text.
+
+`GameContext` carries the client of the game being played, null outside a
+game. `TableScreen` puts the scene's client in a provider. `useGameView()`
+reads the current view through `useSyncExternalStore` and re-renders on
+every change; it throws outside a provider with a client.
+
+### Scenes
+
+`SCENES` in `src/data/scenes.ts` maps every scene id to a factory that
+returns a `SceneData`: everything the fake client needs to start a table.
+Three scenes exist:
+
+- `standard-hand3` — the standard table of `docs/design/Main.dc.html`:
+  Standard, hand 3, step draw, with a scripted draw order whose first card
+  completes the set of 4, and the scripted arrangement the lay-down sheet
+  opens with.
+- `flip-wild` — the Flip table of `docs/design/Flip.dc.html`: the wild side
+  in play, your wild-side hand and the other side of the opponent's hand.
+- `standard-win` — the end state of the result screen: a finished Standard
+  game with its `GameResult`.
+
+Scenes are built from real engine cards (`createDeck`, `faceOf`,
+`formMeld`), so a scene whose cards do not form the melds it claims fails to
+load instead of drawing a wrong table.
+
+To add a scene, write a factory that returns a `SceneData` — mode, hand
+number, step, timer, side, the `you` and `opponent` views, `drawCount`, the
+`scriptedDraws` order, the `discardPile`, the `arrangement` (or null) and
+the `result` (or null) — and register its id in `SCENES`. Open it with
+`#/table?scene=<id>`. The `arrangement` is the scripted placement of hand
+cards into the milestone's requirement groups, one list of card ids per
+requirement in order; ids of cards not in the hand, a scripted draw for
+example, are skipped when the sheet applies it.
+
+### What the real engine client replaces
+
+The fake client stands in for the server and the engine until the Matchmaker
+and the game server exist (DESIGN.md section 13). The real client implements
+the same `GameClient` interface and reads the real game; the screens keep
+calling `useGameView()`, so the swap needs no screen change. The
+`arrangement` is the one field with no server counterpart yet: it is the
+stand-in for the engine's planner that Auto-arrange fills from.
+
+## Table
+
+The two screens of a running game: the table (`#/table`) and the result
+(`#/result`). `TableScreen` builds one fake client per scene and puts it in
+a `GameContext.Provider`; every part reads the view with `useGameView()`.
+The table route draws `AppFrame` without the tab bar.
+
+### TableScreen
+
+`src/screens/table/TableScreen.tsx`: the `Board` at the top and the hand
+slot at the bottom. The hand slot holds the milestone panel, the meld area,
+the hand and the action bar, and owns the selection the hand and the action
+bar share; the `key` of the scene resets it when the scene changes, and a
+selection that left the hand, by a discard or a lay down, is gone. The meld
+area shows the laid-down melds as small cards, or the hint "Lay down your
+milestone to play cards here" before the lay down. The `sheet` parameter
+`laydown` opens the lay-down sheet over the dimmed table.
+
+The milestone panel (`MilestonePanel.tsx`) shows the milestone in progress
+and how many cards are away (`Milestone ready`, `1 card away`, `N cards
+away`, `Laid down`). `milestoneProgress` assigns the hand's cards across the
+requirement groups so no card counts toward more than one group: each group
+takes the best meld it fits from the cards the earlier groups left, and the
+group order is searched so the fewest cards end up away. One have/need chip
+per group, the milestone label and the trail complete the panel. On the wild
+side a note under the requirement: "Wild side: pick the color when you lay
+the cards down."
+
+### Board
+
+`Board.tsx`, the middle of the table of `docs/design/Main.dc.html`:
+
+- The header: the mode name and hand number, the points line ("You 20 pts ·
+  Mira 35 pts") and the `FlipStatus` banner (see _Flip_).
+- The opponent strip: the avatar with the initials, the name and rating, the
+  milestone with its label and "laid down", and the hidden hand as card
+  backs — or, in Flip, the other side of the opponent's hand as real cards,
+  drawn on the side not in play. Below, the laid-down melds and the
+  milestone trail.
+- The piles around the turn timer: the draw pile and the discard pile as
+  buttons, enabled only in the draw step, calling `draw('pile')` and
+  `draw('discard')`. The draw pile names the cards left; the discard pile
+  draws its top card and names it with `cardLabel`. The `TimerRing` shows
+  the seconds left as a gold ring; it is static in a scene, no countdown
+  runs here. Under the piles, the Flip "other side shown" label and the
+  `lastEvent` text.
+
+### Hand
+
+`Hand.tsx`: the player's cards at 52 px, overlapping so a full hand of
+twelve fits the 390 px reference screen. The card drawn this turn
+(`drawnCardId`) is raised; tapping a card selects it and lifts it.
+
+### Actions
+
+`ActionBar.tsx`, the bottom of the hand slot: **Lay down** opens the
+lay-down sheet (the table route with `sheet=laydown`), enabled in the play
+step before the milestone is laid down; **Discard <card>** discards the
+selected card, enabled in the play step with a selection, and the label
+names the card with `cardLabel`.
+
+### Lay-down sheet
+
+`LayDownSheet.tsx`, opened with `sheet=laydown`: a bottom sheet over the
+dimmed table of `docs/design/LayDown.dc.html`, one row per requirement of
+the milestone with its status. The assembly is local state: tapping a hand
+card adds it to the highlighted group, tapping a card in a group returns it
+to the hand, and Close, a lay down or Escape drops it all. **Auto-arrange**
+refills the groups from `client.arrangement()`; **Lay down** calls
+`client.layDown` and returns to the table when it succeeds. Focus moves into
+the sheet when it opens and Tab wraps inside it, so the dimmed table stays
+out of reach.
+
+`groupStatus` gives each group its status line. A ready group names the meld
+("Ready · 7s", "Ready · 3 to 6", "Ready · amber", "Ready · 3 pairs"); a
+short group names the cards it still needs ("Needs a 7", "Needs 2 more
+cards", and for a short run "Needs a 6 or a Wild"); every other failure
+takes its text from `MELD_ERROR_TEXT`, one English text per `MeldError`
+member. The table is typed with `satisfies Record<MeldError, string>`, so a
+new `MeldError` member fails the type check until it gets a text here:
+
+| `MeldError`       | Text                                |
+| ----------------- | ----------------------------------- |
+| `too-few-cards`   | Needs more cards                    |
+| `contains-block`  | A block can never be part of a meld |
+| `no-number-card`  | Needs at least one number card      |
+| `mixed-values`    | The number cards do not match       |
+| `mixed-colors`    | The colors do not match             |
+| `wrong-parity`    | A number has the wrong odd or even  |
+| `duplicate-value` | Two number cards share a value      |
+| `not-consecutive` | The numbers do not form a run       |
+| `out-of-range`    | The run does not fit 1 to 12        |
+| `not-pairs`       | The cards do not form pairs         |
+
+### Flip
+
+`FlipStatus.tsx`: only the Flip profile ever reaches the wild side, so the
+banner draws there and nowhere else — a gold "WILD SIDE" pill with the flip
+mark in the header. The `lastEvent` of the hand ("Mira flipped it") rides in
+the banner's accessible name, and the event itself lies on the discard pile
+as text under it. With the wild side in play, the opponent strip shows the
+other side of the opponent's hand (`otherSide`), drawn on the side not in
+play, and the milestone panel carries the wild-side note.
+
+### Result
+
+`src/screens/ResultScreen.tsx`, the design of `docs/design/Result.dc.html`:
+it reads `view()` and `result()` from the scene's client. A scene without a
+result shows "No finished game". The screen shows the headline ("You win!"
+or "<opponent> wins"), the mode line with the hand count and the minutes,
+the penalty points per hand with the totals, and the rating change with its
+sign ("+14"). Two ways out: **Back to home** opens Home, and **Rematch**
+only asks — the game restarts when both players accept, so the button turns
+into "Waiting for <opponent>…".
 
 ## Cards
 
