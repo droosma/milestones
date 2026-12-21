@@ -29,7 +29,7 @@ function prefersReducedMotion(): boolean {
 }
 
 /** One of the two player cards: the avatar with the initials, the name, the
- *  rating and the reliability badge. */
+ *  rating and the Reliability, Pace and Games rows of the design. */
 function PlayerCard(props: { player: PlayerCard; highlight: boolean }): JSX.Element {
   const { player, highlight } = props;
   return (
@@ -39,22 +39,19 @@ function PlayerCard(props: { player: PlayerCard; highlight: boolean }): JSX.Elem
       </div>
       <div className={styles.playerName}>{player.name}</div>
       <div className={styles.playerRating}>{player.rating}</div>
-      <div className={styles.reliability}>
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" />
-          <path d="M8.5 12 L11 14.5 L15.5 9.5" />
-        </svg>
-        Reliability {player.reliability}
+      <div className={styles.statRows}>
+        <div className={styles.statRow}>
+          <span className={styles.statLabel}>Reliability</span>
+          <span className={styles.statValue}>{player.reliability}</span>
+        </div>
+        <div className={styles.statRow}>
+          <span className={styles.statLabel}>Pace</span>
+          <span className={styles.statValue}>{player.pace}</span>
+        </div>
+        <div className={styles.statRow}>
+          <span className={styles.statLabel}>Games</span>
+          <span className={styles.statValue}>{player.games}</span>
+        </div>
       </div>
     </div>
   );
@@ -70,7 +67,11 @@ export function MatchFoundScreen(props: { mode: ProfileId }): JSX.Element {
   const opponent = account.opponentFor(mode);
   const modeInfo = MODES[mode];
   const handSize = getProfile(mode).handSize;
-  const resultText = fakeCoinToss(mode) === 'you' ? 'You start' : `${opponent.name} starts`;
+  const starter = fakeCoinToss(mode);
+  const resultText = starter === 'you' ? 'You start' : `${opponent.name} starts`;
+  // DESIGN.md section 2, step 6: the starting player alternates each hand, so
+  // the player who does not start hand 1 starts hand 2.
+  const nextStarter = starter === 'you' ? `${opponent.name} starts hand 2.` : 'You start hand 2.';
   // Reduced motion skips the flip: the result shows at once.
   const [revealed, setRevealed] = useState<boolean>(() => prefersReducedMotion());
 
@@ -115,7 +116,10 @@ export function MatchFoundScreen(props: { mode: ProfileId }): JSX.Element {
         </div>
         <div className={styles.result} aria-live="polite">
           {revealed ? (
-            <h1 className={styles.resultText}>{resultText}</h1>
+            <>
+              <h1 className={styles.resultText}>{resultText}</h1>
+              <p className={styles.tossSubtitle}>Stone side up. {nextStarter}</p>
+            </>
           ) : (
             <p className={styles.tossing}>Tossing the coin…</p>
           )}

@@ -9,6 +9,10 @@ export type PlayerCard = {
   avatarColor: string;
   rating: number;
   reliability: number;
+  /** The pace label: the median seconds per turn (DESIGN.md section 8). */
+  pace: string;
+  /** Games played, shown as the Games row of MatchFound.dc.html. */
+  games: number;
 };
 
 export type Me = PlayerCard & {
@@ -88,6 +92,9 @@ const ME: Me = {
   avatarColor: '#1F4A47',
   rating: 1540,
   reliability: 98,
+  // MatchFound.dc.html: You, pace Fast, 212 games.
+  pace: 'Fast',
+  games: 212,
   winRate: 58,
   streak: 'W3',
   gamesPlayed: 212,
@@ -96,6 +103,7 @@ const ME: Me = {
 };
 
 /** Fictional people, sample numbers from the design files. */
+// MatchFound.dc.html: Mira, pace Fast, 167 games.
 const MIRA: PlayerCard = {
   id: 'mira',
   name: 'Mira K.',
@@ -103,6 +111,8 @@ const MIRA: PlayerCard = {
   avatarColor: '#3A2E5C',
   rating: 1512,
   reliability: 95,
+  pace: 'Fast',
+  games: 167,
 };
 
 const JONAS: PlayerCard = {
@@ -112,6 +122,8 @@ const JONAS: PlayerCard = {
   avatarColor: '#4A3324',
   rating: 1604,
   reliability: 91,
+  pace: 'Steady',
+  games: 289,
 };
 
 const PRIYA: PlayerCard = {
@@ -121,6 +133,8 @@ const PRIYA: PlayerCard = {
   avatarColor: '#23415E',
   rating: 1487,
   reliability: 88,
+  pace: 'Steady',
+  games: 128,
 };
 
 const RUBEN: PlayerCard = {
@@ -130,6 +144,8 @@ const RUBEN: PlayerCard = {
   avatarColor: '#2F4A2A',
   rating: 1523,
   reliability: 96,
+  pace: 'Fast',
+  games: 205,
 };
 
 const SAM: PlayerCard = {
@@ -139,6 +155,8 @@ const SAM: PlayerCard = {
   avatarColor: '#5C3A2E',
   rating: 1466,
   reliability: 84,
+  pace: 'Slow',
+  games: 64,
 };
 
 /** Buddies.dc.html. */
@@ -244,6 +262,8 @@ const OPPONENTS: Record<ProfileId, PlayerCard> = {
     avatarColor: '#5C3A44',
     rating: 1588,
     reliability: 93,
+    pace: 'Fast',
+    games: 176,
   },
   express: {
     id: 'tomas',
@@ -252,6 +272,8 @@ const OPPONENTS: Record<ProfileId, PlayerCard> = {
     avatarColor: '#3A4A2E',
     rating: 1512,
     reliability: 95,
+    pace: 'Fast',
+    games: 143,
   },
   flip: {
     id: 'ines',
@@ -260,6 +282,8 @@ const OPPONENTS: Record<ProfileId, PlayerCard> = {
     avatarColor: '#2E3A5C',
     rating: 1467,
     reliability: 90,
+    pace: 'Steady',
+    games: 88,
   },
 };
 
