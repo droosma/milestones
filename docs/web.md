@@ -40,8 +40,10 @@ The modules of the app shell:
   screen inside `AppFrame`, wrapped in `AccountProvider` with the fake
   account client. Every screen is built; the table and result screens take
   the scene id from the route, and the table route draws `AppFrame` without
-  the tab bar. It also writes the committed route to `<html data-route>`, the
-  signal the screenshot script waits for. See _Find a game_ and _Table_.
+  the tab bar. It wires the tab bar: `TAB_ROUTES` names the route each tab
+  opens and `SCREEN_TABS` the tab each screen highlights. It also writes the
+  committed route to `<html data-route>`, the signal the screenshot script
+  waits for. See _Find a game_, _Table_ and _Account screens_.
 - `src/router.ts` — the hash router: `ROUTES`, `parseRoute`, `formatRoute`,
   `navigate` and `useRoute`. See _Routes_.
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
@@ -59,6 +61,16 @@ The modules of the app shell:
   game_.
 - `src/screens/modes.ts` — the three launch modes as screen data: `MODES`,
   `MODE_ORDER` and the `Mode` type.
+- `src/screens/ProfileScreen.tsx` — the profile screen of `#/profile`: the
+  player, the mode ratings, the reliability card and the stats. See _Account
+  screens_.
+- `src/screens/BuddiesScreen.tsx` — the buddies screen of `#/buddies`: the
+  invite panel, the buddy requests and the buddy list. See _Account screens_.
+- `src/screens/ChallengeSheet.tsx` — the challenge sheet of
+  `#/buddies?challenge=<id>`: the mode, the pace and the async time per turn.
+  See _Account screens_.
+- `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the async
+  games, the invites and the finished games. See _Account screens_.
 - `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
   distinct face of the Classic and the Flip deck, built from the engine decks.
 - `src/data/` — the fake data seam. `game.ts` defines the `GameClient` and
@@ -96,6 +108,7 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `cards`     | `#/cards`                             | none                                                                                                                                                                                               |
 | `profile`   | `#/profile`                           | none                                                                                                                                                                                               |
 | `buddies`   | `#/buddies?challenge=<id>`            | `challenge`: optional, the id of the buddy to challenge.                                                                                                                                           |
+| `challenge` | `#/buddies?challenge=<id>`            | `challenge`: the id of the buddy to challenge. A screenshot entry that shares the `buddies` route: it captures the Challenge sheet over the list.                                                  |
 | `games`     | `#/games`                             | none                                                                                                                                                                                               |
 
 The `Name` column is the route name of `ROUTES`, the name the screenshot
@@ -137,8 +150,11 @@ through one client, never through fetches of their own.
 | `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard`, one per profile id                                                           |
 
 The find-a-game screens read `me()` and `asyncGames()` on Home, `me()` on
-Searching and `me()` and `opponentFor(mode)` on Match found. The Profile,
-Buddies and My games screens read the other methods when they are built.
+Searching and `me()` and `opponentFor(mode)` on Match found. The account
+screens read the rest: `me()` and `profileStats()` on Profile, `buddies()`,
+`buddyRequests()` and `inviteCode()` on Buddies — the Challenge sheet reads
+`buddies()` too — and `asyncGames()`, `invites()` and `finishedGames()` on My
+games. See _Account screens_.
 
 ## Find a game
 
@@ -400,6 +416,120 @@ the penalty points per hand with the totals, and the rating change with its
 sign ("+14"). Two ways out: **Back to home** opens Home, and **Rematch**
 only asks — the game restarts when both players accept, so the button turns
 into "Waiting for <opponent>…".
+
+## Account screens
+
+The screens the tab bar opens around the account: Profile (`#/profile`),
+Buddies (`#/buddies`), the Challenge sheet (`#/buddies?challenge=<id>`) and My
+games (`#/games`). They read the account with `useAccount` from
+`src/data/account.ts` and move with `navigate` from `src/router.ts`. The fake
+account client serves the sample data of `docs/design/` (`Profile.dc.html`,
+`Buddies.dc.html`, `Challenge.dc.html` and `Games.dc.html`) until the accounts
+goal replaces it (DESIGN.md sections 10 and 13; see _Account data_).
+
+Every action on these screens is local only until the accounts and
+async-play goals: the screens keep what the player picks in their own state,
+nothing reaches a server, and the fake client serves the same data on every
+call.
+
+### Profile
+
+`src/screens/ProfileScreen.tsx`, the design of `docs/design/Profile.dc.html`,
+the screen the Stats tab opens. Read only, no action:
+
+- The header: the avatar with the initials and avatar color of
+  `account.me()`, the name, and the line of games played, member since and
+  region.
+- One rating card per mode from `profileStats().ratings`: the mode name from
+  `MODES`, the rating and the win–loss record.
+- The reliability card: the score of `me()`, the fill bar at that percentage,
+  and the abandoned, timeout-losses and reconnects numbers of
+  `profileStats().reliability`.
+- The stats list: the label and value rows of `profileStats().stats`.
+
+### Buddies
+
+`src/screens/BuddiesScreen.tsx`, the design of `docs/design/Buddies.dc.html`:
+the title with Add, the invite panel, the pending buddy requests and the
+buddy list.
+
+- **Share link** in the invite panel, and **Add** in the header, call
+  `shareInvite(code, navigator)`: the Web Share API when the browser has one,
+  the clipboard otherwise. A status line reports the outcome — shared, copied,
+  or not shared when the share sheet is dismissed.
+- The invite link is `<origin>/#/buddies?join=<code>`, the code from
+  `account.inviteCode()`. It is a placeholder: the router does not read
+  `join` yet, so a receiver lands on Buddies without the code becoming a
+  buddy request. Joining by link or friend code is the accounts goal
+  (DESIGN.md section 7).
+- Each pending request from `account.buddyRequests()` shows **Accept** and
+  **Decline**. Accept moves the player into the list with an online presence,
+  Decline hides the request; both live in the screen's state only, and the
+  fake client keeps asking the same request until the account client serves
+  them.
+- Each buddy from `account.buddies()` shows the avatar, the presence dot
+  (online, in a game or offline, each with an accessible label), the status
+  line with the record against you, and **Challenge**, which opens
+  `#/buddies?challenge=<id>`: the list stays visible and the Challenge sheet
+  shows over it, dimmed.
+
+### Challenge sheet
+
+`src/screens/ChallengeSheet.tsx`, the design of `docs/design/Challenge.dc.html`.
+A modal dialog over the dimmed Buddies list, labelled by its title: focus
+moves into the sheet when it opens, Escape and the close button return to
+`#/buddies`, and Tab wraps inside the sheet. An unknown buddy id navigates
+back to the plain list.
+
+- The header names the buddy of `account.buddies()` with its presence line.
+- The mode picker lists the three modes of `MODE_ORDER`; the pace picker
+  offers **Live** and **Async**; Async adds the time-per-turn picker (8, 24 or
+  72 hours) with the quiet-hours note. The sheet opens on the design
+  defaults: Flip, Async and 24 h (DESIGN.md sections 6 and 7).
+- The send button names the choice with `challengeSummary(mode, pace, hours)`:
+  `Live <Mode>` for a live game, `Async <Mode> · <hours> h` for an async one.
+- Sending is local only: the sheet shows "Challenge sent" and closes back to
+  the list after a beat, but nothing is delivered. The `onSend` prop lets a
+  parent keep the picked values; delivering the challenge through the account
+  layer is a later goal (DESIGN.md section 7).
+- The unrated line states that buddy games do not change the rating
+  (DESIGN.md section 7).
+
+### My games
+
+`src/screens/GamesScreen.tsx`, the design of `docs/design/Games.dc.html`: the
+title with the async count ("N of 10 async", the ten-game cap of DESIGN.md
+section 7), the two async sections, the invites and the finished games.
+
+- **Your turn** lists the async games of `account.asyncGames()` where it is
+  your turn, with the summary, the time left and the milestone progress;
+  **Waiting for them** lists the rest. Tapping a game opens the table:
+  `sceneForMode` sends Flip to the `flip-wild` scene and every other mode to
+  `standard-hand3`.
+- Each invite from `account.invites()` shows the pace, the mode and the
+  deadline detail, with **Accept** and **Decline**. Handling an invite is
+  local only: an accepted async invite becomes a waiting game in the screen's
+  state, an accepted live invite only leaves the list — a live game starts
+  once both players are at the table — and a declined invite is removed. The
+  account client serves the games and invites for real in a later goal.
+- **Finished** lists `account.finishedGames()`: won or lost against, the mode
+  and when.
+
+### Tab bar routes
+
+`src/App.tsx` holds `TAB_ROUTES`, the route each tab of the bottom tab bar
+opens:
+
+| Tab     | Route       | Screen                       |
+| ------- | ----------- | ---------------------------- |
+| Play    | `#/`        | Home                         |
+| Games   | `#/games`   | My games                     |
+| Buddies | `#/buddies` | Buddies, without a challenge |
+| Stats   | `#/profile` | Profile                      |
+
+`SCREEN_TABS` maps each screen to its tab, so the bar highlights the tab of
+the current screen and a deep link highlights its tab too; every other screen
+highlights Play. The table route shows no tab bar.
 
 ## Cards
 
