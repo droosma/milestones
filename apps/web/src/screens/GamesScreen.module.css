@@ -1,0 +1,227 @@
+/* The My games screen of docs/design/Games.dc.html, at the phone-first width. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 24px;
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sectionLabel {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.yourTurnLabel {
+  color: var(--color-gold);
+  font-weight: 700;
+}
+
+.gameList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A game on your turn: the highlighted card of the design. */
+.gameCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 2px solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background: var(--color-card-selected);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+.gameRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.avatarSmall {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.gameInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gameName {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.gameSummary {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.timeWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.timeLeft {
+  color: var(--color-gold);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.timeUnit {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.progressRow {
+  display: flex;
+  gap: 10px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.progressHand {
+  margin-left: auto;
+}
+
+/* A game waiting for the opponent, and a finished game. */
+.waitRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+.waitTitle {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.waitTime {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.finishedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-card);
+  font-size: 14px;
+}
+
+/* An invite: the sender line over Accept and Decline. */
+.invite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-card);
+}
+
+.inviteActions {
+  display: flex;
+  gap: 8px;
+}
+
+.acceptButton {
+  flex: 1;
+  height: 42px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.declineButton {
+  flex: 1;
+  height: 42px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+}

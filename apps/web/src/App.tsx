@@ -5,6 +5,7 @@ import { type Route, formatRoute, navigate, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
+import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
@@ -14,19 +15,30 @@ import { TableScreen } from './screens/table/TableScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
-/** Placeholder titles until each screen is built. The key is the screen, so a
- *  new screen without a title here is a type error. */
-const SCREEN_TITLES: Record<Route['screen'], string> = {
-  home: 'Milestones',
-  searching: 'Searching',
-  match: 'Match',
-  table: 'Table',
-  result: 'Result',
-  cards: 'Cards',
-  profile: 'Profile',
-  buddies: 'Buddies',
-  games: 'Games',
-};
+/** The screen a route opens. Every screen has its own branch, so a new route
+ *  screen without a screen here is a type error. */
+function screenFor(route: Route): JSX.Element {
+  switch (route.screen) {
+    case 'home':
+      return <HomeScreen />;
+    case 'searching':
+      return <SearchingScreen mode={route.mode} hold={route.hold} />;
+    case 'table':
+      return <TableScreen scene={route.scene} sheet={route.sheet} />;
+    case 'result':
+      return <ResultScreen scene={route.scene} />;
+    case 'cards':
+      return <CardsScreen />;
+    case 'match':
+      return <MatchFoundScreen mode={route.mode} />;
+    case 'profile':
+      return <ProfileScreen />;
+    case 'buddies':
+      return <BuddiesScreen challenge={route.challenge} />;
+    case 'games':
+      return <GamesScreen />;
+  }
+}
 
 /** The route each tab opens: the tab bar navigates between the four screens. */
 export const TAB_ROUTES: Record<TabId, Route> = {
@@ -65,25 +77,7 @@ export function App(): JSX.Element {
           navigate(TAB_ROUTES[tab]);
         }}
       >
-        {route.screen === 'home' ? (
-          <HomeScreen />
-        ) : route.screen === 'searching' ? (
-          <SearchingScreen mode={route.mode} hold={route.hold} />
-        ) : route.screen === 'table' ? (
-          <TableScreen scene={route.scene} sheet={route.sheet} />
-        ) : route.screen === 'result' ? (
-          <ResultScreen scene={route.scene} />
-        ) : route.screen === 'cards' ? (
-          <CardsScreen />
-        ) : route.screen === 'match' ? (
-          <MatchFoundScreen mode={route.mode} />
-        ) : route.screen === 'profile' ? (
-          <ProfileScreen />
-        ) : route.screen === 'buddies' ? (
-          <BuddiesScreen challenge={route.challenge} />
-        ) : (
-          <h1>{SCREEN_TITLES[route.screen]}</h1>
-        )}
+        {screenFor(route)}
       </AppFrame>
     </AccountProvider>
   );
