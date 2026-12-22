@@ -32,6 +32,17 @@ async function createGame(request: Request, env: Env): Promise<Response> {
   return Response.json({ gameId: id.toString(), token }, { status: 201 });
 }
 
+/** Hands a WebSocket upgrade to the room with that id. */
+function openSocket(request: Request, env: Env, gameId: string): Response | Promise<Response> {
+  let id: DurableObjectId;
+  try {
+    id = env.GAME_ROOM.idFromString(gameId);
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+  return env.GAME_ROOM.get(id).fetch(request);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -40,6 +51,14 @@ export default {
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return createGame(request, env);
+    }
+    const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
+    if (
+      request.method === 'GET' &&
+      gameId !== undefined &&
+      request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+    ) {
+      return openSocket(request, env, gameId);
     }
     return new Response('Not found', { status: 404 });
   },
