@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerIndex, faceOf } from '@milestones/engine';
 
+import { listEvents } from '../src/storage.js';
+
 import {
   START,
   TURN_MS,
@@ -10,6 +12,7 @@ import {
   createRoom,
   type dealtRoom,
   nextOf,
+  readLog,
   readStorage,
   rejoin,
   runningRoom as running,
@@ -45,6 +48,31 @@ async function expectAbandon(client: Client, winner: PlayerIndex) {
 }
 
 describe('a dropped connection', () => {
+  it('logs the drop, the rejoin and the abandon with the seat and the time', async () => {
+    const { gameId, stub, onTurn, waiting } = await running();
+    setClock(START + 1_000);
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+    setClock(START + 2_000);
+    const again = await rejoin(gameId, onTurn.player);
+    await nextOf(waiting.client, 'state');
+    setClock(START + 3_000);
+    again.close();
+    await expectAbandon(waiting.client, waiting.seat);
+
+    const rows = await runInDurableObject(stub, (_room, state) => listEvents(state.storage));
+    const seat = onTurn.seat;
+    expect(rows).toEqual([
+      { at: START, entry: { type: 'deal', starter: seat } },
+      { at: START + 1_000, entry: { type: 'drop', seat } },
+      { at: START + 2_000, entry: { type: 'rejoin', seat } },
+      {
+        at: START + 3_000,
+        entry: { type: 'abandon', seat, events: [{ type: 'gameEnded', winner: waiting.seat }] },
+      },
+    ]);
+  });
+
   it('pauses the turn of the player on turn and opens the window', async () => {
     const { stub, onTurn, waiting } = await running();
 
@@ -96,6 +124,7 @@ describe('a dropped connection', () => {
     expect(await runDurableObjectAlarm(stub)).toBe(true);
 
     await expectAbandon(waiting.client, waiting.seat);
+    expect((await readLog(stub)).at(-1)).toMatchObject({ type: 'abandon', seat: onTurn.seat });
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
     expect(stored.alarm).toBeNull();
@@ -292,6 +321,7 @@ describe('a dropped connection', () => {
     const after = await readStorage(stub);
     expect(after.game).toBeUndefined();
     expect(after.alarm).toBe(before.alarm);
+    expect(await readLog(stub)).toEqual([]);
   });
 
   it('opens the window at the deal for a creator who dropped before it', async () => {
@@ -312,6 +342,8 @@ describe('a dropped connection', () => {
     const state = await nextOf(guest, 'state');
 
     expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: true });
+    // The drop before the deal is not in the log.
+    expect(await readLog(stub)).toMatchObject([{ type: 'deal' }]);
     expect(state.paused).toBe(state.view.current === 0);
     expect((await readStorage(stub)).game!.graceDeadline).toBe(START + 5_000 + GRACE_MS);
 

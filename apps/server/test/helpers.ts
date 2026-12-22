@@ -7,7 +7,7 @@ import { type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { findOrCreatePlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
-import { getGame, getRoom } from '../src/storage.js';
+import { getGame, getRoom, listEvents } from '../src/storage.js';
 
 /** The length of an express turn, the mode of these rooms. */
 export const TURN_MS = 20_000;
@@ -109,6 +109,12 @@ export const readStorage = (stub: Awaited<ReturnType<typeof createRoom>>['stub']
     game: await getGame(state.storage),
     alarm: await state.storage.getAlarm(),
   }));
+
+/** The entries of the event log, oldest first, without their times. */
+export const readLog = (stub: Awaited<ReturnType<typeof createRoom>>['stub']) =>
+  runInDurableObject(stub, async (_room, state) =>
+    listEvents(state.storage).map((row) => row.entry),
+  );
 
 /** A room with both seats filled and both first states read. */
 export async function dealtRoom() {
