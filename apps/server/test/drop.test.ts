@@ -176,8 +176,8 @@ describe('a dropped connection', () => {
 
     await runInDurableObject(stub, async (room, state) => {
       const socket = socketOf(state, onTurn.seat);
-      await room.webSocketError!(socket, new Error('lost'));
-      await room.webSocketClose!(socket, 1006, '', false);
+      await room.webSocketError!(socket);
+      await room.webSocketClose!(socket);
     });
 
     expect((await readStorage(stub)).game!.state.status).toBe('playing');
@@ -188,7 +188,7 @@ describe('a dropped connection', () => {
     await rejoin(gameId, onTurn.token);
 
     await runInDurableObject(stub, async (room, state) => {
-      await room.webSocketClose!(socketOf(state, onTurn.seat), 1006, '', false);
+      await room.webSocketClose!(socketOf(state, onTurn.seat));
     });
 
     const { room } = await readStorage(stub);
