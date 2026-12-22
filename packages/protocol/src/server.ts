@@ -193,12 +193,14 @@ export const ErrorMessage = z.object({
   message: z.string(),
 });
 
-/** The end of the game. `seed` is the revealed shuffle seed. */
+/** The end of the game. `seed` is the revealed shuffle seed. `rematchVotes`
+ *  says per seat who asked for a rematch. */
 export const GameOver = z.object({
   type: z.literal('gameOver'),
   winner: PlayerIndex,
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']),
   seed: z.string(),
+  rematchVotes: z.tuple([z.boolean(), z.boolean()]),
   rematchGameId: z.string().nullable(),
 });
 

@@ -69,6 +69,7 @@ describe('ResultScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Rematch Mira' }));
 
     expect(screen.getByText('Waiting for Mira K.…')).toBeDefined();
+    expect(screen.getByRole('status').textContent).toBe('');
     expect(window.location.hash).toBe(''); // stayed: both players must accept
   });
 

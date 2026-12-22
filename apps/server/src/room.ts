@@ -132,6 +132,7 @@ function gameOverFor(room: Room, { state, seed }: StoredGame): ServerMessage {
     winner: state.winner!,
     endReason: state.endReason!,
     seed,
+    rematchVotes: room.rematchVotes,
     rematchGameId: room.rematchGameId,
   };
 }
@@ -416,8 +417,8 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Records the vote of `seat` for a rematch. Once both seats voted, opens
-   *  the rematch room. */
+  /** Records the vote of `seat` for a rematch and tells both seats. Once both
+   *  seats voted, opens the rematch room. */
   private async rematch(ws: WebSocket, seat: PlayerIndex): Promise<void> {
     const game = await getGame(this.ctx.storage);
     if (game?.state.status !== 'finished') {
@@ -426,16 +427,20 @@ export class GameRoom extends DurableObject<Env> {
     }
     const room = (await getRoom(this.ctx.storage))!;
     await this.forgetExpiredRematch(room);
+    const repeated = room.rematchVotes[seat];
     room.rematchVotes[seat] = true;
     await putRoom(this.ctx.storage, room);
-    if (!room.rematchVotes.every(Boolean) || room.rematchGameId !== null) {
-      return;
+    if (!room.rematchVotes.every(Boolean)) {
+      if (!repeated) {
+        this.sendResult(room, game);
+      }
+    } else if (room.rematchGameId === null) {
+      await this.openRematch(room, game);
     }
-    await this.openRematch(room, game);
   }
 
   /** Creates the rematch room and tells both seats its id. When that fails, the
-   *  votes are kept and the alarm tries again. */
+   *  votes are kept, both seats are told of them and the alarm tries again. */
   private async openRematch(room: Room, game: StoredGame): Promise<void> {
     const id = this.env.GAME_ROOM.newUniqueId();
     const seatInit = ({ token, name }: Seat): SeatInit => ({ token: token!, name: name! });
@@ -453,10 +458,15 @@ export class GameRoom extends DurableObject<Env> {
       );
     if (!created) {
       await this.ctx.storage.setAlarm(Date.now() + REMATCH_RETRY_MS);
-      return;
+    } else {
+      room.rematchGameId = id.toString();
+      await putRoom(this.ctx.storage, room);
     }
-    room.rematchGameId = id.toString();
-    await putRoom(this.ctx.storage, room);
+    this.sendResult(room, game);
+  }
+
+  /** Sends every joined socket the result with the state of the rematch. */
+  private sendResult(room: Room, game: StoredGame): void {
     for (const { socket } of this.joinedSockets()) {
       send(socket, gameOverFor(room, game));
     }

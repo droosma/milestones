@@ -307,6 +307,7 @@ const gameOver: ServerMessage = {
   winner: 0,
   endReason: 'completed',
   seed: 'abc123',
+  rematchVotes: [false, false],
   rematchGameId: null,
 };
 
@@ -359,6 +360,7 @@ describe('game over', () => {
       winner: 0 as const,
       endReason: 'resign' as const,
       seed: 'abc123',
+      rematchVotes: [false, false] as [boolean, boolean],
       rematchGameId: null,
     };
     socket().receive(over);
@@ -374,7 +376,11 @@ describe('game over', () => {
 
     client.rematch();
     expect(socket().sent.at(-1)).toEqual({ type: 'rematch' });
-    socket().receive({ ...over, rematchGameId: 'g2' });
+    socket().receive({ ...over, rematchVotes: [true, false] });
+    expect(client.result()?.rematchAsked).toEqual({ you: true, opponent: false });
+    socket().receive({ ...over, rematchVotes: [false, true] });
+    expect(client.result()?.rematchAsked).toEqual({ you: false, opponent: true });
+    socket().receive({ ...over, rematchVotes: [true, true], rematchGameId: 'g2' });
     expect(client.result()?.rematchGameId).toBe('g2');
   });
 });
