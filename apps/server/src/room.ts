@@ -103,6 +103,11 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    // A message that was in flight when we closed the socket is still delivered.
+    // Sending to that socket throws, which would reset the room.
+    if (ws.readyState !== WebSocket.READY_STATE_OPEN) {
+      return;
+    }
     const parsed = typeof message === 'string' ? parseClientMessage(message) : null;
     if (ws.deserializeAttachment() !== null) {
       // A joined socket has its seat; no further message is handled yet.
