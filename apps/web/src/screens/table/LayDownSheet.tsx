@@ -134,7 +134,10 @@ function applyArrangement(
  *  Auto-arrange and Lay down buttons. The assembly is local state: tapping a
  *  hand card adds it to the highlighted group, tapping a card in a group
  *  returns it to the hand, and Close or a lay down drops it all. */
-export function LayDownSheet(): JSX.Element {
+export function LayDownSheet(props: {
+  /** Closes the sheet of a table that is not on the table route. */
+  onClose?: () => void;
+}): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
   const route = useRoute();
@@ -150,6 +153,10 @@ export function LayDownSheet(): JSX.Element {
   const [highlighted, setHighlighted] = useState(0);
 
   const backToTable = (): void => {
+    if (props.onClose !== undefined) {
+      props.onClose();
+      return;
+    }
     navigate({
       screen: 'table',
       scene: route.screen === 'table' ? route.scene : '',

@@ -118,6 +118,9 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `challenge` | `#/buddies?challenge=<id>`            | `challenge`: the id of the buddy to challenge. A screenshot entry that shares the `buddies` route: it captures the Challenge sheet over the list.                                                  |
 | `games`     | `#/games`                             | none                                                                                                                                                                                               |
 
+`#/game/<id>` opens a game on the server (see _Play a friend_). It has no
+`ROUTES` entry, so the screenshot script does not capture it.
+
 The `Name` column is the route name of `ROUTES`, the name the screenshot
 script uses. The scene ids come from `SCENES` in `src/data/scenes.ts`:
 `standard-hand3`, `flip-wild` and `standard-win`.
@@ -188,6 +191,27 @@ the mode picker, the async-games banner and the two ways to start a game.
   (`account.asyncGames()`) and opens `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
 - **Challenge a buddy** opens Buddies.
+- **Play a friend**, next to the find button, creates a game of the selected
+  mode on the server and opens it.
+
+### Play a friend
+
+`src/data/friendGame.ts` holds the display name (`localStorage`,
+`milestones.name`, 1 to 20 characters) and the create request. **Play a
+friend** asks for the name once (`src/screens/NameSheet.tsx`), sends
+`POST /api/games` with the mode and the name, keeps the returned token in
+`sessionStorage` (`milestones.token.<gameId>`) and opens `#/game/<gameId>`.
+
+`src/screens/GameScreen.tsx` is that route. It creates the server client, so a
+browser that opens the link without a name gives one first, and one without a
+token joins as the second player.
+
+- Before the deal: **Waiting for your friend**, the game link and **Copy**. A
+  refused join shows the reason instead.
+- After the deal: the table. The lay-down sheet opens on the same route.
+- After the game: the result, without rating and KPI tiles, because a game
+  with a friend is unrated. **Rematch** sends `rematch`; when the server names
+  the new game, the tab takes its token along and opens it.
 
 ### Searching
 

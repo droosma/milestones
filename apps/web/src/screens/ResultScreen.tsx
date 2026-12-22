@@ -33,7 +33,20 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
  *  total penalty points, the rating before and after with the change, the
  *  six KPI tiles, the fair shuffle line and the two ways out: Home, and
  *  Rematch, which waits until both players accept. */
-export function ResultView({ client }: { client: GameClient }): JSX.Element {
+export function ResultView({
+  client,
+  unrated = false,
+  offline = false,
+  onRematch,
+}: {
+  client: GameClient;
+  /** A game with a friend is unrated: no rating and no KPI tiles. */
+  unrated?: boolean;
+  /** True while a rematch request cannot be sent. */
+  offline?: boolean;
+  /** Sends the rematch request of a game on the server. */
+  onRematch?: () => void;
+}): JSX.Element {
   const view = client.view();
   const result = client.result();
   // Rematch only asks: the game restarts when both players accept, so the
@@ -96,24 +109,28 @@ export function ResultView({ client }: { client: GameClient }): JSX.Element {
         ))}
       </section>
 
-      <section className={styles.rating} aria-label="Rating">
-        <div>
-          <div className={styles.ratingLabel}>{MODES[view.mode].name} rating</div>
-          <div className={styles.ratingValue}>
-            {result.ratingBefore} → {result.ratingAfter}
-          </div>
-        </div>
-        <span className={styles.ratingDelta}>{formatRatingChange(result.ratingChange)}</span>
-      </section>
+      {!unrated && (
+        <>
+          <section className={styles.rating} aria-label="Rating">
+            <div>
+              <div className={styles.ratingLabel}>{MODES[view.mode].name} rating</div>
+              <div className={styles.ratingValue}>
+                {result.ratingBefore} → {result.ratingAfter}
+              </div>
+            </div>
+            <span className={styles.ratingDelta}>{formatRatingChange(result.ratingChange)}</span>
+          </section>
 
-      <section className={styles.kpis} aria-label="Key stats">
-        {result.kpis.map((kpi) => (
-          <div className={styles.kpi} key={kpi.label}>
-            <div className={styles.kpiLabel}>{kpi.label}</div>
-            <div className={styles.kpiValue}>{kpi.value}</div>
-          </div>
-        ))}
-      </section>
+          <section className={styles.kpis} aria-label="Key stats">
+            {result.kpis.map((kpi) => (
+              <div className={styles.kpi} key={kpi.label}>
+                <div className={styles.kpiLabel}>{kpi.label}</div>
+                <div className={styles.kpiValue}>{kpi.value}</div>
+              </div>
+            ))}
+          </section>
+        </>
+      )}
 
       <section className={styles.fair} aria-label="Fair shuffle">
         <svg
@@ -154,8 +171,9 @@ export function ResultView({ client }: { client: GameClient }): JSX.Element {
         <button
           type="button"
           className={styles.rematchButton}
-          disabled={waiting}
+          disabled={waiting || offline}
           onClick={() => {
+            onRematch?.();
             setWaiting(true);
           }}
         >

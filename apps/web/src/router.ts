@@ -13,12 +13,14 @@ export type Route =
   | { screen: 'cards' }
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
-  | { screen: 'games' };
+  | { screen: 'games' }
+  | { screen: 'game'; gameId: string };
 
 /** One entry per screenshot: the name is the PNG file name. Scene names used
  *  later are `standard-hand3`, `flip-wild` and `standard-win`. The `challenge`
  *  entry shares the buddies screen: it captures the Challenge sheet over the
- *  list. */
+ *  list. The `game` route (`#/game/<id>`) has no entry: it needs a game on the
+ *  server, so the screenshot script cannot open it on its own. */
 export const ROUTES: { name: string; route: Route }[] = [
   { name: 'home', route: { screen: 'home' } },
   { name: 'searching', route: { screen: 'searching', mode: 'standard', hold: true } },
@@ -48,6 +50,12 @@ export function parseRoute(hash: string): Route {
     '',
   );
   const params = new URLSearchParams(queryIndex === -1 ? '' : withoutHash.slice(queryIndex + 1));
+
+  // Only these characters: the id becomes part of the server's URL.
+  const gameId = /^game\/([A-Za-z0-9_-]+)$/.exec(path)?.[1];
+  if (gameId !== undefined) {
+    return { screen: 'game', gameId };
+  }
 
   switch (path) {
     case 'searching': {
@@ -129,6 +137,8 @@ export function formatRoute(route: Route): string {
         : withQuery('/buddies', { challenge: route.challenge });
     case 'games':
       return '#/games';
+    case 'game':
+      return `#/game/${route.gameId}`;
   }
 }
 

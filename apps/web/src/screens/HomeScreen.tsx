@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
+import { createGame, loadName, saveName } from '../data/friendGame';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { MODES, MODE_ORDER } from './modes';
+import { NameSheet } from './NameSheet';
 import styles from './HomeScreen.module.css';
 
 /** The home screen of docs/design/Home.dc.html: the signed-in player, the
@@ -19,6 +21,32 @@ export function HomeScreen(): JSX.Element {
   // The design mock of Home.dc.html opens with Express selected.
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const selected = MODES[selectedId];
+  const [askingName, setAskingName] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // A player who left Home while the game was created stays where they are.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const playFriend = async (name: string): Promise<void> => {
+    setCreating(true);
+    setFailed(false);
+    const gameId = await createGame(selectedId, name);
+    if (!mounted.current) {
+      return;
+    }
+    if (gameId === null) {
+      setCreating(false);
+      setFailed(true);
+      return;
+    }
+    navigate({ screen: 'game', gameId });
+  };
 
   return (
     <div className={styles.screen}>
@@ -149,15 +177,37 @@ export function HomeScreen(): JSX.Element {
       </button>
 
       <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.findButton}
-          onClick={() => {
-            navigate({ screen: 'searching', mode: selectedId, hold: false });
-          }}
-        >
-          Find {selected.name} opponent
-        </button>
+        <div className={styles.startRow}>
+          <button
+            type="button"
+            className={styles.findButton}
+            onClick={() => {
+              navigate({ screen: 'searching', mode: selectedId, hold: false });
+            }}
+          >
+            Find {selected.name} opponent
+          </button>
+          <button
+            type="button"
+            className={styles.friendButton}
+            disabled={creating}
+            onClick={() => {
+              const name = loadName();
+              if (name === null) {
+                setAskingName(true);
+              } else {
+                void playFriend(name);
+              }
+            }}
+          >
+            Play a friend
+          </button>
+        </div>
+        {failed && (
+          <p className={styles.error} role="alert">
+            Could not create the game. Try again.
+          </p>
+        )}
         <button
           type="button"
           className={styles.challengeButton}
@@ -168,6 +218,19 @@ export function HomeScreen(): JSX.Element {
           Challenge a buddy
         </button>
       </div>
+
+      {askingName && (
+        <NameSheet
+          onSubmit={(name) => {
+            saveName(name);
+            setAskingName(false);
+            void playFriend(name);
+          }}
+          onClose={() => {
+            setAskingName(false);
+          }}
+        />
+      )}
     </div>
   );
 }
