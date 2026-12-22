@@ -3,7 +3,7 @@ import { type JSX, useContext } from 'react';
 import { type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
-import { GameContext, initials, useGameView } from '../../data/game';
+import { GameContext, initials, useGameView, firstName } from '../../data/game';
 import { Avatar } from '../../ui/Avatar';
 import { MODES } from '../modes';
 import { ConnectionBanner } from './ConnectionBanner';
@@ -13,12 +13,6 @@ import { MilestoneTrail } from './MilestoneTrail';
 import styles from './Table.module.css';
 import { TableMenu } from './TableMenu';
 import { TurnTimer } from './TurnTimer';
-
-/** The first name of a player, for the points line of the header: the design
- *  shows "Mira 35 pts" for "Mira K.". */
-function firstName(name: string): string {
-  return name.split(' ')[0] ?? name;
-}
 
 /** The side that is not in play: in Flip each player sees the other side of
  *  the opponent's hand, and that other side lies on the side not in play
