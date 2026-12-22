@@ -277,14 +277,16 @@ export type GameClient = {
    *  engine's `hit` checks the fit and reports its error when the card does
    *  not fit. `owner` picks whose meld the card joins: 0 is your seat, 1 the
    *  opponent's. `end` picks the end a wild face joins on a sequence. Only
-   *  in step 'play'; a card that is not in your hand, or a meld that is not
-   *  there, reports 'unknown-card'. */
+   *  in step 'play' and once your milestone is down (DESIGN.md 4); a card
+   *  that is not in your hand, or a meld that is not there, reports
+   *  'unknown-card'. A hit that empties your hand goes out: the step is
+   *  'done', with no discard left to make. */
   hit(
     cardId: CardId,
     owner: PlayerIndex,
     meldIndex: number,
     end?: RunEnd,
-  ): Result<void, HitError | 'wrong-step' | 'unknown-card'>;
+  ): Result<void, HitError | 'wrong-step' | 'must-lay-down-first' | 'unknown-card'>;
   /** Resigns the game: it ends with the opponent as winner (DESIGN.md 6: a
    *  resign is a normal loss). Ignored when the game is already over. */
   resign(): void;
@@ -482,6 +484,9 @@ function fakeClient(scene: SceneData): GameClient {
       if (state.step !== 'play') {
         return err('wrong-step');
       }
+      if (!state.you.laidDown) {
+        return err('must-lay-down-first');
+      }
       const handIndex = state.you.hand.findIndex((card) => card.id === cardId);
       if (handIndex === -1) {
         return err('unknown-card');
@@ -509,6 +514,11 @@ function fakeClient(scene: SceneData): GameClient {
         state.you = { ...state.you, hand };
         state.opponent = { ...state.opponent, melds: newMelds };
       }
+      if (hand.length === 0) {
+        // Going out by a hit ends the hand (DESIGN.md 4).
+        state.step = 'done';
+        state.drawnCardId = null;
+      }
       notify();
       return ok(undefined);
     },
@@ -527,6 +537,19 @@ function fakeClient(scene: SceneData): GameClient {
 
     result: () => state.result,
   };
+}
+
+/** The initials of a player name, as an avatar shows them: the first letter
+ *  of the first two words, in upper case. The opponent view of the table
+ *  carries no `initials` field, unlike `PlayerCard` (issue #157). */
+export function initials(name: string): string {
+  return name
+    .split(' ')
+    .filter((word) => word !== '')
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
 }
 
 /** The end state a resignation produces: the opponent wins (DESIGN.md 6: a
@@ -550,7 +573,7 @@ function resignedResult(state: FakeState): GameResult {
       },
       {
         name: state.opponent.name,
-        initials: 'MK',
+        initials: initials(state.opponent.name),
         avatarColor: state.opponent.avatarColor,
         milestonesDone: state.opponent.milestone - 1,
         points: state.opponent.points,
