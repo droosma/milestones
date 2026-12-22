@@ -51,7 +51,8 @@ describe('game intents', () => {
       expect(discarded[seat].events).toEqual(discard);
       expect(discarded[seat].view).toEqual(viewFor(state, seat));
     }
-    expect(await readLog(stub)).toEqual([drawn[0].events, discard]);
+    // The log keeps what the player who moved may see: nothing is filtered out.
+    expect(await readLog(stub)).toEqual([drawn[current].events, discard]);
   });
 
   it('refuses a move out of turn to the sender only and changes nothing', async () => {

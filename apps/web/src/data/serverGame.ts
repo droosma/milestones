@@ -339,7 +339,7 @@ export function createServerGameClient(
           }
           const me = latest.view.you;
           if (event.type === 'drew' && event.player === me) {
-            drawnCardId = event.cardId;
+            drawnCardId = event.cardId ?? null;
           }
         }
         break;

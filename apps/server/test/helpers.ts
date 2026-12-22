@@ -25,8 +25,11 @@ export async function connect(gameId: string) {
   expect(response.status).toBe(101);
   const ws = response.webSocket!;
   const inbox: ServerMessage[] = [];
+  // As sent: parsing strips unknown fields, which would hide a leak.
+  const frames: string[] = [];
   const waiting: ((message: ServerMessage) => void)[] = [];
   ws.addEventListener('message', (event) => {
+    frames.push(event.data as string);
     const parsed = parseServerMessage(event.data as string);
     if (!parsed.ok) {
       throw new Error(`not a server message: ${String(event.data)}`);
@@ -44,6 +47,7 @@ export async function connect(gameId: string) {
   ws.accept();
   return {
     closed,
+    frames,
     send: (data: string | ArrayBuffer) => ws.send(data),
     join: (token: string | null, name = 'Bo') =>
       ws.send(JSON.stringify({ type: 'join', token, name })),

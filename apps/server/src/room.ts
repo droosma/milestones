@@ -16,7 +16,8 @@ import {
 } from '@milestones/protocol';
 
 import type { Env } from './env.js';
-import { applyIntent, eventsFor } from './play.js';
+import { applyIntent } from './play.js';
+import { eventsFor } from './privacy.js';
 import { createSeed } from './shuffle.js';
 import {
   type Room,
