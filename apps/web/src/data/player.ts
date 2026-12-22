@@ -92,6 +92,8 @@ export type Player = {
   rename(name: string): Promise<void>;
   /** Rejects, and keeps the state, when the client fails. */
   signOut(): Promise<void>;
+  /** The server no longer knows this session: shows signed out, without a call. */
+  expire(): void;
 };
 
 const PlayerContext = createContext<Player | null>(null);
@@ -138,6 +140,9 @@ export function PlayerProvider({
       },
       async signOut() {
         await client.signOut();
+        setState({ status: 'signed-out' });
+      },
+      expire() {
         setState({ status: 'signed-out' });
       },
     }),

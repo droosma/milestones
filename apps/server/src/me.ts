@@ -1,21 +1,18 @@
 // The signed-in player: `/api/me`, their stats and games, signing out
 // and deleting the account.
 
-import { PlayerName } from '@milestones/protocol';
+import { type MyGames, PlayerName } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
-import { type FinishedGameItem, listFinishedGames, listStatsRows } from './games.js';
-import { type OpenGameItem, listOpenGameItems, listOpenGames } from './openGames.js';
+import { listFinishedGames, listStatsRows } from './games.js';
+import { listOpenGameItems, listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { endSession } from './sessions.js';
 import { computeStats } from './stats.js';
 
 /** The body of `PATCH /api/me`. */
 const Rename = z.object({ name: PlayerName });
-
-/** The body of `GET /api/me/games`. */
-export type MyGames = { open: OpenGameItem[]; finished: FinishedGameItem[] };
 
 /** An answer about the player, which no cache may keep. */
 const uncached = (body: unknown) =>

@@ -1,0 +1,63 @@
+// The replies of `/api/me/stats` and `/api/me/games`: the one definition of
+// their shape, shared by the server and the web app. The type-level tests in
+// account.test.ts keep the mode and the end reason in step with the engine.
+
+import { z } from 'zod';
+
+const Mode = z.enum(['standard', 'express', 'flip']);
+
+const Record3 = z.object({ games: z.number(), wins: z.number(), losses: z.number() });
+
+/** The body of `GET /api/me/stats`. Rates are fractions from 0 to 1. A number
+ *  with nothing to divide by is null. */
+export const PlayerStats = z.object({
+  total: Record3,
+  modes: z.record(Mode, Record3),
+  winRate: z.number().nullable(),
+  /** The current run of equal results. */
+  streak: z.object({ won: z.boolean(), length: z.number() }).nullable(),
+  longestWinStreak: z.number(),
+  abandoned: z.number(),
+  timeoutLosses: z.number(),
+  drops: z.number(),
+  reconnects: z.number(),
+  /** Over all turns of the last 20 games (DESIGN.md section 8). */
+  medianTurnMs: z.number().nullable(),
+  milestonesPerHand: z.number().nullable(),
+  penaltyPerHand: z.number().nullable(),
+  hitsPerGame: z.number().nullable(),
+  blocksPlayed: z.number(),
+  blocksReceived: z.number(),
+  winRateStarting: z.number().nullable(),
+  winRateSecond: z.number().nullable(),
+});
+export type PlayerStats = z.infer<typeof PlayerStats>;
+
+/** An open game as `GET /api/me/games` lists it. */
+export const OpenGameItem = z.object({
+  gameId: z.string(),
+  mode: Mode,
+  openedAt: z.number(),
+  /** Null while nobody else has a seat, or when their account is gone. */
+  opponent: z.string().nullable(),
+});
+export type OpenGameItem = z.infer<typeof OpenGameItem>;
+
+/** A finished game as `GET /api/me/games` lists it. */
+export const FinishedGameItem = z.object({
+  gameId: z.string(),
+  mode: Mode,
+  endedAt: z.number(),
+  won: z.boolean(),
+  endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']),
+  /** The name the opponent has now, or null when their account is gone. */
+  opponent: z.string().nullable(),
+});
+export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
+
+/** The body of `GET /api/me/games`. */
+export const MyGames = z.object({
+  open: z.array(OpenGameItem),
+  finished: z.array(FinishedGameItem),
+});
+export type MyGames = z.infer<typeof MyGames>;

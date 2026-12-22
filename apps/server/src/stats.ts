@@ -2,6 +2,7 @@
 // section 9). Pure: no I/O.
 
 import { type GameState, PROFILES, type ProfileId } from '@milestones/engine';
+import type { PlayerStats } from '@milestones/protocol';
 
 import type { SeatSummary } from './summary.js';
 
@@ -16,36 +17,11 @@ export type StatsRow = {
   summary: SeatSummary;
 };
 
-type Record3 = { games: number; wins: number; losses: number };
-
-/** Rates are fractions from 0 to 1. A number with nothing to divide by is null. */
-export type PlayerStats = {
-  total: Record3;
-  modes: Record<ProfileId, Record3>;
-  winRate: number | null;
-  /** The current run of equal results. */
-  streak: { won: boolean; length: number } | null;
-  longestWinStreak: number;
-  abandoned: number;
-  timeoutLosses: number;
-  drops: number;
-  reconnects: number;
-  /** Over all turns of the last 20 games (DESIGN.md section 8). */
-  medianTurnMs: number | null;
-  milestonesPerHand: number | null;
-  penaltyPerHand: number | null;
-  hitsPerGame: number | null;
-  blocksPlayed: number;
-  blocksReceived: number;
-  winRateStarting: number | null;
-  winRateSecond: number | null;
-};
-
 const PACE_GAMES = 20;
 
 const ratio = (part: number, whole: number) => (whole === 0 ? null : part / whole);
 
-function record(rows: readonly StatsRow[]): Record3 {
+function record(rows: readonly StatsRow[]): PlayerStats['total'] {
   const wins = rows.filter((row) => row.won).length;
   return { games: rows.length, wins, losses: rows.length - wins };
 }
@@ -65,7 +41,7 @@ function median(values: readonly number[]): number | null {
 export function computeStats(rows: readonly StatsRow[]): PlayerStats {
   const modes = Object.fromEntries(
     Object.keys(PROFILES).map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
-  ) as Record<ProfileId, Record3>;
+  ) as PlayerStats['modes'];
 
   // A cast, or TypeScript narrows the start value to `null` in the loop.
   let streak = null as PlayerStats['streak'];

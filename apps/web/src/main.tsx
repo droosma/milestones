@@ -15,6 +15,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import { createFakePlayerClient, createPlayerClient, PlayerProvider } from './data/player';
+import { createFakeStatsClient, createStatsClient, StatsProvider } from './data/stats';
 import { parseRoute } from './router';
 
 const rootElement = document.getElementById('root');
@@ -28,11 +29,14 @@ const playerClient =
     ? // A page opened on the sign-in route is signed out, so it shows the screen.
       createFakePlayerClient(parseRoute(window.location.hash).screen !== 'signin')
     : createPlayerClient();
+const statsClient = import.meta.env.MODE === 'fake' ? createFakeStatsClient() : createStatsClient();
 
 createRoot(rootElement).render(
   <StrictMode>
     <PlayerProvider client={playerClient}>
-      <App />
+      <StatsProvider client={statsClient}>
+        <App />
+      </StatsProvider>
     </PlayerProvider>
   </StrictMode>,
 );

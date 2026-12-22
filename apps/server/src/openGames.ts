@@ -2,6 +2,7 @@
 // the limit of DESIGN.md section 2 counts.
 
 import type { ProfileId } from '@milestones/engine';
+import type { OpenGameItem } from '@milestones/protocol';
 
 export const MAX_OPEN_GAMES = 5;
 
@@ -41,15 +42,6 @@ export async function listOpenGames(
     .all<OpenGame>();
   return results;
 }
-
-/** An open game as `GET /api/me/games` lists it. */
-export type OpenGameItem = {
-  gameId: string;
-  mode: ProfileId;
-  openedAt: number;
-  /** Null while nobody else has a seat, or when their account is gone. */
-  opponent: string | null;
-};
 
 /** The games of `listOpenGames`, newest first, with the name of the opponent. */
 export async function listOpenGameItems(
