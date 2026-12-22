@@ -16,6 +16,10 @@ CLAUDE.local.md
 # APM dependencies
 apm_modules/
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Build output
 dist/
 *.tsbuildinfo
