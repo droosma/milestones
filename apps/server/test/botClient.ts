@@ -1,6 +1,10 @@
-import { type PlayerIndex, chooseAction } from '@milestones/engine';
+import { env } from 'cloudflare:workers';
+import { expect } from 'vitest';
 
-import { type SignedIn, connectAs } from './helpers.js';
+import { type PlayerIndex, type ProfileId, chooseAction } from '@milestones/engine';
+
+import type { InitBody } from '../src/room.js';
+import { type SignedIn, connectAs, signIn } from './helpers.js';
 
 type BotResult = { winner: PlayerIndex; seed: string; seedHash: string; errors: number };
 
@@ -34,4 +38,31 @@ export async function connectBot(gameId: string, player: SignedIn): Promise<BotH
   }
 
   return { done: play() };
+}
+
+/** A whole game is many round trips, far more than the default timeout allows
+ *  on a slow machine. */
+export const GAME_TIMEOUT_MS = 120_000;
+
+/** Creates the room with a fixed id, which `POST /api/games` cannot do. */
+async function createGame(name: string, mode: ProfileId) {
+  const id = env.GAME_ROOM.idFromName(name);
+  const stub = env.GAME_ROOM.get(id);
+  const players = [await signIn('Ana'), await signIn('Bo')] as const;
+  const seat = { playerId: players[0].id, name: 'Ana' };
+  const init: InitBody = { mode, seats: [seat], rematchOf: null };
+  const response = await stub.fetch('https://room/init', {
+    method: 'POST',
+    body: JSON.stringify(init),
+  });
+  expect(response.status).toBe(204);
+  return { gameId: id.toString(), players, stub };
+}
+
+/** Plays a whole game of two bots over WebSockets in the room of that name. */
+export async function playBotGame(name: string, mode: ProfileId) {
+  const { gameId, players, stub } = await createGame(name, mode);
+  const bots = [await connectBot(gameId, players[0]), await connectBot(gameId, players[1])];
+  const [first, second] = await Promise.all(bots.map((bot) => bot.done));
+  return { stub, results: [first!, second!] as const };
 }
