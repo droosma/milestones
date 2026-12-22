@@ -30,6 +30,16 @@
   font-size: 21px;
 }
 
+.hint,
+.error {
+  margin: 0;
+  font-size: 14px;
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
 .label {
   display: flex;
   flex-direction: column;

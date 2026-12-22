@@ -9,10 +9,22 @@ import { ProfileScreen } from './ProfileScreen';
 
 function renderProfile(): void {
   render(
-    <AccountProvider client={createFakeAccountClient()}>
-      <ProfileScreen />
-    </AccountProvider>,
+    <PlayerProvider client={createFakePlayerClient()}>
+      <AccountProvider client={createFakeAccountClient()}>
+        <ProfileScreen />
+      </AccountProvider>
+    </PlayerProvider>,
   );
+}
+
+async function renderProfileRoute(client = createFakePlayerClient()): Promise<void> {
+  history.replaceState(null, '', '/#/profile');
+  render(
+    <PlayerProvider client={client}>
+      <App />
+    </PlayerProvider>,
+  );
+  await screen.findByRole('heading', { level: 1, name: 'Alex R.' });
 }
 
 afterEach(() => {
@@ -21,11 +33,11 @@ afterEach(() => {
 });
 
 describe('ProfileScreen', () => {
-  it('shows the name and games count of the signed-in player and the reliability score', () => {
+  it('shows the name and games count of the signed-in player and the reliability score', async () => {
     renderProfile();
     const me = createFakeAccountClient().me();
 
-    expect(screen.getByRole('heading', { level: 1, name: me.name })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: me.name })).toBeDefined();
     expect(
       screen.getByText(`${me.gamesPlayed} games · since ${me.since} · ${me.region}`),
     ).toBeDefined();
@@ -62,6 +74,57 @@ describe('ProfileScreen', () => {
     expect(within(region).getByText(String(reliability.abandoned))).toBeDefined();
     expect(within(region).getByText(String(reliability.timeoutLosses))).toBeDefined();
     expect(within(region).getByText(reliability.reconnects)).toBeDefined();
+  });
+
+  it('changes the name, and the header shows it', async () => {
+    const user = userEvent.setup();
+    await renderProfileRoute();
+
+    await user.click(screen.getByRole('button', { name: 'Change name' }));
+    const input = screen.getByRole('textbox', { name: 'Display name' });
+    expect((input as HTMLInputElement).value).toBe('Alex R.');
+    await user.clear(input);
+    await user.type(input, 'Sunny Day');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sunny Day' })).toBeDefined();
+    expect(screen.getByText('SD')).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the name when the change is cancelled', async () => {
+    const user = userEvent.setup();
+    await renderProfileRoute();
+
+    await user.click(screen.getByRole('button', { name: 'Change name' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Alex R.' })).toBeDefined();
+  });
+
+  it('signs out to the sign-in screen', async () => {
+    const user = userEvent.setup();
+    await renderProfileRoute();
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeDefined();
+  });
+
+  it('stays signed in and says so when the sign-out fails', async () => {
+    const user = userEvent.setup();
+    await renderProfileRoute({
+      ...createFakePlayerClient(),
+      signOut: () => Promise.reject(new Error('offline')),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Sign-out did not work. Try again.',
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Alex R.' })).toBeDefined();
   });
 
   it('navigates to the games screen when the Games tab is clicked', async () => {

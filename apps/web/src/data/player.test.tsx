@@ -76,11 +76,13 @@ describe('PlayerProvider', () => {
       body: JSON.stringify({ name: 'Robin' }),
     });
 
+    sessionStorage.setItem('milestones.dev', 'Ana');
     await act(() => result.current.signOut());
     expect(result.current.state).toEqual({ status: 'signed-out' });
-    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/auth/signout`, {
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/auth/signout?dev=Ana`, {
       method: 'POST',
     });
+    expect(sessionStorage.getItem('milestones.dev')).toBeNull();
   });
 
   it('keeps the state when rename or sign-out fails', async () => {

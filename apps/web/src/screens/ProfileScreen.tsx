@@ -1,9 +1,22 @@
+import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { useAccount } from '../data/account';
+import { usePlayer } from '../data/player';
 import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
+import { NameSheet } from './NameSheet';
 import styles from './ProfileScreen.module.css';
+
+/** The first letters of the first two words of a name. */
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('')
+    .toUpperCase();
+}
 
 /** The profile screen of docs/design/Profile.dc.html: the signed-in player
  *  with avatar and record line, one rating card per mode, the reliability
@@ -12,17 +25,50 @@ export function ProfileScreen(): JSX.Element {
   const account = useAccount();
   const me = account.me();
   const stats = account.profileStats();
+  const { state, rename, signOut } = usePlayer();
+  const [renaming, setRenaming] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  // The name is the player's own; the rest is still the sample account.
+  const name = state.status === 'signed-in' ? state.player.name : me.name;
 
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
-        <Avatar initials={me.initials} color={me.avatarColor} size={56} />
+        <Avatar initials={initialsOf(name)} color={me.avatarColor} size={56} />
         <div className={styles.identity}>
-          <h1 className={styles.name}>{me.name}</h1>
+          <h1 className={styles.name}>{name}</h1>
           <p className={styles.meta}>
             {me.gamesPlayed} games · since {me.since} · {me.region}
           </p>
         </div>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.action}
+            onClick={() => {
+              setRenaming(true);
+            }}
+          >
+            Change name
+          </button>
+          <button
+            type="button"
+            className={styles.action}
+            onClick={() => {
+              setSignOutFailed(false);
+              signOut().catch(() => {
+                setSignOutFailed(true);
+              });
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+        {signOutFailed && (
+          <p className={styles.error} role="alert">
+            Sign-out did not work. Try again.
+          </p>
+        )}
       </header>
 
       <section aria-label="Mode ratings">
@@ -71,6 +117,20 @@ export function ProfileScreen(): JSX.Element {
           ))}
         </ul>
       </section>
+
+      {renaming && (
+        <NameSheet
+          initial={name}
+          hint="This is the name other players see."
+          onSubmit={async (entered) => {
+            await rename(entered);
+            setRenaming(false);
+          }}
+          onClose={() => {
+            setRenaming(false);
+          }}
+        />
+      )}
     </div>
   );
 }

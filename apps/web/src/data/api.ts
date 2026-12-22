@@ -18,6 +18,11 @@ export function chooseTestPlayer(name: string): void {
   sessionStorage.setItem('milestones.dev', name);
 }
 
+/** Drops the test player of this tab, so that a sign-out stays. */
+export function forgetTestPlayer(): void {
+  sessionStorage.removeItem('milestones.dev');
+}
+
 /** Whether the server allows the developer sign-in. Any failure means no. */
 export async function devSignInOffered(): Promise<boolean> {
   try {

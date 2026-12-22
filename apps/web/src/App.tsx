@@ -10,6 +10,7 @@ import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
+import { NameSheet } from './screens/NameSheet';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SearchingScreen } from './screens/SearchingScreen';
@@ -70,8 +71,10 @@ export function App(): JSX.Element {
   const route = useRoute();
   // The tab bar follows the route, so a deep link highlights its tab too.
   const activeTab = SCREEN_TABS[route.screen] ?? 'play';
-  const { state, reload } = usePlayer();
+  const { state, reload, rename } = usePlayer();
   const signedIn = state.status === 'signed-in';
+  // A new player chooses a name before the first screen.
+  const naming = state.status === 'signed-in' && !state.player.nameChosen;
   // The fake account until the accounts goal wires a real client.
   const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
@@ -106,13 +109,22 @@ export function App(): JSX.Element {
           <SignInScreen returnTo={formatRoute(route)} failed={false} />
         );
       case 'signed-in':
-        return screenFor(route);
+        // The route stays, so saving the name leads on to it.
+        return state.player.nameChosen ? (
+          screenFor(route)
+        ) : (
+          <NameSheet
+            initial={state.player.name}
+            hint="This is the name other players see."
+            onSubmit={rename}
+          />
+        );
     }
   };
   return (
     <AccountProvider client={account}>
       <AppFrame
-        tabs={signedIn && route.screen !== 'table' && route.screen !== 'game'}
+        tabs={signedIn && !naming && route.screen !== 'table' && route.screen !== 'game'}
         activeTab={activeTab}
         onTabChange={(tab) => {
           navigate(TAB_ROUTES[tab]);
