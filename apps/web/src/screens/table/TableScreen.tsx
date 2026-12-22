@@ -1,64 +1,113 @@
-import { type JSX, useMemo, useState } from 'react';
+import { type JSX, useContext, useMemo, useState } from 'react';
 
-import { type CardId, getProfile } from '@milestones/engine';
+import { type CardId, type RunEnd, getProfile } from '@milestones/engine';
 
-import { GameContext, createFakeGameClient, useGameView } from '../../data/game';
-import { Board, LaidCards } from './Board';
+import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
 import { ActionBar } from './ActionBar';
+import { Board } from './Board';
 import handStyles from './Hand.module.css';
 import { Hand } from './Hand';
+import { type Hitting, LaidCards } from './LaidCards';
 import { LayDownSheet } from './LayDownSheet';
 import { MilestonePanel } from './MilestonePanel';
 import styles from './Table.module.css';
 
-/** The hand slot of the table: the milestone panel, the meld area, the hand
- *  and the action bar, as the bottom of docs/design/Main.dc.html draws them,
- *  with the Flip panel of docs/design/Flip.dc.html on the Flip table. The
- *  selection lives here, so the hand and the action bar share it. The `key`
+/** A short English text for every error `hit` reports. */
+const HIT_ERROR_TEXT = {
+  'card-does-not-fit': 'That card does not fit this meld',
+  'run-is-full': 'This run is full',
+  'contains-block': 'A block cannot join a meld',
+  'invalid-meld': 'This meld cannot take cards',
+  'wrong-step': 'You cannot hit right now',
+  'must-lay-down-first': 'Lay down your milestone first',
+  'unknown-card': 'That card or meld is no longer there',
+} satisfies Record<HitErrorName, string>;
+
+type HitErrorName = Extract<ReturnType<GameClient['hit']>, { ok: false }>['error'];
+
+/** The board and the hand slot of the table: the milestone panel, the meld
+ *  area, the hand and the action bar, as the bottom of
+ *  docs/design/Main.dc.html draws them, with the Flip panel of
+ *  docs/design/Flip.dc.html on the Flip table. The selection lives here, so
+ *  the hand, the action bar and the melds of both players share it. The `key`
  *  of the scene resets it when the scene changes. */
-function HandArea(): JSX.Element {
+export function TableBody(): JSX.Element {
   const view = useGameView();
+  const client = useContext(GameContext);
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
+  const [hitError, setHitError] = useState<HitErrorName | null>(null);
   // The Flip table follows docs/design/Flip.dc.html: its milestone panel
   // carries no group chips and no trail, unlike the other modes.
   const flip = getProfile(view.mode).deck === 'flip';
-  // A selection that left the hand, by a discard or a lay down, is gone.
-  const selected =
-    selectedId !== null && view.you.hand.some((card) => card.id === selectedId) ? selectedId : null;
+  // A selection that left the hand, by a discard, a lay down or a hit, is gone.
+  const selectedCard = view.you.hand.find((card) => card.id === selectedId) ?? null;
+  const selected = selectedCard?.id ?? null;
+
+  // Melds are targets only in the play step, once your milestone is down
+  // (DESIGN.md 4). Which melds take the card is the engine's answer.
+  const hitting = (owner: 0 | 1): Hitting | undefined =>
+    view.step === 'play' && view.you.laidDown && selectedCard !== null
+      ? {
+          card: selectedCard,
+          onHit: (meldIndex: number, end?: RunEnd) => {
+            const result = client?.hit(selectedCard.id, owner, meldIndex, end);
+            setHitError(result === undefined || result.ok ? null : result.error);
+          },
+        }
+      : undefined;
 
   return (
-    <div className={handStyles.handArea}>
-      <MilestonePanel
-        progress={view.you.progress}
-        laidDown={view.you.laidDown}
-        note={
-          view.side === 'wild'
-            ? 'Wild side: pick the color when you lay the cards down.'
-            : undefined
-        }
-        showProgress={!flip}
-      />
-      {view.you.laidDown ? (
-        <div className={handStyles.meldAreaFilled}>
-          <LaidCards melds={view.you.melds} side={view.side} label="Your laid-down melds" />
+    <>
+      <Board hitting={hitting(1)} />
+      <div className={styles.handSlot}>
+        <div className={handStyles.handArea}>
+          <MilestonePanel
+            progress={view.you.progress}
+            laidDown={view.you.laidDown}
+            note={
+              view.side === 'wild'
+                ? 'Wild side: pick the color when you lay the cards down.'
+                : undefined
+            }
+            showProgress={!flip}
+          />
+          {view.you.laidDown ? (
+            <div className={handStyles.meldAreaFilled}>
+              <LaidCards
+                melds={view.you.melds}
+                side={view.side}
+                owner="your"
+                label="Your laid-down melds"
+                hitting={hitting(0)}
+              />
+            </div>
+          ) : (
+            <div className={handStyles.meldArea}>Lay down your milestone to play cards here</div>
+          )}
+          {hitError !== null && (
+            <div className={styles.errorLine} role="alert">
+              {HIT_ERROR_TEXT[hitError]}
+            </div>
+          )}
+          <Hand
+            cards={view.you.hand}
+            side={view.side}
+            selectedId={selected}
+            raisedId={view.drawnCardId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              setHitError(null);
+            }}
+          />
+          <ActionBar selectedId={selected} />
         </div>
-      ) : (
-        <div className={handStyles.meldArea}>Lay down your milestone to play cards here</div>
-      )}
-      <Hand
-        cards={view.you.hand}
-        side={view.side}
-        selectedId={selected}
-        raisedId={view.drawnCardId}
-        onSelect={setSelectedId}
-      />
-      <ActionBar selectedId={selected} />
-    </div>
+      </div>
+    </>
   );
 }
 
 /** The table screen: a `GameContext` provider over the scripted scene of the
- *  route, the board and the hand slot at the bottom. The `sheet` prop names
+ *  route, with the board and the hand slot at the bottom. The `sheet` prop names
  *  the sheet over the dimmed table; 'laydown' opens the lay-down sheet of
  *  LayDownSheet.tsx. */
 export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): JSX.Element {
@@ -67,10 +116,7 @@ export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): 
   return (
     <GameContext.Provider value={client}>
       <div className={styles.screen}>
-        <Board />
-        <div className={styles.handSlot}>
-          <HandArea key={props.scene} />
-        </div>
+        <TableBody key={props.scene} />
         {props.sheet === 'laydown' ? <LayDownSheet /> : null}
       </div>
     </GameContext.Provider>
