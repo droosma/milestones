@@ -68,6 +68,14 @@ describe('simulateGame', () => {
     }
   });
 
+  it('finishes the Flip seeds where both bots kept swapping wilds', () => {
+    // Both had laid down and took the wild the other discarded, which no meld
+    // could take: the draw pile never ran out, so the hand never ended.
+    for (const seed of ['pQGJ', '#y+r*@C']) {
+      expect(simulateGame('flip', seed).final.status).toBe('finished');
+    }
+  });
+
   for (const profileId of PROFILE_IDS) {
     it(`gives the same result twice for the same seed (${profileId})`, () => {
       const seed = 'sim-7';
