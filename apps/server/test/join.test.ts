@@ -25,12 +25,13 @@ describe('GET /api/games/:id', () => {
 
     const states = [await nextOf(creator, 'state'), await nextOf(guest, 'state')] as const;
     const { room, game, alarm } = await readStorage(stub);
-    expect(alarm).toBeNull();
+    expect(alarm).toBe(game!.deadline);
     expect(room.seats).toEqual([
       { token, name: 'Ana', connected: true, graceUsed: false },
       { token: joined.token, name: 'Bo', connected: true, graceUsed: false },
     ]);
-    expect(game).toMatchObject({ deadline: null, pausedRemaining: null, graceDeadline: null });
+    expect(game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
+    expect(game!.deadline).not.toBeNull();
     expect(game!.state.profileId).toBe('express');
     for (const seat of [0, 1] as const) {
       expect(states[seat]).toEqual({
@@ -40,7 +41,7 @@ describe('GET /api/games/:id', () => {
           { name: 'Ana', connected: true, graceUsed: false },
           { name: 'Bo', connected: true, graceUsed: false },
         ],
-        deadline: null,
+        deadline: game!.deadline,
         paused: false,
         seedHash: await hashSeed(game!.seed),
       });

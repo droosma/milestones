@@ -101,10 +101,16 @@ appends one row.
 | `at`   | INTEGER NOT NULL    | time of the move               |
 | `json` | TEXT NOT NULL       | the move's events, a JSON list |
 
-### Expiry
+### Alarm
 
 Creating a game sets an alarm 10 minutes ahead. When it fires and seat 1 is
 still empty, the room deletes all of its storage.
+
+After the deal, the alarm is set to the turn deadline, which is one live turn of
+the mode after the turn started. When it passes, the room plays the engine's
+timeout move and stores and broadcasts it like a move. Three timeouts in a row
+by one seat forfeit the game. The end of the game clears the deadline and the
+alarm, and each connected seat gets `gameOver` after its final `state`.
 
 ## Protocol
 
