@@ -56,6 +56,18 @@ describe('simulateGame', () => {
     });
   }
 
+  it('finishes the seeds that stalled forever (issues #179 and #180)', () => {
+    // Seeds that stalled before the reshuffle cap: a hand ran on forever
+    // because neither player could lay down and the piles reshuffled without
+    // limit. With at most one reshuffle per hand, every hand ends.
+    const stalled = ["cX'u7*I", '0*', '&5', '{"zF4z'];
+    for (const seed of stalled) {
+      const result = simulateGame('express', seed);
+      expect(result.final.status).toBe('finished');
+      expect(result.winner).toBeDefined();
+    }
+  });
+
   for (const profileId of PROFILE_IDS) {
     it(`gives the same result twice for the same seed (${profileId})`, () => {
       const seed = 'sim-7';

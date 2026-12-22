@@ -160,9 +160,10 @@ A turn has three steps: draw, play, discard.
 1. **Draw** one card, from the draw pile or from the top of the discard pile.
    A Wild may be taken from the discard pile; a Block may not.
    - If the draw pile is empty, shuffle the discard pile — except its top
-     card — into a new draw pile.
-   - If the discard pile holds at most that top card, the hand ends and
-     nobody went out.
+     card — into a new draw pile. This happens at most once per hand.
+   - If the draw pile runs out a second time in the same hand, or the
+     discard pile holds at most that top card, the hand ends and nobody
+     went out.
 2. **Play** (optional): lay down your milestone (see _Laying down_), then hit
    melds on the table (see _Adding to melds_).
 3. **Discard** one card from your hand onto the discard pile. The turn passes
@@ -205,15 +206,16 @@ The hand ends when a player has no cards left:
 - after laying down their last cards.
 
 The hand is over: no further action is accepted, for either player. A hand can
-also end when neither pile can supply a draw (see _Your turn_); then nobody
-went out.
+also end when neither pile can supply a draw, or when the draw pile runs out a
+second time in the hand (see _Your turn_); then nobody went out.
 
 ## End of a hand
 
-When a hand ends — a player went out, or neither pile can supply a draw — the
-hand is scored (see _Scoring_) and the players advance: a player who laid down
-their milestone this hand moves to the next one; a player who did not repeats
-it. The game ends when a player completes the final milestone (see _Winning_).
+When a hand ends — a player went out, the draw pile ran out for the second time
+in the hand (a hand reshuffles at most once), or neither pile can supply a draw
+— the hand is scored (see _Scoring_) and the players advance: a player who laid
+down their milestone this hand moves to the next one; a player who did not
+repeats it. The game ends when a player completes the final milestone (see _Winning_).
 Otherwise the next hand is dealt: the other player starts, and the hands,
 melds and piles are dealt fresh. The milestone and penalty totals carry over;
 the side in play resets to the color side.

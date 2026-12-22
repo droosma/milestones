@@ -117,8 +117,11 @@ color side in play.
   the starting player loses their first turn.
 - **Going out**: the hand ends when a player has no cards left, after a discard or
   a hit.
-- **Empty draw pile**: shuffle the discard pile, except its top card, into a new
-  draw pile.
+- **Empty draw pile** (Decided): shuffle the discard pile, except its top card,
+  into a new draw pile; this happens at most once per hand. When the draw pile
+  runs out a second time in the same hand, the hand ends with nobody going out
+  and is scored as usual: a player who laid down this hand advances, everyone
+  scores penalty points for the cards in hand.
 - **Hand scoring**: penalty points for cards left in hand, from the profile's
   scoring table (section 5). The player who went out scores 0.
 - **Advancing**: a player who completed their milestone this hand moves to the

@@ -213,6 +213,53 @@ describe('applyAction draw with an empty draw pile', () => {
     expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
 
+  it('ends the hand when the draw pile runs out a second time in the same hand', () => {
+    const state = newGame('standard', 'reshuffle-cap', 0);
+    // First exhaustion: move 9 cards from the draw pile onto the discard
+    // pile, so the reshuffled draw pile holds 9 cards.
+    const moved = state.drawPile.slice(-9);
+    const edited = withEmptyPile({ ...state, drawPile: state.drawPile.slice(0, -9) }, [
+      ...state.discardPile,
+      ...moved,
+    ]);
+    const afterFirst = unwrap(
+      applyAction(edited, edited.current, { type: 'draw', source: 'pile' }),
+    );
+    expect(afterFirst.state.reshufflesThisHand).toBe(1);
+    expect(afterFirst.state.drawPile).toHaveLength(8);
+
+    // Discard the drawn card to end the turn, as a real turn would.
+    const afterDiscard = unwrap(
+      applyAction(afterFirst.state, afterFirst.state.current, {
+        type: 'discard',
+        cardId: afterFirst.state.drawnCardId!,
+      }),
+    );
+
+    // Second exhaustion: the reshuffled draw pile runs out again. Move its
+    // last cards onto the discard pile; the next pile draw finds an empty
+    // draw pile with cards to reshuffle, but this hand reshuffled once.
+    const secondEdited: GameState = {
+      ...afterDiscard.state,
+      drawPile: [],
+      discardPile: [...afterDiscard.state.discardPile, ...afterDiscard.state.drawPile],
+    };
+    const result = unwrap(
+      applyAction(secondEdited, secondEdited.current, { type: 'draw', source: 'pile' }),
+    );
+
+    // The hand ends with nobody going out: no second reshuffle happens, both
+    // hands score and the next hand is dealt.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.step).toBe('draw');
+    expect(result.state.wentOut).toBeNull();
+    expect(result.state.reshufflesThisHand).toBe(0); // the new hand starts fresh
+    expect(result.events.map((event) => event.type)).toEqual(['handEnded', 'handStarted']);
+    expect(result.events[0]).toMatchObject({ type: 'handEnded', handNumber: 1, wentOut: null });
+    expect(result.events[1]).toMatchObject({ type: 'handStarted', handNumber: 2 });
+    expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
+  });
+
   it('does not reshuffle when the draw pile still has cards', () => {
     const state = newGame('standard', 'no-reshuffle', 0);
     const result = unwrap(applyAction(state, state.current, { type: 'draw', source: 'pile' }));
