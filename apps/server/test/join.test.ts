@@ -173,6 +173,44 @@ describe('GET /api/games/:id', () => {
     expect(await client.closed).toBe(1008);
   });
 
+  it.each([
+    ['a second join', null],
+    ['a join after an unknown token', 'nope'],
+  ])('ignores %s from a refused client and keeps the players connected', async (_case, token) => {
+    const { gameId, stub, creator, guest, joined } = await dealtRoom();
+    const before = await readStorage(stub);
+    const client = await connect(gameId);
+
+    client.join(token);
+    client.join(null);
+
+    await nextOf(client, 'error');
+    expect(await client.closed).toBe(1008);
+    // A reset of the room would have dropped the seated sockets.
+    for (const player of [creator, guest]) {
+      player.join(joined.token);
+      expect(await player.next()).toMatchObject({ type: 'error', code: 'bad-message' });
+    }
+    expect(await readStorage(stub)).toEqual(before);
+  });
+
+  it('leaves seat 1 and the alarm alone for a join that follows a refused one', async () => {
+    const { gameId, stub } = await createRoom();
+    const client = await connect(gameId);
+
+    client.join('nope');
+    client.join(null);
+
+    await nextOf(client, 'error');
+    expect(await client.closed).toBe(1008);
+    const { room, alarm } = await readStorage(stub);
+    expect(room.seats[1].token).toBeNull();
+    expect(alarm).not.toBeNull();
+    const guest = await connect(gameId);
+    guest.join(null);
+    await nextOf(guest, 'joined');
+  });
+
   it('answers expired for a room that no longer exists', async () => {
     const gameId = env.GAME_ROOM.newUniqueId().toString();
     const client = await connect(gameId);
