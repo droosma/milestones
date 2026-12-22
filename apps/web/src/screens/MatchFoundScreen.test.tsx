@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ProfileId } from '@milestones/engine';
@@ -97,6 +101,17 @@ describe('MatchFoundScreen', () => {
     renderMatch('standard');
     await user.click(screen.getByRole('button', { name: 'To the table' }));
     expect(window.location.hash).toBe('#/table?scene=standard-hand3');
+  });
+
+  it('stretches to the frame, so the spacer keeps To the table at the bottom', () => {
+    // jsdom computes no layout, so the test reads the stylesheet: a
+    // percentage height does not resolve inside AppFrame's flex column.
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'MatchFoundScreen.module.css'),
+      'utf8',
+    );
+
+    expect(/\.screen \{[^}]*\}/.exec(css)?.[0]).toContain('flex: 1;');
   });
 });
 
