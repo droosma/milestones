@@ -599,13 +599,16 @@ export function firstName(name: string): string {
  *  of the first two words, in upper case. The opponent view of the table
  *  carries no `initials` field, unlike `PlayerCard` (issue #157). */
 export function initials(name: string): string {
-  return name
-    .split(' ')
-    .filter((word) => word !== '')
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase();
+  return (
+    name
+      .split(/\s+/)
+      .filter((word) => word !== '')
+      .slice(0, 2)
+      // By whole characters, so that an emoji is not cut in half.
+      .map((word) => Array.from(word)[0])
+      .join('')
+      .toUpperCase()
+  );
 }
 
 /** The end state a resignation produces: the opponent wins (DESIGN.md 6: a

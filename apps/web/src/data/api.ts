@@ -15,12 +15,16 @@ function asTestPlayer(url: string): string {
 /** Makes this tab act as a test player in every later API call. Only a
  *  development build sends the name. */
 export function chooseTestPlayer(name: string): void {
-  sessionStorage.setItem('milestones.dev', name);
+  if (import.meta.env.DEV) {
+    sessionStorage.setItem('milestones.dev', name);
+  }
 }
 
 /** Drops the test player of this tab, so that a sign-out stays. */
 export function forgetTestPlayer(): void {
-  sessionStorage.removeItem('milestones.dev');
+  if (import.meta.env.DEV) {
+    sessionStorage.removeItem('milestones.dev');
+  }
 }
 
 /** Whether the server allows the developer sign-in. Any failure means no. */

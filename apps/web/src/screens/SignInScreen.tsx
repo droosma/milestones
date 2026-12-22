@@ -16,6 +16,8 @@ export function SignInScreen(props: { returnTo: string; failed: boolean }): JSX.
   const [dev, setDev] = useState(false);
 
   useEffect(() => {
+    // A production build has no test players: it could not send their name.
+    if (!import.meta.env.DEV) return;
     let mounted = true;
     void devSignInOffered().then((offered) => {
       if (mounted) setDev(offered);
@@ -48,7 +50,8 @@ export function SignInScreen(props: { returnTo: string; failed: boolean }): JSX.
           <GoogleLogo />
           Continue with Google
         </a>
-        {dev &&
+        {import.meta.env.DEV &&
+          dev &&
           TEST_PLAYERS.map((name) => (
             <button
               key={name}
