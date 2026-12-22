@@ -23,6 +23,18 @@ export type Room = {
   rematchOf: string | null;
   rematchVotes: [boolean, boolean];
   rematchGameId: string | null;
+  // Set by the change that finishes the game; rooms finished before this field
+  // lack it.
+  ending?: Ending;
+};
+
+/** What a finished room still has to do, each with the time it is due. */
+export type Ending = {
+  endedAt: number;
+  saved: boolean;
+  saveAttempts: number;
+  nextSaveAt: number | null;
+  rematchRetryAt: number | null;
 };
 
 /** Absent before the deal. */

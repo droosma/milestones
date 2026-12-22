@@ -67,7 +67,8 @@ describe('the live turn timer', () => {
 
     player.send(JSON.stringify({ type: 'resign' }));
     expect(await read()).toBeNull();
-    expect((await readStorage(room.stub)).alarm).toBeNull();
+    // The alarm is kept until the game is saved.
+    await vi.waitFor(async () => expect((await readStorage(room.stub)).alarm).toBeNull());
   });
 
   it('changes nothing when the alarm fires before the deadline', async () => {

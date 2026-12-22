@@ -16,14 +16,16 @@ import {
   parseClientMessage,
 } from '@milestones/protocol';
 
-import { GRACE_MS, graceDeadline, inGrace, nextAlarm, turnSeconds } from './clock.js';
+import { GRACE_MS, graceDeadline, inGrace, nextAlarm, saveDelay, turnSeconds } from './clock.js';
 import type { Env } from './env.js';
+import { type FinishedGame, saveGame } from './games.js';
 import type { LogEntry } from './log.js';
 import { addOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
 import { createSeed } from './shuffle.js';
 import {
+  type Ending,
   type Room,
   type Seat,
   type StoredGame,
@@ -31,6 +33,7 @@ import {
   createEventsTable,
   getGame,
   getRoom,
+  listEvents,
   putGame,
   putRoom,
 } from './storage.js';
@@ -141,6 +144,41 @@ const emptySeat = (): Seat => ({
   connected: false,
   graceUsed: false,
 });
+
+/** The ending of a finished room that has none yet: nothing to do. A room that
+ *  finished before games were saved keeps this one. */
+const settled = (endedAt: number): Ending => ({
+  endedAt,
+  saved: true,
+  saveAttempts: 0,
+  nextSaveAt: null,
+  rematchRetryAt: null,
+});
+
+/** The row of a finished game, from what its room keeps. */
+function finishedGame(
+  room: Room,
+  { state, seed }: StoredGame,
+  log: FinishedGame['log'],
+): FinishedGame {
+  // The log of a dealt game starts with the deal.
+  const { at, entry } = log[0]!;
+  const [first, second] = room.seats;
+  return {
+    gameId: room.gameId,
+    mode: room.mode,
+    startedAt: at,
+    endedAt: room.ending!.endedAt,
+    starter: (entry as Extract<LogEntry, { type: 'deal' }>).starter,
+    winner: state.winner!,
+    endReason: state.endReason!,
+    hands: state.handNumber,
+    seed,
+    rematchOf: room.rematchOf,
+    playerIds: [first.playerId ?? null, second.playerId ?? null],
+    log,
+  };
+}
 
 /** The `gameOver` message of a finished game; it reveals the seed. */
 function gameOverFor(room: Room, { state, seed }: StoredGame): ServerMessage {
@@ -353,12 +391,8 @@ export class GameRoom extends DurableObject<Env> {
       throw new Error(`abandon failed: ${abandoned.error}`);
     }
     const { state, events } = abandoned.value;
-    // `commit` writes the entry and the game before its first await, so they are
-    // stored together with the room.
-    await Promise.all([
-      putRoom(this.ctx.storage, room),
-      this.commit(room, { ...game, state }, { type: 'abandon', seat, events }, false),
-    ]);
+    // The game is over, so `commit` stores the room too.
+    await this.commit(room, { ...game, state }, { type: 'abandon', seat, events }, false);
   }
 
   /** Abandons the game for the seat whose reconnect window ran out. Returns
@@ -399,7 +433,7 @@ export class GameRoom extends DurableObject<Env> {
    *  back to a running game resumes it for both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
   private async join(ws: WebSocket, player: Attachment['player']): Promise<void> {
-    const room = await getRoom(this.ctx.storage);
+    let room = await getRoom(this.ctx.storage);
     if (!room) {
       refuse(ws, 'expired');
       return;
@@ -407,8 +441,9 @@ export class GameRoom extends DurableObject<Env> {
     // The alarm can be late: a window that ran out ends the game before anyone
     // is seated again.
     const running = await getGame(this.ctx.storage);
-    if (running) {
-      await this.abandonExpired(room, running);
+    if (running && (await this.abandonExpired(room, running))) {
+      // The save changed the stored room.
+      room = (await getRoom(this.ctx.storage))!;
     }
     const playersBefore = room.seats.map((taken) => taken.playerId);
     const seat = this.claimSeat(room, player);
@@ -521,12 +556,12 @@ export class GameRoom extends DurableObject<Env> {
         (response) => response.ok,
         () => false,
       );
-    if (!created) {
-      await this.ctx.storage.setAlarm(Date.now() + REMATCH_RETRY_MS);
-    } else {
+    if (created) {
       room.rematchGameId = id.toString();
-      await putRoom(this.ctx.storage, room);
     }
+    room.ending ??= settled(Date.now());
+    room.ending.rematchRetryAt = created ? null : Date.now() + REMATCH_RETRY_MS;
+    await Promise.all([putRoom(this.ctx.storage, room), this.schedule(room, game)]);
     this.sendResult(room, game);
   }
 
@@ -580,7 +615,8 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Stores a changed game with its log entry and the next timers, sets the
-   *  alarm and broadcasts the events of the change. */
+   *  alarm and broadcasts the events of the change. A change that finishes the
+   *  game then saves it. */
   private async commit(
     room: Room,
     changed: StoredGame,
@@ -588,13 +624,84 @@ export class GameRoom extends DurableObject<Env> {
     newTurn: boolean,
   ): Promise<void> {
     const game = { ...changed, ...timersAfter(room, changed, newTurn) };
-    // No await between the writes: they are stored together or not at all.
-    appendEvent(this.ctx.storage, Date.now(), entry);
-    await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
-    this.broadcast(room, game, entry.events);
-    if (game.state.status === 'finished') {
-      await this.forgetOpenGame(room.gameId);
+    const now = Date.now();
+    const finished = game.state.status === 'finished';
+    if (finished) {
+      // The alarm saves the game if the room restarts before it is saved.
+      room.ending = {
+        ...settled(now),
+        saved: false,
+        nextSaveAt: now + saveDelay(1),
+      };
     }
+    // No await between the writes: they are stored together or not at all.
+    appendEvent(this.ctx.storage, now, entry);
+    await Promise.all([
+      putGame(this.ctx.storage, game),
+      ...(finished ? [putRoom(this.ctx.storage, room)] : []),
+      this.schedule(room, game),
+    ]);
+    this.broadcast(room, game, entry.events);
+    if (finished) {
+      await this.save(room, game);
+    }
+  }
+
+  /** Saves the finished game and frees its places among the open games. A
+   *  failure sets the time of the next attempt. */
+  private async save(room: Room, game: StoredGame): Promise<void> {
+    let saved = true;
+    try {
+      await saveGame(this.env.DB, finishedGame(room, game, listEvents(this.ctx.storage)));
+      await removeOpenGame(this.env.DB, room.gameId);
+    } catch {
+      saved = false;
+      console.error('could not save the game', room.gameId);
+    }
+    // The room can have changed while D1 was busy, so read it again, and not
+    // while a join or a rematch holds an older copy.
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const current = (await getRoom(this.ctx.storage))!;
+      const ending = current.ending!;
+      // The alarm can run beside a slow first save.
+      if (ending.saved) {
+        return;
+      }
+      ending.saved = saved;
+      ending.saveAttempts += 1;
+      ending.nextSaveAt = saved ? null : Date.now() + saveDelay(ending.saveAttempts);
+      await Promise.all([putRoom(this.ctx.storage, current), this.schedule(current, game)]);
+    });
+  }
+
+  /** The alarm of a finished room. It has more than one reason to fire, so it
+   *  does only what is due and then sets the alarm for the rest. */
+  private async finishedAlarm(game: StoredGame): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const room = (await getRoom(this.ctx.storage))!;
+      const retryAt = room.ending?.rematchRetryAt ?? null;
+      // A room without an ending set its alarm only for the rematch.
+      if (room.ending && (retryAt === null || retryAt > Date.now())) {
+        return;
+      }
+      if (room.ending) {
+        room.ending.rematchRetryAt = null;
+        await putRoom(this.ctx.storage, room);
+      }
+      const agreed = room.rematchVotes.every(Boolean) && room.rematchGameId === null;
+      if (agreed && this.joinedSockets().length > 0) {
+        await this.openRematch(room, game);
+      }
+    });
+    const room = (await getRoom(this.ctx.storage))!;
+    const nextSaveAt = room.ending?.nextSaveAt ?? null;
+    if (nextSaveAt !== null && nextSaveAt <= Date.now()) {
+      await this.save(room, game);
+    }
+    // The alarm that fired is gone: set it for what is still to come.
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.schedule((await getRoom(this.ctx.storage))!, game);
+    });
   }
 
   /** Sets the one alarm of the room to whatever is due next. */
@@ -658,8 +765,9 @@ export class GameRoom extends DurableObject<Env> {
    *  not both players joined: deletes all of its storage and turns away whoever
    *  waits. In a running game:
    *  abandons it when a reconnect window ran out, and plays the timeout move
-   *  when the turn deadline has passed. After the end: tries again to open an
-   *  agreed rematch, while a player still waits. */
+   *  when the turn deadline has passed. After the end: does what is due of
+   *  trying again to open an agreed rematch, while a player still waits, and to
+   *  save the game. */
   override async alarm(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
@@ -667,13 +775,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     const game = await getGame(this.ctx.storage);
     if (game?.state.status === 'finished') {
-      await this.ctx.blockConcurrencyWhile(async () => {
-        const current = (await getRoom(this.ctx.storage))!;
-        const agreed = current.rematchVotes.every(Boolean) && current.rematchGameId === null;
-        if (agreed && this.joinedSockets().length > 0) {
-          await this.openRematch(current, game);
-        }
-      });
+      await this.finishedAlarm(game);
       return;
     }
     if (!game) {
