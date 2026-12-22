@@ -29,7 +29,8 @@ architecture.
 
 The local server needs no Google account: an API request with `?dev=<name>` acts
 as the test player of that name, for example
-`curl 'http://localhost:8787/api/me?dev=Ana'`.
+`curl 'http://localhost:8787/api/me?dev=Ana'`. In the app, the sign-in screen offers
+**Play as Ana** and **Play as Ben**.
 
 `npm run e2e` plays a two-tab game in Chromium against these servers, which it
 starts itself, so ports 5173 and 8787 must be free. Install the browser once with

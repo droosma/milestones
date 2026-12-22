@@ -7,6 +7,7 @@ import { useAccount } from '../data/account';
 import { createGame, loadName, saveName } from '../data/friendGame';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
+import { BrandMark } from '../ui/BrandMark';
 import { MODES, MODE_ORDER } from './modes';
 import { NameSheet } from './NameSheet';
 import styles from './HomeScreen.module.css';
@@ -52,20 +53,7 @@ export function HomeScreen(): JSX.Element {
     <div className={styles.screen}>
       <header className={styles.header}>
         <div className={styles.brand}>
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--color-gold)"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M7 21 V10 A5 5 0 0 1 17 10 V21 Z" />
-            <path d="M4 21 H20" />
-            <path d="M10 13 H14" />
-          </svg>
+          <BrandMark size={26} />
           <h1 className={styles.brandName}>Milestones</h1>
         </div>
         <Avatar initials={me.initials} color={me.avatarColor} size={44} />

@@ -12,6 +12,22 @@ function asTestPlayer(url: string): string {
   return url;
 }
 
+/** Makes this tab act as a test player in every later API call. Only a
+ *  development build sends the name. */
+export function chooseTestPlayer(name: string): void {
+  sessionStorage.setItem('milestones.dev', name);
+}
+
+/** Whether the server allows the developer sign-in. Any failure means no. */
+export async function devSignInOffered(): Promise<boolean> {
+  try {
+    const response = await fetch(apiUrl('/api/auth/config'));
+    return response.ok && ((await response.json()) as { dev?: unknown }).dev === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Same-origin URL of an API path, such as '/api/games'. */
 export function apiUrl(path: string): string {
   return asTestPlayer(`${location.protocol}//${location.host}${path}`);

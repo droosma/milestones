@@ -14,6 +14,7 @@ export type Route =
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
+  | { screen: 'signin'; failed: boolean }
   | { screen: 'game'; gameId: string };
 
 /** One entry per screenshot: the name is the PNG file name. Scene names used
@@ -34,6 +35,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'buddies', route: { screen: 'buddies', challenge: null } },
   { name: 'challenge', route: { screen: 'buddies', challenge: 'mira' } },
   { name: 'games', route: { screen: 'games' } },
+  { name: 'signin', route: { screen: 'signin', failed: false } },
 ];
 
 function isProfileId(value: string): value is ProfileId {
@@ -95,6 +97,8 @@ export function parseRoute(hash: string): Route {
       return { screen: 'buddies', challenge: params.get('challenge') };
     case 'games':
       return { screen: 'games' };
+    case 'signin':
+      return { screen: 'signin', failed: params.get('error') === '1' };
     default:
       return { screen: 'home' };
   }
@@ -137,6 +141,8 @@ export function formatRoute(route: Route): string {
         : withQuery('/buddies', { challenge: route.challenge });
     case 'games':
       return '#/games';
+    case 'signin':
+      return route.failed ? withQuery('/signin', { error: '1' }) : '#/signin';
     case 'game':
       return `#/game/${route.gameId}`;
   }

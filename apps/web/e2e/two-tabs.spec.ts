@@ -21,6 +21,7 @@ test('two players share a game, take a turn and survive a reload', async ({
 }, testInfo) => {
   const ana = await newPlayer(browser);
   await ana.goto('/');
+  await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play a friend' }).click();
   await enterName(ana, 'Ana');
@@ -29,6 +30,7 @@ test('two players share a game, take a turn and survive a reload', async ({
 
   const ben = await newPlayer(browser);
   await ben.goto(link);
+  await ben.getByRole('button', { name: 'Play as Ben' }).click();
   await enterName(ben, 'Ben');
 
   for (const page of [ana, ben]) {

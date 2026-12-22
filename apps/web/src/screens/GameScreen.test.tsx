@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
+import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { GameScreen } from './GameScreen';
 
 class FakeSocket extends EventTarget {
@@ -110,9 +111,13 @@ describe('Play a friend', () => {
     );
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('WebSocket', FakeSocket);
-    render(<App />);
+    render(
+      <PlayerProvider client={createFakePlayerClient()}>
+        <App />
+      </PlayerProvider>,
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Play a friend' }));
+    await user.click(await screen.findByRole('button', { name: 'Play a friend' }));
     await user.type(screen.getByRole('textbox', { name: 'Display name' }), '  Ana ');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
@@ -134,9 +139,13 @@ describe('Play a friend', () => {
       'fetch',
       vi.fn(async () => new Response('no', { status: 500 })),
     );
-    render(<App />);
+    render(
+      <PlayerProvider client={createFakePlayerClient()}>
+        <App />
+      </PlayerProvider>,
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Play a friend' }));
+    await user.click(await screen.findByRole('button', { name: 'Play a friend' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect((await screen.findByRole('alert')).textContent).toContain('Could not create the game');

@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import type { JSX } from 'react';
 
-import { type Route, formatRoute, navigate, useRoute } from './router';
+import { type Route, formatRoute, navigate, redirect, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
+import { usePlayer } from './data/player';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
 import { GameScreen } from './screens/GameScreen';
@@ -12,7 +13,9 @@ import { MatchFoundScreen } from './screens/MatchFoundScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SearchingScreen } from './screens/SearchingScreen';
+import { SignInScreen } from './screens/SignInScreen';
 import { TableScreen } from './screens/table/TableScreen';
+import { UnreachableScreen } from './screens/UnreachableScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
@@ -38,6 +41,9 @@ function screenFor(route: Route): JSX.Element {
       return <BuddiesScreen challenge={route.challenge} />;
     case 'games':
       return <GamesScreen />;
+    case 'signin':
+      // Only a signed-in player gets here, and is on the way to Home.
+      return <></>;
     case 'game':
       // The key drops the state of the old game when a rematch opens the next.
       return <GameScreen key={route.gameId} gameId={route.gameId} />;
@@ -64,24 +70,55 @@ export function App(): JSX.Element {
   const route = useRoute();
   // The tab bar follows the route, so a deep link highlights its tab too.
   const activeTab = SCREEN_TABS[route.screen] ?? 'play';
+  const { state, reload } = usePlayer();
+  const signedIn = state.status === 'signed-in';
   // The fake account until the accounts goal wires a real client.
   const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
   // script waits for this signal, so a route that never renders fails the run
-  // instead of producing a stale PNG.
+  // instead of producing a stale PNG. The empty loading frame does not count.
+  const loading = state.status === 'loading';
   useEffect(() => {
-    document.documentElement.dataset.route = formatRoute(route);
-  }, [route]);
+    if (!loading) {
+      document.documentElement.dataset.route = formatRoute(route);
+    }
+  }, [route, loading]);
+  // A signed-in player has nothing to do on the sign-in route.
+  const leaveSignIn = signedIn && route.screen === 'signin';
+  useEffect(() => {
+    if (leaveSignIn) {
+      redirect({ screen: 'home' });
+    }
+  }, [leaveSignIn]);
+
+  /** The screen of the route for a signed-in player; else what stands in. */
+  const content = (): JSX.Element | null => {
+    switch (state.status) {
+      case 'loading':
+        return null;
+      case 'unreachable':
+        return <UnreachableScreen onRetry={reload} />;
+      case 'signed-out':
+        // The route stays, so signing in leads back to it.
+        return route.screen === 'signin' ? (
+          <SignInScreen returnTo={formatRoute({ screen: 'home' })} failed={route.failed} />
+        ) : (
+          <SignInScreen returnTo={formatRoute(route)} failed={false} />
+        );
+      case 'signed-in':
+        return screenFor(route);
+    }
+  };
   return (
     <AccountProvider client={account}>
       <AppFrame
-        tabs={route.screen !== 'table' && route.screen !== 'game'}
+        tabs={signedIn && route.screen !== 'table' && route.screen !== 'game'}
         activeTab={activeTab}
         onTabChange={(tab) => {
           navigate(TAB_ROUTES[tab]);
         }}
       >
-        {screenFor(route)}
+        {content()}
       </AppFrame>
     </AccountProvider>
   );

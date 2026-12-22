@@ -61,16 +61,13 @@ export function createPlayerClient(): PlayerClient {
 }
 
 /** A client without a server, so the app runs alone, as for screenshots. It
- *  signs in the player of the fake account. */
-export function createFakePlayerClient(): PlayerClient {
+ *  signs in the player of the fake account, unless `signedIn` is false. */
+export function createFakePlayerClient(signedIn = true): PlayerClient {
   const { id, name } = createFakeAccountClient().me();
   // "Member since March", as the account screens show it.
-  let player: SignedInPlayer | null = {
-    id,
-    name,
-    nameChosen: true,
-    createdAt: Date.UTC(2026, 2, 1),
-  };
+  let player: SignedInPlayer | null = signedIn
+    ? { id, name, nameChosen: true, createdAt: Date.UTC(2026, 2, 1) }
+    : null;
   return {
     me: async () => player,
     async rename(newName) {
@@ -88,6 +85,8 @@ export function createFakePlayerClient(): PlayerClient {
 
 export type Player = {
   state: PlayerState;
+  /** Loads the player again, through `loading`. */
+  reload(): void;
   /** Rejects, and keeps the state, when the client fails. */
   rename(name: string): Promise<void>;
   /** Rejects, and keeps the state, when the client fails. */
@@ -104,6 +103,8 @@ export function PlayerProvider({
   children: ReactNode;
 }) {
   const [state, setState] = useState<PlayerState>({ status: 'loading' });
+  // Counts the reloads, so that each one runs the effect below.
+  const [attempt, setAttempt] = useState(0);
   // Kept across the second effect run of StrictMode, so `me()` is called once.
   const loading = useRef<Promise<PlayerState> | null>(null);
 
@@ -120,11 +121,16 @@ export function PlayerProvider({
     return () => {
       mounted = false;
     };
-  }, [client]);
+  }, [client, attempt]);
 
   const value = useMemo<Player>(
     () => ({
       state,
+      reload() {
+        loading.current = null;
+        setState({ status: 'loading' });
+        setAttempt((count) => count + 1);
+      },
       async rename(name) {
         const player = await client.rename(name);
         setState({ status: 'signed-in', player });
