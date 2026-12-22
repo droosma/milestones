@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerIndex, faceOf } from '@milestones/engine';
 
+import { KEEP_FINISHED_MS } from '../src/clock.js';
 import { listEvents } from '../src/storage.js';
-
 import {
   START,
   TURN_MS,
@@ -129,7 +129,7 @@ describe('a dropped connection', () => {
     expect((await readLog(stub)).at(-1)).toMatchObject({ type: 'abandon', seat: onTurn.seat });
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
-    expect(stored.alarm).toBeNull();
+    expect(stored.alarm).toBe(START + GRACE_MS + KEEP_FINISHED_MS);
   });
 
   it.each([
@@ -148,7 +148,7 @@ describe('a dropped connection', () => {
     expect(await nextOf(again, 'gameOver')).toMatchObject({ endReason: 'abandon' });
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({ deadline: null, graceDeadline: null });
-    expect(stored.alarm).toBeNull();
+    expect(stored.alarm).toBe(START + GRACE_MS + KEEP_FINISHED_MS);
   });
 
   it('ends the game at once when the same seat drops again', async () => {
