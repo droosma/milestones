@@ -234,10 +234,13 @@ The game as the receiving player sees it now.
 | Field      | Type            | Meaning                                                   |
 | ---------- | --------------- | --------------------------------------------------------- |
 | `view`     | `PlayerView`    | see below                                                 |
-| `seats`    | two seat infos  | `{ name: string or null, connected, graceUsed }` each     |
+| `seats`    | two seat infos  | `{ name, connected, graceUsed, graceEndsAt }` each        |
 | `deadline` | integer or null | end of the turn, epoch ms; null before deal and after end |
 | `paused`   | boolean         | whether the turn timer is paused                          |
 | `seedHash` | string or null  | hex SHA-256 of the shuffle seed; null before the deal     |
+
+In a seat info, `name` is a string or null. `graceEndsAt` is the end of the
+seat's open reconnect window in epoch ms, and null when no window is open.
 
 The fields of `PlayerView`:
 

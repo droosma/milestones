@@ -105,7 +105,12 @@ function refuse(ws: WebSocket, code: 'room-full' | 'unknown-token' | 'expired'):
 
 /** The `state` message for one seat: only what that seat may see. */
 function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
-  const seatInfo = ({ name, connected, graceUsed }: Seat) => ({ name, connected, graceUsed });
+  const seatInfo = (info: Seat) => ({
+    name: info.name,
+    connected: info.connected,
+    graceUsed: info.graceUsed,
+    graceEndsAt: inGrace(info) ? info.graceDeadline! : null,
+  });
   return {
     type: 'state',
     view: viewFor(game.state, seat),

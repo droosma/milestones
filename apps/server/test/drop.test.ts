@@ -68,7 +68,11 @@ describe('a dropped connection', () => {
 
     const state = await nextOf(waiting.client, 'state');
     expect(state).toMatchObject({ paused: true, deadline: null });
-    expect(state.seats[onTurn.seat]).toMatchObject({ connected: false, graceUsed: true });
+    expect(state.seats[onTurn.seat]).toMatchObject({
+      connected: false,
+      graceUsed: true,
+      graceEndsAt: START + 8_000 + GRACE_MS,
+    });
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({
       deadline: null,
@@ -76,6 +80,18 @@ describe('a dropped connection', () => {
       graceDeadline: START + 8_000 + GRACE_MS,
     });
     expect(stored.alarm).toBe(START + 8_000 + GRACE_MS);
+  });
+
+  it('tells a player who reloads when the window of the other ends', async () => {
+    const { gameId, onTurn, waiting } = await running();
+    waiting.client.close();
+    await nextOf(onTurn.client, 'state');
+
+    setClock(START + 30_000);
+    onTurn.client.close();
+    const again = await rejoin(gameId, onTurn.token);
+
+    expect(again.state.seats[waiting.seat]).toMatchObject({ graceEndsAt: START + GRACE_MS });
   });
 
   it('abandons the game when the window runs out', async () => {
@@ -191,7 +207,11 @@ describe('a dropped connection', () => {
     expect(again.state).toMatchObject(resumed);
     const seen = await nextOf(waiting.client, 'state');
     expect(seen).toMatchObject(resumed);
-    expect(seen.seats[onTurn.seat]).toMatchObject({ connected: true, graceUsed: true });
+    expect(seen.seats[onTurn.seat]).toMatchObject({
+      connected: true,
+      graceUsed: true,
+      graceEndsAt: null,
+    });
     const stored = await readStorage(stub);
     expect(stored.room.seats[onTurn.seat].graceDeadline).toBeUndefined();
     expect(stored.game).toMatchObject({ pausedRemaining: null, graceDeadline: null });

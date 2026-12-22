@@ -40,7 +40,7 @@ const factory = (url: string): WebSocket => {
 };
 
 const dealt = viewFor(newGame('standard', 'seed', 0), 0);
-const seat = { name: 'Ana', connected: true, graceUsed: false };
+const seat = { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null };
 const state: ServerMessage = {
   type: 'state',
   view: dealt,
