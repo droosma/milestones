@@ -10,8 +10,13 @@ describe('ENGINE_VERSION', () => {
 });
 
 describe('the package entry point', () => {
-  it('re-exports the cards-slice API', () => {
-    const names = [
+  it('exports exactly the public API that docs/engine.md documents', () => {
+    // The runtime surface of the package: every value exported from
+    // src/index.ts and nothing else. A type-only export does not show up
+    // here; docs/engine.md is the record of those. When the API changes on
+    // purpose, update docs/engine.md and this list together.
+    const documented = [
+      'ENGINE_VERSION',
       'COLORS',
       'createDeck',
       'faceOf',
@@ -25,17 +30,25 @@ describe('the package entry point', () => {
       'formMeld',
       'hit',
       'canHit',
+      'PROFILES',
+      'getProfile',
       'ok',
       'err',
+      'newGame',
+      'dealHand',
+      'other',
+      'allCardIds',
+      'applyAction',
+      'currentMilestone',
+      'endHand',
+      'applyTimeout',
+      'TIMEOUTS_TO_FORFEIT',
+      'viewFor',
+      'chooseAction',
+      'planMilestone',
+      'simulateGame',
     ] as const;
-    for (const name of names) {
-      expect(engine[name], name).toBeDefined();
-    }
-  });
-
-  it('re-exports the bot API', () => {
-    expect(engine.chooseAction).toBeDefined();
-    expect(engine.planMilestone).toBeDefined();
+    expect(Object.keys(engine).sort()).toEqual([...documented].sort());
   });
 
   it('builds a deck, forms a meld and hits it through the index exports', () => {

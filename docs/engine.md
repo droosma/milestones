@@ -2,7 +2,9 @@
 
 The developer guide to `packages/engine`. The engine holds the game rules and
 nothing else: no I/O, no timers, no DOM. All examples import from
-`@milestones/engine`.
+`@milestones/engine`. The entry point also exports `ENGINE_VERSION`, the
+version of the rules, so a caller can store it with a game and know which
+rules built it.
 
 ## Principles
 
@@ -32,11 +34,12 @@ From `cards.ts`.
 | `isNumber(face: Face): face is NumberFace`                 | Type guard for number faces.                                                                                                               |
 | `faceLabel(face: Face): string`                            | Short label for logs and tests: `"amber-7"`, `"any-7"`, `"wild"`, `"amber-wild"`, `"block"`.                                               |
 
-Key types: `Color` (`'amber' | 'teal' | 'violet' | 'coral'`), `Side`
-(`'color' | 'wild'`), `Face` (`NumberFace` with a value and color, `WildFace`
-with an optional fixed color, or `BlockFace`), and `Card` with `id`, `front`
-and an optional `back`. Every `NumberFace` and `WildFace` carries a `flip`
-flag: the Flip deck marks the cards that switch the side in play (see _Flip_).
+Key types: `Color` (`'amber' | 'teal' | 'violet' | 'coral'`; the `COLORS`
+constant lists the four), `Side` (`'color' | 'wild'`), `Face` (`NumberFace`
+with a value and color, `WildFace` with an optional fixed color, or
+`BlockFace`), and `Card` with `id`, `front` and an optional `back`. Every
+`NumberFace` and `WildFace` carries a `flip` flag: the Flip deck marks the
+cards that switch the side in play (see _Flip_).
 
 ```ts
 import { createDeck, faceLabel, faceOf, type Color } from '@milestones/engine';
@@ -504,10 +507,10 @@ What stays hidden, and what the view carries instead:
 | The other side of a laid meld card | The meld shows the face that lies up (see below).                      |
 
 What the view holds: `profileId`, `you`, `side`, the player's own `hand` (id
-and face on the side in play), `players` — for both players the `handCount`,
-`milestone`, `laidDown`, `melds` and `penalty` — `discardTop`, `discardCount`,
-`drawCount`, `current`, `step`, `handNumber`, `handStarter`, `suddenDeath`,
-`status`, `winner` and `endReason`.
+and face on the side in play), `players` — a `PublicPlayer` for each player,
+holding the `handCount`, `milestone`, `laidDown`, `melds` and `penalty` —
+`discardTop`, `discardCount`, `drawCount`, `current`, `step`, `handNumber`,
+`handStarter`, `suddenDeath`, `status`, `winner` and `endReason`.
 
 Meld cards are reduced to a `VisibleCard`: the card's id and the face that lies
 up on the table — the face the card was laid with, which after a Flip is not
@@ -550,11 +553,15 @@ The heuristics behind the action, each decided by one module:
   the play build on. It finds the combination of one meld shape per milestone
   requirement that leaves the fewest cards missing, breaking ties by the lower
   penalty of the cards used, and reports the cards the best plan uses (`useful`)
-  so the bot keeps them. A plan with nothing missing is the complete lay-down,
-  checked with `formMeld` before it is reported. The search stays inside the
-  bot's 5 ms budget per call: `plan.test.ts` warms the JIT, then times an
-  11-card hand — the most cards a hand holds mid-turn — against the largest
-  milestone and requires the plan under 5 ms per call.
+  so the bot keeps them. `planMilestone` returns a `MilestonePlan`: the groups
+  of the complete lay-down (`null` while cards are still missing), the number of
+  cards missing, the useful cards and how many cards the plan places in each
+  requirement, so a caller can show one have/need figure per requirement. A plan
+  with nothing missing is the complete lay-down, checked with `formMeld` before
+  it is reported. The search stays inside the bot's 5 ms budget per call:
+  `plan.test.ts` warms the JIT, then times an 11-card hand — the most cards a
+  hand holds mid-turn — against the largest milestone in rounds of 100 calls and
+  requires the best round under 5 ms per call.
 - **The play** (`choosePlay`, `bot/play.ts`): before the lay-down, the milestone
   goes down as soon as the plan completes it. After it, the first card in hand
   that fits a meld on the table is hit — number faces before wild faces, and
