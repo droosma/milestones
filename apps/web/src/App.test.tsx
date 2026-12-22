@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -167,6 +167,73 @@ describe('App, signed out', () => {
     await waitFor(() => {
       expect(location.hash).toBe('#/');
     });
+  });
+});
+
+describe('App, first sign-in', () => {
+  /** A player who has not chosen a name yet; `rename` chooses it. */
+  function newPlayer(rename?: PlayerClient['rename']): PlayerClient {
+    return {
+      ...createFakePlayerClient(),
+      me: async () => ({ ...PLAYER, name: 'Ana Suggested', nameChosen: false }),
+      rename: rename ?? (async (name) => ({ ...PLAYER, name })),
+    };
+  }
+
+  const nameInput = async () =>
+    (await screen.findByRole('textbox', { name: 'Display name' })) as HTMLInputElement;
+  const save = () => screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
+
+  it('asks for a name first, then shows the route the player came for', async () => {
+    history.replaceState(null, '', '/#/buddies');
+    const rename = vi.fn<PlayerClient['rename']>(async (name) => ({ ...PLAYER, name }));
+    renderApp(newPlayer(rename));
+
+    expect((await nameInput()).value).toBe('Ana Suggested');
+    expect(screen.getByText('This is the name other players see.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+
+    await userEvent.click(save());
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Buddies' })).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(rename).toHaveBeenCalledWith('Ana Suggested');
+    expect(location.hash).toBe('#/buddies');
+  });
+
+  it('cannot save an empty or a 21-character name', async () => {
+    renderApp(newPlayer());
+    const input = await nameInput();
+
+    // `fireEvent` gets past `maxLength`, as a script or an autofill could.
+    for (const name of ['', '   ', 'a'.repeat(21)]) {
+      fireEvent.change(input, { target: { value: name } });
+      expect(save().disabled).toBe(true);
+    }
+    fireEvent.change(input, { target: { value: 'a'.repeat(20) } });
+    expect(save().disabled).toBe(false);
+  });
+
+  it('keeps the text and shows an error when saving fails', async () => {
+    const rename = vi
+      .fn<PlayerClient['rename']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({ ...PLAYER, name: 'Sunny' });
+    renderApp(newPlayer(rename));
+    const input = await nameInput();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Sunny');
+    await userEvent.click(save());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Your name was not saved. Try again.',
+    );
+    expect(input.value).toBe('Sunny');
+
+    await userEvent.click(save());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
   });
 });
 

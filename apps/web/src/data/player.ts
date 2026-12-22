@@ -13,7 +13,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { createFakeAccountClient } from './account';
-import { apiUrl } from './api';
+import { apiUrl, forgetTestPlayer } from './api';
 
 export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
 
@@ -56,6 +56,7 @@ export function createPlayerClient(): PlayerClient {
       if (!response.ok) {
         throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
       }
+      forgetTestPlayer();
     },
   };
 }

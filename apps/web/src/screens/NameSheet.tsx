@@ -6,14 +6,30 @@ import styles from './NameSheet.module.css';
 
 const TITLE_ID = 'name-sheet-title';
 
-/** The bottom sheet that asks for the display name a friend sees. Without
- *  `onClose` the sheet cannot be dismissed. */
+/** The bottom sheet that asks for the display name other players see. It opens
+ *  with `initial` in the field. When `onSubmit` rejects, the sheet keeps the
+ *  text and shows an error. Without `onClose` the sheet cannot be dismissed. */
 export function NameSheet(props: {
-  onSubmit: (name: string) => void;
+  initial?: string;
+  hint?: string;
+  onSubmit: (name: string) => void | Promise<void>;
   onClose?: () => void;
 }): JSX.Element {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(props.initial ?? '');
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const name = validName(value);
+
+  const save = async (entered: string): Promise<void> => {
+    setSaving(true);
+    setFailed(false);
+    try {
+      await props.onSubmit(entered);
+    } catch {
+      setFailed(true);
+    }
+    setSaving(false);
+  };
 
   return (
     <div
@@ -31,14 +47,15 @@ export function NameSheet(props: {
         className={styles.sheet}
         onSubmit={(event) => {
           event.preventDefault();
-          if (name !== null) {
-            props.onSubmit(name);
+          if (name !== null && !saving) {
+            void save(name);
           }
         }}
       >
         <h2 id={TITLE_ID} className={styles.title}>
           What is your name?
         </h2>
+        {props.hint !== undefined && <p className={styles.hint}>{props.hint}</p>}
         <label className={styles.label}>
           Display name
           <input
@@ -52,7 +69,12 @@ export function NameSheet(props: {
             }}
           />
         </label>
-        <button type="submit" className={styles.submit} disabled={name === null}>
+        {failed && (
+          <p className={styles.error} role="alert">
+            Your name was not saved. Try again.
+          </p>
+        )}
+        <button type="submit" className={styles.submit} disabled={name === null || saving}>
           Continue
         </button>
         {props.onClose !== undefined && (
