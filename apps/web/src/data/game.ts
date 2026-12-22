@@ -90,6 +90,40 @@ export type OpponentView = {
   otherSide: Card[];
 };
 
+/** One row of the result screen's player summary: the avatar with the
+ *  initials, the milestone count and the total penalty points. The initials
+ *  and the avatar colour belong to the Accounts and stats goal (DESIGN.md
+ *  sections 9 and 13), which serves them with the real accounts later; the
+ *  fake client serves the sample values of the design for now. */
+export type PlayerSummary = {
+  name: string;
+  /** The initials the avatar shows, e.g. "AR". */
+  initials: string;
+  /** The avatar's background colour, e.g. "#1F4A47". */
+  avatarColor: string;
+  /** The milestones completed of the mode's total, e.g. 10 of 10. */
+  milestonesDone: number;
+  /** The total penalty points carried at the end of the game. */
+  points: number;
+};
+
+/** One KPI tile: a label and its formatted value, e.g. "Avg turn" / "6.2 s".
+ *  KPIs derive from the game record (DESIGN.md section 9) and belong to the
+ *  Accounts and stats goal, which computes them from the real games later;
+ *  the fake client serves the sample values of the design for now. */
+export type KpiTile = { label: string; value: string };
+
+/** The fair shuffle proof: the server shuffles with a revealed seed
+ *  (DESIGN.md section 10, Proposed) and verifies it after the game. It lives
+ *  server-side; the fake client serves a sample seed until the server
+ *  exists. */
+export type FairShuffle = {
+  /** True when the server verified the shuffle of this game. */
+  verified: boolean;
+  /** The revealed shuffle seed, e.g. "7f3a9c2e1b". */
+  seed: string;
+};
+
 /** The end state of a finished game, read by the result screen. */
 export type GameResult = {
   winner: 'you' | 'opponent';
@@ -98,9 +132,25 @@ export type GameResult = {
   hands: { you: number; opponent: number }[];
   /** The length of the game in minutes. */
   minutes: number;
+  /** One row per player for the summary card, you first. The avatars belong
+   *  to the Accounts and stats goal (see `PlayerSummary`). */
+  players: PlayerSummary[];
+  /** The rating before the game. Rating history belongs to the Accounts and
+   *  stats goal (DESIGN.md section 9), which serves it with the real games
+   *  later; the fake client serves the sample values of the design for now. */
+  ratingBefore: number;
+  /** The rating after the game, served like `ratingBefore`. */
+  ratingAfter: number;
   /** The rating points the game added to your rating; negative when it took
    *  them away. */
   ratingChange: number;
+  /** The KPI tiles the result shows. They derive from the game record and
+   *  belong to the Accounts and stats goal (DESIGN.md section 9), which
+   *  computes them from the real games later. */
+  kpis: KpiTile[];
+  /** The fair shuffle proof; the server serves it later (DESIGN.md
+   *  section 10, Proposed). */
+  fairShuffle: FairShuffle;
 };
 
 /** Everything one table screen renders. Never mutated: every change to the

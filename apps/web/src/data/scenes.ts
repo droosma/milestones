@@ -199,7 +199,11 @@ function flipWild(): SceneData {
 }
 
 /** The end state of the result screen: Standard, 9 hands, 31 minutes, you win
- *  with 85 penalty points against Mira's 120 and gain 14 rating points. */
+ *  with 85 penalty points against Mira's 120, and the rating goes from 1602
+ *  to 1616 (+14). The KPI tiles, the rating before and after, the player
+ *  avatars and the fair shuffle seed are the sample values of
+ *  docs/design/Result.dc.html, in the shape the Accounts and stats goal and
+ *  the server will serve them in later. */
 function standardWin(): SceneData {
   return {
     mode: 'standard',
@@ -245,7 +249,37 @@ function standardWin(): SceneData {
         { you: 0, opponent: 30 },
       ],
       minutes: 31,
+      // The sample rows of docs/design/Result.dc.html: the avatars use the
+      // initials and colours the fake account client serves for the same two
+      // players.
+      players: [
+        { name: 'You', initials: 'AR', avatarColor: '#1F4A47', milestonesDone: 10, points: 85 },
+        {
+          name: 'Mira K.',
+          initials: 'MK',
+          avatarColor: '#3A2E5C',
+          milestonesDone: 9,
+          points: 120,
+        },
+      ],
+      // The rating history of the Accounts and stats goal, as sample values:
+      // the game added the 14 points to 1602.
+      ratingBefore: 1602,
+      ratingAfter: 1616,
       ratingChange: 14,
+      // The six KPI tiles of the design, derived from the game record by the
+      // Accounts and stats goal later (DESIGN.md section 9).
+      kpis: [
+        { label: 'Avg turn', value: '6.2 s' },
+        { label: 'Hands won', value: '5 of 9' },
+        { label: 'Hits', value: '14' },
+        { label: 'Blocks played', value: '2' },
+        { label: 'Wilds used', value: '4' },
+        { label: 'Timeouts', value: '0' },
+      ],
+      // The fair shuffle proof the server serves later (DESIGN.md section
+      // 10, Proposed): a sample seed stands in until it exists.
+      fairShuffle: { verified: true, seed: '7f3a9c2e1b' },
     },
     arrangement: null,
   };

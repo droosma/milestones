@@ -441,11 +441,22 @@ play, and the milestone panel carries the wild-side note.
 `src/screens/ResultScreen.tsx`, the design of `docs/design/Result.dc.html`:
 it reads `view()` and `result()` from the scene's client. A scene without a
 result shows "No finished game". The screen shows the headline ("You win!"
-or "<opponent> wins"), the mode line with the hand count and the minutes,
-the penalty points per hand with the totals, and the rating change with its
-sign ("+14"). Two ways out: **Back to home** opens Home, and **Rematch**
-only asks — the game restarts when both players accept, so the button turns
-into "Waiting for <opponent>…".
+or "<opponent> wins"), the mode line with the hand count and the minutes, one
+row per player — the avatar with the initials, the milestone count ("10 of 10
+milestones") and the total penalty points — the rating before and after the
+game ("1602 → 1616") with the change and its sign ("+14"), the six KPI tiles
+(Avg turn, Hands won, Hits, Blocks played, Wilds used, Timeouts) and the
+"Fair shuffle verified · seed revealed" line. Two ways out: **Home** opens
+Home, and **Rematch <first name>** only asks — the game restarts when both
+players accept, so the button turns into "Waiting for <opponent>…".
+
+The KPI tiles, the rating before and after, the player avatars and the fair
+shuffle proof are fake sample values in the seam, in the shape the real data
+will have: the KPIs and the rating history belong to the Accounts and stats
+goal (DESIGN.md sections 9 and 13), and the fair shuffle with the revealed
+seed lives server-side (DESIGN.md section 10, Proposed). The `GameResult`
+type in `src/data/game.ts` marks each of them with the goal that will serve
+it.
 
 ## Account screens
 
