@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { type ProfileId, PROFILES } from '@milestones/engine';
 
+import { previewsEnabled } from './previews';
+
 /** Every screen of the app has its own address, so testers and the screenshot
  *  script can open it directly. A route is data, not code. */
 export type Route =
@@ -42,9 +44,25 @@ function isProfileId(value: string): value is ProfileId {
   return Object.hasOwn(PROFILES, value);
 }
 
+/** The screens that exist only with previews. */
+const PREVIEW_SCREENS: ReadonlySet<Route['screen']> = new Set<Route['screen']>([
+  'searching',
+  'match',
+  'buddies',
+  'table',
+  'result',
+  'cards',
+]);
+
 /** Parses a location hash such as `#/table?scene=flip-wild&sheet=laydown`.
- *  An unknown or empty hash opens Home. */
+ *  An unknown or empty hash opens Home, and so does a preview screen when
+ *  previews are off. */
 export function parseRoute(hash: string): Route {
+  const route = parseAnyRoute(hash);
+  return !previewsEnabled() && PREVIEW_SCREENS.has(route.screen) ? { screen: 'home' } : route;
+}
+
+function parseAnyRoute(hash: string): Route {
   const withoutHash = hash.startsWith('#') ? hash.slice(1) : hash;
   const queryIndex = withoutHash.indexOf('?');
   const path = (queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex)).replace(

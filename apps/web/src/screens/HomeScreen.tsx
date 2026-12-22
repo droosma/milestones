@@ -5,6 +5,7 @@ import type { ProfileId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
 import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGame';
+import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
@@ -12,8 +13,10 @@ import { MODES, MODE_ORDER } from './modes';
 import styles from './HomeScreen.module.css';
 
 /** The home screen of docs/design/Home.dc.html: the signed-in player, the
- *  mode picker, the async-games banner and the two ways to start a game. */
+ *  mode picker, the async-games banner and the two ways to start a game.
+ *  Without previews, the only way to start is to play a friend. */
 export function HomeScreen(): JSX.Element {
+  const previews = previewsEnabled();
   const account = useAccount();
   const me = account.me();
   const asyncGames = account.asyncGames();
@@ -139,45 +142,49 @@ export function HomeScreen(): JSX.Element {
         })}
       </section>
 
-      <button
-        type="button"
-        className={styles.banner}
-        onClick={() => {
-          navigate({ screen: 'games' });
-        }}
-      >
-        <span className={styles.bannerCount}>{yourTurn}</span>
-        <span className={styles.bannerText}>
-          Your turn in {yourTurn} of {asyncGames.length} async games
-        </span>
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="var(--color-text-muted)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
+      {previews && (
+        <button
+          type="button"
+          className={styles.banner}
+          onClick={() => {
+            navigate({ screen: 'games' });
+          }}
         >
-          <path d="M9 6 L15 12 L9 18" />
-        </svg>
-      </button>
+          <span className={styles.bannerCount}>{yourTurn}</span>
+          <span className={styles.bannerText}>
+            Your turn in {yourTurn} of {asyncGames.length} async games
+          </span>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="var(--color-text-muted)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 6 L15 12 L9 18" />
+          </svg>
+        </button>
+      )}
 
       <div className={styles.actions}>
         <div className={styles.startRow}>
+          {previews && (
+            <button
+              type="button"
+              className={styles.findButton}
+              onClick={() => {
+                navigate({ screen: 'searching', mode: selectedId, hold: false });
+              }}
+            >
+              Find {selected.name} opponent
+            </button>
+          )}
           <button
             type="button"
-            className={styles.findButton}
-            onClick={() => {
-              navigate({ screen: 'searching', mode: selectedId, hold: false });
-            }}
-          >
-            Find {selected.name} opponent
-          </button>
-          <button
-            type="button"
-            className={styles.friendButton}
+            className={previews ? styles.friendButton : styles.findButton}
             disabled={creating}
             onClick={() => {
               void playFriend();
@@ -193,15 +200,17 @@ export function HomeScreen(): JSX.Element {
               : 'Could not create the game. Try again.'}
           </p>
         )}
-        <button
-          type="button"
-          className={styles.challengeButton}
-          onClick={() => {
-            navigate({ screen: 'buddies', challenge: null });
-          }}
-        >
-          Challenge a buddy
-        </button>
+        {previews && (
+          <button
+            type="button"
+            className={styles.challengeButton}
+            onClick={() => {
+              navigate({ screen: 'buddies', challenge: null });
+            }}
+          >
+            Challenge a buddy
+          </button>
+        )}
       </div>
     </div>
   );
