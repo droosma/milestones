@@ -8,7 +8,12 @@ import {
 } from '@milestones/engine';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { type ErrorCode, type ServerMessage, parseServerMessage } from './index.js';
+import {
+  type ErrorCode,
+  type ServerMessage,
+  type ViewerEvent,
+  parseServerMessage,
+} from './index.js';
 
 /** Parses a message object the way the client receives it: as one JSON frame. */
 const parseJson = (message: unknown) => parseServerMessage(JSON.stringify(message));
@@ -97,6 +102,11 @@ describe('parseServerMessage', () => {
     expect(parseJson(message)).toEqual({ ok: true, value: message });
   });
 
+  it('parses a pile draw without its card id', () => {
+    const message = { type: 'events', events: [{ type: 'drew', player: 1, source: 'pile' }] };
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
   it('parses an error with an engine code and with a server code', () => {
     for (const code of ['not-your-turn', 'run-is-full', 'room-full', 'expired']) {
       const message = { type: 'error', code, message: 'Refused.' };
@@ -142,8 +152,15 @@ describe('ServerMessage types', () => {
   type Message<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
   it('types the view, the events and the error codes as the engine does', () => {
+    type Drew = Extract<GameEvent, { type: 'drew' }>;
+    type ViewerDrew = Extract<ViewerEvent, { type: 'drew' }>;
     expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<PlayerView>();
-    expectTypeOf<Message<'events'>['events'][number]>().toEqualTypeOf<GameEvent>();
+    expectTypeOf<Message<'events'>['events'][number]>().toEqualTypeOf<ViewerEvent>();
+    // A viewer event is an engine event, but for the optional `cardId` of `drew`.
+    expectTypeOf<Exclude<ViewerEvent, ViewerDrew>>().toEqualTypeOf<Exclude<GameEvent, Drew>>();
+    expectTypeOf<Required<ViewerDrew>>().toEqualTypeOf<Drew>();
+    expectTypeOf<Omit<ViewerDrew, 'cardId'>>().toEqualTypeOf<Omit<Drew, 'cardId'>>();
+    expectTypeOf<GameEvent>().toExtend<ViewerEvent>();
     // Every code is an engine error or one of the server's own, so a code the
     // engine drops does not stay behind.
     expectTypeOf<Extract<ErrorCode, ActionError>>().toEqualTypeOf<ActionError>();

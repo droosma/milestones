@@ -1,8 +1,8 @@
 // The server message schemas: the one validated definition of what the server
 // sends over the WebSocket, shared by the server and the web app. The view,
 // the events and the error codes mirror the engine types `PlayerView`,
-// `GameEvent` and `ActionError` field by field; the type-level tests in
-// server.test.ts keep the two in step.
+// `GameEvent` and `ActionError` field by field, except that `cardId` of `drew`
+// is optional here; the type-level tests in server.test.ts keep them in step.
 
 import { COLORS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
@@ -65,13 +65,14 @@ export const PlayerView = z.object({
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']).nullable(),
 });
 
-/** The engine `GameEvent`. */
-export const GameEvent = z.discriminatedUnion('type', [
+/** The engine `GameEvent` as one viewer receives it: `cardId` is absent on the
+ *  opponent's draw from the pile, the one event that would name a hidden card. */
+export const ViewerEvent = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('drew'),
     player: PlayerIndex,
     source: DrawSource,
-    cardId: z.number(),
+    cardId: z.number().optional(),
   }),
   z.object({ type: z.literal('reshuffled'), drawCount: z.number() }),
   z.object({ type: z.literal('laidDown'), player: PlayerIndex, milestone: z.number() }),
@@ -98,6 +99,8 @@ export const GameEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('timedOut'), player: PlayerIndex, count: z.number() }),
   z.object({ type: z.literal('gameEnded'), winner: PlayerIndex }),
 ]);
+
+export type ViewerEvent = z.infer<typeof ViewerEvent>;
 
 /** Why the server refused a message: an engine `ActionError` or one of the
  *  server's own codes. */
@@ -176,7 +179,7 @@ export const State = z.object({
 /** The events of the last change, filtered for the viewer. */
 export const Events = z.object({
   type: z.literal('events'),
-  events: z.array(GameEvent),
+  events: z.array(ViewerEvent),
 });
 
 export const ErrorMessage = z.object({

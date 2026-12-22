@@ -26,10 +26,3 @@ export function applyIntent(
   const { state, events } = applied.value;
   return ok({ game: { ...game, state }, events });
 }
-
-/** The events as `viewer` may see them. A stub that passes every event on; the
- *  task `rt.room.privacy` adds the filter. */
-export function eventsFor(events: GameEvent[], viewer: PlayerIndex): GameEvent[] {
-  void viewer;
-  return events;
-}
