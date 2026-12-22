@@ -52,6 +52,17 @@ curl -X POST http://localhost:8787/api/games \
 Opens the WebSocket of a game; see [Joining](#joining). Without
 `Upgrade: websocket`, or with a malformed id, the answer is `404`.
 
+## Sessions
+
+`apps/server/src/sessions.ts` creates, reads and ends a sign-in session. No
+route uses it yet.
+
+The cookie `__Host-milestones` holds 32 random bytes in base64url. The D1 table
+`sessions` stores only the SHA-256 of that value. A session is valid for 30 days
+after `seen_at`. A read more than a day after `seen_at` updates it and returns a
+fresh `Set-Cookie` for the response, so the row is written at most once a day. A
+read of an expired session deletes it.
+
 ## Storage of `GameRoom`
 
 Each game has one `GameRoom` with its own SQLite storage. The types are in
