@@ -18,16 +18,20 @@ const CreateGame = z.object({
   name: Join.shape.name,
 });
 
-/** Creates a room with the caller in seat 0; the token proves that seat. */
-async function createGame(request: Request, env: Env): Promise<Response> {
-  const body = CreateGame.safeParse(await request.json().catch(() => undefined));
+/** Creates a room with the caller in seat 0; the token proves that seat. A
+ *  signed-in caller sends only the mode, and the seat is that player's. */
+async function createGame(request: Request, env: Env, player: Player | null): Promise<Response> {
+  const sent: unknown = await request.json().catch(() => undefined);
+  // The account name replaces any name in the body.
+  const body = CreateGame.safeParse(player ? { ...(sent as object), name: player.name } : sent);
   if (!body.success) {
     return new Response('Bad request', { status: 400 });
   }
   const id = env.GAME_ROOM.newUniqueId();
   const token = newSeatToken();
   const { mode, name } = body.data;
-  const init: InitBody = { mode, seats: [{ name, token }], rematchOf: null };
+  const seat = { ...(player ? { playerId: player.id } : {}), name, token };
+  const init: InitBody = { mode, seats: [seat], rematchOf: null };
   const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
     method: 'POST',
     body: JSON.stringify(init),
@@ -59,9 +63,13 @@ async function forPlayer(
   if (auth === null) {
     return new Response('Unauthorized', { status: 401 });
   }
-  const response = await answer(auth.player);
-  if (auth.setCookie !== null) {
-    response.headers.append('Set-Cookie', auth.setCookie);
+  return withCookie(await answer(auth.player), auth.setCookie);
+}
+
+/** Adds the renewed session cookie to the response, when there is one. */
+function withCookie(response: Response, setCookie: string | null): Response {
+  if (setCookie !== null) {
+    response.headers.append('Set-Cookie', setCookie);
   }
   return response;
 }
@@ -81,7 +89,11 @@ export default {
       return finishGoogle(request, env);
     }
     if (request.method === 'POST' && pathname === '/api/games') {
-      return createGame(request, env);
+      // Signing in is not required yet, so this is not `forPlayer`.
+      const auth = await playerOf(request, env);
+      if (auth === null) return createGame(request, env, null);
+      if (!sameOrigin(request, env)) return forbidden();
+      return withCookie(await createGame(request, env, auth.player), auth.setCookie);
     }
     if (request.method === 'GET' && pathname === '/api/me') {
       return forPlayer(request, env, getMe);

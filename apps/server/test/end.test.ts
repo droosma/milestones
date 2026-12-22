@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Env } from '../src/env.js';
 import { hashSeed } from '../src/shuffle.js';
+import { getRoom, putRoom } from '../src/storage.js';
 import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
@@ -89,6 +90,21 @@ describe('rematch', () => {
     room.guest.send(JSON.stringify({ type: 'resign' }));
     expect(await room.guest.next()).toMatchObject({ type: 'error', code: 'game-over' });
     expect((await readStorage(room.stub)).room.rematchGameId).toBe(rematchGameId);
+  });
+
+  it('carries the player ids into the rematch', async () => {
+    const room = await finishedRoom();
+    await runInDurableObject(room.stub, async (_room, state) => {
+      const stored = (await getRoom(state.storage))!;
+      stored.seats[0].playerId = 'player-ana';
+      stored.seats[1].playerId = 'player-bo';
+      await putRoom(state.storage, stored);
+    });
+
+    const rematchGameId = await agreeRematch(room);
+
+    const next = await readStorage(stubOf(rematchGameId));
+    expect(next.room.seats.map((seat) => seat.playerId)).toEqual(['player-ana', 'player-bo']);
   });
 
   it('opens one new game when the second voter asks twice while it is created', async () => {
