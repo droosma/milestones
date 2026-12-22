@@ -151,7 +151,7 @@ describe('callback', () => {
     const { response, attempt, fetchToken } = await signIn('#/game/abc');
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe('/#/game/abc');
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/#/game/abc`);
     expect(response.headers.getSetCookie()).toEqual([
       expect.stringMatching(/^__Host-milestones=[A-Za-z0-9_-]{43};/),
       CLEARED,
@@ -203,7 +203,7 @@ describe('callback', () => {
   ])('returns from %j to %s', async (returnTo, location) => {
     const { response } = await signIn(returnTo);
 
-    expect(response.headers.get('Location')).toBe(location);
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}${location}`);
   });
 
   type Attempt = Awaited<ReturnType<typeof start>>;
@@ -256,12 +256,39 @@ describe('callback', () => {
     const response = await finishGoogle(request, configured, fetchToken);
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe('/#/signin?error=1');
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/#/signin?error=1`);
     expect(response.headers.getSetCookie()).toEqual([CLEARED]);
     expect(await count('sessions')).toBe(0);
     expect(await count('players')).toBe(0);
     // The whole line, so it holds no code, token or subject.
     expect(warn.mock.calls).toEqual([[`Google sign-in failed: ${reason}`]]);
+  });
+});
+
+describe('with APP_ORIGIN', () => {
+  // As in development: Vite serves the app and proxies the API to the Worker.
+  const app = 'http://localhost:5173';
+  const dev: Env = { ...configured, APP_ORIGIN: app };
+
+  it('sends Google and the player to the app, not to the API', async () => {
+    const started = await startGoogle(new Request(`${ORIGIN}/api/auth/google/start`), dev);
+    const authorize = new URL(started.headers.get('Location') as string);
+    expect(authorize.searchParams.get('redirect_uri')).toBe(`${app}/api/auth/google/callback`);
+
+    const cookie = (started.headers.get('Set-Cookie') as string).split(';')[0] as string;
+    const state = authorize.searchParams.get('state') as string;
+    const fetchToken = granting(claimsFor(authorize.searchParams.get('nonce') as string));
+    const response = await finishGoogle(callback({ code: CODE, state }, cookie), dev, fetchToken);
+
+    const body = fetchToken.mock.calls[0]?.[1]?.body as URLSearchParams;
+    expect(body.get('redirect_uri')).toBe(`${app}/api/auth/google/callback`);
+    expect(response.headers.get('Location')).toBe(`${app}/#/`);
+  });
+
+  it('sends a failed sign-in to the app', async () => {
+    const response = await finishGoogle(callback({}), dev);
+
+    expect(response.headers.get('Location')).toBe(`${app}/#/signin?error=1`);
   });
 });
 
@@ -275,6 +302,6 @@ describe('routes', () => {
   it('serves the callback route', async () => {
     const response = await get('/api/auth/google/callback');
 
-    expect(response.headers.get('Location')).toBe('/#/signin?error=1');
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/#/signin?error=1`);
   });
 });

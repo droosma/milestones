@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 
+import { appOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { findOrCreatePlayer } from './players.js';
 import { base64url, createSession } from './sessions.js';
@@ -42,8 +43,8 @@ const cookieHeader = (value: string, maxAge: number) =>
 
 const randomValue = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
-const redirectUri = (request: Request) =>
-  new URL('/api/auth/google/callback', request.url).toString();
+const redirectUri = (request: Request, env: Env) =>
+  new URL('/api/auth/google/callback', appOrigin(request, env)).toString();
 
 function redirect(location: string, ...cookies: string[]): Response {
   const headers = new Headers({ Location: location });
@@ -69,7 +70,7 @@ export async function startGoogle(request: Request, env: Env): Promise<Response>
   const url = new URL(AUTHORIZE_URL);
   url.search = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
-    redirect_uri: redirectUri(request),
+    redirect_uri: redirectUri(request, env),
     response_type: 'code',
     scope: 'openid profile',
     prompt: 'select_account',
@@ -136,7 +137,7 @@ async function signIn(request: Request, env: Env, fetchToken: typeof fetch) {
       code_verifier: attempt.verifier,
       client_id: clientId,
       client_secret: clientSecret,
-      redirect_uri: redirectUri(request),
+      redirect_uri: redirectUri(request, env),
     }),
   });
   if (!response.ok) {
@@ -173,11 +174,11 @@ export async function finishGoogle(
     const { setCookie, returnTo } = await signIn(request, env, fetchToken);
     // The URL parser encodes what a header cannot hold.
     const { hash } = new URL(returnTo, request.url);
-    return redirect(`/${hash}`, setCookie, clearAttempt);
+    return redirect(new URL(`/${hash}`, appOrigin(request, env)).href, setCookie, clearAttempt);
   } catch (error) {
     // Only our own messages: another error can quote the token it failed on.
     const reason = error instanceof Refusal ? error.message : `unexpected ${(error as Error).name}`;
     console.warn(`Google sign-in failed: ${reason}`);
-    return redirect('/#/signin?error=1', clearAttempt);
+    return redirect(new URL('/#/signin?error=1', appOrigin(request, env)).href, clearAttempt);
   }
 }

@@ -39,11 +39,17 @@ export async function playerOf(
 }
 
 /**
+ * The origin of the app: the address of the request, unless `APP_ORIGIN` names
+ * another one, as in development, where Vite serves the app and proxies the API.
+ */
+export function appOrigin(request: Request, env: Env): string {
+  return env.APP_ORIGIN || new URL(request.url).origin;
+}
+
+/**
  * Whether the request comes from the app itself. A browser sends `Origin` with
- * every change, so another site cannot act with the player's cookie. The app
- * has the address of the request, unless `APP_ORIGIN` names another one, as in
- * development, where Vite serves the app and proxies the API.
+ * every change, so another site cannot act with the player's cookie.
  */
 export function sameOrigin(request: Request, env: Env): boolean {
-  return request.headers.get('Origin') === (env.APP_ORIGIN || new URL(request.url).origin);
+  return request.headers.get('Origin') === appOrigin(request, env);
 }
