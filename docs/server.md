@@ -98,6 +98,33 @@ The signed-in player, from the [session](#sessions) cookie or the
   a name. `createdAt` is in epoch milliseconds.
 - `401` when nobody is signed in.
 
+### `GET /api/me/stats`
+
+The numbers of the signed-in player, computed from their saved games. Answers:
+
+- `200` with `PlayerStats` (`apps/server/src/stats.ts`) and
+  `Cache-Control: no-store`. A player without a finished game gets zero counts,
+  and `null` for the streak, the rates, the median and the averages.
+- `401` when nobody is signed in.
+
+### `GET /api/me/games`
+
+The games of the signed-in player. Answers:
+
+- `200` with `{ "open": [...], "finished": [...] }` and
+  `Cache-Control: no-store`.
+  - `open`: `{ "gameId", "mode", "openedAt", "opponent" }` for each
+    [open game](#open-games), newest first. `opponent` is null while nobody
+    else has a seat.
+  - `finished`:
+    `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent" }` for the
+    last 50 finished games, newest first.
+  - `opponent` is the name the other player has now, and null when their account
+    is gone. Times are in epoch milliseconds.
+- `401` when nobody is signed in.
+
+Neither route takes a player id: a player reads only their own data.
+
 ### `PATCH /api/me`
 
 The signed-in player chooses a name. The body is JSON with `name`, a string that
@@ -127,7 +154,7 @@ curl -X PATCH 'http://localhost:8787/api/me?dev=Ana' \
 ## Dev player
 
 A developer can act as a test player without Google. `?dev=<name>` on
-`/api/me`, `POST /api/games` or the upgrade picks that player, when both conditions hold:
+`/api/me` and the routes below it, `POST /api/games` or the upgrade picks that player, when both conditions hold:
 
 1. The variable `DEV_SIGN_IN` is `true`. The `dev` script of `apps/server` sets
    it; `wrangler.toml` must not.
@@ -196,14 +223,15 @@ npx wrangler d1 migrations apply DB --local
 ```
 
 `apps/server/src/games.ts` writes and reads the finished games. `saveGame` stores
-a game and both its players in one batch, and a repeat changes nothing. `readLog`
-gives the event log of a saved game. No game room saves its game yet.
+a game and both its players in one batch, and a repeat changes nothing.
+`listStatsRows` and `listFinishedGames` read the games of one player, and
+`readLog` gives the event log of a saved game.
 
 ## Open games
 
 A signed-in player has at most 5 open games. The D1 table `open_games` holds
 one row for each seated player of each game. `apps/server/src/openGames.ts` is
-its only reader and writer.
+its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
 
 - The room adds the rows when it is created and when a seat gets its player.
 - It removes them when the game ends and when the room expires.
