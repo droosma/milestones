@@ -49,6 +49,10 @@ The modules of the app shell:
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
   the bottom tab bar.
 - `src/ui/TabBar.tsx` — the bottom tab bar: Play, Games, Buddies, Stats.
+- `src/ui/Avatar.tsx` — the avatar circle every screen shares: the initials on
+  a player's avatar colour, at one of the design sizes.
+- `src/ui/ListRow.tsx` — the list row the buddy and game rows share: an
+  avatar, a title, a subtitle and an optional trailing element.
 - `src/cards/Card.tsx` — the `Card` component and `cardLabel`. See _Cards_.
 - `src/cards/Shapes.tsx` — the SVG marks `ColorShape`, `WildMark`,
   `StarMark`, `BlockMark` and `FlipMark`. See _Cards_.
@@ -85,8 +89,9 @@ The modules of the app shell:
   `TimerRing.tsx`). See _Table_.
 - `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
   _Table_.
-- `src/styles/tokens.css` — the design tokens (palette, fonts, radii,
-  spacing) of `DESIGN.md` section 11.
+- `src/styles/tokens.css` — the design tokens: the palette, fonts, radii and
+  spacing of `DESIGN.md` section 11, and the card, sheet and marker colours of
+  the design files.
 - `scripts/screenshots.ts` — the Playwright screenshot script. See
   _Screenshots_.
 - `vite.config.ts` — Vite with the React plugin; unit tests run in jsdom.
@@ -104,6 +109,8 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `searching` | `#/searching?mode=<mode>&hold=1`      | `mode`: a game profile, `standard`, `express` or `flip`. `hold`: optional, `1` keeps the screen searching instead of opening match, for screenshots and design review. An unknown mode opens home. |
 | `match`     | `#/match?mode=<mode>`                 | `mode`: as `searching`. An unknown mode opens home.                                                                                                                                                |
 | `table`     | `#/table?scene=<scene>&sheet=<sheet>` | `scene`: required, a scene id. `sheet`: optional, `laydown` opens the lay-down sheet. A missing scene opens home.                                                                                  |
+| `laydown`   | `#/table?scene=<scene>&sheet=laydown` | `scene`: required, a scene id. A screenshot entry that shares the `table` route: it captures the lay-down sheet over the table.                                                                    |
+| `flip`      | `#/table?scene=flip-wild`             | none beyond the scene id. A screenshot entry that shares the `table` route: it captures the Flip table of the `flip-wild` scene on the wild side.                                                  |
 | `result`    | `#/result?scene=<scene>`              | `scene`: required, a scene id. A missing scene opens home.                                                                                                                                         |
 | `cards`     | `#/cards`                             | none                                                                                                                                                                                               |
 | `profile`   | `#/profile`                           | none                                                                                                                                                                                               |
@@ -273,11 +280,12 @@ number, the turn `step` (`'draw'`, `'play'` or `'done'`), the timer
 (`secondsLeft` of `secondsTotal`), the `side` in play for Flip, the local
 player as `YouView` (name, penalty points, milestone, hand, melds, laid
 Down, and the `progress` of the milestone), the opponent as `OpponentView`
-(the same plus the rating, the hidden hand only as `handCount`, and Flip's
-`otherSide`), the draw count, Flip's `drawTopOtherSide` — the other side of
-the draw pile's top card, as a face only, the way the engine's `PlayerView`
-keeps the pile's ids and order hidden — the discard top and count, the card
-drawn this turn (`drawnCardId`) and the `lastEvent` text.
+(the same plus the rating, the avatar colour, the hidden hand only as
+`handCount`, and Flip's `otherSide`), the draw count, Flip's
+`drawTopOtherSide` — the other side of the draw pile's top card, as a face
+only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
+— the discard top and count, the card drawn this turn (`drawnCardId`) and the
+`lastEvent` text.
 
 `YouView.progress` is a `MilestoneProgress`: the milestone number and the
 number of milestones the profile holds, the milestone label, one group per
@@ -374,8 +382,9 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
 
 - The header: the mode name and hand number, the points line ("You 20 pts ·
   Mira 35 pts") and the `FlipStatus` banner (see _Flip_).
-- The opponent strip: the avatar with the initials, the name and rating —
-  or the card count in Flip, as docs/design/Flip.dc.html draws it — the
+- The opponent strip: the avatar with the initials, in the avatar colour of
+  the view, the name and rating — or the card count in Flip, as
+  docs/design/Flip.dc.html draws it — the
   milestone with its label and "laid down", and the hidden hand as card
   backs — or, in Flip, the other side of the opponent's hand as real cards,
   drawn on the side not in play. Below, the laid-down melds and the
@@ -592,6 +601,8 @@ highlights Play. The table route shows no tab bar.
 Two modules draw cards: `src/cards/Card.tsx` and `src/cards/Shapes.tsx`. The
 colors, sizes and marks follow `docs/design/Card.dc.html`. Every color is a
 token of `src/styles/tokens.css`: no component holds a color value of its own.
+A test reads the source files and fails on a color literal outside
+`tokens.css` and the `src/data` seam, so the rule holds over time.
 
 ### Card
 

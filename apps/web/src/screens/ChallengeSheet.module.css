@@ -10,7 +10,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(4 8 13 / 0.6);
+  background: var(--color-overlay);
 }
 
 .sheet {
@@ -30,7 +30,7 @@
   width: 40px;
   height: 4px;
   border-radius: 2px;
-  background: var(--color-border-strong);
+  background: var(--color-handle);
 }
 
 .header {
@@ -66,7 +66,7 @@
 }
 
 .presenceOffline {
-  color: #5c7391;
+  color: var(--color-slate);
 }
 
 .closeButton {

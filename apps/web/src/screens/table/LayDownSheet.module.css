@@ -12,7 +12,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(4 8 13 / 0.6);
+  background: var(--color-overlay);
 }
 
 .sheet {
@@ -31,7 +31,7 @@
   width: 40px;
   height: 4px;
   border-radius: 2px;
-  background: #3a5070;
+  background: var(--color-handle);
   align-self: center;
 }
 
@@ -85,7 +85,7 @@
 }
 
 .groupReady {
-  border: 1.5px solid #2f7d63;
+  border: 1.5px solid var(--color-ready-border);
 }
 
 .groupOpen {
@@ -191,6 +191,6 @@
 
 .layDownButton:disabled {
   cursor: default;
-  background: #3b3424;
-  color: #b8ac8c;
+  background: var(--color-gold-dim);
+  color: var(--color-gold-dim-text);
 }

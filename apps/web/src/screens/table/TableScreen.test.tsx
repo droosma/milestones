@@ -27,6 +27,8 @@ describe('TableScreen', () => {
 
     // The opponent strip: initials, name, rating, milestone and card count.
     expect(screen.getByText('MK')).toBeDefined();
+    // The avatar wears the avatar colour of the view, as the scene serves it.
+    expect(screen.getByText('MK').style.backgroundColor).toBe('rgb(58, 46, 92)');
     expect(screen.getByText('Mira K.')).toBeDefined();
     expect(screen.getByText(/1512/)).toBeDefined();
     expect(screen.getByText(/Milestone 4/)).toBeDefined();

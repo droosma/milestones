@@ -11,10 +11,6 @@ import { MilestoneTrail } from './MilestoneTrail';
 import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
 
-/** The avatar colour of docs/design/Main.dc.html. The opponent view of the
- *  table carries no avatar colour of its own, unlike PlayerCard. */
-const OPPONENT_AVATAR_COLOR = '#3A2E5C';
-
 /** The initials of a player name, as the avatar of the opponent strip shows
  *  them: the first letter of the first two words, in upper case. The table
  *  keeps deriving them from the name: the opponent view of the table carries
@@ -92,7 +88,7 @@ export function Board(): JSX.Element {
         <div className={styles.opponentTop}>
           <Avatar
             initials={initials(view.opponent.name)}
-            color={OPPONENT_AVATAR_COLOR}
+            color={view.opponent.avatarColor}
             size={36}
             fontSize={14}
             ariaHidden

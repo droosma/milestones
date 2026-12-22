@@ -79,6 +79,10 @@ export type YouView = YouSeat & {
  *  count is shown. */
 export type OpponentView = {
   name: string;
+  /** The avatar colour of the opponent, served like `PlayerSummary.avatarColor`:
+   *  the accounts goal serves it with the real player data later; the fake
+   *  scenes serve the design value of docs/design/Main.dc.html. */
+  avatarColor: string;
   /** The opponent's rating, shown next to the name in the opponent strip. */
   rating: number;
   points: number;
