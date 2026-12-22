@@ -48,6 +48,7 @@ export async function connect(gameId: string) {
   return {
     closed,
     frames,
+    close: () => ws.close(1000),
     send: (data: string | ArrayBuffer) => ws.send(data),
     join: (token: string | null, name = 'Bo') =>
       ws.send(JSON.stringify({ type: 'join', token, name })),

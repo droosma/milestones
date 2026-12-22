@@ -9,6 +9,7 @@ export type Seat = {
   name: string | null;
   connected: boolean;
   graceUsed: boolean; // the once-per-game reconnect grace
+  graceDeadline?: number; // the end of that grace, set when the seat uses it
 };
 
 export type Room = {

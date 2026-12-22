@@ -1,0 +1,217 @@
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { type PlayerIndex, faceOf, other } from '@milestones/engine';
+
+import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+
+type Room = Awaited<ReturnType<typeof dealtRoom>>;
+type Client = Room['creator'];
+
+/** The length of an express turn and of the reconnect window. */
+const TURN_MS = 20_000;
+const GRACE_MS = 60_000;
+const START = 1_900_000_000_000;
+
+/** Sets the clock of the room and of the test. */
+const setClock = (now: number) => vi.spyOn(Date, 'now').mockReturnValue(now);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** A room dealt at `START`, with the player on turn and the one waiting. */
+async function running() {
+  setClock(START);
+  const room = await dealtRoom();
+  const current: PlayerIndex = room.creatorState.view.current;
+  const seated = (seat: PlayerIndex) => ({
+    seat,
+    client: [room.creator, room.guest][seat]!,
+    token: [room.token, room.joined.token][seat]!,
+  });
+  return { ...room, onTurn: seated(current), waiting: seated(other(current)) };
+}
+
+/** Joins again with the token of a seat and reads `joined` and `state`. */
+async function rejoin(gameId: string, token: string) {
+  const client = await connect(gameId);
+  client.join(token);
+  await nextOf(client, 'joined');
+  await nextOf(client, 'state');
+  return client;
+}
+
+/** The first socket that joined as `seat`, as the room sees it. */
+const socketOf = (state: DurableObjectState, seat: PlayerIndex) =>
+  state
+    .getWebSockets()
+    .find((ws) => (ws.deserializeAttachment() as { seat: PlayerIndex }).seat === seat)!;
+
+/** Reads the end of a game that `winner` won because the opponent left. */
+async function expectAbandon(client: Client, winner: PlayerIndex) {
+  await nextOf(client, 'events');
+  expect(await nextOf(client, 'state')).toMatchObject({
+    view: { status: 'finished', winner, endReason: 'abandon' },
+    deadline: null,
+    paused: false,
+  });
+  expect(await nextOf(client, 'gameOver')).toMatchObject({ winner, endReason: 'abandon' });
+}
+
+describe('a dropped connection', () => {
+  it('pauses the turn of the player on turn and opens the window', async () => {
+    const { stub, onTurn, waiting } = await running();
+
+    setClock(START + 8_000);
+    onTurn.client.close();
+
+    const state = await nextOf(waiting.client, 'state');
+    expect(state).toMatchObject({ paused: true, deadline: null });
+    expect(state.seats[onTurn.seat]).toMatchObject({ connected: false, graceUsed: true });
+    const stored = await readStorage(stub);
+    expect(stored.game).toMatchObject({
+      deadline: null,
+      pausedRemaining: TURN_MS - 8_000,
+      graceDeadline: START + 8_000 + GRACE_MS,
+    });
+    expect(stored.alarm).toBe(START + 8_000 + GRACE_MS);
+  });
+
+  it('abandons the game when the window runs out', async () => {
+    const { stub, onTurn, waiting } = await running();
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+
+    setClock(START + GRACE_MS - 1);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await readStorage(stub)).game!.state.status).toBe('playing');
+
+    setClock(START + GRACE_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    await expectAbandon(waiting.client, waiting.seat);
+    const stored = await readStorage(stub);
+    expect(stored.game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
+    expect(stored.alarm).toBeNull();
+  });
+
+  it('ends the game at once when the same seat drops again', async () => {
+    const { gameId, onTurn, waiting } = await running();
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+    const again = await rejoin(gameId, onTurn.token);
+
+    again.close();
+
+    await expectAbandon(waiting.client, waiting.seat);
+  });
+
+  it('keeps the turn timer running when the player not on turn drops', async () => {
+    const { stub, onTurn, waiting } = await running();
+
+    waiting.client.close();
+
+    const state = await nextOf(onTurn.client, 'state');
+    expect(state).toMatchObject({ paused: false, deadline: START + TURN_MS });
+    expect(state.seats[waiting.seat].connected).toBe(false);
+    expect((await readStorage(stub)).alarm).toBe(START + TURN_MS);
+  });
+
+  it('pauses the turn that passes to a disconnected player', async () => {
+    const { stub, onTurn, waiting } = await running();
+    waiting.client.close();
+    await nextOf(onTurn.client, 'state');
+
+    onTurn.client.send(JSON.stringify({ type: 'draw', source: 'pile' }));
+    await nextOf(onTurn.client, 'events');
+    await nextOf(onTurn.client, 'state');
+    const { hand } = (await readStorage(stub)).game!.state.players[onTurn.seat];
+    const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
+    onTurn.client.send(JSON.stringify({ type: 'discard', cardId: card.id }));
+    await nextOf(onTurn.client, 'events');
+
+    expect(await nextOf(onTurn.client, 'state')).toMatchObject({ paused: true, deadline: null });
+    const stored = await readStorage(stub);
+    expect(stored.game!.pausedRemaining).toBe(TURN_MS);
+    expect(stored.alarm).toBe(START + GRACE_MS);
+  });
+
+  it('abandons the seat that dropped first when both are gone', async () => {
+    const { stub, onTurn, waiting } = await running();
+    waiting.client.close();
+    await nextOf(onTurn.client, 'state');
+    setClock(START + 5_000);
+    onTurn.client.close();
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[onTurn.seat].connected).toBe(false);
+    });
+    expect((await readStorage(stub)).alarm).toBe(START + GRACE_MS);
+
+    setClock(START + GRACE_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    expect((await readStorage(stub)).game!.state).toMatchObject({
+      winner: onTurn.seat,
+      endReason: 'abandon',
+    });
+  });
+
+  it('does not abandon a player who is back when the window runs out', async () => {
+    const { gameId, stub, onTurn, waiting } = await running();
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+    await rejoin(gameId, onTurn.token);
+
+    setClock(START + GRACE_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    const stored = await readStorage(stub);
+    expect(stored.game).toMatchObject({ graceDeadline: null, state: { status: 'playing' } });
+    expect(stored.alarm).toBeNull();
+  });
+
+  it('counts a close that follows an error of the same socket once', async () => {
+    const { stub, onTurn } = await running();
+
+    await runInDurableObject(stub, async (room, state) => {
+      const socket = socketOf(state, onTurn.seat);
+      await room.webSocketError!(socket, new Error('lost'));
+      await room.webSocketClose!(socket, 1006, '', false);
+    });
+
+    expect((await readStorage(stub)).game!.state.status).toBe('playing');
+  });
+
+  it('is no drop while the seat has another open socket', async () => {
+    const { gameId, stub, onTurn } = await running();
+    await rejoin(gameId, onTurn.token);
+
+    await runInDurableObject(stub, async (room, state) => {
+      await room.webSocketClose!(socketOf(state, onTurn.seat), 1006, '', false);
+    });
+
+    const { room } = await readStorage(stub);
+    expect(room.seats[onTurn.seat]).toMatchObject({ connected: true, graceUsed: false });
+  });
+
+  it('only marks the seat before the deal', async () => {
+    const { gameId, token, stub } = await createRoom();
+    const creator = await connect(gameId);
+    creator.join(token, 'Ana');
+    await nextOf(creator, 'joined');
+    const before = await readStorage(stub);
+
+    creator.close();
+
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[0]).toMatchObject({
+        connected: false,
+        graceUsed: false,
+      });
+    });
+    const after = await readStorage(stub);
+    expect(after.game).toBeUndefined();
+    expect(after.alarm).toBe(before.alarm);
+  });
+});

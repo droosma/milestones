@@ -4,6 +4,7 @@ import {
   type GameEvent,
   type PlayerIndex,
   type ProfileId,
+  applyAbandon,
   applyTimeout,
   newGame,
   viewFor,
@@ -16,7 +17,7 @@ import {
   parseClientMessage,
 } from '@milestones/protocol';
 
-import { nextAlarm, turnSeconds } from './clock.js';
+import { GRACE_MS, graceDeadline, inGrace, nextAlarm, turnSeconds } from './clock.js';
 import type { Env } from './env.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
@@ -106,7 +107,7 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
     view: viewFor(game.state, seat),
     seats: [seatInfo(room.seats[0]), seatInfo(room.seats[1])],
     deadline: game.deadline,
-    paused: false,
+    paused: game.pausedRemaining !== null,
     seedHash: game.seedHash,
   };
 }
@@ -124,13 +125,26 @@ function gameOverFor(room: Room, { state, seed }: StoredGame): ServerMessage {
   };
 }
 
-/** The turn deadline after a change: none once the game ended, a full turn
- *  when `newTurn`, the running one otherwise. */
-function deadlineAfter(room: Room, game: StoredGame, newTurn: boolean): number | null {
-  if (game.state.status === 'finished') {
-    return null;
+type Timers = Pick<StoredGame, 'deadline' | 'pausedRemaining' | 'graceDeadline'>;
+
+/** The timers after a change: none once the game ended, the running ones
+ *  within a turn. A new turn gets its full time, held back while its player
+ *  is away. */
+function timersAfter(room: Room, game: StoredGame, newTurn: boolean): Timers {
+  const { status, current } = game.state;
+  if (status === 'finished') {
+    return { deadline: null, pausedRemaining: null, graceDeadline: null };
   }
-  return newTurn ? Date.now() + turnSeconds(room.mode) * 1000 : game.deadline;
+  if (!newTurn) {
+    return game;
+  }
+  const turn = turnSeconds(room.mode) * 1000;
+  const away = inGrace(room.seats[current]);
+  return {
+    deadline: away ? null : Date.now() + turn,
+    pausedRemaining: away ? turn : null,
+    graceDeadline: game.graceDeadline,
+  };
 }
 
 /** Whether a move ended a turn: a discard does (also a Block, which gives the
@@ -212,6 +226,86 @@ export class GameRoom extends DurableObject<Env> {
     // One join at a time: the deal awaits the seed hash, and a second join
     // must not run in between and deal again.
     await this.ctx.blockConcurrencyWhile(() => this.join(ws, join));
+  }
+
+  override async webSocketClose(
+    ws: WebSocket,
+    _code: number,
+    _reason: string,
+    _wasClean: boolean,
+  ): Promise<void> {
+    await this.drop(ws);
+  }
+
+  override async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
+    await this.drop(ws);
+  }
+
+  /** Handles the loss of a socket. It waits for a running join, so that a drop
+   *  during the deal sees the dealt game. */
+  private async drop(ws: WebSocket): Promise<void> {
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    if (attachment !== null) {
+      await this.ctx.blockConcurrencyWhile(() => this.disconnect(ws, attachment.seat));
+    }
+  }
+
+  /** Marks the seat of a lost socket disconnected. In a running game the first
+   *  drop opens the reconnect window and pauses the seat's own turn; a second
+   *  one abandons the game. */
+  private async disconnect(ws: WebSocket, seat: PlayerIndex): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    // A close can follow an error of the same socket: the seat is then already
+    // disconnected. A seat with another open socket has not dropped.
+    const stillThere = this.ctx.getWebSockets().some((other) => {
+      const attachment = other.deserializeAttachment() as Attachment | null;
+      return (
+        other !== ws && attachment?.seat === seat && other.readyState === WebSocket.READY_STATE_OPEN
+      );
+    });
+    if (!room || !room.seats[seat].connected || stillThere) {
+      return;
+    }
+    const dropped = room.seats[seat];
+    dropped.connected = false;
+    const game = await getGame(this.ctx.storage);
+    if (!game || game.state.status === 'finished') {
+      await putRoom(this.ctx.storage, room);
+      return;
+    }
+    if (dropped.graceUsed) {
+      await this.abandon(room, game, seat);
+      return;
+    }
+    const now = Date.now();
+    dropped.graceUsed = true;
+    dropped.graceDeadline = now + GRACE_MS;
+    const changed: StoredGame = { ...game, graceDeadline: graceDeadline(room) };
+    if (game.state.current === seat && game.deadline !== null) {
+      changed.pausedRemaining = Math.max(0, game.deadline - now);
+      changed.deadline = null;
+    }
+    // No await between the writes: they are stored together or not at all.
+    await Promise.all([
+      putRoom(this.ctx.storage, room),
+      putGame(this.ctx.storage, changed),
+      this.schedule(room, changed),
+    ]);
+    this.broadcast(room, changed);
+  }
+
+  /** Ends the game because `seat` left for good. */
+  private async abandon(room: Room, game: StoredGame, seat: PlayerIndex): Promise<void> {
+    const abandoned = applyAbandon(game.state, seat);
+    if (!abandoned.ok) {
+      throw new Error(`abandon failed: ${abandoned.error}`);
+    }
+    const { state, events } = abandoned.value;
+    // `commit` writes the game before its first await, so both are stored together.
+    await Promise.all([
+      putRoom(this.ctx.storage, room),
+      this.commit(room, { ...game, state }, events, false),
+    ]);
   }
 
   /** Seats the socket, then deals or sends the current state. Runs only inside
@@ -345,15 +439,15 @@ export class GameRoom extends DurableObject<Env> {
     await this.commit(room, applied.value.game, events, endsTurn(events));
   }
 
-  /** Stores a changed game with its events and the next turn deadline, sets
-   *  the alarm and broadcasts the change. */
+  /** Stores a changed game with its events and the next timers, sets the alarm
+   *  and broadcasts the change. */
   private async commit(
     room: Room,
     changed: StoredGame,
     events: GameEvent[],
     newTurn: boolean,
   ): Promise<void> {
-    const game = { ...changed, deadline: deadlineAfter(room, changed, newTurn) };
+    const game = { ...changed, ...timersAfter(room, changed, newTurn) };
     // No await between the writes: they are stored together or not at all.
     appendEvent(this.ctx.storage, Date.now(), events);
     await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
@@ -403,20 +497,22 @@ export class GameRoom extends DurableObject<Env> {
       pausedRemaining: null,
       graceDeadline: null,
     };
-    const game = { ...dealt, deadline: deadlineAfter(room, dealt, true) };
+    const game = { ...dealt, ...timersAfter(room, dealt, true) };
     await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
     this.broadcast(room, game);
   }
 
   /** Before the deal: expires a room that nobody joined, or a rematch room that
-   *  not both players joined, and deletes all of its storage. After the end:
-   *  tries again to open an agreed rematch, while a player still waits. */
+   *  not both players joined, and deletes all of its storage. In a running game:
+   *  abandons it when a reconnect window ran out, and plays the timeout move
+   *  when the turn deadline has passed. After the end: tries again to open an
+   *  agreed rematch, while a player still waits. */
   override async alarm(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       return;
     }
-    const game = await getGame(this.ctx.storage);
+    let game = await getGame(this.ctx.storage);
     if (game?.state.status === 'finished') {
       await this.ctx.blockConcurrencyWhile(async () => {
         const current = (await getRoom(this.ctx.storage))!;
@@ -432,6 +528,18 @@ export class GameRoom extends DurableObject<Env> {
         await this.ctx.storage.deleteAll();
       }
       return;
+    }
+    if (game.graceDeadline !== null && game.graceDeadline <= Date.now()) {
+      const gone = room.seats.findIndex(
+        (seat) => inGrace(seat) && seat.graceDeadline === game!.graceDeadline,
+      );
+      if (gone !== -1) {
+        await this.abandon(room, game, gone as PlayerIndex);
+        return;
+      }
+      // The player is back: without this the alarm would fire again at once.
+      game = { ...game, graceDeadline: graceDeadline(room) };
+      await putGame(this.ctx.storage, game);
     }
     if (game.deadline === null || game.deadline > Date.now()) {
       await this.schedule(room, game);
