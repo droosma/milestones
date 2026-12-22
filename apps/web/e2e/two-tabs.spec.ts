@@ -1,19 +1,15 @@
-import { type Browser, type Page, expect, test } from '@playwright/test';
-
-/** A tab of its own: the test player is kept per tab. */
-async function newPlayer(browser: Browser): Promise<Page> {
-  const context = await browser.newContext();
-  return context.newPage();
-}
+import { type Page, expect, test } from '@playwright/test';
 
 const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
 const drawPile = (page: Page) => page.getByRole('button', { name: /^Draw pile/ });
 const discardPile = (page: Page) => page.getByRole('button', { name: /^Discard pile/ });
 
-test('two players share a game, take a turn and survive a reload', async ({
-  browser,
+test('two tabs of one browser sign in, share a game and finish it', async ({
+  context,
 }, testInfo) => {
-  const ana = await newPlayer(browser);
+  // One context, as when one person plays against himself: the tabs share the
+  // browser storage, and each tab keeps its own test player.
+  const ana = await context.newPage();
   await ana.goto('/');
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
@@ -21,9 +17,11 @@ test('two players share a game, take a turn and survive a reload', async ({
   await expect(ana.getByRole('heading', { name: 'Waiting for your friend' })).toBeVisible();
   const link = await ana.getByText(/#\/game\//).innerText();
 
-  const ben = await newPlayer(browser);
+  // Ben is signed out: the link shows the sign-in, which leads back to it.
+  const ben = await context.newPage();
   await ben.goto(link);
   await ben.getByRole('button', { name: 'Play as Ben' }).click();
+  await expect(ben).toHaveURL(link);
 
   for (const page of [ana, ben]) {
     await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
@@ -64,4 +62,10 @@ test('two players share a game, take a turn and survive a reload', async ({
   ] as const) {
     await page.screenshot({ path: testInfo.outputPath(`${name}-table.png`) });
   }
+
+  await ben.getByRole('button', { name: 'Game menu' }).click();
+  await ben.getByRole('button', { name: 'Resign' }).click();
+  await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
+  await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
+  await expect(ben.getByRole('heading', { name: 'Ana wins' })).toBeVisible();
 });
