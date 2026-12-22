@@ -41,3 +41,34 @@ export async function listOpenGames(
     .all<OpenGame>();
   return results;
 }
+
+/** An open game as `GET /api/me/games` lists it. */
+export type OpenGameItem = {
+  gameId: string;
+  mode: ProfileId;
+  openedAt: number;
+  /** Null while nobody else has a seat, or when their account is gone. */
+  opponent: string | null;
+};
+
+/** The games of `listOpenGames`, newest first, with the name of the opponent. */
+export async function listOpenGameItems(
+  db: D1Database,
+  playerId: string,
+  now: number,
+): Promise<OpenGameItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
+         players.name AS opponent
+       FROM open_games mine
+       LEFT JOIN open_games theirs
+         ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
+       LEFT JOIN players ON players.id = theirs.player_id
+       WHERE mine.player_id = ? AND mine.opened_at >= ?
+       ORDER BY mine.opened_at DESC, mine.game_id`,
+    )
+    .bind(playerId, now - MAX_AGE_MS)
+    .all<OpenGameItem>();
+  return results;
+}

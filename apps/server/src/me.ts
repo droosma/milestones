@@ -1,21 +1,42 @@
-// The signed-in player: `/api/me` and signing out.
+// The signed-in player: `/api/me`, their stats and games, and signing out.
 
 import { PlayerName } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
+import { type FinishedGameItem, listFinishedGames, listStatsRows } from './games.js';
+import { type OpenGameItem, listOpenGameItems } from './openGames.js';
 import { type Player, renamePlayer } from './players.js';
 import { endSession } from './sessions.js';
+import { computeStats } from './stats.js';
 
 /** The body of `PATCH /api/me`. */
 const Rename = z.object({ name: PlayerName });
 
-/** The answer of `GET /api/me` and of `PATCH /api/me`, which no cache may keep. */
+/** The body of `GET /api/me/games`. */
+export type MyGames = { open: OpenGameItem[]; finished: FinishedGameItem[] };
+
+/** An answer about the player, which no cache may keep. */
+const uncached = (body: unknown) =>
+  Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
+
+/** The answer of `GET /api/me` and of `PATCH /api/me`. */
 export function getMe({ id, name, nameChosen, createdAt }: Player): Response {
-  return Response.json(
-    { id, name, nameChosen, createdAt },
-    { headers: { 'Cache-Control': 'no-store' } },
-  );
+  return uncached({ id, name, nameChosen, createdAt });
+}
+
+/** `GET /api/me/stats`: the `PlayerStats` of the player. */
+export async function getMyStats(env: Env, player: Player): Promise<Response> {
+  return uncached(computeStats(await listStatsRows(env.DB, player.id)));
+}
+
+/** `GET /api/me/games`: the open games and the last finished ones. */
+export async function getMyGames(env: Env, player: Player): Promise<Response> {
+  const [open, finished] = await Promise.all([
+    listOpenGameItems(env.DB, player.id, Date.now()),
+    listFinishedGames(env.DB, player.id),
+  ]);
+  return uncached({ open, finished } satisfies MyGames);
 }
 
 /** `PATCH /api/me`: the player chooses a name. */

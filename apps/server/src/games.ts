@@ -3,8 +3,9 @@
 
 import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
 
+import type { StatsRow } from './stats.js';
 import type { LoggedEntry } from './storage.js';
-import { summarize } from './summary.js';
+import { type SeatSummary, summarize } from './summary.js';
 
 export type FinishedGame = {
   gameId: string;
@@ -72,6 +73,64 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
       ),
     ),
   ]);
+}
+
+/** The games of the player for their stats, oldest first. The logs stay behind. */
+export async function listStatsRows(db: D1Database, playerId: string): Promise<StatsRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT games.mode, mine.won, games.end_reason AS endReason,
+         mine.seat = games.starter AS startedFirst, mine.summary
+       FROM game_players mine JOIN games ON games.id = mine.game_id
+       WHERE mine.player_id = ? ORDER BY mine.ended_at, mine.game_id`,
+    )
+    .bind(playerId)
+    .all<{
+      mode: ProfileId;
+      won: number;
+      endReason: StatsRow['endReason'];
+      startedFirst: number;
+      summary: string;
+    }>();
+  return results.map((row) => ({
+    ...row,
+    won: row.won === 1,
+    startedFirst: row.startedFirst === 1,
+    summary: JSON.parse(row.summary) as SeatSummary,
+  }));
+}
+
+/** A finished game as `GET /api/me/games` lists it. */
+export type FinishedGameItem = {
+  gameId: string;
+  mode: ProfileId;
+  endedAt: number;
+  won: boolean;
+  endReason: FinishedGame['endReason'];
+  /** The name the opponent has now, or null when their account is gone. */
+  opponent: string | null;
+};
+
+const LISTED_GAMES = 50;
+
+/** The last finished games of the player, newest first. */
+export async function listFinishedGames(
+  db: D1Database,
+  playerId: string,
+): Promise<FinishedGameItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT games.id AS gameId, games.mode, mine.ended_at AS endedAt, mine.won,
+         games.end_reason AS endReason, players.name AS opponent
+       FROM game_players mine
+       JOIN games ON games.id = mine.game_id
+       JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
+       LEFT JOIN players ON players.id = theirs.player_id
+       WHERE mine.player_id = ? ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?`,
+    )
+    .bind(playerId, LISTED_GAMES)
+    .all<Omit<FinishedGameItem, 'won'> & { won: number }>();
+  return results.map((row) => ({ ...row, won: row.won === 1 }));
 }
 
 /** The event log of a saved game, or null when there is no such game. */
