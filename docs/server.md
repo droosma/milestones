@@ -225,7 +225,87 @@ npx wrangler d1 migrations apply DB --local
 `apps/server/src/games.ts` writes and reads the finished games. `saveGame` stores
 a game and both its players in one batch, and a repeat changes nothing.
 `listStatsRows` and `listFinishedGames` read the games of one player, and
-`readLog` gives the event log of a saved game.
+`readLog` gives the event log of a saved game. When and how often a room saves
+is in [Saving and deleting a finished game](#saving-and-deleting-a-finished-game).
+
+A row of `games`:
+
+| Column       | Meaning                                                                            |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `id`         | the id of the `GameRoom`                                                           |
+| `mode`       | `standard`, `express` or `flip`                                                    |
+| `started_at` | the time of the deal, epoch milliseconds                                           |
+| `ended_at`   | the time of the change that ended the game                                         |
+| `starter`    | the seat that the coin toss picked, `0` or `1`                                     |
+| `winner`     | the winning seat                                                                   |
+| `end_reason` | `completed`, `resign`, `timeout-forfeit` or `abandon`                              |
+| `hands`      | the number of the last hand, also when the game ended within it                    |
+| `seed`       | the shuffle seed                                                                   |
+| `rematch_of` | the id of the game this is a rematch of, or NULL                                   |
+| `log`        | the [event log](#sql-table-events): a gzip-compressed JSON list of `{ at, entry }` |
+
+A row of `game_players`, one for each seat:
+
+| Column      | Meaning                                                |
+| ----------- | ------------------------------------------------------ |
+| `game_id`   | the game                                               |
+| `seat`      | `0` or `1`                                             |
+| `player_id` | the player of the seat; NULL when they have no account |
+| `ended_at`  | as in `games`                                          |
+| `won`       | `1` for the winner, else `0`                           |
+| `summary`   | the [summary](#game-summary) of this seat, as JSON     |
+
+### Game summary
+
+`summarize` in `apps/server/src/summary.ts` derives the numbers of both seats
+from the event log alone. They are stored in `game_players.summary`.
+
+| Field            | Definition                                                                 |
+| ---------------- | -------------------------------------------------------------------------- |
+| `hands`          | hands that were scored (`handEnded` events), the same for both seats       |
+| `milestones`     | scored hands in which the seat had laid down its milestone                 |
+| `penalty`        | the sum of the seat's penalty points over the scored hands                 |
+| `hits`           | `hit` events of the seat                                                   |
+| `blocksPlayed`   | `blocked` events of the other seat                                         |
+| `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
+| `timeouts`       | `timeout` entries of the seat                                              |
+| `drops`          | `drop` entries of the seat                                                 |
+| `reconnects`     | `rejoin` entries of the seat                                               |
+| `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
+
+A hand that is cut short by a resignation, a forfeit or an abandon is not
+scored. It does not count in `hands`, `milestones` or `penalty`, although
+`games.hands` includes it.
+
+A turn starts at the deal, after a `timeout` entry, and after a move that
+discards, goes out or deals a new hand. A turn counts in `turnMs` when a move of
+its player ends it with a discard or by going out. Its duration is the time from
+the start of the turn to that move. These turns are not counted:
+
+- a turn that the timeout move ended,
+- a turn in which the player dropped or came back, also when the drop was in an
+  earlier turn or before the deal.
+
+A drop of the other player does not leave a turn out.
+
+The `PlayerStats` of [`GET /api/me/stats`](#get-apimestats) are computed in
+`apps/server/src/stats.ts` from the player's saved games:
+
+| Field                                 | Definition                                                         |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| `total`, `modes`                      | `{ games, wins, losses }`, over all games and per mode             |
+| `winRate`                             | wins divided by games                                              |
+| `streak`                              | `{ won, length }`: the latest run of equal results                 |
+| `longestWinStreak`                    | the longest run of wins                                            |
+| `abandoned`, `timeoutLosses`          | games lost with the end reason `abandon` or `timeout-forfeit`      |
+| `drops`, `reconnects`                 | the sums over all games                                            |
+| `blocksPlayed`, `blocksReceived`      | the sums over all games                                            |
+| `medianTurnMs`                        | the median of all `turnMs` of the last 20 games                    |
+| `milestonesPerHand`, `penaltyPerHand` | the sum of `milestones` or `penalty` divided by the sum of `hands` |
+| `hitsPerGame`                         | the sum of `hits` divided by games                                 |
+| `winRateStarting`, `winRateSecond`    | the win rate of the games the player started, or did not start     |
+
+Rates are fractions from 0 to 1.
 
 ## Open games
 
@@ -234,7 +314,8 @@ one row for each seated player of each game. `apps/server/src/openGames.ts` is
 its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
 
 - The room adds the rows when it is created and when a seat gets its player.
-- It removes them when the game ends and when the room expires.
+- It removes them when it [saves the finished game](#saving-and-deleting-a-finished-game)
+  and when the room is deleted.
 - A row older than 24 hours does not count, so a missed removal cannot lock a
   player out.
 - A failed D1 call is logged and never stops a game. A failed count limits
@@ -267,6 +348,19 @@ Written when the game is created.
 | `rematchOf`     | string or null | null for a new game               |
 | `rematchVotes`  | two booleans   | `[false, false]` for a new game   |
 | `rematchGameId` | string or null | null for a new game               |
+| `ending`        | `Ending`       | absent until the game ends        |
+
+An `Ending` is what a finished room still has to do. Times are in epoch
+milliseconds. A room that finished before games were saved has none until it
+tries to open a rematch; it then gets one with `saved: true`.
+
+| Field            | Type           | Meaning                               |
+| ---------------- | -------------- | ------------------------------------- |
+| `endedAt`        | number         | the end of the game                   |
+| `saved`          | boolean        | whether the game is in D1             |
+| `saveAttempts`   | number         | save attempts so far                  |
+| `nextSaveAt`     | number or null | when to try the save again            |
+| `rematchRetryAt` | number or null | when to try to open the rematch again |
 
 A `Seat`:
 
@@ -294,14 +388,59 @@ Absent before the deal. The deal writes it, and each accepted move updates its
 
 ### SQL table `events`
 
-The event log. The room creates the table when it starts. Each accepted move
-appends one row, and so does a timeout move or an abandon.
+The event log, with enough to replay the game and to derive its
+[summary](#game-summary). The room creates the table when it first uses it.
 
-| Column | Type                | Meaning                        |
-| ------ | ------------------- | ------------------------------ |
-| `seq`  | INTEGER PRIMARY KEY | assigned by SQLite, the order  |
-| `at`   | INTEGER NOT NULL    | time of the move               |
-| `json` | TEXT NOT NULL       | the move's events, a JSON list |
+| Column | Type                | Meaning                       |
+| ------ | ------------------- | ----------------------------- |
+| `seq`  | INTEGER PRIMARY KEY | assigned by SQLite, the order |
+| `at`   | INTEGER NOT NULL    | time of the entry, epoch ms   |
+| `json` | TEXT NOT NULL       | one `LogEntry` (`src/log.ts`) |
+
+The log entries:
+
+| `type`    | Fields                     | Written when                                                            |
+| --------- | -------------------------- | ----------------------------------------------------------------------- |
+| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                   |
+| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                     |
+| `timeout` | `seat`, `events`           | the timeout move is played for the seat on turn                         |
+| `abandon` | `seat`, `events`           | the game is abandoned for the seat                                      |
+| `drop`    | `seat`                     | a drop opens the seat's [reconnect window](#disconnects-and-reconnects) |
+| `rejoin`  | `seat`                     | a `join` closes an open window of the seat                              |
+
+`intent` is the client message, and `events` are the engine's events,
+unfiltered. A second drop writes only `abandon`. A window that opens at the deal
+writes no `drop`, and coming back inside it writes `rejoin`. A refused intent, a
+replaced socket and a disconnect before the deal or after the end write nothing.
+
+### Replay
+
+`replay(mode, seed, log)` in `apps/server/src/replay.ts` rebuilds a game. It
+takes the entries without their times, deals from the seed and the `starter` of
+the `deal` entry, and applies every `move`, `timeout` and `abandon` entry with
+the engine. `drop` and `rejoin` do not change the game and are skipped.
+
+It returns the final `GameState`, or `{ index, error }` for the first entry that
+does not fit: `no-deal` when the log does not start with a deal, `second-deal`,
+`not-your-turn` for a timeout of the seat that is not on turn, or the engine's
+error. No route calls it.
+
+## Saving and deleting a finished game
+
+The change that ends a game stores `ending` in the room, with a save due in 5
+seconds, so a room that restarts still saves. The room then broadcasts the
+result and saves at once: `saveGame` writes the [database](#database) rows, and
+the game is removed from the [open games](#open-games).
+
+If either step fails, the room logs `could not save the game` with its id and
+tries again by [alarm](#alarms). It waits 5 seconds after the first failed
+attempt and twice as long after each next one, up to one hour. It keeps trying
+until the save succeeds.
+
+A saved room is deleted 24 hours after the end of the game: all of its storage
+goes, and each open socket gets `expired` and is closed with code `1008`. A
+later `join` gets `expired` too. The saved rows stay. A room that is not saved
+is not deleted.
 
 ## Turn timer
 
@@ -368,9 +507,13 @@ is due, and sets it again after a change to the deadlines:
   first reconnect window. A paused turn has no deadline. When the alarm fires,
   a window that ran out abandons the game; otherwise a passed turn deadline
   plays the timeout move.
-- **After the end:** the end of the game clears the alarm. It is set again only
-  to retry a rematch room that could not be created (see
-  [Game over and rematch](#game-over-and-rematch)).
+- **After the end:** the earliest of these. A time that has passed fires at
+  once, and when nothing is due the alarm is cleared.
+  - the next [save attempt](#saving-and-deleting-a-finished-game), while the
+    game is not saved;
+  - the next try to create a rematch room that could not be created (see
+    [Game over and rematch](#game-over-and-rematch));
+  - the deletion of the room, 24 hours after the end, once the game is saved.
 
 ## Protocol
 
