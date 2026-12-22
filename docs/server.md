@@ -151,6 +151,8 @@ seats get the new `state`.
 The room **abandons** the game for a seat when its window runs out, or at once
 when the seat drops a second time. The other player wins with the end reason
 `abandon`. When both seats are away, the window that runs out first decides.
+A `join` that arrives after a window ran out, but before the alarm fired,
+abandons the game first and then gets the result.
 
 A `join` for a seat that is still connected replaces its socket: the room closes
 the old one with code `4000`, and the client does not reconnect after it. This

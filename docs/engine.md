@@ -252,22 +252,22 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 
 `GameState` holds:
 
-| Field                           | What it holds                                                                                                                             |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `profileId`                     | The mode of the game.                                                                                                                     |
-| `rng`                           | The RNG state; the deal and the reshuffles go through it.                                                                                 |
-| `players`                       | The two `PlayerState`s.                                                                                                                   |
-| `drawPile`, `discardPile`       | The piles; the top is the last element.                                                                                                   |
-| `side`                          | The side in play: `'color'` or `'wild'`. Always `'color'` outside Flip; in Flip a discarded flip-marked card switches it (see _Flip_).    |
-| `current`                       | Whose turn it is.                                                                                                                         |
-| `step`                          | `'draw'`, `'play'` or `'hand-over'`.                                                                                                      |
-| `drawnCardId`                   | The card drawn this turn.                                                                                                                 |
-| `handNumber`                    | The hand number, 1-based.                                                                                                                 |
-| `handStarter`                   | Who started the hand.                                                                                                                     |
-| `wentOut`                       | Who went out this hand; `null` while nobody has.                                                                                          |
-| `reshufflesThisHand`            | Reshuffles so far this hand; at most one per hand — a second run-out of the draw pile ends the hand.                                      |
-| `suddenDeath`                   | `true` once both players completed the final milestone with equal penalty totals; the game then plays sudden-death hands (see _Winning_). |
-| `status`, `winner`, `endReason` | The end of the game: `endHand` sets them on a win; resign and a timeout forfeit set them too (see _Winning_ and _Timeout and resigning_). |
+| Field                           | What it holds                                                                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profileId`                     | The mode of the game.                                                                                                                                 |
+| `rng`                           | The RNG state; the deal and the reshuffles go through it.                                                                                             |
+| `players`                       | The two `PlayerState`s.                                                                                                                               |
+| `drawPile`, `discardPile`       | The piles; the top is the last element.                                                                                                               |
+| `side`                          | The side in play: `'color'` or `'wild'`. Always `'color'` outside Flip; in Flip a discarded flip-marked card switches it (see _Flip_).                |
+| `current`                       | Whose turn it is.                                                                                                                                     |
+| `step`                          | `'draw'`, `'play'` or `'hand-over'`.                                                                                                                  |
+| `drawnCardId`                   | The card drawn this turn.                                                                                                                             |
+| `handNumber`                    | The hand number, 1-based.                                                                                                                             |
+| `handStarter`                   | Who started the hand.                                                                                                                                 |
+| `wentOut`                       | Who went out this hand; `null` while nobody has.                                                                                                      |
+| `reshufflesThisHand`            | Reshuffles so far this hand; at most one per hand — a second run-out of the draw pile ends the hand.                                                  |
+| `suddenDeath`                   | `true` once both players completed the final milestone with equal penalty totals; the game then plays sudden-death hands (see _Winning_).             |
+| `status`, `winner`, `endReason` | The end of the game: `endHand` sets them on a win; resign, a timeout forfeit and an abandon set them too (see _Winning_ and _Timeout and resigning_). |
 
 `PlayerState` holds:
 
@@ -355,21 +355,21 @@ unions are listed in _Melds_ and _Hits_.
 
 Every `GameEvent`:
 
-| Event         | Fields                                           | When it is emitted                                                                                                   |
-| ------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `drew`        | `player`, `source`, `cardId`                     | A card was drawn from the pile or the discard pile.                                                                  |
-| `reshuffled`  | `drawCount`                                      | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.         |
-| `laidDown`    | `player`, `milestone`                            | The player laid down the milestone; `milestone` is the player's milestone index.                                     |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId`         | A card joined a meld on the table.                                                                                   |
-| `discarded`   | `player`, `cardId`                               | A card went to the discard pile.                                                                                     |
-| `flipped`     | `player`, `side`                                 | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                     |
-| `blocked`     | `player`                                         | The player loses the next turn: the opponent of the one who discarded the Block.                                     |
-| `turnSkipped` | `player`                                         | The player's turn was skipped.                                                                                       |
-| `wentOut`     | `player`                                         | The player has no cards left; the hand is over.                                                                      |
-| `handEnded`   | `handNumber`, `wentOut`, `penalties`, `advanced` | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances. |
-| `handStarted` | `handNumber`, `starter`                          | The next hand was dealt: the new hand number and its starter.                                                        |
-| `timedOut`    | `player`, `count`                                | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).              |
-| `gameEnded`   | `winner`                                         | The game ended and `winner` won: a completed final milestone, a resign or a timeout forfeit (see _Winning_).         |
+| Event         | Fields                                           | When it is emitted                                                                                                       |
+| ------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `drew`        | `player`, `source`, `cardId`                     | A card was drawn from the pile or the discard pile.                                                                      |
+| `reshuffled`  | `drawCount`                                      | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.             |
+| `laidDown`    | `player`, `milestone`                            | The player laid down the milestone; `milestone` is the player's milestone index.                                         |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`         | A card joined a meld on the table.                                                                                       |
+| `discarded`   | `player`, `cardId`                               | A card went to the discard pile.                                                                                         |
+| `flipped`     | `player`, `side`                                 | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                         |
+| `blocked`     | `player`                                         | The player loses the next turn: the opponent of the one who discarded the Block.                                         |
+| `turnSkipped` | `player`                                         | The player's turn was skipped.                                                                                           |
+| `wentOut`     | `player`                                         | The player has no cards left; the hand is over.                                                                          |
+| `handEnded`   | `handNumber`, `wentOut`, `penalties`, `advanced` | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances.     |
+| `handStarted` | `handNumber`, `starter`                          | The next hand was dealt: the new hand number and its starter.                                                            |
+| `timedOut`    | `player`, `count`                                | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).                  |
+| `gameEnded`   | `winner`                                         | The game ended and `winner` won: a completed final milestone, a resign, a timeout forfeit or an abandon (see _Winning_). |
 
 ### An example of a turn
 

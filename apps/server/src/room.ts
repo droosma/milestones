@@ -338,6 +338,20 @@ export class GameRoom extends DurableObject<Env> {
     ]);
   }
 
+  /** Abandons the game for the seat whose reconnect window ran out. Returns
+   *  whether there was one. */
+  private async abandonExpired(room: Room, game: StoredGame): Promise<boolean> {
+    if (game.graceDeadline === null || game.graceDeadline > Date.now()) {
+      return false;
+    }
+    // A rejoin recomputes `graceDeadline`, so the seat that owns it is gone.
+    const gone = room.seats.findIndex(
+      (seat) => inGrace(seat) && seat.graceDeadline === game.graceDeadline,
+    );
+    await this.abandon(room, game, gone as PlayerIndex);
+    return true;
+  }
+
   /** Seats the socket, then deals or sends the current state. A seat that comes
    *  back to a running game resumes it for both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
@@ -346,6 +360,12 @@ export class GameRoom extends DurableObject<Env> {
     if (!room) {
       refuse(ws, 'expired');
       return;
+    }
+    // The alarm can be late: a window that ran out ends the game before anyone
+    // is seated again.
+    const running = await getGame(this.ctx.storage);
+    if (running) {
+      await this.abandonExpired(room, running);
     }
     let seat: PlayerIndex;
     let seatToken: string;
@@ -579,12 +599,7 @@ export class GameRoom extends DurableObject<Env> {
       }
       return;
     }
-    if (game.graceDeadline !== null && game.graceDeadline <= Date.now()) {
-      // A rejoin recomputes `graceDeadline`, so the seat that owns it is gone.
-      const gone = room.seats.findIndex(
-        (seat) => inGrace(seat) && seat.graceDeadline === game.graceDeadline,
-      );
-      await this.abandon(room, game, gone as PlayerIndex);
+    if (await this.abandonExpired(room, game)) {
       return;
     }
     if (game.deadline === null || game.deadline > Date.now()) {
