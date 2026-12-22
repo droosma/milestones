@@ -9,6 +9,8 @@ import {
   START,
   TURN_MS,
   connect,
+  createRoom,
+  dealtRoom,
   nextOf,
   readStorage,
   setClock,
@@ -116,6 +118,41 @@ describe('a join by a signed-in player', () => {
     const state = await nextOf(again, 'state');
     expect(state.view.hand).toEqual(states[seat].view.hand);
     expect(state).toMatchObject({ paused: false, deadline: back + 12_000 });
+  });
+
+  it.each([0, 1] as const)(
+    'gives seat %i, taken before the sign-in, to the account that sends its token',
+    async (seat) => {
+      const room = await dealtRoom();
+      const token = [room.token, room.joined.token][seat];
+      const cy = await signIn('Cy');
+
+      const again = await joinAs(room.gameId, cy, token);
+
+      expect(await nextOf(again, 'joined')).toMatchObject({ seat, token });
+      expect((await nextOf(again, 'state')).seats[seat].name).toBe('Cy');
+      const stored = await readStorage(room.stub);
+      expect(stored.room.seats[seat].playerId).toBe(cy.id);
+    },
+  );
+
+  it('keeps seat 1 free for a creator who signs in before the deal', async () => {
+    const { gameId, token, stub } = await createRoom();
+
+    const creator = await joinAs(gameId, await signIn('Cy'), token);
+
+    expect((await nextOf(creator, 'joined')).seat).toBe(0);
+    const { room, game } = await readStorage(stub);
+    expect(room.seats[1].token).toBeNull();
+    expect(game).toBeUndefined();
+  });
+
+  it('does not give the seat of an account to another one with its token', async () => {
+    const { gameId, joined } = await dealtGame();
+
+    const third = await joinAs(gameId, await signIn('Cy'), joined.token);
+
+    expect(await third.next()).toMatchObject({ type: 'error', code: 'room-full' });
   });
 
   it('renews the cookie of a session last seen two days ago', async () => {
