@@ -100,7 +100,11 @@ export function Board(): JSX.Element {
           <div className={styles.opponentInfo}>
             <div className={styles.opponentName}>
               {view.opponent.name}{' '}
-              <span className={styles.opponentRating}>· {view.opponent.rating}</span>
+              <span className={styles.opponentMeta}>
+                {flip
+                  ? `· ${view.opponent.handCount} ${view.opponent.handCount === 1 ? 'card' : 'cards'}`
+                  : `· ${view.opponent.rating}`}
+              </span>
             </div>
             <div className={styles.opponentMilestone}>
               Milestone {view.opponent.milestone}
@@ -153,6 +157,9 @@ export function Board(): JSX.Element {
 
       <section className={styles.piles} aria-label="Draw and discard piles">
         <div className={styles.pileColumn}>
+          {/* Flip draws the other side of the top card face up under the
+              pile (docs/design/Flip.dc.html, DESIGN.md 5); every other mode
+              draws the card back. */}
           <button
             type="button"
             className={styles.pileButton}
@@ -162,12 +169,14 @@ export function Board(): JSX.Element {
               client?.draw('pile');
             }}
           >
-            <Card face={null} width={64} />
+            <Card face={view.drawTopOtherSide} side={flippedSide(view.side)} width={64} />
           </button>
           <span className={styles.pileLabel}>
             Draw · <span>{view.drawCount}</span>
           </span>
-          {flip && <span className={styles.pileLabel}>other side shown</span>}
+          {view.drawTopOtherSide !== null && (
+            <span className={styles.pileLabel}>other side shown</span>
+          )}
         </div>
         <TimerRing
           secondsLeft={view.secondsLeft}

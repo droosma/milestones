@@ -128,6 +128,50 @@ describe('Flip table', () => {
     expect(screen.queryByText('Mira flipped it')).toBeNull();
     expect(screen.queryByText('Wild side: pick the color when you lay the cards down.')).toBeNull();
   });
+
+  it('draws the other side of the draw pile top card face up, not its back', () => {
+    render(<TableScreen scene="flip-wild" sheet={null} />);
+
+    // docs/design/Flip.dc.html draws a teal 9 under the pile: the other side
+    // of its top card, on the color side while the wild side is in play.
+    const drawPile = screen.getByRole('button', { name: /draw pile/i });
+    expect(within(drawPile).getByRole('img', { name: 'teal 9' })).toBeDefined();
+    // No card back is left on the Flip table: the opponent's hand shows its
+    // other side and the draw pile its top card's other side.
+    expect(screen.queryAllByRole('img', { name: 'card back' })).toHaveLength(0);
+  });
+
+  it('reads the ready milestone "Ready to lay down" and hides the chips and trail', () => {
+    render(<TableScreen scene="flip-wild" sheet={null} />);
+
+    // The wild-side hand fills milestone 3, and docs/design/Flip.dc.html
+    // draws the Flip milestone panel without the group chips and the
+    // milestone trail the other modes show.
+    expect(screen.getByText('Ready to lay down')).toBeDefined();
+    expect(screen.queryByText('Color run of 2')).toBeNull();
+    expect(screen.queryByText('Set of 3')).toBeNull();
+    expect(screen.queryByRole('img', { name: /Your milestones/ })).toBeNull();
+  });
+
+  it('shows the card count beside the opponent name, not the rating', () => {
+    render(<TableScreen scene="flip-wild" sheet={null} />);
+
+    // docs/design/Flip.dc.html draws "· 8 cards" where Main.dc.html draws
+    // the rating.
+    expect(screen.getByText('· 8 cards')).toBeDefined();
+    expect(screen.queryByText(/1512/)).toBeNull();
+  });
+
+  it('makes Lay down the gold primary button on Flip and Discard on Standard', () => {
+    const wild = render(<TableScreen scene="flip-wild" sheet={null} />);
+    expect(screen.getByRole('button', { name: 'Lay down' }).className).toContain('primaryAction');
+    expect(screen.getByRole('button', { name: 'Discard' }).className).toContain('secondaryAction');
+    wild.unmount();
+
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+    expect(screen.getByRole('button', { name: 'Lay down' }).className).toContain('secondaryAction');
+    expect(screen.getByRole('button', { name: 'Discard' }).className).toContain('primaryAction');
+  });
 });
 
 describe('Board piles', () => {

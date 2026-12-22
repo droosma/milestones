@@ -10,6 +10,7 @@
 import {
   type Card,
   type CardId,
+  type Face,
   type LaidMeld,
   type MeldError,
   type MeldGroup,
@@ -115,6 +116,11 @@ export type TableView = {
   you: YouView;
   opponent: OpponentView;
   drawCount: number;
+  /** Flip: the other side of the draw pile's top card, the face the table
+   *  shows under "other side shown" (DESIGN.md 5, Proposed). Null in every
+   *  other mode. Only the face travels: the pile's ids and order stay
+   *  hidden, as in the engine's PlayerView. */
+  drawTopOtherSide: Face | null;
   discardTop: Card | null;
   discardCount: number;
   drawnCardId: CardId | null; // the card drawn this turn
@@ -134,6 +140,9 @@ export type SceneData = {
   opponent: OpponentView;
   /** Cards left in the draw pile. */
   drawCount: number;
+  /** Flip: the other side of the draw pile's top card, or null in every
+   *  other mode (see TableView.drawTopOtherSide). */
+  drawTopOtherSide: Face | null;
   /** The next cards a draw from the pile takes, in draw order; the first
    *  element is the next card drawn. */
   scriptedDraws: Card[];
@@ -208,6 +217,7 @@ type FakeState = {
   you: YouSeat;
   opponent: OpponentView;
   drawCount: number;
+  drawTopOtherSide: Face | null;
   scriptedDraws: Card[];
   discardPile: Card[];
   drawnCardId: CardId | null;
@@ -231,6 +241,7 @@ function fakeClient(scene: SceneData): GameClient {
       otherSide: [...scene.opponent.otherSide],
     },
     drawCount: scene.drawCount,
+    drawTopOtherSide: scene.drawTopOtherSide,
     scriptedDraws: [...scene.scriptedDraws],
     discardPile: [...scene.discardPile],
     drawnCardId: scene.drawnCardId,
@@ -418,6 +429,7 @@ function render(state: FakeState): TableView {
       otherSide: [...state.opponent.otherSide],
     },
     drawCount: state.drawCount,
+    drawTopOtherSide: state.drawTopOtherSide,
     discardTop:
       state.discardPile.length > 0 ? state.discardPile[state.discardPile.length - 1]! : null,
     discardCount: state.discardPile.length,

@@ -103,7 +103,10 @@
   font-size: 14px;
 }
 
-.opponentRating {
+/* The aside next to the opponent's name: the rating in the modes of
+   docs/design/Main.dc.html, the card count in Flip per
+   docs/design/Flip.dc.html. */
+.opponentMeta {
   color: var(--color-text-muted);
   font-weight: 500;
 }

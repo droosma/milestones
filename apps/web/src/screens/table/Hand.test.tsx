@@ -133,9 +133,19 @@ describe('MilestonePanel', () => {
     expect(progress.away).toBe(0);
 
     render(<MilestonePanel progress={progress} laidDown={false} />);
-    expect(screen.getByText('Milestone ready')).toBeDefined();
+    expect(screen.getByText('Ready to lay down')).toBeDefined();
     // Both groups are complete: the set of 4 and the run of 4.
     expect(screen.getAllByText('4/4')).toHaveLength(2);
+  });
+
+  it('hides the group chips and the trail when the panel hides progress', () => {
+    // docs/design/Flip.dc.html draws the Flip milestone panel without the
+    // chips and the trail the other modes show.
+    const progress = createFakeGameClient('standard-hand3').view().you.progress;
+    render(<MilestonePanel progress={progress} laidDown={false} showProgress={false} />);
+    expect(screen.getByText('1 card away')).toBeDefined();
+    expect(screen.queryByText('Set of 4')).toBeNull();
+    expect(screen.queryByRole('img', { name: /Your milestones/ })).toBeNull();
   });
 
   it('words the requirements of another profile', () => {
