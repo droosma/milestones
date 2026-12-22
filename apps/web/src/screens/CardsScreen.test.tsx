@@ -29,40 +29,54 @@ function distinctFaces(deck: DeckCard[]): Face[] {
   return faces;
 }
 
-function cardsNamed(name: string): number {
-  return screen.queryAllByRole('img', { name }).length;
+/** Count the rendered cards by their accessible name in one DOM pass. The
+ *  gallery holds over 140 cards, so a named query per face would re-walk the
+ *  whole DOM and recompute every accessible name for each of them; that cost
+ *  seconds under full-suite load and exceeded the test timeout. Every card
+ *  carries its name as aria-label, so one unfiltered role query plus the
+ *  attribute gives the same names the named queries matched on. */
+function cardNameCounts(): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const card of screen.getAllByRole('img')) {
+    const name = card.getAttribute('aria-label') ?? '';
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
 }
 
 describe('CardsScreen', () => {
   it('renders one card per distinct face of the classic deck', () => {
     render(<CardsScreen />);
+    const counts = cardNameCounts();
     const faces = distinctFaces(createDeck('classic'));
     expect(faces.length).toBe(50);
     for (const face of faces) {
-      expect(cardsNamed(cardLabel(face))).toBeGreaterThanOrEqual(1);
+      expect(counts.get(cardLabel(face))).toBeGreaterThanOrEqual(1);
     }
   });
 
   it('renders one card per distinct face of the Flip deck, both sides', () => {
     render(<CardsScreen />);
+    const counts = cardNameCounts();
     const faces = distinctFaces(createDeck('flip'));
     expect(faces.length).toBe(90);
     for (const face of faces) {
-      expect(cardsNamed(cardLabel(face))).toBeGreaterThanOrEqual(1);
+      expect(counts.get(cardLabel(face))).toBeGreaterThanOrEqual(1);
     }
   });
 
   it('renders the card back', () => {
     render(<CardsScreen />);
-    expect(cardsNamed('card back')).toBe(1);
+    expect(cardNameCounts().get('card back')).toBe(1);
   });
 
   it('renders the flip badge on the marked wild-side faces', () => {
     render(<CardsScreen />);
+    const counts = cardNameCounts();
     // Every wild-side number has one flip copy (12) and one wild-side Star is
     // a flip card; both carry the ", flip card" label.
-    expect(cardsNamed('wild 1, flip card')).toBe(1);
-    expect(cardsNamed('wild 12, flip card')).toBe(1);
-    expect(cardsNamed('wild, flip card')).toBe(1);
+    expect(counts.get('wild 1, flip card')).toBe(1);
+    expect(counts.get('wild 12, flip card')).toBe(1);
+    expect(counts.get('wild, flip card')).toBe(1);
   });
 });
