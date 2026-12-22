@@ -173,6 +173,20 @@
   flex: 1;
 }
 
+/* Says that the opponent asked for a rematch. It stays in the page while
+   empty, so a screen reader announces the text when it appears. */
+
+.rematchNotice {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  text-align: center;
+}
+
+.rematchNotice:empty {
+  margin-top: calc(-1 * var(--space-4));
+}
+
 .actions {
   display: flex;
   gap: 10px;

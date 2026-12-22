@@ -121,7 +121,6 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
 export type ServerGameClient = GameClient & {
   /** True once the server sent the first state of the game. */
   dealt(): boolean;
-  rematch(): void;
   close(): void;
 };
 
@@ -364,6 +363,10 @@ export function createServerGameClient(
         result = {
           winner: message.winner === game.you ? 'you' : 'opponent',
           endReason: message.endReason,
+          rematchAsked: {
+            you: message.rematchVotes[game.you],
+            opponent: message.rematchVotes[other(game.you)],
+          },
           rematchGameId: message.rematchGameId,
           hands: progress.hands.map((hand) => ({
             you: hand[game.you],

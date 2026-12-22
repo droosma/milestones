@@ -24,9 +24,19 @@ async function finishedRoom() {
   return { ...room, results };
 }
 
+/** `voter` asks for a rematch; returns what each of `clients` was told. */
+async function ask(voter: Client, clients: Client[]) {
+  voter.send(rematch);
+  const told = [];
+  for (const client of clients) {
+    told.push(await nextOf(client, 'gameOver'));
+  }
+  return told;
+}
+
 /** Both seats vote; returns the id of the rematch both clients were told. */
 async function agreeRematch({ creator, guest }: { creator: Client; guest: Client }) {
-  creator.send(rematch);
+  await ask(creator, [creator, guest]);
   guest.send(rematch);
   const [first, second] = [await nextOf(creator, 'gameOver'), await nextOf(guest, 'gameOver')];
   expect(second).toEqual(first);
@@ -106,10 +116,13 @@ describe('rematch', () => {
     expect(dealt.alarm).toBe(dealt.game!.deadline);
   });
 
-  it('does nothing more than record a single vote', async () => {
+  it('tells both seats of a single vote, and a returning player too', async () => {
     const room = await finishedRoom();
 
-    room.creator.send(rematch);
+    for (const told of await ask(room.creator, [room.creator, room.guest])) {
+      expect(told).toMatchObject({ rematchVotes: [true, false], rematchGameId: null });
+    }
+    // A second vote of the same seat changes nothing and sends nothing.
     room.creator.send(rematch);
     room.creator.send(JSON.stringify({ type: 'resign' }));
 
@@ -118,6 +131,11 @@ describe('rematch', () => {
       rematchVotes: [true, false],
       rematchGameId: null,
     });
+    const again = await connect(room.gameId);
+    again.join(room.joined.token);
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+    expect((await nextOf(again, 'gameOver')).rematchVotes).toEqual([true, false]);
   });
 
   it('expires a rematch game that only one player joined', async () => {
@@ -151,8 +169,11 @@ describe('rematch', () => {
       Object.defineProperty(instance, 'env', { value: { GAME_ROOM: failing }, writable: true });
     });
 
-    room.creator.send(rematch);
-    room.guest.send(rematch);
+    await ask(room.creator, [room.creator, room.guest]);
+    // Both seats are told of the votes although no room opened.
+    for (const told of await ask(room.guest, [room.creator, room.guest])) {
+      expect(told).toMatchObject({ rematchVotes: [true, true], rematchGameId: null });
+    }
     // The sockets stay open: a later message is still answered.
     room.guest.send(JSON.stringify({ type: 'resign' }));
     expect(await room.guest.next()).toMatchObject({ type: 'error', code: 'game-over' });
@@ -214,6 +235,10 @@ describe('rematch', () => {
     await nextOf(again, 'state');
     room.creator.send(rematch);
     expect((await nextOf(again, 'gameOver')).rematchGameId).toBeNull();
+    // Then the vote reaches both seats.
+    for (const client of [room.creator, again]) {
+      expect((await nextOf(client, 'gameOver')).rematchVotes).toEqual([true, false]);
+    }
     room.creator.send(JSON.stringify({ type: 'resign' }));
     expect(await room.creator.next()).toMatchObject({ type: 'error', code: 'game-over' });
     expect((await readStorage(room.stub)).room).toMatchObject({

@@ -256,6 +256,7 @@ function standardWin(): SceneData {
     result: {
       winner: 'you',
       endReason: 'completed',
+      rematchAsked: { you: false, opponent: false },
       rematchGameId: null,
       hands: [
         { you: 0, opponent: 20 },

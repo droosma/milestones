@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
@@ -26,26 +26,22 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
  *  line, one row per player with the avatar, the milestone count and the
  *  total penalty points, the rating before and after with the change, the
  *  six KPI tiles, the fair shuffle line and the two ways out: Home, and
- *  Rematch, which waits until both players accept. */
+ *  Rematch, which waits until both players accept. Either player sees that
+ *  the other one has not answered or has asked. */
 export function ResultView({
   client,
   unrated = false,
   offline = false,
-  onRematch,
 }: {
   client: GameClient;
   /** A game with a friend is unrated: no rating and no KPI tiles. */
   unrated?: boolean;
   /** True while a rematch request cannot be sent. */
   offline?: boolean;
-  /** Sends the rematch request of a game on the server. */
-  onRematch?: () => void;
 }): JSX.Element {
-  const view = client.view();
+  // Every change of a client makes a new view, also one of the result only.
+  const view = useSyncExternalStore(client.subscribe, client.view);
   const result = client.result();
-  // Rematch only asks: the game restarts when both players accept, so the
-  // screen stays and shows the waiting text.
-  const [waiting, setWaiting] = useState(false);
 
   if (result === null) {
     return (
@@ -58,6 +54,11 @@ export function ResultView({
 
   const headline = result.winner === 'you' ? 'You win!' : `${view.opponent.name} wins`;
   const milestoneTotal = getProfile(view.mode).milestones.length;
+  // Rematch only asks: the game restarts when both players accept, so the
+  // screen stays. When both asked and no game opened yet, the button is free
+  // again, so a player can retry.
+  const { you: asked, opponent: opponentAsked } = result.rematchAsked;
+  const waiting = asked && !opponentAsked;
 
   return (
     <div className={styles.screen}>
@@ -154,6 +155,10 @@ export function ResultView({
 
       <div className={styles.spacer} />
 
+      <p className={styles.rematchNotice} role="status">
+        {opponentAsked && !asked ? `${view.opponent.name} asks for a rematch` : null}
+      </p>
+
       <div className={styles.actions}>
         <button
           type="button"
@@ -169,8 +174,7 @@ export function ResultView({
           className={styles.rematchButton}
           disabled={waiting || offline}
           onClick={() => {
-            onRematch?.();
-            setWaiting(true);
+            client.rematch();
           }}
         >
           {waiting

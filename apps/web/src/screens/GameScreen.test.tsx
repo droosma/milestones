@@ -50,11 +50,15 @@ const state: ServerMessage = {
   pausedRemaining: null,
   seedHash: null,
 };
-const gameOver = (rematchGameId: string | null): ServerMessage => ({
+const gameOver = (
+  rematchGameId: string | null,
+  rematchVotes: [boolean, boolean] = [false, false],
+): ServerMessage => ({
   type: 'gameOver',
   winner: 0,
   endReason: 'resign',
   seed: 'seed',
+  rematchVotes,
   rematchGameId,
 });
 
@@ -212,15 +216,48 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('region', { name: 'Rating' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Rematch Ben' }));
     expect(socket().sent).toContainEqual({ type: 'rematch' });
+    server(gameOver(null, [true, false]));
     expect(screen.getByRole('button', { name: 'Waiting for Ben…' })).toBeDefined();
 
     const entries = history.length;
-    server(gameOver('g2'));
+    server(gameOver('g2', [true, true]));
     // Back must not reopen the old game, which would redirect forward again.
     expect(history.length).toBe(entries);
     expect(window.location.hash).toBe('#/game/g2');
     // The same seat in the new game.
     expect(sessionStorage.getItem('milestones.token.g2')).toBe('tok-1');
+  });
+
+  it('says that the opponent asked for a rematch, also after a rejoin', () => {
+    localStorage.setItem('milestones.name', 'Ana');
+    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    join();
+    server(state, gameOver(null, [false, true]));
+
+    expect(screen.getByRole('status').textContent).toBe('Ben asks for a rematch');
+    const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
+    expect(rematch.disabled).toBe(false);
+  });
+
+  it('shows after a rejoin that the opponent has not answered', () => {
+    localStorage.setItem('milestones.name', 'Ana');
+    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    join();
+    server(state, gameOver(null, [true, false]));
+
+    const waiting = screen.getByRole<HTMLButtonElement>('button', { name: 'Waiting for Ben…' });
+    expect(waiting.disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('lets a player retry when both asked and no rematch opened', () => {
+    localStorage.setItem('milestones.name', 'Ana');
+    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    join();
+    server(state, gameOver(null, [true, true]));
+
+    const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
+    expect(rematch.disabled).toBe(false);
   });
 
   it('shows both rows of two friends with the same name, after one hand', () => {

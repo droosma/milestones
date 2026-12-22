@@ -139,6 +139,8 @@ export type GameResult = {
   winner: 'you' | 'opponent';
   /** How the game ended. */
   endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon';
+  /** Who asked for a rematch so far. */
+  rematchAsked: { you: boolean; opponent: boolean };
   /** The game a rematch plays in, once both players asked for it; else null. */
   rematchGameId: string | null;
   /** One record per hand, in play order: the penalty points you and your
@@ -294,6 +296,9 @@ export type GameClient = {
   /** Resigns the game: it ends with the opponent as winner (DESIGN.md 6: a
    *  resign is a normal loss). Ignored when the game is already over. */
   resign(): void;
+  /** Asks for a rematch of a finished game, which the result then shows in
+   *  `rematchAsked`. Ignored while the game runs. */
+  rematch(): void;
   /** The scripted arrangement of the scene, or null: the stand-in for the
    *  engine's planner that the lay-down sheet's Auto-arrange fills from. */
   arrangement(): CardId[][] | null;
@@ -503,6 +508,18 @@ function fakeClient(scene: SceneData): GameClient {
       notify();
     },
 
+    rematch() {
+      if (state.result === null) {
+        return; // ignored: the game is still in play
+      }
+      // The scripted opponent never answers.
+      state.result = {
+        ...state.result,
+        rematchAsked: { ...state.result.rematchAsked, you: true },
+      };
+      notify();
+    },
+
     arrangement: () =>
       state.arrangement === null ? null : state.arrangement.map((ids) => [...ids]),
 
@@ -603,6 +620,7 @@ function resignedResult(state: FakeState): GameResult {
   return {
     winner: 'opponent',
     endReason: 'resign',
+    rematchAsked: { you: false, opponent: false },
     rematchGameId: null,
     hands: [],
     minutes: 0,

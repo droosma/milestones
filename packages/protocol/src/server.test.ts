@@ -44,6 +44,7 @@ const gameOver = {
   winner: 0,
   endReason: 'abandon',
   seed: 'seed',
+  rematchVotes: [false, true],
   rematchGameId: null,
 };
 
