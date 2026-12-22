@@ -1,19 +1,28 @@
 import { DurableObject } from 'cloudflare:workers';
 
-import { type PlayerIndex, type ProfileId, newGame, viewFor } from '@milestones/engine';
+import {
+  type GameEvent,
+  type PlayerIndex,
+  type ProfileId,
+  newGame,
+  viewFor,
+} from '@milestones/engine';
 import {
   type ClientMessage,
   type ErrorCode,
+  type Intent,
   type ServerMessage,
   parseClientMessage,
 } from '@milestones/protocol';
 
 import type { Env } from './env.js';
+import { applyIntent, eventsFor } from './play.js';
 import { createSeed } from './shuffle.js';
 import {
-  type Game,
   type Room,
   type Seat,
+  type StoredGame,
+  appendEvent,
   createEventsTable,
   getGame,
   getRoom,
@@ -42,11 +51,37 @@ const ERROR_TEXT = {
   'room-full': 'This game already has two players',
   'unknown-token': 'This token does not belong to a seat of this game',
   expired: 'This game no longer exists',
-} satisfies Partial<Record<ErrorCode, string>>;
+  'not-started': 'The game has not started yet',
+  'game-over': 'The game is over',
+  'hand-over': 'This hand is over',
+  'not-your-turn': 'It is not your turn',
+  'wrong-step': 'You cannot do that at this point of your turn',
+  'card-not-in-hand': 'That card is not in your hand',
+  'discard-pile-empty': 'The discard pile is empty',
+  'cannot-take-block': 'A Block cannot be taken from the discard pile',
+  'already-laid-down': 'You already laid down this hand',
+  'wrong-group-count': 'The milestone needs a different number of groups',
+  'duplicate-card': 'A card is used twice',
+  'must-lay-down-first': 'Lay down your milestone first',
+  'no-such-meld': 'That meld does not exist',
+  'too-few-cards': 'A group has too few cards',
+  'contains-block': 'A Block cannot be part of a meld',
+  'no-number-card': 'A meld needs at least one number card',
+  'mixed-values': 'The cards must have the same number',
+  'mixed-colors': 'The cards must have the same color',
+  'wrong-parity': 'The cards must be all odd or all even',
+  'duplicate-value': 'A run cannot repeat a number',
+  'not-consecutive': 'The numbers are not in sequence',
+  'out-of-range': 'The run goes past the lowest or highest number',
+  'not-pairs': 'The run needs two cards of each number',
+  'card-does-not-fit': 'That card does not fit this meld',
+  'run-is-full': 'That run is full',
+  'invalid-meld': 'That meld cannot be extended',
+} satisfies Record<ErrorCode, string>;
 
 const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(message));
 
-const sendError = (ws: WebSocket, code: keyof typeof ERROR_TEXT) =>
+const sendError = (ws: WebSocket, code: ErrorCode) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
 /** Refuses a join: the error, then the close. */
@@ -56,7 +91,7 @@ function refuse(ws: WebSocket, code: 'room-full' | 'unknown-token' | 'expired'):
 }
 
 /** The `state` message for one seat: only what that seat may see. */
-function stateFor(room: Room, game: Game, seat: PlayerIndex): ServerMessage {
+function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
   const seatInfo = ({ name, connected, graceUsed }: Seat) => ({ name, connected, graceUsed });
   return {
     type: 'state',
@@ -109,9 +144,14 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const parsed = typeof message === 'string' ? parseClientMessage(message) : null;
-    if (ws.deserializeAttachment() !== null) {
-      // A joined socket has its seat; no further message is handled yet.
-      sendError(ws, 'bad-message');
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    if (attachment !== null) {
+      // A joined socket has its seat, and rematch is not handled yet.
+      if (!parsed?.ok || parsed.value.type === 'join' || parsed.value.type === 'rematch') {
+        sendError(ws, 'bad-message');
+        return;
+      }
+      await this.play(ws, attachment.seat, parsed.value);
       return;
     }
     if (!parsed?.ok || parsed.value.type !== 'join') {
@@ -163,12 +203,45 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  /** Applies a move of `seat`. A refused move changes nothing and is answered
+   *  to the sender only. */
+  private async play(ws: WebSocket, seat: PlayerIndex, intent: Intent): Promise<void> {
+    const game = await getGame(this.ctx.storage);
+    if (!game) {
+      sendError(ws, 'not-started');
+      return;
+    }
+    const room = (await getRoom(this.ctx.storage))!;
+    const applied = applyIntent(game, seat, intent);
+    if (!applied.ok) {
+      sendError(ws, applied.error);
+      return;
+    }
+    // No await between the two writes: they are stored together or not at all.
+    appendEvent(this.ctx.storage, Date.now(), applied.value.events);
+    await putGame(this.ctx.storage, applied.value.game);
+    this.broadcast(room, applied.value.game, applied.value.events);
+  }
+
+  /** Sends every joined socket its own view, after the events that led to it. */
+  private broadcast(room: Room, game: StoredGame, events: GameEvent[] = []): void {
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (attachment && ws.readyState === WebSocket.READY_STATE_OPEN) {
+        if (events.length > 0) {
+          send(ws, { type: 'events', events: eventsFor(events, attachment.seat) });
+        }
+        send(ws, stateFor(room, game, attachment.seat));
+      }
+    }
+  }
+
   /** Deals the first hand and sends every joined socket its own view. */
   private async deal(room: Room): Promise<void> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random bit picks the starter.
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
-    const game: Game = {
+    const game: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,
       seedHash,
@@ -177,12 +250,7 @@ export class GameRoom extends DurableObject<Env> {
       graceDeadline: null,
     };
     await putGame(this.ctx.storage, game);
-    for (const ws of this.ctx.getWebSockets()) {
-      const attachment = ws.deserializeAttachment() as Attachment | null;
-      if (attachment && ws.readyState === WebSocket.READY_STATE_OPEN) {
-        send(ws, stateFor(room, game, attachment.seat));
-      }
-    }
+    this.broadcast(room, game);
   }
 
   /** Expires a room that nobody joined: all of its storage is deleted. */

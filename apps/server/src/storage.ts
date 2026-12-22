@@ -22,7 +22,7 @@ export type Room = {
 };
 
 /** Absent before the deal. */
-export type Game = {
+export type StoredGame = {
   state: GameState;
   seed: string;
   seedHash: string;
@@ -41,9 +41,10 @@ export const getRoom = (storage: DurableObjectStorage) => storage.get<Room>('roo
 
 export const putRoom = (storage: DurableObjectStorage, room: Room) => storage.put('room', room);
 
-export const getGame = (storage: DurableObjectStorage) => storage.get<Game>('game');
+export const getGame = (storage: DurableObjectStorage) => storage.get<StoredGame>('game');
 
-export const putGame = (storage: DurableObjectStorage, game: Game) => storage.put('game', game);
+export const putGame = (storage: DurableObjectStorage, game: StoredGame) =>
+  storage.put('game', game);
 
 export function createEventsTable(storage: DurableObjectStorage): void {
   storage.sql.exec(
@@ -51,7 +52,7 @@ export function createEventsTable(storage: DurableObjectStorage): void {
   );
 }
 
-/** Appends one event to the log; SQLite assigns the next `seq`. */
+/** Appends one row to the log; SQLite assigns the next `seq`. */
 export function appendEvent(storage: DurableObjectStorage, at: number, event: unknown): void {
   storage.sql.exec('INSERT INTO events (at, json) VALUES (?, ?)', at, JSON.stringify(event));
 }
