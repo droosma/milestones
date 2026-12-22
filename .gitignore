@@ -22,3 +22,6 @@ dist/
 
 # Dependencies
 node_modules/
+
+# Wrangler local state
+.wrangler/
