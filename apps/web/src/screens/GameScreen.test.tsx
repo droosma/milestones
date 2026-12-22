@@ -78,6 +78,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   history.replaceState(null, '', '/');
 });
 
@@ -197,9 +198,33 @@ describe('GameScreen', () => {
     expect(socket().sent).toContainEqual({ type: 'rematch' });
     expect(screen.getByRole('button', { name: 'Waiting for Ben…' })).toBeDefined();
 
+    const entries = history.length;
     server(gameOver('g2'));
+    // Back must not reopen the old game, which would redirect forward again.
+    expect(history.length).toBe(entries);
     expect(window.location.hash).toBe('#/game/g2');
     // The same seat in the new game.
     expect(sessionStorage.getItem('milestones.token.g2')).toBe('tok-1');
+  });
+
+  it('disables Rematch on the result screen while the connection is down', () => {
+    vi.useFakeTimers();
+    localStorage.setItem('milestones.name', 'Ana');
+    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    join();
+    server(state, gameOver(null));
+    const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
+
+    act(() => {
+      socket().dispatchEvent(new CloseEvent('close'));
+    });
+    expect(rematch.disabled).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(sockets).toHaveLength(2);
+    join();
+    expect(rematch.disabled).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import { loadName, saveName, tokenKey } from '../data/friendGame';
 import { GameContext } from '../data/game';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
-import { formatRoute, navigate } from '../router';
+import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
 import { NameSheet } from './NameSheet';
 import { ResultView } from './ResultScreen';
@@ -63,7 +63,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     if (token !== null) {
       sessionStorage.setItem(tokenKey(rematchGameId), token);
     }
-    navigate({ screen: 'game', gameId: rematchGameId });
+    redirect({ screen: 'game', gameId: rematchGameId });
   }, [gameId, rematchGameId]);
 
   // A sheet of a turn that ended must not come back in the next one.

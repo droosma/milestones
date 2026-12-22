@@ -147,6 +147,12 @@ export function navigate(route: Route): void {
   window.location.hash = formatRoute(route);
 }
 
+/** Opens a route in place of the current history entry, so Back does not
+ *  return to a route that would only redirect again. */
+export function redirect(route: Route): void {
+  window.location.replace(formatRoute(route));
+}
+
 /** Subscribes to the current route and re-renders the component on hashchange. */
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
