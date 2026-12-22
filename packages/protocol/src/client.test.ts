@@ -129,6 +129,18 @@ describe('parseClientMessage', () => {
     });
   });
 
+  it.each([
+    ['a hit by a third player', { type: 'hit', cardId: 7, owner: 2, meldIndex: 0 }],
+    [
+      'a hit with an unknown run end',
+      { type: 'hit', cardId: 7, owner: 0, meldIndex: 0, end: 'top' },
+    ],
+    ['a lay-down group without cards', { type: 'layDown', groups: [{ runStart: 4 }] }],
+    ['a lay-down with a text card id', { type: 'layDown', groups: [{ cardIds: ['1'] }] }],
+  ])('refuses %s', (_case, message) => {
+    expect(parseJson(message)).toEqual({ ok: false, error: 'bad-message' });
+  });
+
   it('parses a discard', () => {
     expect(parseJson({ type: 'discard', cardId: 42 })).toEqual({
       ok: true,
@@ -175,7 +187,8 @@ describe('parseClientMessage', () => {
 describe('Intent', () => {
   it('carries the same shapes as the engine Action', () => {
     // Type-level: fails "npm run typecheck" when an intent drifts from the
-    // engine Action.
-    expectTypeOf<Intent>().toMatchTypeOf<Action>();
+    // engine Action. Equality, not only assignability, so that a variant or a
+    // field the engine gains is not silently refused or stripped.
+    expectTypeOf<Intent>().toEqualTypeOf<Action>();
   });
 });

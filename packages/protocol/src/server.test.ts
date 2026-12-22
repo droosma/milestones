@@ -144,7 +144,12 @@ describe('ServerMessage types', () => {
   it('types the view, the events and the error codes as the engine does', () => {
     expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<PlayerView>();
     expectTypeOf<Message<'events'>['events'][number]>().toEqualTypeOf<GameEvent>();
+    // Every code is an engine error or one of the server's own, so a code the
+    // engine drops does not stay behind.
     expectTypeOf<Extract<ErrorCode, ActionError>>().toEqualTypeOf<ActionError>();
+    expectTypeOf<Exclude<ErrorCode, ActionError>>().toEqualTypeOf<
+      'bad-message' | 'not-joined' | 'room-full' | 'unknown-token' | 'not-started' | 'expired'
+    >();
     expectTypeOf<Message<'gameOver'>['endReason']>().toEqualTypeOf<
       NonNullable<GameState['endReason']>
     >();
