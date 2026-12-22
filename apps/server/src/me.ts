@@ -1,12 +1,13 @@
-// The signed-in player: `/api/me`, their stats and games, and signing out.
+// The signed-in player: `/api/me`, their stats and games, signing out
+// and deleting the account.
 
 import { PlayerName } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
 import { type FinishedGameItem, listFinishedGames, listStatsRows } from './games.js';
-import { type OpenGameItem, listOpenGameItems } from './openGames.js';
-import { type Player, renamePlayer } from './players.js';
+import { type OpenGameItem, listOpenGameItems, listOpenGames } from './openGames.js';
+import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { endSession } from './sessions.js';
 import { computeStats } from './stats.js';
 
@@ -48,6 +49,18 @@ export async function patchMe(request: Request, env: Env, player: Player): Promi
   const renamed = await renamePlayer(env.DB, player.id, body.data.name);
   // Null: the player is gone, so nobody is signed in.
   return renamed ? getMe(renamed) : new Response('Unauthorized', { status: 401 });
+}
+
+/** `DELETE /api/me`: removes the account. An open game must end first, so that
+ *  no running game loses a player. */
+export async function deleteMe(request: Request, env: Env, player: Player): Promise<Response> {
+  const open = await listOpenGames(env.DB, player.id, Date.now());
+  if (open.length > 0) {
+    return Response.json({ error: 'open-games' }, { status: 409 });
+  }
+  await deletePlayer(env.DB, player.id);
+  // The sessions are gone with the player; this clears the cookie.
+  return signOut(request, env);
 }
 
 /** `POST /api/auth/signout`: ends the session, if there is one. */

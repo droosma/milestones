@@ -97,3 +97,18 @@ export async function renamePlayer(
     .first<PlayerRow>();
   return row && toPlayer(row);
 }
+
+/** Removes the account in one transaction. The saved games stay for the
+ *  opponents, without the player. */
+export async function deletePlayer(db: D1Database, id: string): Promise<void> {
+  // The player last: the other rows refer to it.
+  await db.batch(
+    [
+      'UPDATE game_players SET player_id = NULL WHERE player_id = ?',
+      'DELETE FROM sessions WHERE player_id = ?',
+      'DELETE FROM identities WHERE player_id = ?',
+      'DELETE FROM open_games WHERE player_id = ?',
+      'DELETE FROM players WHERE id = ?',
+    ].map((sql) => db.prepare(sql).bind(id)),
+  );
+}
