@@ -1,0 +1,131 @@
+// The stats and the games of the signed-in player: the client seam, its real and
+// fake implementations, and the hooks that load them for a screen.
+
+import { createContext, createElement, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { MyGames, PlayerStats } from '@milestones/protocol';
+
+import { apiUrl } from './api';
+import { usePlayer } from './player';
+
+export interface StatsClient {
+  stats(): Promise<PlayerStats | null>; // null: signed out; throws: failed
+  games(): Promise<MyGames | null>; // the same
+}
+
+export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: T };
+
+/** The client of the server's `/api/me/stats` and `/api/me/games`. */
+export function createStatsClient(): StatsClient {
+  async function load<T>(path: string, schema: { parse(body: unknown): T }): Promise<T | null> {
+    const response = await fetch(apiUrl(path));
+    if (response.status === 401) return null;
+    if (!response.ok) {
+      throw new Error(`${path} answered HTTP ${response.status}`);
+    }
+    return schema.parse(await response.json());
+  }
+  return {
+    stats: () => load('/api/me/stats', PlayerStats),
+    games: () => load('/api/me/games', MyGames),
+  };
+}
+
+/** The sample numbers of docs/design/Profile.dc.html. */
+const SAMPLE_STATS: PlayerStats = {
+  total: { games: 212, wins: 123, losses: 89 },
+  modes: {
+    express: { games: 106, wins: 62, losses: 44 },
+    // The design shows an old "Duo" mode; Flip replaces it.
+    flip: { games: 60, wins: 29, losses: 31 },
+    standard: { games: 46, wins: 32, losses: 14 },
+  },
+  winRate: 123 / 212,
+  streak: { won: true, length: 3 },
+  longestWinStreak: 7,
+  abandoned: 1,
+  timeoutLosses: 0,
+  drops: 4,
+  reconnects: 4,
+  medianTurnMs: 6400,
+  milestonesPerHand: 0.62,
+  penaltyPerHand: 18,
+  hitsPerGame: 9.1,
+  blocksPlayed: 41,
+  blocksReceived: 37,
+  winRateStarting: 0.61,
+  winRateSecond: 0.55,
+};
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The people of docs/design/Games.dc.html, with times counted back from `now`. */
+function sampleGames(now: number): MyGames {
+  return {
+    open: [
+      { gameId: 'open-1', mode: 'standard', openedAt: now - 2 * HOUR_MS, opponent: 'Jonas V.' },
+      { gameId: 'open-2', mode: 'express', openedAt: now - 3 * HOUR_MS, opponent: 'Priya S.' },
+    ],
+    finished: [
+      {
+        gameId: 'finished-1',
+        mode: 'standard',
+        endedAt: now - 48 * HOUR_MS,
+        won: true,
+        endReason: 'completed',
+        opponent: 'Mira K.',
+      },
+    ],
+  };
+}
+
+/** A client without a server, so the app runs alone, as for screenshots. */
+export function createFakeStatsClient(): StatsClient {
+  return {
+    stats: async () => SAMPLE_STATS,
+    games: async () => sampleGames(Date.now()),
+  };
+}
+
+const StatsContext = createContext<StatsClient | null>(null);
+
+export function StatsProvider({ client, children }: { client: StatsClient; children: ReactNode }) {
+  return createElement(StatsContext.Provider, { value: client }, children);
+}
+
+/** Loads on every mount, so that opening a screen shows fresh data. A session
+ *  the server no longer knows signs the player out. */
+function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<T> {
+  const client = useContext(StatsContext);
+  if (!client) {
+    throw new Error('useStats() and useMyGames() must be used within a StatsProvider');
+  }
+  const { expire } = usePlayer();
+  const [state, setState] = useState<Loaded<T>>({ status: 'loading' });
+
+  useEffect(() => {
+    let mounted = true;
+    void load(client).then(
+      (data) => {
+        if (!mounted) return;
+        if (data === null) expire();
+        else setState({ status: 'ready', data });
+      },
+      () => {
+        if (mounted) setState({ status: 'failed' });
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+    // `expire` is new after each change of the player, which must not load again.
+  }, [client, load]);
+
+  return state;
+}
+
+const loadStats = (client: StatsClient) => client.stats();
+const loadGames = (client: StatsClient) => client.games();
+
+export const useStats = (): Loaded<PlayerStats> => useLoaded(loadStats);
+export const useMyGames = (): Loaded<MyGames> => useLoaded(loadGames);

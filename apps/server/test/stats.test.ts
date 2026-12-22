@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type PlayerStats, type StatsRow, computeStats } from '../src/stats.js';
+import type { PlayerStats } from '@milestones/protocol';
+import { type StatsRow, computeStats } from '../src/stats.js';
 
 type Game = Partial<Omit<StatsRow, 'summary'>> & Partial<StatsRow['summary']>;
 

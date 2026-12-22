@@ -2,6 +2,7 @@
 // with its compressed event log, and one for each player.
 
 import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
+import type { FinishedGameItem } from '@milestones/protocol';
 
 import type { StatsRow } from './stats.js';
 import type { LoggedEntry } from './storage.js';
@@ -99,17 +100,6 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
     summary: JSON.parse(row.summary) as SeatSummary,
   }));
 }
-
-/** A finished game as `GET /api/me/games` lists it. */
-export type FinishedGameItem = {
-  gameId: string;
-  mode: ProfileId;
-  endedAt: number;
-  won: boolean;
-  endReason: FinishedGame['endReason'];
-  /** The name the opponent has now, or null when their account is gone. */
-  opponent: string | null;
-};
 
 const LISTED_GAMES = 50;
 
