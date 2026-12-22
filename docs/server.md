@@ -39,11 +39,17 @@ Creates a game room with the caller in seat 0. The request body is JSON:
 | `mode` | string | `standard`, `express` or `flip`       |
 | `name` | string | trimmed, then 1 to 20 characters long |
 
+Signing in is optional. A [signed-in](#get-apime) caller, the
+[dev player](#dev-player) included, sends only `mode`: seat 0 belongs to that
+player under the account name, and a `name` in the body is ignored. Such a
+request must follow the [origin rule](#origin-rule).
+
 Answers:
 
 - `201` with `{ "gameId": string, "token": string }`. `gameId` is the id of the
   `GameRoom` Durable Object. `token` is a random UUID that proves seat 0.
 - `400` when the body is not JSON or breaks a rule above.
+- `403` when a signed-in caller breaks the [origin rule](#origin-rule).
 - `500` when the room could not be set up.
 
 ```sh
@@ -104,9 +110,9 @@ The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
 request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
-`PATCH /api/me` and `POST /api/auth/signout` change something for the holder of
-the cookie, so their `Origin` header must equal the origin of the app. A missing
-or other `Origin` gets `403`, and nothing changes. The dev player does not lift
+`PATCH /api/me`, `POST /api/auth/signout` and a signed-in `POST /api/games`
+change something for the player, so their `Origin` header must equal the origin
+of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
 this rule:
 
 ```sh
@@ -117,7 +123,7 @@ curl -X PATCH 'http://localhost:8787/api/me?dev=Ana' \
 ## Dev player
 
 A developer can act as a test player without Google. `?dev=<name>` on
-`/api/me` picks that player, when both conditions hold:
+`/api/me` or `POST /api/games` picks that player, when both conditions hold:
 
 1. The variable `DEV_SIGN_IN` is `true`. The `dev` script of `apps/server` sets
    it; `wrangler.toml` must not.

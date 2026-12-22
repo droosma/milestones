@@ -2,6 +2,7 @@
 // cookie, of which D1 keeps only the SHA-256, so a leaked database hands out no
 // sessions. It lives for 30 days after the last visit.
 
+import { hostCookie, randomValue, readCookie } from './cookies.js';
 import { hashSeed as sha256Hex } from './shuffle.js';
 
 const COOKIE = '__Host-milestones';
@@ -10,26 +11,12 @@ const LIFETIME_DAYS = 30;
 /** 32 bytes in base64url. */
 const VALUE = /^[A-Za-z0-9_-]{43}$/;
 
-const setCookieHeader = (value: string, maxAge: number) =>
-  `${COOKIE}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
-
-const sessionCookie = (value: string) => setCookieHeader(value, LIFETIME_DAYS * 24 * 60 * 60);
-
-export const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
+const sessionCookie = (value: string) => hostCookie(COOKIE, value, LIFETIME_DAYS * 24 * 60 * 60);
 
 /** The session value in the `Cookie` header, or null when there is no well-formed one. */
 function cookieValue(request: Request): string | null {
-  for (const pair of (request.headers.get('Cookie') ?? '').split(';')) {
-    const [name, value] = pair.trim().split('=', 2);
-    if (name === COOKIE) {
-      return value !== undefined && VALUE.test(value) ? value : null;
-    }
-  }
-  return null;
+  const value = readCookie(request, COOKIE);
+  return value !== null && VALUE.test(value) ? value : null;
 }
 
 /** Starts a session for the player. `now` is in epoch milliseconds. */
@@ -38,7 +25,7 @@ export async function createSession(
   playerId: string,
   now: number,
 ): Promise<{ setCookie: string }> {
-  const value = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const value = randomValue();
   await db
     .prepare(
       'INSERT INTO sessions (token_hash, player_id, created_at, seen_at) VALUES (?, ?, ?, ?)',
@@ -91,5 +78,5 @@ export async function endSession(db: D1Database, request: Request): Promise<{ se
       .bind(await sha256Hex(value))
       .run();
   }
-  return { setCookie: setCookieHeader('', 0) };
+  return { setCookie: hostCookie(COOKIE, '', 0) };
 }

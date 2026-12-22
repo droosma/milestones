@@ -6,9 +6,10 @@
 import { z } from 'zod';
 
 import { appOrigin } from './auth.js';
+import { base64url, hostCookie, randomValue, readCookie } from './cookies.js';
 import type { Env } from './env.js';
 import { findOrCreatePlayer } from './players.js';
-import { base64url, createSession } from './sessions.js';
+import { createSession } from './sessions.js';
 
 const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -37,11 +38,6 @@ const Claims = z.object({
 
 /** Why a sign-in failed. The message is logged, so it never holds a secret. */
 class Refusal extends Error {}
-
-const cookieHeader = (value: string, maxAge: number) =>
-  `${COOKIE}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
-
-const randomValue = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 const redirectUri = (request: Request, env: Env) =>
   new URL('/api/auth/google/callback', appOrigin(request, env)).toString();
@@ -80,20 +76,16 @@ export async function startGoogle(request: Request, env: Env): Promise<Response>
     code_challenge_method: 'S256',
   }).toString();
   const value = encodeURIComponent(JSON.stringify(attempt));
-  return redirect(url.toString(), cookieHeader(value, 10 * 60));
+  return redirect(url.toString(), hostCookie(COOKIE, value, 10 * 60));
 }
 
 /** The attempt in the `Cookie` header. */
 function readAttempt(request: Request): z.infer<typeof Attempt> {
-  const prefix = `${COOKIE}=`;
-  const pair = (request.headers.get('Cookie') ?? '')
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(prefix));
-  if (pair === undefined) {
+  const value = readCookie(request, COOKIE);
+  if (value === null) {
     throw new Refusal('no sign-in cookie');
   }
-  return Attempt.parse(JSON.parse(decodeURIComponent(pair.slice(prefix.length))));
+  return Attempt.parse(JSON.parse(decodeURIComponent(value)));
 }
 
 /**
@@ -169,7 +161,7 @@ export async function finishGoogle(
   env: Env,
   fetchToken: typeof fetch = fetch,
 ): Promise<Response> {
-  const clearAttempt = cookieHeader('', 0);
+  const clearAttempt = hostCookie(COOKIE, '', 0);
   try {
     const { setCookie, returnTo } = await signIn(request, env, fetchToken);
     // The URL parser encodes what a header cannot hold.
