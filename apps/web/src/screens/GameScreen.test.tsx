@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join as joinPath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { newGame, viewFor } from '@milestones/engine';
@@ -91,7 +91,7 @@ describe('Play a friend', () => {
     // jsdom computes no layout, so the test reads the stylesheet: a
     // percentage height does not resolve inside AppFrame's flex column.
     const css = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), 'GameScreen.module.css'),
+      joinPath(dirname(fileURLToPath(import.meta.url)), 'GameScreen.module.css'),
       'utf8',
     );
 
