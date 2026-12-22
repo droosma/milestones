@@ -3,6 +3,7 @@ node_modules
 package-lock.json
 apm.lock.yaml
 apm_modules
+.wrangler
 .factory
 .github
 CHANGELOG.md
