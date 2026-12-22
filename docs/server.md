@@ -78,7 +78,8 @@ A `Seat`:
 
 ### KV key `game`
 
-Absent before the deal. Nothing writes it yet.
+Absent before the deal. The deal writes it, and each accepted move updates its
+`state`.
 
 | Field             | Type               | Meaning                    |
 | ----------------- | ------------------ | -------------------------- |
@@ -91,14 +92,14 @@ Absent before the deal. Nothing writes it yet.
 
 ### SQL table `events`
 
-The event log. The room creates the table when it starts. No request appends to
-it yet.
+The event log. The room creates the table when it starts. Each accepted move
+appends one row.
 
-| Column | Type                | Meaning                       |
-| ------ | ------------------- | ----------------------------- |
-| `seq`  | INTEGER PRIMARY KEY | assigned by SQLite, the order |
-| `at`   | INTEGER NOT NULL    | time of the event             |
-| `json` | TEXT NOT NULL       | the event as JSON             |
+| Column | Type                | Meaning                        |
+| ------ | ------------------- | ------------------------------ |
+| `seq`  | INTEGER PRIMARY KEY | assigned by SQLite, the order  |
+| `at`   | INTEGER NOT NULL    | time of the move               |
+| `json` | TEXT NOT NULL       | the move's events, a JSON list |
 
 ### Expiry
 
@@ -109,8 +110,22 @@ still empty, the room deletes all of its storage.
 
 `packages/protocol` defines every WebSocket message as a zod schema, shared by
 the server and the web app. Each message is one JSON object with a `type`
-field. The Worker has no WebSocket route yet, so no message is sent or handled
-today.
+field. A client opens the WebSocket with `GET /api/games/:id` and sends `join`
+first.
+
+### Moves
+
+`draw`, `layDown`, `hit`, `discard` and `resign` are moves. Before the deal a
+move gets the error `not-started`. After it the room applies the move with the
+engine:
+
+- A refused move gets an `error` with the engine's code. Only the sender gets
+  it, and nothing changes.
+- An accepted move is stored. Each connected seat then gets an `events` message
+  and its own new `state`. The events are not filtered per viewer yet.
+
+A joined socket gets `bad-message` for anything that is not a move. `rematch` is
+not handled yet.
 
 **The server sends full `state` messages, never patches.** A client replaces
 what it shows with the latest `state`. It does not build the game from

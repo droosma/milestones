@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import {
-  type Game,
+  type StoredGame,
   appendEvent,
   getGame,
   getRoom,
@@ -111,7 +111,7 @@ describe('GameRoom expiry alarm', () => {
 describe('stored game', () => {
   it('reads back a dealt engine state unchanged', async () => {
     const { stub } = await createRoom();
-    const game: Game = {
+    const game: StoredGame = {
       state: newGame('flip', 'seed', 0),
       seed: 'seed',
       seedHash: 'a1'.repeat(32),
