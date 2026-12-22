@@ -2,21 +2,12 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { useAccount } from '../data/account';
+import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
 import { NameSheet } from './NameSheet';
 import styles from './ProfileScreen.module.css';
-
-/** The first letters of the first two words of a name. */
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '')
-    .join('')
-    .toUpperCase();
-}
 
 /** The profile screen of docs/design/Profile.dc.html: the signed-in player
  *  with avatar and record line, one rating card per mode, the reliability
@@ -34,7 +25,7 @@ export function ProfileScreen(): JSX.Element {
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
-        <Avatar initials={initialsOf(name)} color={me.avatarColor} size={56} />
+        <Avatar initials={initials(name)} color={me.avatarColor} size={56} />
         <div className={styles.identity}>
           <h1 className={styles.name}>{name}</h1>
           <p className={styles.meta}>

@@ -8,6 +8,7 @@ import {
   GameContext,
   type SceneData,
   createFakeGameClient,
+  initials,
   useGameView,
 } from './game';
 import { SCENES } from './scenes';
@@ -741,6 +742,10 @@ describe('resign()', () => {
     client.resign();
 
     expect(client.result()?.players[1]).toMatchObject({ name: 'Jo de Vries', initials: 'JD' });
+  });
+
+  it('keeps an emoji whole in the initials', () => {
+    expect(initials('\u{1F3B2} bo')).toBe('\u{1F3B2}B');
   });
 
   it('is ignored when the game is already over', () => {

@@ -13,6 +13,7 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function renderApp(client: PlayerClient = createFakePlayerClient()) {
@@ -145,6 +146,16 @@ describe('App, signed out', () => {
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/auth/config`);
     });
+    expect(screen.queryByRole('button', { name: /^Play as/ })).toBeNull();
+  });
+
+  it('offers no test players in a production build', async () => {
+    vi.stubEnv('DEV', false);
+    stubServer(true);
+    renderApp(createPlayerClient());
+    await googleLink();
+    // Lets a config answer arrive, had the screen asked for one.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.queryByRole('button', { name: /^Play as/ })).toBeNull();
   });
 

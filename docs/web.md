@@ -84,9 +84,9 @@ shows the screen of the route only to a signed-in player:
 back on `#/signin?error=1`, which says so and returns to Home after the next
 sign-in. A signed-in player who opens `#/signin` goes to Home.
 
-When `GET /api/auth/config` says `dev: true`, as under `npm run dev`, the screen
-also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only:
-in a development build, `apiUrl` and `wsUrl` of `src/data/api.ts` add
+In a development build, when `GET /api/auth/config` says `dev: true`, as under
+`npm run dev`, the screen also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only:
+`apiUrl` and `wsUrl` of `src/data/api.ts` add
 `dev=<name>` to every API address (see _Dev player_ in [server.md](server.md)).
 
 ### Player client
