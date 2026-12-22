@@ -5,11 +5,10 @@
 // given view. The other bot modules build on this.
 
 import { type Action } from '../actions.js';
-import { type Card } from '../cards.js';
 import { canHit } from '../hits.js';
-import { type LaidMeld } from '../melds.js';
 import { type PlayerIndex, other } from '../state.js';
-import { type PlayerView, type VisibleCard, type ViewMeld } from '../view.js';
+import { type PlayerView } from '../view.js';
+import { toCard, toLaidMeld } from './laid.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
 
 /** The next lay-down or hit in step 'play', or null when the bot should
@@ -61,27 +60,4 @@ export function choosePlay(view: PlayerView): Extract<Action, { type: 'layDown' 
   // rule of its own: it either empties the hand, which goes out, or leaves one
   // card for the discard.
   return null;
-}
-
-/** Rebuilds a view meld as a laid meld for `canHit`. The view carries every
- *  field the hit check reads: the kind, the face of each card as it lies up
- *  on the table, and the bounds of a sequence. Each card is one-sided: the
- *  other side of a laid card stays face down and is never seen. */
-function toLaidMeld(meld: ViewMeld): LaidMeld {
-  return {
-    kind: meld.kind,
-    cards: meld.cards.map((card) => ({ id: card.id, front: card.face, back: null })),
-    faces: meld.faces,
-    value: meld.value,
-    color: meld.color,
-    start: meld.start,
-    end: meld.end,
-  };
-}
-
-/** Wraps a visible hand card as a one-sided card for `canHit`: the face that
- *  lies up is the face seen from the side in play, and the other side of a
- *  hand card is never seen. */
-function toCard(card: VisibleCard): Card {
-  return { id: card.id, front: card.face, back: null };
 }
