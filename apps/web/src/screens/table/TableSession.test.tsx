@@ -114,6 +114,12 @@ describe('Turn ring', () => {
     expect(screen.getByText('20s')).toBeDefined();
   });
 
+  it('says whose turn it is', () => {
+    renderBoard(patchedClient({ step: 'done' }));
+    expect(screen.getByText('Their turn')).toBeDefined();
+    expect(screen.queryByText('Your turn')).toBeNull();
+  });
+
   it('stops while the turn timer is paused', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
