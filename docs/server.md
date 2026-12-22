@@ -69,26 +69,27 @@ Written when the game is created.
 
 A `Seat`:
 
-| Field       | Type           | Meaning                           |
-| ----------- | -------------- | --------------------------------- |
-| `token`     | string or null | null while the seat is empty      |
-| `name`      | string or null | the player's name                 |
-| `connected` | boolean        | false for a new seat              |
-| `graceUsed` | boolean        | the once-per-game reconnect grace |
+| Field           | Type           | Meaning                           |
+| --------------- | -------------- | --------------------------------- |
+| `token`         | string or null | null while the seat is empty      |
+| `name`          | string or null | the player's name                 |
+| `connected`     | boolean        | false for a new seat              |
+| `graceUsed`     | boolean        | the once-per-game reconnect grace |
+| `graceDeadline` | number, absent | end of this seat's open window    |
 
 ### KV key `game`
 
 Absent before the deal. The deal writes it, and each accepted move updates its
 `state`.
 
-| Field             | Type               | Meaning                    |
-| ----------------- | ------------------ | -------------------------- |
-| `state`           | engine `GameState` | the whole game             |
-| `seed`            | string             | the shuffle seed           |
-| `seedHash`        | string             | the hash of the seed       |
-| `deadline`        | number or null     | end of the current turn    |
-| `pausedRemaining` | number or null     | time left on a paused turn |
-| `graceDeadline`   | number or null     | end of the reconnect grace |
+| Field             | Type               | Meaning                     |
+| ----------------- | ------------------ | --------------------------- |
+| `state`           | engine `GameState` | the whole game              |
+| `seed`            | string             | the shuffle seed            |
+| `seedHash`        | string             | the hash of the seed        |
+| `deadline`        | number or null     | end of the current turn     |
+| `pausedRemaining` | number or null     | time left on a paused turn  |
+| `graceDeadline`   | number or null     | first open reconnect window |
 
 ### SQL table `events`
 
@@ -101,16 +102,68 @@ appends one row.
 | `at`   | INTEGER NOT NULL    | time of the move               |
 | `json` | TEXT NOT NULL       | the move's events, a JSON list |
 
-### Alarm
+## Turn timer
 
-Creating a game sets an alarm 10 minutes ahead. When it fires and seat 1 is
-still empty, the room deletes all of its storage.
+A live turn lasts as long as the `turnSeconds` of the mode's profile:
 
-After the deal, the alarm is set to the turn deadline, which is one live turn of
-the mode after the turn started. When it passes, the room plays the engine's
-timeout move and stores and broadcasts it like a move. Three timeouts in a row
-by one seat forfeit the game. The end of the game clears the deadline and the
-alarm, and each connected seat gets `gameOver` after its final `state`.
+| Mode       | Turn       |
+| ---------- | ---------- |
+| `standard` | 30 seconds |
+| `express`  | 20 seconds |
+| `flip`     | 30 seconds |
+
+The timer starts at the deal. A `discard` and the deal of a new hand start the
+next turn with the full time, also when a Block gives the same player that
+turn. A draw, a lay-down or a hit does not add time.
+
+When the deadline passes, the room plays the engine's **timeout move** (see
+_Timeout and resigning_ in [engine.md](engine.md)) and stores and broadcasts it
+like a move. Three timeouts in a row by one seat forfeit the game: the other
+player wins with the end reason `timeout-forfeit`.
+
+The end of the game clears the deadline, and each connected seat gets
+`gameOver` after its final `state`.
+
+## Disconnects and reconnects
+
+A seat is disconnected when its socket closes or fails. Before the deal and
+after the end of the game the room only marks the seat.
+
+In a running game, the first drop of a seat opens its **reconnect window** of
+60 seconds. A seat has that window once per game (`graceUsed`). A seat that
+dropped before the deal gets its window at the deal. Both seats get a new
+`state` when a drop opens the window.
+
+- When the player on turn drops, their turn is **paused**: `paused` is true,
+  `deadline` is null and the room keeps the time that was left.
+- When the other player drops, the turn timer keeps running. A turn that then
+  passes to the disconnected player starts paused, with the full time.
+
+A player reconnects with a `join` that carries the seat's token. The window
+closes, a paused turn of that seat runs on with the time that was left, and both
+seats get the new `state`.
+
+The room **abandons** the game for a seat when its window runs out, or at once
+when the seat drops a second time. The other player wins with the end reason
+`abandon`. When both seats are away, the window that runs out first decides.
+
+A `join` for a seat that is still connected replaces its socket: the room closes
+the old one with code `4000`, and the client does not reconnect after it. This
+is not a drop and does not use the window.
+
+## Alarms
+
+A Durable Object has one alarm. The room sets it to the earliest deadline that
+is due, and sets it again after a change to the deadlines:
+
+- **Before the deal:** 10 minutes after the room was created. When it fires and
+  seat 1 is still empty, the room deletes all of its storage.
+- **In a running game:** the earlier of the turn deadline and the end of the
+  first reconnect window. A paused turn has no deadline. When the alarm fires,
+  a window that ran out abandons the game; otherwise a passed turn deadline
+  plays the timeout move.
+
+The end of the game clears the alarm.
 
 ## Protocol
 
