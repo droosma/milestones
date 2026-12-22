@@ -31,7 +31,7 @@ import {
 } from '@milestones/engine';
 import { createContext, type Context, useCallback, useContext, useSyncExternalStore } from 'react';
 
-import { SCENES } from './scenes';
+import { SAMPLE_SHUFFLE, SCENES } from './scenes';
 
 /** The turn steps the screens see. */
 export type Step = 'draw' | 'play' | 'done';
@@ -123,15 +123,14 @@ export type PlayerSummary = {
  *  the fake client serves the sample values of the design for now. */
 export type KpiTile = { label: string; value: string };
 
-/** The fair shuffle proof: the server shuffles with a revealed seed
- *  (DESIGN.md section 10, Proposed) and verifies it after the game. It lives
- *  server-side; the fake client serves a sample seed until the server
- *  exists. */
+/** What the browser needs to check the fair shuffle (DESIGN.md section 4,
+ *  Proposed). */
 export type FairShuffle = {
-  /** True when the server verified the shuffle of this game. */
-  verified: boolean;
-  /** The revealed shuffle seed, e.g. "7f3a9c2e1b". */
+  /** The revealed shuffle seed. */
   seed: string;
+  /** The hex SHA-256 of the seed as the server sent it at the deal, or null
+   *  when this browser holds none. */
+  seedHash: string | null;
 };
 
 /** The end state of a finished game, read by the result screen. */
@@ -164,8 +163,7 @@ export type GameResult = {
    *  belong to the Accounts and stats goal (DESIGN.md section 9), which
    *  computes them from the real games later. */
   kpis: KpiTile[];
-  /** The fair shuffle proof; the server serves it later (DESIGN.md
-   *  section 10, Proposed). */
+  /** The revealed seed and the hash of the deal. */
   fairShuffle: FairShuffle;
 };
 
@@ -644,7 +642,7 @@ function resignedResult(state: FakeState): GameResult {
     ratingAfter: 0,
     ratingChange: 0,
     kpis: [],
-    fairShuffle: { verified: false, seed: '' },
+    fairShuffle: SAMPLE_SHUFFLE,
   };
 }
 

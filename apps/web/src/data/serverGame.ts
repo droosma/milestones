@@ -59,6 +59,9 @@ type Progress = {
   endedAt?: number;
   /** The penalty points of each ended hand, by seat. */
   hands: [number, number][];
+  /** The seed hash of the deal. The first one received stays: a later,
+   *  different one must not replace what the reveal is checked against. */
+  seedHash?: string | null;
 };
 
 /** Adds the hands that ended since the last recorded one, from the change in
@@ -315,6 +318,7 @@ export function createServerGameClient(
         latest = message;
         errorText = null;
         progress.startedAt ??= Date.now();
+        progress.seedHash ??= message.seedHash;
         recordHands(progress.hands, message.view);
         sessionStorage.setItem(progressKey, JSON.stringify(progress));
         const opponent = message.seats[other(message.view.you)];
@@ -380,7 +384,7 @@ export function createServerGameClient(
           ratingAfter: 0,
           ratingChange: 0,
           kpis: [],
-          fairShuffle: { verified: false, seed: message.seed },
+          fairShuffle: { seed: message.seed, seedHash: progress.seedHash ?? null },
         };
         break;
       }
