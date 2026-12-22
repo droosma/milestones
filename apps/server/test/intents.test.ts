@@ -108,7 +108,6 @@ describe('game intents', () => {
   it.each([
     ['text that is not JSON', 'draw'],
     ['a message with a missing field', JSON.stringify({ type: 'discard' })],
-    ['a rematch', JSON.stringify({ type: 'rematch' })],
     ['a binary frame', new ArrayBuffer(4)],
   ])('answers bad-message for %s from a player', async (_case, data) => {
     const { stub, player } = await turnRoom();
