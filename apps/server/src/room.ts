@@ -214,7 +214,8 @@ export class GameRoom extends DurableObject<Env> {
     await this.ctx.blockConcurrencyWhile(() => this.join(ws, join));
   }
 
-  /** Seats the socket, then deals or sends the current state. */
+  /** Seats the socket, then deals or sends the current state. Runs only inside
+   *  `blockConcurrencyWhile`, which the caller holds. */
   private async join(ws: WebSocket, { token, name }: JoinMessage): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
@@ -303,7 +304,9 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Unlinks a rematch room that expired, so the players can ask again. */
+  /** Unlinks a rematch room that expired, so the players can ask again. Writes
+   *  `room` back after a fetch, so it runs only inside `blockConcurrencyWhile`,
+   *  which the caller holds. */
   private async forgetExpiredRematch(room: Room): Promise<void> {
     if (room.rematchGameId === null) {
       return;
