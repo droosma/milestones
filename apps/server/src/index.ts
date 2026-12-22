@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
-import { getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
+import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { MAX_OPEN_GAMES, type OpenGame, listOpenGames } from './openGames.js';
 import type { Player } from './players.js';
 import type { InitBody } from './room.js';
@@ -103,9 +103,10 @@ async function forPlayer(
   return withCookie(await answer(auth.player), auth.setCookie);
 }
 
-/** Adds the renewed session cookie to the response, when there is one. */
+/** Adds the renewed session cookie to the response, when there is one and the
+ *  answer sets none itself. */
 function withCookie(response: Response, setCookie: string | null): Response {
-  if (setCookie !== null) {
+  if (setCookie !== null && !response.headers.has('Set-Cookie')) {
     response.headers.append('Set-Cookie', setCookie);
   }
   return response;
@@ -143,6 +144,10 @@ export default {
     if (request.method === 'PATCH' && pathname === '/api/me') {
       if (!sameOrigin(request, env)) return forbidden();
       return forPlayer(request, env, (player) => patchMe(request, env, player));
+    }
+    if (request.method === 'DELETE' && pathname === '/api/me') {
+      if (!sameOrigin(request, env)) return forbidden();
+      return forPlayer(request, env, (player) => deleteMe(request, env, player));
     }
     if (request.method === 'GET' && pathname === '/api/auth/config') {
       return Response.json({ dev: devSignInAllowed(request, env) });
