@@ -33,11 +33,15 @@ import {
   putRoom,
 } from './storage.js';
 
-/** The body of the internal `POST /init`, sent only by the Worker. */
-export type InitRequest = {
+/** A seat that is taken when the room is created. */
+type SeatInit = { token: string; name: string };
+
+/** The body of the internal `POST /init`, sent by the Worker for a new game
+ *  and by a finished room for its rematch. */
+export type InitBody = {
   mode: ProfileId;
-  name: string;
-  token: string;
+  seats: [SeatInit] | [SeatInit, SeatInit];
+  rematchOf: string | null;
 };
 
 /** Kept on a socket once it has joined; it survives hibernation. */
@@ -130,6 +134,11 @@ function deadlineAfter(room: Room, game: StoredGame, newTurn: boolean): number |
 const endsTurn = (events: GameEvent[]) =>
   events.some((event) => event.type === 'discarded' || event.type === 'handStarted');
 
+/** A normal room deals once both seats are taken. The seats of a rematch room
+ *  are taken from the start, so it also waits for both players to join. */
+const readyToDeal = (room: Room) =>
+  room.seats.every((seat) => seat.token !== null && (room.rematchOf === null || seat.connected));
+
 export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -147,14 +156,15 @@ export class GameRoom extends DurableObject<Env> {
     if (request.method !== 'POST' || pathname !== '/init') {
       return new Response('Not found', { status: 404 });
     }
-    const { mode, name, token } = await request.json<InitRequest>();
+    const { mode, seats, rematchOf } = await request.json<InitBody>();
+    const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
     const createdAt = Date.now();
     const room: Room = {
       gameId: this.ctx.id.toString(),
       mode,
       createdAt,
-      seats: [{ ...emptySeat(), token, name }, emptySeat()],
-      rematchOf: null,
+      seats: [first!, second ?? emptySeat()],
+      rematchOf,
       rematchVotes: [false, false],
       rematchGameId: null,
     };
@@ -172,9 +182,15 @@ export class GameRoom extends DurableObject<Env> {
     const parsed = typeof message === 'string' ? parseClientMessage(message) : null;
     const attachment = ws.deserializeAttachment() as Attachment | null;
     if (attachment !== null) {
-      // A joined socket has its seat, and rematch is not handled yet.
-      if (!parsed?.ok || parsed.value.type === 'join' || parsed.value.type === 'rematch') {
+      // A joined socket has its seat.
+      if (!parsed?.ok || parsed.value.type === 'join') {
         sendError(ws, 'bad-message');
+        return;
+      }
+      if (parsed.value.type === 'rematch') {
+        // One vote at a time: a second vote must not run while the rematch
+        // room is being created and create another one.
+        await this.ctx.blockConcurrencyWhile(() => this.rematch(ws, attachment.seat));
         return;
       }
       await this.play(ws, attachment.seat, parsed.value);
@@ -223,8 +239,47 @@ export class GameRoom extends DurableObject<Env> {
     const game = await getGame(this.ctx.storage);
     if (game) {
       send(ws, stateFor(room, game, seat));
-    } else if (room.seats.every((candidate) => candidate.token !== null)) {
+      if (game.state.status === 'finished') {
+        send(ws, gameOverFor(room, game));
+      }
+    } else if (readyToDeal(room)) {
       await this.deal(room);
+    }
+  }
+
+  /** Records the vote of `seat` for a rematch. Once both seats voted, creates
+   *  the rematch room and tells both seats its id. */
+  private async rematch(ws: WebSocket, seat: PlayerIndex): Promise<void> {
+    const game = await getGame(this.ctx.storage);
+    if (game?.state.status !== 'finished') {
+      sendError(ws, 'not-started');
+      return;
+    }
+    const room = (await getRoom(this.ctx.storage))!;
+    room.rematchVotes[seat] = true;
+    await putRoom(this.ctx.storage, room);
+    if (!room.rematchVotes.every(Boolean) || room.rematchGameId !== null) {
+      return;
+    }
+    const id = this.env.GAME_ROOM.newUniqueId();
+    const seatInit = ({ token, name }: Seat): SeatInit => ({ token: token!, name: name! });
+    const init: InitBody = {
+      mode: room.mode,
+      seats: [seatInit(room.seats[0]), seatInit(room.seats[1])],
+      rematchOf: room.gameId,
+    };
+    const response = await this.env.GAME_ROOM.get(id).fetch('https://room/init', {
+      method: 'POST',
+      body: JSON.stringify(init),
+    });
+    if (!response.ok) {
+      // The votes are kept: the next `rematch` tries again.
+      return;
+    }
+    room.rematchGameId = id.toString();
+    await putRoom(this.ctx.storage, room);
+    for (const { socket } of this.joinedSockets()) {
+      send(socket, gameOverFor(room, game));
     }
   }
 
@@ -267,19 +322,26 @@ export class GameRoom extends DurableObject<Env> {
     return at === null ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(at);
   }
 
+  /** The open sockets that have joined, each with its seat. */
+  private joinedSockets(): { socket: WebSocket; seat: PlayerIndex }[] {
+    return this.ctx.getWebSockets().flatMap((socket) => {
+      const attachment = socket.deserializeAttachment() as Attachment | null;
+      return attachment && socket.readyState === WebSocket.READY_STATE_OPEN
+        ? [{ socket, seat: attachment.seat }]
+        : [];
+    });
+  }
+
   /** Sends every joined socket its own view, after the events that led to it.
    *  The result follows the final view. */
   private broadcast(room: Room, game: StoredGame, events: GameEvent[] = []): void {
-    for (const ws of this.ctx.getWebSockets()) {
-      const attachment = ws.deserializeAttachment() as Attachment | null;
-      if (attachment && ws.readyState === WebSocket.READY_STATE_OPEN) {
-        if (events.length > 0) {
-          send(ws, { type: 'events', events: eventsFor(events, attachment.seat) });
-        }
-        send(ws, stateFor(room, game, attachment.seat));
-        if (game.state.status === 'finished') {
-          send(ws, gameOverFor(room, game));
-        }
+    for (const { socket, seat } of this.joinedSockets()) {
+      if (events.length > 0) {
+        send(socket, { type: 'events', events: eventsFor(events, seat) });
+      }
+      send(socket, stateFor(room, game, seat));
+      if (game.state.status === 'finished') {
+        send(socket, gameOverFor(room, game));
       }
     }
   }
@@ -302,19 +364,18 @@ export class GameRoom extends DurableObject<Env> {
     this.broadcast(room, game);
   }
 
-  /** Expires a room that nobody joined: all of its storage is deleted. In a
-   *  dealt game, plays the timeout move when the turn deadline has passed. */
+  /** Expires a room that nobody joined, or a rematch room that not both
+   *  players joined: all of its storage is deleted. */
   override async alarm(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       return;
     }
-    if (room.seats[1].token === null) {
-      await this.ctx.storage.deleteAll();
-      return;
-    }
     const game = await getGame(this.ctx.storage);
     if (!game) {
+      if (room.seats[1].token === null || room.rematchOf !== null) {
+        await this.ctx.storage.deleteAll();
+      }
       return;
     }
     if (game.deadline === null || game.deadline > Date.now()) {

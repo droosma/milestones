@@ -3,7 +3,7 @@ import { Join } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
-import type { InitRequest } from './room.js';
+import type { InitBody } from './room.js';
 
 export { GameRoom } from './room.js';
 
@@ -21,7 +21,8 @@ async function createGame(request: Request, env: Env): Promise<Response> {
   }
   const id = env.GAME_ROOM.newUniqueId();
   const token = crypto.randomUUID();
-  const init: InitRequest = { ...body.data, token };
+  const { mode, name } = body.data;
+  const init: InitBody = { mode, seats: [{ name, token }], rematchOf: null };
   const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
     method: 'POST',
     body: JSON.stringify(init),
