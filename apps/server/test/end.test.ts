@@ -178,6 +178,55 @@ describe('rematch', () => {
     expect((await readStorage(stubOf(nextId))).room.rematchOf).toBe(room.gameId);
   });
 
+  it('keeps a vote that overlaps a rejoin after the rematch expired', async () => {
+    const room = await finishedRoom();
+    const expiredId = await agreeRematch(room);
+    expect(await runDurableObjectAlarm(stubOf(expiredId))).toBe(true);
+    // The check of the linked room is slow, so the vote arrives during the join.
+    let opened = 0;
+    await runInDurableObject(room.stub, (instance) => {
+      const { env: real } = instance as unknown as { env: Env };
+      const slow = {
+        idFromString: (id: string) => real.GAME_ROOM.idFromString(id),
+        newUniqueId: () => {
+          opened += 1;
+          return real.GAME_ROOM.newUniqueId();
+        },
+        get: (id: DurableObjectId) => ({
+          fetch: async (url: string, init?: RequestInit) => {
+            if (url.endsWith('/status')) {
+              await new Promise((resolve) => setTimeout(resolve, 200));
+            }
+            return real.GAME_ROOM.get(id).fetch(url, init);
+          },
+        }),
+      };
+      Object.defineProperty(instance, 'env', { value: { GAME_ROOM: slow } });
+    });
+    const again = await connect(room.gameId);
+
+    again.join(room.joined.token);
+    // The state is sent before the check, the result after it.
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+    room.creator.send(rematch);
+    expect((await nextOf(again, 'gameOver')).rematchGameId).toBeNull();
+    room.creator.send(JSON.stringify({ type: 'resign' }));
+    expect(await room.creator.next()).toMatchObject({ type: 'error', code: 'game-over' });
+    expect((await readStorage(room.stub)).room).toMatchObject({
+      rematchVotes: [true, false],
+      rematchGameId: null,
+    });
+
+    again.send(rematch);
+    const result = await nextOf(again, 'gameOver');
+
+    expect(await nextOf(room.creator, 'gameOver')).toEqual(result);
+    expect(result.rematchGameId).not.toBe(expiredId);
+    expect(opened).toBe(1);
+    expect((await readStorage(stubOf(result.rematchGameId!))).room.rematchOf).toBe(room.gameId);
+  });
+
   it('does not send a returning player to an expired rematch', async () => {
     const room = await finishedRoom();
     const expiredId = await agreeRematch(room);
