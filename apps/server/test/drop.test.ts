@@ -96,6 +96,25 @@ describe('a dropped connection', () => {
     expect(stored.alarm).toBeNull();
   });
 
+  it.each([
+    ['the player who left', 'onTurn'],
+    ['the player who stayed', 'waiting'],
+  ] as const)('abandons on a late join by %s before the alarm fires', async (_case, joiner) => {
+    const room = await running();
+    const { gameId, stub, onTurn, waiting } = room;
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+
+    setClock(START + GRACE_MS);
+    const again = await rejoin(gameId, room[joiner].token);
+
+    expect(again.state.view).toMatchObject({ winner: waiting.seat, endReason: 'abandon' });
+    expect(await nextOf(again, 'gameOver')).toMatchObject({ endReason: 'abandon' });
+    const stored = await readStorage(stub);
+    expect(stored.game).toMatchObject({ deadline: null, graceDeadline: null });
+    expect(stored.alarm).toBeNull();
+  });
+
   it('ends the game at once when the same seat drops again', async () => {
     const { gameId, onTurn, waiting } = await running();
     onTurn.client.close();
