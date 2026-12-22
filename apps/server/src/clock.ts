@@ -3,14 +3,29 @@
 
 import { type ProfileId, getProfile } from '@milestones/engine';
 
-import type { Room, StoredGame } from './storage.js';
+import type { Room, Seat, StoredGame } from './storage.js';
 
 /** How long a new room waits for the second player before it expires. */
 export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** How long a dropped player has to reconnect. */
+export const GRACE_MS = 60 * 1000;
+
 /** The length of a live turn in `mode`, in seconds. */
 export function turnSeconds(mode: ProfileId): number {
   return getProfile(mode).turnSeconds;
+}
+
+/** Whether the seat is disconnected inside its reconnect window, or past it
+ *  and not yet abandoned. */
+export function inGrace(seat: Seat): boolean {
+  return !seat.connected && seat.graceDeadline !== undefined;
+}
+
+/** The end of the reconnect window that runs out first; null when none runs. */
+export function graceDeadline(room: Room): number | null {
+  const ends = room.seats.filter(inGrace).map((seat) => seat.graceDeadline!);
+  return ends.length > 0 ? Math.min(...ends) : null;
 }
 
 /** When the alarm of the room must fire: the unjoined expiry before the deal,
