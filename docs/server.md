@@ -99,7 +99,7 @@ Absent before the deal. The deal writes it, and each accepted move updates its
 ### SQL table `events`
 
 The event log. The room creates the table when it starts. Each accepted move
-appends one row.
+appends one row, and so does a timeout move or an abandon.
 
 | Column | Type                | Meaning                        |
 | ------ | ------------------- | ------------------------------ |
@@ -228,13 +228,14 @@ Sent once after a join.
 
 The game as the receiving player sees it now.
 
-| Field      | Type            | Meaning                                                   |
-| ---------- | --------------- | --------------------------------------------------------- |
-| `view`     | `PlayerView`    | see below                                                 |
-| `seats`    | two seat infos  | `{ name, connected, graceUsed, graceEndsAt }` each        |
-| `deadline` | integer or null | end of the turn, epoch ms; null before deal and after end |
-| `paused`   | boolean         | whether the turn timer is paused                          |
-| `seedHash` | string or null  | hex SHA-256 of the shuffle seed; null before the deal     |
+| Field             | Type            | Meaning                                               |
+| ----------------- | --------------- | ----------------------------------------------------- |
+| `view`            | `PlayerView`    | see below                                             |
+| `seats`           | two seat infos  | `{ name, connected, graceUsed, graceEndsAt }` each    |
+| `deadline`        | integer or null | end of the turn, epoch ms; null when none runs        |
+| `paused`          | boolean         | whether the turn timer is paused                      |
+| `pausedRemaining` | integer or null | ms left of a paused turn; null unless `paused`        |
+| `seedHash`        | string or null  | hex SHA-256 of the shuffle seed; null before the deal |
 
 In a seat info, `name` is a string or null. `graceEndsAt` is the end of the
 seat's open reconnect window in epoch ms, and null when no window is open.
@@ -352,6 +353,9 @@ The first message on a socket must be `join`. Until then every other frame gets
 A refused socket is closed with code `1008`, and the error code is the close
 reason. A room answers `expired` when it was never created or its storage was
 deleted.
+
+The token is the only proof of a seat. `apps/server/src/session.ts` makes and
+checks it, which is the place to swap in the sign-in cookie.
 
 The creator gets its token from `POST /api/games`. The second player learns its
 token from `joined`. A join with a token keeps the stored name; the `name` of

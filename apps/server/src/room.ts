@@ -21,6 +21,7 @@ import { GRACE_MS, graceDeadline, inGrace, nextAlarm, turnSeconds } from './cloc
 import type { Env } from './env.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
+import { newSeatToken, seatOfToken } from './session.js';
 import { createSeed } from './shuffle.js';
 import {
   type Room,
@@ -372,18 +373,18 @@ export class GameRoom extends DurableObject<Env> {
     let seatToken: string;
     let returning = false;
     if (token !== null) {
-      const index = room.seats.findIndex((candidate) => candidate.token === token);
-      if (index === -1) {
+      const proven = seatOfToken(room, token);
+      if (proven === null) {
         refuse(ws, 'unknown-token');
         return;
       }
-      seat = index as PlayerIndex;
+      seat = proven;
       seatToken = token;
       returning = !room.seats[seat].connected;
       room.seats[seat].connected = true;
     } else if (room.seats[1].token === null) {
       seat = 1;
-      seatToken = crypto.randomUUID();
+      seatToken = newSeatToken();
       room.seats[seat] = { ...emptySeat(), token: seatToken, name, connected: true };
     } else {
       refuse(ws, 'room-full');

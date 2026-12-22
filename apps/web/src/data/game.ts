@@ -87,8 +87,9 @@ export type OpponentView = {
    *  the accounts goal serves it with the real player data later; the fake
    *  scenes serve the design value of docs/design/Main.dc.html. */
   avatarColor: string;
-  /** The opponent's rating, shown next to the name in the opponent strip. */
-  rating: number;
+  /** The opponent's rating, shown next to the name in the opponent strip;
+   *  null when there is none. */
+  rating: number | null;
   points: number;
   milestone: number;
   handCount: number;
