@@ -136,6 +136,10 @@ export type FairShuffle = {
 /** The end state of a finished game, read by the result screen. */
 export type GameResult = {
   winner: 'you' | 'opponent';
+  /** How the game ended. */
+  endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon';
+  /** The game a rematch plays in, once both players asked for it; else null. */
+  rematchGameId: string | null;
   /** One record per hand, in play order: the penalty points you and your
    *  opponent carry for that hand. */
   hands: { you: number; opponent: number }[];
@@ -421,55 +425,22 @@ function fakeClient(scene: SceneData): GameClient {
     },
 
     layDown(groups) {
-      if (state.step !== 'play') {
-        return err({ group: -1, error: 'wrong-step' });
+      const checked = checkLayDown(
+        {
+          mode: state.mode,
+          step: state.step,
+          laidDown: state.you.laidDown,
+          milestone: state.you.milestone,
+          hand: state.you.hand,
+          side: state.side,
+        },
+        groups,
+      );
+      if (!checked.ok) {
+        return checked;
       }
-      if (state.you.laidDown) {
-        return err({ group: -1, error: 'already-laid-down' });
-      }
-      const milestone = getProfile(state.mode).milestones[state.you.milestone - 1];
-      if (milestone === undefined) {
-        return err({ group: -1, error: 'unknown-milestone' });
-      }
-      // One group per requirement: a call with fewer or more groups than the
-      // milestone asks for never forms the milestone, so refuse it up front.
-      if (groups.length !== milestone.requirements.length) {
-        return err({ group: -1, error: 'wrong-group-count' });
-      }
-
-      // Check every group first; only change anything when all of them form.
-      const laid: LaidMeld[] = [];
-      const removedIds = new Set<CardId>();
-      for (let i = 0; i < groups.length; i++) {
-        const group = groups[i]!;
-        const requirement = milestone.requirements[i];
-        if (requirement === undefined) {
-          return err({ group: i, error: 'too-many-groups' });
-        }
-        const cards: Card[] = [];
-        for (const cardId of group.cardIds) {
-          if (removedIds.has(cardId)) {
-            return err({ group: i, error: 'unknown-card' });
-          }
-          const card = state.you.hand.find((candidate) => candidate.id === cardId);
-          if (card === undefined) {
-            return err({ group: i, error: 'unknown-card' });
-          }
-          cards.push(card);
-          removedIds.add(cardId);
-        }
-        const meld = formMeld(
-          requirement,
-          cards,
-          state.side,
-          group.runStart === undefined ? undefined : { runStart: group.runStart },
-        );
-        if (!meld.ok) {
-          return err({ group: i, error: meld.error });
-        }
-        laid.push(meld.value);
-      }
-
+      const laid = checked.value;
+      const removedIds = new Set(groups.flatMap((group) => group.cardIds));
       state.you = {
         ...state.you,
         hand: state.you.hand.filter((card) => !removedIds.has(card.id)),
@@ -539,6 +510,71 @@ function fakeClient(scene: SceneData): GameClient {
   };
 }
 
+/** The local check of a lay down, shared by the fake and the server client:
+ *  one group per requirement of the milestone, each checked with `formMeld`.
+ *  Returns the melds the groups form; nothing is changed. */
+export function checkLayDown(
+  table: {
+    mode: ProfileId;
+    step: Step;
+    laidDown: boolean;
+    /** 1-based number of the milestone in progress. */
+    milestone: number;
+    hand: readonly Card[];
+    side: Side;
+  },
+  groups: readonly MeldGroup[],
+): Result<LaidMeld[], LayDownError> {
+  if (table.step !== 'play') {
+    return err({ group: -1, error: 'wrong-step' });
+  }
+  if (table.laidDown) {
+    return err({ group: -1, error: 'already-laid-down' });
+  }
+  const milestone = getProfile(table.mode).milestones[table.milestone - 1];
+  if (milestone === undefined) {
+    return err({ group: -1, error: 'unknown-milestone' });
+  }
+  // One group per requirement: a call with fewer or more groups than the
+  // milestone asks for never forms the milestone, so refuse it up front.
+  if (groups.length !== milestone.requirements.length) {
+    return err({ group: -1, error: 'wrong-group-count' });
+  }
+
+  const laid: LaidMeld[] = [];
+  const usedIds = new Set<CardId>();
+  for (let i = 0; i < groups.length; i++) {
+    const group = groups[i]!;
+    const requirement = milestone.requirements[i];
+    if (requirement === undefined) {
+      return err({ group: i, error: 'too-many-groups' });
+    }
+    const cards: Card[] = [];
+    for (const cardId of group.cardIds) {
+      if (usedIds.has(cardId)) {
+        return err({ group: i, error: 'unknown-card' });
+      }
+      const card = table.hand.find((candidate) => candidate.id === cardId);
+      if (card === undefined) {
+        return err({ group: i, error: 'unknown-card' });
+      }
+      cards.push(card);
+      usedIds.add(cardId);
+    }
+    const meld = formMeld(
+      requirement,
+      cards,
+      table.side,
+      group.runStart === undefined ? undefined : { runStart: group.runStart },
+    );
+    if (!meld.ok) {
+      return err({ group: i, error: meld.error });
+    }
+    laid.push(meld.value);
+  }
+  return ok(laid);
+}
+
 /** The initials of a player name, as an avatar shows them: the first letter
  *  of the first two words, in upper case. The opponent view of the table
  *  carries no `initials` field, unlike `PlayerCard` (issue #157). */
@@ -561,6 +597,8 @@ export function initials(name: string): string {
 function resignedResult(state: FakeState): GameResult {
   return {
     winner: 'opponent',
+    endReason: 'resign',
+    rematchGameId: null,
     hands: [],
     minutes: 0,
     players: [
@@ -592,14 +630,19 @@ function resignedResult(state: FakeState): GameResult {
  *  toward more than one group, and reports how many cards are still away. The
  *  hand is seen from the side in play, the way the planner takes it. A profile
  *  with no milestone of that number reports no groups. */
-function milestoneProgress(state: FakeState): MilestoneProgress {
-  const { milestones } = getProfile(state.mode);
-  const milestone = milestones[state.you.milestone - 1];
-  const base = { milestone: state.you.milestone, total: milestones.length };
+export function milestoneProgress(
+  mode: ProfileId,
+  number: number,
+  cards: readonly Card[],
+  side: Side,
+): MilestoneProgress {
+  const { milestones } = getProfile(mode);
+  const milestone = milestones[number - 1];
+  const base = { milestone: number, total: milestones.length };
   if (milestone === undefined) {
     return { ...base, label: '', groups: [], away: 0 };
   }
-  const hand = state.you.hand.map((card) => ({ id: card.id, face: faceOf(card, state.side) }));
+  const hand = cards.map((card) => ({ id: card.id, face: faceOf(card, side) }));
   const plan = planMilestone(hand, milestone);
   return {
     ...base,
@@ -630,7 +673,7 @@ function render(state: FakeState): TableView {
       ...state.you,
       hand: [...state.you.hand],
       melds: [...state.you.melds],
-      progress: milestoneProgress(state),
+      progress: milestoneProgress(state.mode, state.you.milestone, state.you.hand, state.side),
     },
     opponent: {
       ...state.opponent,

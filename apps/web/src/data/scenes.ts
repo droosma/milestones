@@ -255,6 +255,8 @@ function standardWin(): SceneData {
     lastEvent: null,
     result: {
       winner: 'you',
+      endReason: 'completed',
+      rematchGameId: null,
       hands: [
         { you: 0, opponent: 20 },
         { you: 12, opponent: 0 },

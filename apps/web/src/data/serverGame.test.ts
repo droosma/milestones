@@ -1,0 +1,366 @@
+import { type PlayerView, type ProfileId, newGame, viewFor } from '@milestones/engine';
+import type { ServerMessage } from '@milestones/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createServerGameClient } from './serverGame';
+
+class FakeSocket extends EventTarget {
+  readyState = 0;
+  sent: unknown[] = [];
+  constructor(readonly url: string) {
+    super();
+  }
+  send(data: string): void {
+    this.sent.push(JSON.parse(data));
+  }
+  close(): void {
+    this.readyState = 3;
+  }
+  open(): void {
+    this.readyState = 1;
+    this.dispatchEvent(new Event('open'));
+  }
+  receive(message: ServerMessage): void {
+    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
+  }
+  drop(code = 1006): void {
+    this.readyState = 3;
+    this.dispatchEvent(new CloseEvent('close', { code }));
+  }
+}
+
+const NOW = new Date('2026-12-22T12:00:00Z').getTime();
+
+let sockets: FakeSocket[];
+const socket = (): FakeSocket => sockets[sockets.length - 1]!;
+
+function start() {
+  return createServerGameClient('g1', 'Ana', (url) => {
+    sockets.push(new FakeSocket(url));
+    return socket() as unknown as WebSocket;
+  });
+}
+
+const joined: ServerMessage = { type: 'joined', seat: 0, token: 'tok-1', gameId: 'g1' };
+
+/** The view of seat `seat` of a fresh deal in which seat 0 starts. */
+const dealt = (seat: 0 | 1 = 0, mode: ProfileId = 'standard'): PlayerView =>
+  viewFor(newGame(mode, 'seed', 0), seat);
+
+function state(
+  view: PlayerView = dealt(),
+  over: Partial<Extract<ServerMessage, { type: 'state' }>> = {},
+): ServerMessage {
+  const seat = { name: 'Ana', connected: true, graceUsed: false };
+  return {
+    type: 'state',
+    view,
+    seats: view.you === 0 ? [seat, { ...seat, name: 'Ben' }] : [{ ...seat, name: 'Ben' }, seat],
+    deadline: NOW + 25_000,
+    paused: false,
+    seedHash: null,
+    ...over,
+  };
+}
+
+/** A started client at the table: joined, with the first state. */
+function seated(message: ServerMessage = state()) {
+  const client = start();
+  socket().open();
+  socket().receive(joined);
+  socket().receive(message);
+  return client;
+}
+
+beforeEach(() => {
+  sockets = [];
+  sessionStorage.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('join', () => {
+  it('joins with null first, stores the token and reconnects with it', () => {
+    start();
+    expect(socket().url).toMatch(/^ws:\/\/.*\/api\/games\/g1$/);
+    socket().open();
+    expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ana' }]);
+
+    socket().receive(joined);
+    expect(sessionStorage.getItem('milestones.token.g1')).toBe('tok-1');
+
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    socket().open();
+    expect(socket().sent).toEqual([{ type: 'join', token: 'tok-1', name: 'Ana' }]);
+  });
+});
+
+describe('state', () => {
+  it('maps the view of the server to the table view', () => {
+    const view = dealt();
+    const client = start();
+    const listener = vi.fn();
+    client.subscribe(listener);
+    socket().open();
+    socket().receive(joined);
+    socket().receive(state(view));
+
+    expect(listener).toHaveBeenCalled();
+    const table = client.view();
+    expect(table).toMatchObject({
+      mode: 'standard',
+      handNumber: 1,
+      step: 'draw',
+      secondsLeft: 25,
+      secondsTotal: 30,
+      deadline: NOW + 25_000,
+      paused: false,
+      side: 'color',
+      drawCount: view.drawCount,
+      discardCount: 1,
+      connection: { you: 'connected', opponent: 'connected', opponentGraceEndsAt: null },
+      you: { name: 'Ana', points: 0, milestone: 1, laidDown: false, melds: [] },
+      opponent: { name: 'Ben', milestone: 1, handCount: 10, melds: [], otherSide: [] },
+    });
+    expect(table.you.hand.map((card) => ({ id: card.id, face: card.front }))).toEqual(view.hand);
+    expect(table.you.progress.total).toBe(10);
+    expect(table.discardTop?.front).toEqual(view.discardTop?.face);
+    expect(client.view()).toBe(table);
+  });
+
+  it('gives the seat that is not on turn the step done', () => {
+    expect(seated(state(dealt(1))).view().step).toBe('done');
+  });
+
+  it('shows the other side of the opponent hand in Flip', () => {
+    const view = dealt(0, 'flip');
+    const table = seated(state(view)).view();
+    expect(table.opponent.otherSide.map((card) => card.front)).toEqual(view.opponentOtherSide);
+  });
+
+  it('reports a dropped opponent and the end of the grace', () => {
+    const client = seated();
+    const seat = { name: 'Ana', connected: true, graceUsed: false };
+    socket().receive(
+      state(dealt(), {
+        seats: [seat, { name: 'Ben', connected: false, graceUsed: true }],
+        deadline: null,
+        paused: true,
+      }),
+    );
+    expect(client.view().connection).toEqual({
+      you: 'connected',
+      opponent: 'reconnecting',
+      opponentGraceEndsAt: NOW + 60_000,
+    });
+    expect(client.view().secondsLeft).toBe(25);
+  });
+
+  it('names the last event and marks the drawn card', () => {
+    const client = seated();
+    const view = dealt();
+    const card = view.hand[0]!;
+    socket().receive({
+      type: 'events',
+      events: [{ type: 'drew', player: 0, source: 'pile', cardId: card.id }],
+    });
+    socket().receive(state({ ...view, step: 'play' }));
+    expect(client.view().lastEvent).toBe('You drew from the pile');
+    expect(client.view().drawnCardId).toBe(card.id);
+  });
+});
+
+describe('intents', () => {
+  it('sends draw and resign, and ignores a call in the wrong step', () => {
+    const client = seated();
+    client.discard(dealt().hand[0]!.id);
+    client.draw('pile');
+    client.resign();
+    expect(socket().sent.slice(1)).toEqual([{ type: 'draw', source: 'pile' }, { type: 'resign' }]);
+  });
+
+  it('sends discard', () => {
+    const view = dealt();
+    const client = seated(state({ ...view, step: 'play' }));
+    client.discard(view.hand[0]!.id);
+    expect(socket().sent.slice(1)).toEqual([{ type: 'discard', cardId: view.hand[0]!.id }]);
+  });
+
+  /** A view in the play step holding three 7s and two 8s, milestone 1. */
+  function sets(): PlayerView {
+    const hand = [7, 7, 7, 8, 8, 8].map((value, id) => ({
+      id,
+      face: { kind: 'number' as const, value, color: 'amber' as const, flip: false },
+    }));
+    return { ...dealt(), hand, step: 'play' };
+  }
+
+  it('checks a lay down and sends it', () => {
+    const client = seated(state(sets()));
+    expect(client.arrangement()).toHaveLength(2);
+    expect(client.layDown([{ cardIds: [0, 1, 3] }, { cardIds: [2, 4, 5] }]).ok).toBe(false);
+    expect(socket().sent).toHaveLength(1);
+
+    const groups = [{ cardIds: [0, 1, 2] }, { cardIds: [3, 4, 5] }];
+    expect(client.layDown(groups).ok).toBe(true);
+    expect(socket().sent.slice(1)).toEqual([{ type: 'layDown', groups }]);
+  });
+
+  it('sends a hit on the seat that owns the meld', () => {
+    const view = dealt(1);
+    const face = { kind: 'number' as const, value: 7, color: 'amber' as const, flip: false };
+    const meld = {
+      kind: 'set' as const,
+      cards: [100, 101, 102].map((id) => ({ id, face })),
+      faces: [face, face, face],
+      value: 7,
+      color: null,
+      start: null,
+      end: null,
+    };
+    const [opponent, you] = view.players;
+    const client = seated(
+      state({
+        ...view,
+        current: 1,
+        step: 'play',
+        hand: [{ id: 5, face }],
+        players: [
+          { ...opponent, melds: [meld], laidDown: true },
+          { ...you, laidDown: true },
+        ],
+      }),
+    );
+    // Owner 1 is the opponent, who sits in seat 0.
+    expect(client.hit(5, 1, 0).ok).toBe(true);
+    expect(socket().sent.slice(1)).toEqual([{ type: 'hit', cardId: 5, owner: 0, meldIndex: 0 }]);
+  });
+
+  it('refuses a lay down while the connection is down', () => {
+    const client = seated(state(sets()));
+    socket().drop();
+    expect(client.layDown([{ cardIds: [0, 1, 2] }, { cardIds: [3, 4, 5] }]).ok).toBe(false);
+  });
+});
+
+describe('errors', () => {
+  it('shows a server error until the next state', () => {
+    const client = seated();
+    socket().receive({ type: 'error', code: 'not-your-turn', message: 'Not your turn' });
+    expect(client.view().lastEvent).toBe('Not your turn');
+    socket().receive(state());
+    expect(client.view().lastEvent).toBeNull();
+  });
+
+  it('does not retry after an error no retry can fix', () => {
+    const client = start();
+    socket().open();
+    socket().receive({ type: 'error', code: 'room-full', message: 'The game is full' });
+    socket().drop();
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(client.view().lastEvent).toBe('The game is full');
+  });
+});
+
+describe('game over', () => {
+  it('fills the result and takes a rematch', () => {
+    const client = seated();
+    expect(client.result()).toBeNull();
+    socket().receive({
+      type: 'events',
+      events: [
+        {
+          type: 'handEnded',
+          handNumber: 1,
+          wentOut: null,
+          penalties: [5, 40],
+          advanced: [true, false],
+        },
+      ],
+    });
+    vi.advanceTimersByTime(3 * 60_000);
+    const over = {
+      type: 'gameOver' as const,
+      winner: 0 as const,
+      endReason: 'resign' as const,
+      seed: 'abc123',
+      rematchGameId: null,
+    };
+    socket().receive(over);
+    expect(client.result()).toMatchObject({
+      winner: 'you',
+      endReason: 'resign',
+      rematchGameId: null,
+      minutes: 3,
+      hands: [{ you: 5, opponent: 40 }],
+      players: [{ name: 'Ana' }, { name: 'Ben' }],
+      fairShuffle: { seed: 'abc123' },
+    });
+
+    client.rematch();
+    expect(socket().sent.at(-1)).toEqual({ type: 'rematch' });
+    socket().receive({ ...over, rematchGameId: 'g2' });
+    expect(client.result()?.rematchGameId).toBe('g2');
+  });
+});
+
+describe('reconnect', () => {
+  it('sets reconnecting and retries with backoff', () => {
+    const client = seated();
+    socket().drop();
+    expect(client.view().connection.you).toBe('reconnecting');
+
+    for (const delay of [500, 1000, 2000, 4000, 5000, 5000]) {
+      const before = sockets.length;
+      vi.advanceTimersByTime(delay - 1);
+      expect(sockets).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(before + 1);
+      socket().drop();
+    }
+
+    vi.advanceTimersByTime(5000);
+    socket().open();
+    socket().receive(joined);
+    expect(client.view().connection.you).toBe('connected');
+    const count = sockets.length;
+    vi.advanceTimersByTime(120_000);
+    expect(sockets).toHaveLength(count);
+  });
+
+  it('gives up after 60 seconds', () => {
+    const client = seated();
+    socket().drop();
+    for (let second = 0; second < 60; second++) {
+      vi.advanceTimersByTime(1000);
+      if (socket().readyState === 0) {
+        socket().drop();
+      }
+    }
+    const count = sockets.length;
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(count);
+    expect(client.view().lastEvent).toBe('Connection lost');
+  });
+
+  it('does not take the seat back from a socket that replaced it', () => {
+    seated();
+    socket().drop(4000);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it('does not reconnect after close', () => {
+    const client = seated();
+    client.close();
+    socket().drop();
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+});
