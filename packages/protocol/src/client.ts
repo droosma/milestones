@@ -1,0 +1,93 @@
+// The client message schemas: the one validated definition of what a client
+// may send over the WebSocket, shared by the server and the web app. The game
+// intents carry the same shapes as the engine `Action`
+// (packages/engine/src/actions.ts): the server parses a message and applies
+// the intent with `applyAction` unchanged.
+
+import { type Result, err, ok } from '@milestones/engine';
+import { z } from 'zod';
+
+/** Joins a game or reconnects to one: `token` is null on the first join.
+ *  The name is trimmed and must hold 1 to 20 characters. */
+export const Join = z.object({
+  type: z.literal('join'),
+  token: z.string().nullable(),
+  name: z.string().trim().min(1).max(20),
+});
+
+/** Takes the top card of the draw pile or of the discard pile. */
+export const Draw = z.object({
+  type: z.literal('draw'),
+  source: z.enum(['pile', 'discard']),
+});
+
+/** One group of cards laid down at once: a set, or a run with an optional
+ *  start. The same shape as the engine `MeldGroup`. */
+export const MeldGroup = z.object({
+  cardIds: z.array(z.number()),
+  runStart: z.number().optional(),
+});
+
+/** Lays down the milestone groups for this hand. */
+export const LayDown = z.object({
+  type: z.literal('layDown'),
+  groups: z.array(MeldGroup),
+});
+
+/** Plays a card of the hand on one of the laid melds; `end` only applies
+ *  to a run hit at its low or high end. */
+export const Hit = z.object({
+  type: z.literal('hit'),
+  cardId: z.number(),
+  owner: z.union([z.literal(0), z.literal(1)]),
+  meldIndex: z.number().int().min(0),
+  end: z.enum(['low', 'high']).optional(),
+});
+
+/** Ends the turn by discarding one card of the hand. */
+export const Discard = z.object({
+  type: z.literal('discard'),
+  cardId: z.number(),
+});
+
+/** Concedes the game. */
+export const Resign = z.object({
+  type: z.literal('resign'),
+});
+
+/** Asks for a rematch from the result screen. */
+export const Rematch = z.object({
+  type: z.literal('rematch'),
+});
+
+export const ClientMessage = z.discriminatedUnion('type', [
+  Join,
+  Draw,
+  LayDown,
+  Hit,
+  Discard,
+  Resign,
+  Rematch,
+]);
+
+export type ClientMessage = z.infer<typeof ClientMessage>;
+
+/** The client messages that carry a game intent: everything except `join`
+ *  and `rematch`, which the server handles itself. Every intent has the same
+ *  shape as the engine `Action`; the type-level test in client.test.ts keeps
+ *  the two in step. */
+export type Intent = Exclude<ClientMessage, { type: 'join' } | { type: 'rematch' }>;
+
+/** Parses one raw WebSocket frame into a `ClientMessage`. `bad-json` when
+ *  the frame is not valid JSON, `bad-message` when it is valid JSON but not
+ *  one of the client messages. */
+export function parseClientMessage(raw: string): Result<ClientMessage, 'bad-json' | 'bad-message'> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return err('bad-json');
+  }
+  const result = ClientMessage.safeParse(parsed);
+  return result.success ? ok(result.data) : err('bad-message');
+}
