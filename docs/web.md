@@ -360,7 +360,10 @@ bar share; the `key` of the scene resets it when the scene changes, and a
 selection that left the hand, by a discard or a lay down, is gone. The meld
 area shows the laid-down melds as small cards, or the hint "Lay down your
 milestone to play cards here" before the lay down. The `sheet` parameter
-`laydown` opens the lay-down sheet over the dimmed table.
+`laydown` opens the lay-down sheet over the dimmed table. Once the client
+reports a `result()`, after a resign for example, the screen shows that
+game's result (see _Result_) in place of the table. The address stays
+`#/table`.
 
 The milestone panel (`MilestonePanel.tsx`) shows the milestone in progress
 and how many cards are away (`Ready to lay down`, `1 card away`, `N cards
@@ -463,8 +466,9 @@ note without the group chips and the trail.
 ### Result
 
 `src/screens/ResultScreen.tsx`, the design of `docs/design/Result.dc.html`:
-it reads `view()` and `result()` from the scene's client. A scene without a
-result shows "No finished game". The screen shows the headline ("You win!"
+its `ResultView` reads `view()` and `result()` from a client: the scene's
+client on `#/result`, the current game's client on the table. A scene without
+a result shows "No finished game". The screen shows the headline ("You win!"
 or "<opponent> wins"), the mode line with the hand count and the minutes, one
 row per player — the avatar with the initials, the milestone count ("10 of 10
 milestones") and the total penalty points — the rating before and after the
