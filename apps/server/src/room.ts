@@ -147,6 +147,17 @@ function timersAfter(room: Room, game: StoredGame, newTurn: boolean): Timers {
   };
 }
 
+/** Takes a seat that came back out of its reconnect window, which changes
+ *  `room`. Its own paused turn runs on with the time that was left. */
+function resume(room: Room, game: StoredGame, seat: PlayerIndex): StoredGame {
+  delete room.seats[seat].graceDeadline;
+  const resumed = { ...game, graceDeadline: graceDeadline(room) };
+  if (game.state.current !== seat || game.pausedRemaining === null) {
+    return resumed;
+  }
+  return { ...resumed, deadline: Date.now() + game.pausedRemaining, pausedRemaining: null };
+}
+
 /** Whether a move ended a turn: a discard does (also a Block, which gives the
  *  same player the next turn), and so does the deal of a new hand. */
 const endsTurn = (events: GameEvent[]) =>
@@ -308,7 +319,8 @@ export class GameRoom extends DurableObject<Env> {
     ]);
   }
 
-  /** Seats the socket, then deals or sends the current state. Runs only inside
+  /** Seats the socket, then deals or sends the current state. A seat that comes
+   *  back to a running game resumes it for both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
   private async join(ws: WebSocket, { token, name }: JoinMessage): Promise<void> {
     const room = await getRoom(this.ctx.storage);
@@ -318,6 +330,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     let seat: PlayerIndex;
     let seatToken: string;
+    let returning = false;
     if (token !== null) {
       const index = room.seats.findIndex((candidate) => candidate.token === token);
       if (index === -1) {
@@ -326,6 +339,7 @@ export class GameRoom extends DurableObject<Env> {
       }
       seat = index as PlayerIndex;
       seatToken = token;
+      returning = !room.seats[seat].connected;
       room.seats[seat].connected = true;
     } else if (room.seats[1].token === null) {
       seat = 1;
@@ -335,12 +349,20 @@ export class GameRoom extends DurableObject<Env> {
       refuse(ws, 'room-full');
       return;
     }
-    await putRoom(this.ctx.storage, room);
+    const game = await getGame(this.ctx.storage);
+    const resumed =
+      returning && game && game.state.status !== 'finished' ? resume(room, game, seat) : null;
+    // No await between the writes: they are stored together or not at all.
+    await Promise.all([
+      putRoom(this.ctx.storage, room),
+      ...(resumed ? [putGame(this.ctx.storage, resumed), this.schedule(room, resumed)] : []),
+    ]);
     ws.serializeAttachment({ seat } satisfies Attachment);
     send(ws, { type: 'joined', seat, token: seatToken, gameId: room.gameId });
 
-    const game = await getGame(this.ctx.storage);
-    if (game) {
+    if (resumed) {
+      this.broadcast(room, resumed);
+    } else if (game) {
       send(ws, stateFor(room, game, seat));
       if (game.state.status === 'finished') {
         // The client follows a linked rematch, so do not send it to a gone one.
@@ -520,7 +542,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!room) {
       return;
     }
-    let game = await getGame(this.ctx.storage);
+    const game = await getGame(this.ctx.storage);
     if (game?.state.status === 'finished') {
       await this.ctx.blockConcurrencyWhile(async () => {
         const current = (await getRoom(this.ctx.storage))!;
@@ -538,16 +560,12 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (game.graceDeadline !== null && game.graceDeadline <= Date.now()) {
+      // A rejoin recomputes `graceDeadline`, so the seat that owns it is gone.
       const gone = room.seats.findIndex(
-        (seat) => inGrace(seat) && seat.graceDeadline === game!.graceDeadline,
+        (seat) => inGrace(seat) && seat.graceDeadline === game.graceDeadline,
       );
-      if (gone !== -1) {
-        await this.abandon(room, game, gone as PlayerIndex);
-        return;
-      }
-      // The player is back: without this the alarm would fire again at once.
-      game = { ...game, graceDeadline: graceDeadline(room) };
-      await putGame(this.ctx.storage, game);
+      await this.abandon(room, game, gone as PlayerIndex);
+      return;
     }
     if (game.deadline === null || game.deadline > Date.now()) {
       await this.schedule(room, game);
