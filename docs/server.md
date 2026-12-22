@@ -72,7 +72,9 @@ an email address.
 It needs the variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` of a
 Google OAuth client. For a local run, put them in `apps/server/.env`, which git
 ignores. The redirect address of the client is `/api/auth/google/callback` on
-the origin of the app.
+the origin of the app. The origin of the app is `APP_ORIGIN` when it is set, as
+`npm run dev` sets it to the address of Vite, and the origin of the request
+otherwise. The callback redirects the player to that origin too.
 
 - The start route keeps `state`, `nonce`, the PKCE verifier and `returnTo` in
   the cookie `__Host-oauth` for 10 minutes. `returnTo` must start with `#/`,
