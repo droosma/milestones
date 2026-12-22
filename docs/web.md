@@ -99,8 +99,8 @@ second drop abandons the game (see [server.md](server.md)).
   it gives up with "Connection lost".
 - When another socket takes the same seat, the server closes the old one. That
   client does not reconnect and says "This game is open somewhere else".
-- The errors `unknown-token`, `room-full` and `expired` end the retries at
-  once.
+- The errors `unknown-token`, `room-full`, `too-many-games` and `expired` end
+  the retries at once.
 
 How long the server waits for a dropped player is in _Disconnects and
 reconnects_ of [server.md](server.md).

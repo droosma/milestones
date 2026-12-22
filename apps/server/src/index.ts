@@ -6,6 +6,7 @@ import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getMe, patchMe, signOut } from './me.js';
+import { MAX_OPEN_GAMES, type OpenGame, listOpenGames } from './openGames.js';
 import type { Player } from './players.js';
 import type { InitBody } from './room.js';
 import { newSeatToken } from './session.js';
@@ -18,6 +19,18 @@ const CreateGame = z.object({
   name: Join.shape.name,
 });
 
+/** The open games of the player when they are at the limit, else null. A
+ *  failed read is logged and limits nobody. */
+async function gamesAtLimit(env: Env, player: Player): Promise<OpenGame[] | null> {
+  try {
+    const games = await listOpenGames(env.DB, player.id, Date.now());
+    return games.length < MAX_OPEN_GAMES ? null : games;
+  } catch (error) {
+    console.error('could not read the open games', error);
+    return null;
+  }
+}
+
 /** Creates a room with the caller in seat 0; the token proves that seat. A
  *  signed-in caller sends only the mode, and the seat is that player's. */
 async function createGame(request: Request, env: Env, player: Player | null): Promise<Response> {
@@ -26,6 +39,9 @@ async function createGame(request: Request, env: Env, player: Player | null): Pr
   const body = CreateGame.safeParse(player ? { ...(sent as object), name: player.name } : sent);
   if (!body.success) {
     return new Response('Bad request', { status: 400 });
+  }
+  if (player && (await gamesAtLimit(env, player))) {
+    return Response.json({ error: 'too-many-games' }, { status: 409 });
   }
   const id = env.GAME_ROOM.newUniqueId();
   const token = newSeatToken();
@@ -61,6 +77,11 @@ async function openSocket(request: Request, env: Env, gameId: string): Promise<R
     headers.set('X-Player-Id', auth.player.id);
     // A header holds no text outside Latin-1.
     headers.set('X-Player-Name', encodeURIComponent(auth.player.name));
+    const open = await gamesAtLimit(env, auth.player);
+    // The id as the room writes it, whatever the case of the path.
+    if (open && !open.some((game) => game.gameId === id.toString())) {
+      headers.set('X-Player-Full', '1');
+    }
   }
   const response = await env.GAME_ROOM.get(id).fetch(new Request(request, { headers }));
   if (!auth?.setCookie) {

@@ -43,7 +43,12 @@ const GIVE_UP_MS = 60_000;
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
 /** The errors no retry can fix. */
-const FATAL_ERRORS: readonly ErrorCode[] = ['unknown-token', 'room-full', 'expired'];
+const FATAL_ERRORS: readonly ErrorCode[] = [
+  'unknown-token',
+  'room-full',
+  'too-many-games',
+  'expired',
+];
 /** `WebSocket.OPEN`, also for a fake socket in a test. */
 const OPEN = 1;
 
