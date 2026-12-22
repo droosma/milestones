@@ -25,12 +25,17 @@ export async function createRoom(name = 'Ana') {
   return { ...created, stub };
 }
 
-export const upgrade = (gameId: string) =>
-  SELF.fetch(`https://example.com/api/games/${gameId}`, { headers: { Upgrade: 'websocket' } });
+export const ORIGIN = 'https://example.com';
+
+/** A WebSocket upgrade from the app itself; `headers` adds to it or overrides it. */
+export const upgrade = (gameId: string, headers: Record<string, string> = {}) =>
+  SELF.fetch(`${ORIGIN}/api/games/${gameId}`, {
+    headers: { Upgrade: 'websocket', Origin: ORIGIN, ...headers },
+  });
 
 /** A test client: `next` resolves with the server messages in order. */
-export async function connect(gameId: string) {
-  const response = await upgrade(gameId);
+export async function connect(gameId: string, headers: Record<string, string> = {}) {
+  const response = await upgrade(gameId, headers);
   expect(response.status).toBe(101);
   const ws = response.webSocket!;
   const inbox: ServerMessage[] = [];
