@@ -47,6 +47,7 @@ const state: ServerMessage = {
   seats: [seat, { ...seat, name: 'Ben' }],
   deadline: null,
   paused: false,
+  pausedRemaining: null,
   seedHash: null,
 };
 const gameOver = (rematchGameId: string | null): ServerMessage => ({

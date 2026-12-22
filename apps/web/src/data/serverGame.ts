@@ -304,15 +304,13 @@ export function createServerGameClient(
         break;
       case 'state': {
         const { turnSeconds } = getProfile(message.view.profileId);
-        const secondsUntil = (deadline: number): number =>
-          Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        const wholeSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / 1000));
         if (message.deadline !== null) {
-          secondsLeft = secondsUntil(message.deadline);
-        } else if (!message.paused) {
+          secondsLeft = wholeSeconds(message.deadline - Date.now());
+        } else if (message.pausedRemaining !== null) {
+          secondsLeft = wholeSeconds(message.pausedRemaining);
+        } else {
           secondsLeft = turnSeconds;
-        } else if (latest !== null && !latest.paused && latest.deadline !== null) {
-          // The pause starts now: the time left is that of the running turn.
-          secondsLeft = secondsUntil(latest.deadline);
         }
         latest = message;
         errorText = null;

@@ -164,7 +164,9 @@ export const Joined = z.object({
 });
 
 /** The game as the viewer sees it now. `deadline` is the end of the current
- *  turn in epoch milliseconds, null before the deal and after the end;
+ *  turn in epoch milliseconds, null before the deal, after the end and while
+ *  paused; `pausedRemaining` is the time left of a paused turn in milliseconds,
+ *  null unless `paused`;
  *  `seedHash` is the hex SHA-256 of the shuffle seed, null before the deal. */
 export const State = z.object({
   type: z.literal('state'),
@@ -172,6 +174,7 @@ export const State = z.object({
   seats: z.tuple([SeatInfo, SeatInfo]),
   deadline: z.number().int().nullable(),
   paused: z.boolean(),
+  pausedRemaining: z.number().int().nonnegative().nullable(),
   seedHash: z
     .string()
     .regex(/^[0-9a-f]{64}$/)
