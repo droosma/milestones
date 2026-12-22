@@ -126,7 +126,14 @@ describe('state', () => {
       discardCount: 1,
       connection: { you: 'connected', opponent: 'connected', opponentGraceEndsAt: null },
       you: { name: 'Ana', points: 0, milestone: 1, laidDown: false, melds: [] },
-      opponent: { name: 'Ben', milestone: 1, handCount: 10, melds: [], otherSide: [] },
+      opponent: {
+        name: 'Ben',
+        rating: null,
+        milestone: 1,
+        handCount: 10,
+        melds: [],
+        otherSide: [],
+      },
     });
     expect(table.you.hand.map((card) => ({ id: card.id, face: card.front }))).toEqual(view.hand);
     expect(table.you.progress.total).toBe(10);
@@ -327,6 +334,19 @@ describe('game over', () => {
         { you: 0, opponent: 30 },
       ],
     });
+  });
+
+  it('keeps the length of the game when the result is loaded again', () => {
+    seated().close();
+    vi.advanceTimersByTime(120_000);
+    seated();
+    socket().receive(gameOver);
+
+    vi.advanceTimersByTime(600_000);
+    const reloaded = seated();
+    socket().receive(gameOver);
+
+    expect(reloaded.result()?.minutes).toBe(2);
   });
 
   it('fills the result and takes a rematch', () => {

@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
-import { loadName, saveName, tokenKey } from '../data/friendGame';
+import { loadName, saveName } from '../data/friendGame';
 import { GameContext } from '../data/game';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
+import { carryToken } from '../data/session';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
 import { NameSheet } from './NameSheet';
@@ -58,11 +59,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     if (rematchGameId === null) {
       return;
     }
-    // The server keeps the tokens of both seats in the rematch.
-    const token = sessionStorage.getItem(tokenKey(gameId));
-    if (token !== null) {
-      sessionStorage.setItem(tokenKey(rematchGameId), token);
-    }
+    carryToken(gameId, rematchGameId);
     redirect({ screen: 'game', gameId: rematchGameId });
   }, [gameId, rematchGameId]);
 

@@ -19,7 +19,6 @@ import {
 import { type ClientMessage, type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { wsUrl } from './api';
-import { tokenKey } from './friendGame';
 import {
   type ConnectionState,
   type GameClient,
@@ -30,6 +29,7 @@ import {
   initials,
   milestoneProgress,
 } from './game';
+import { loadToken, saveToken } from './session';
 
 type StateMessage = Extract<ServerMessage, { type: 'state' }>;
 type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
@@ -55,6 +55,8 @@ const OPPONENT_COLOR = '#5B3A6E';
  *  kept next to the token and survives a reload. */
 type Progress = {
   startedAt: number | null;
+  /** When the result first arrived; absent while the game runs. */
+  endedAt?: number;
   /** The penalty points of each ended hand, by seat. */
   hands: [number, number][];
 };
@@ -131,7 +133,6 @@ export function createServerGameClient(
   name: string,
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
 ): ServerGameClient {
-  const key = tokenKey(gameId);
   const progressKey = `milestones.progress.${gameId}`;
   const progress: Progress = JSON.parse(
     sessionStorage.getItem(progressKey) ?? '{"startedAt":null,"hands":[]}',
@@ -194,7 +195,7 @@ export function createServerGameClient(
         opponent: {
           name: 'Opponent',
           avatarColor: OPPONENT_COLOR,
-          rating: 0,
+          rating: null,
           points: 0,
           milestone: 1,
           handCount: 0,
@@ -251,7 +252,7 @@ export function createServerGameClient(
       opponent: {
         name: opponentName,
         avatarColor: OPPONENT_COLOR,
-        rating: 0, // ratings come with the accounts goal
+        rating: null, // ratings come with the accounts goal
         points: opponent.penalty,
         milestone: opponent.milestone + 1,
         handCount: opponent.handCount,
@@ -294,7 +295,7 @@ export function createServerGameClient(
   function receive(message: ServerMessage): void {
     switch (message.type) {
       case 'joined':
-        sessionStorage.setItem(key, message.token);
+        saveToken(gameId, message.token);
         joined = true;
         retries = 0;
         clearTimeout(giveUpTimer);
@@ -357,6 +358,9 @@ export function createServerGameClient(
           };
         };
         graceEndsAt = null;
+        // A rematch or a reload brings `gameOver` again: the end stays the first.
+        progress.endedAt ??= Date.now();
+        sessionStorage.setItem(progressKey, JSON.stringify(progress));
         result = {
           winner: message.winner === game.you ? 'you' : 'opponent',
           endReason: message.endReason,
@@ -365,10 +369,9 @@ export function createServerGameClient(
             you: hand[game.you],
             opponent: hand[other(game.you)],
           })),
-          // A rematch resends `gameOver`: the length stays that of the game.
-          minutes:
-            result?.minutes ??
-            Math.round((Date.now() - (progress.startedAt ?? Date.now())) / 60_000),
+          minutes: Math.round(
+            (progress.endedAt - (progress.startedAt ?? progress.endedAt)) / 60_000,
+          ),
           players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
           ratingBefore: 0,
           ratingAfter: 0,
@@ -386,7 +389,7 @@ export function createServerGameClient(
     const current = socketFactory(wsUrl(`/api/games/${gameId}`));
     socket = current;
     current.addEventListener('open', () => {
-      const token = sessionStorage.getItem(key);
+      const token = loadToken(gameId);
       current.send(JSON.stringify({ type: 'join', token, name } satisfies ClientMessage));
     });
     current.addEventListener('message', (event) => {

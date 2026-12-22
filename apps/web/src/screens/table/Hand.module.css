@@ -135,6 +135,7 @@
 }
 
 .actionButton {
+  font-family: inherit;
   height: 52px;
   border-radius: 14px;
   font-size: 15px;

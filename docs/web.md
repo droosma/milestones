@@ -59,7 +59,7 @@ private window. See _Play a friend_ for the screens of the game route.
 | ------------------------------ | ---------------- | ------------------------------------------------------------------ |
 | `milestones.name`              | `localStorage`   | the display name, 1 to 20 characters                               |
 | `milestones.token.<gameId>`    | `sessionStorage` | the token of your seat                                             |
-| `milestones.progress.<gameId>` | `sessionStorage` | the start time and the points of each hand, which the result needs |
+| `milestones.progress.<gameId>` | `sessionStorage` | the start and end time and the points of each hand, for the result |
 
 `sessionStorage` belongs to one tab: a reload takes the same seat, while the
 link typed into a new tab has no token and joins as a new player, which the
@@ -139,7 +139,7 @@ The modules of the app shell:
 - `src/data/` — the data seam. `game.ts` defines the `GameClient` and
   `TableView` types the table screens read and the fake client; `serverGame.ts`
   is the client of a game on the server; `friendGame.ts` keeps the display name
-  and creates a game; `api.ts` builds the same-origin HTTP and WebSocket URLs;
+  and creates a game; `session.ts` keeps the seat tokens; `api.ts` builds the same-origin HTTP and WebSocket URLs;
   `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
   `account.ts` defines the `AccountClient` seam and the fake account data.
@@ -265,7 +265,9 @@ the mode picker, the async-games banner and the two ways to start a game.
 ### Play a friend
 
 `src/data/friendGame.ts` holds the display name (`localStorage`,
-`milestones.name`, 1 to 20 characters) and the create request. **Play a
+`milestones.name`, 1 to 20 characters) and the create request;
+`src/data/session.ts` keeps the seat tokens, the place to swap in the sign-in
+cookie. **Play a
 friend** asks for the name once (`src/screens/NameSheet.tsx`), sends
 `POST /api/games` with the mode and the name, keeps the returned token in
 `sessionStorage` (`milestones.token.<gameId>`) and opens `#/game/<gameId>`.
@@ -502,7 +504,7 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   _Resign_).
 - Under the header, the connection banner (see _Connection banner_).
 - The opponent strip: the avatar with the initials, in the avatar colour of
-  the view, the name and rating — or the card count in Flip, as
+  the view, the name and rating (no rating in a server game) — or the card count in Flip, as
   docs/design/Flip.dc.html draws it — the
   milestone with its label and "laid down", and the hidden hand as card
   backs — or, in Flip, the other side of the opponent's hand as real cards,
@@ -626,7 +628,8 @@ game ("1602 → 1616") with the change and its sign ("+14"), the six KPI tiles
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
-On the game route the result is unrated: no rating and no KPI tiles.
+On the game route the result is unrated: no rating and no KPI tiles. The client
+does not check the seed against its hash, so the line reads "Fair shuffle".
 **Rematch** sends the request to the server and is disabled while you are not
 connected.
 

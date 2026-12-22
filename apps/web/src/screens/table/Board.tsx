@@ -69,7 +69,7 @@ export function Board(props: { hitting?: Hitting }): JSX.Element {
               <span className={styles.opponentMeta}>
                 {flip
                   ? `· ${view.opponent.handCount} ${view.opponent.handCount === 1 ? 'card' : 'cards'}`
-                  : `· ${view.opponent.rating}`}
+                  : view.opponent.rating !== null && `· ${view.opponent.rating}`}
               </span>
             </div>
             <div className={styles.opponentMilestone}>

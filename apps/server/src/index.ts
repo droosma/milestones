@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { Env } from './env.js';
 import type { InitBody } from './room.js';
+import { newSeatToken } from './session.js';
 
 export { GameRoom } from './room.js';
 
@@ -20,7 +21,7 @@ async function createGame(request: Request, env: Env): Promise<Response> {
     return new Response('Bad request', { status: 400 });
   }
   const id = env.GAME_ROOM.newUniqueId();
-  const token = crypto.randomUUID();
+  const token = newSeatToken();
   const { mode, name } = body.data;
   const init: InitBody = { mode, seats: [{ name, token }], rematchOf: null };
   const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {

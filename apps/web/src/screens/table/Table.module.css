@@ -174,6 +174,7 @@
 /* The low and high end targets of a run, as tall as its cards. */
 .hitEnd {
   align-self: stretch;
+  font-family: inherit;
   min-width: 44px;
   min-height: 44px;
   font-size: 12px;

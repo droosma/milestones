@@ -5,11 +5,9 @@ import type { ProfileId } from '@milestones/engine';
 import { Join } from '@milestones/protocol';
 
 import { apiUrl } from './api';
+import { saveToken } from './session';
 
 const NAME_KEY = 'milestones.name';
-
-/** The key of the seat token of one game in `sessionStorage`. */
-export const tokenKey = (gameId: string): string => `milestones.token.${gameId}`;
 
 /** The name as the server takes it (1 to 20 characters, trimmed), or null. */
 export function validName(name: string): string | null {
@@ -39,7 +37,7 @@ export async function createGame(mode: ProfileId, name: string): Promise<string 
       return null;
     }
     const { gameId, token } = (await response.json()) as { gameId: string; token: string };
-    sessionStorage.setItem(tokenKey(gameId), token);
+    saveToken(gameId, token);
     return gameId;
   } catch {
     return null;
