@@ -54,8 +54,9 @@ export type InitBody = {
   rematchOf: string | null;
 };
 
-/** Kept on a socket once it has joined; it survives hibernation. */
-type Attachment = { seat: PlayerIndex };
+/** Kept on every socket; it survives hibernation. The socket has joined once
+ *  it has a seat. */
+type Attachment = { player: { id: string; name: string } | null; seat: PlayerIndex | null };
 
 type JoinMessage = Extract<ClientMessage, { type: 'join' }>;
 
@@ -92,6 +93,14 @@ const ERROR_TEXT = {
   'run-is-full': 'That run is full',
   'invalid-meld': 'That meld cannot be extended',
 } satisfies Record<ErrorCode, string>;
+
+const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
+
+/** The signed-in player of an upgrade, as the Worker names them. */
+function playerFrom({ headers }: Request): Attachment['player'] {
+  const id = headers.get('X-Player-Id');
+  return id === null ? null : { id, name: decodeURIComponent(headers.get('X-Player-Name')!) };
+}
 
 const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(message));
 
@@ -197,6 +206,7 @@ export class GameRoom extends DurableObject<Env> {
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       const { 0: client, 1: server } = new WebSocketPair();
       this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({ player: playerFrom(request), seat: null } satisfies Attachment);
       return new Response(null, { status: 101, webSocket: client });
     }
     const { pathname } = new URL(request.url);
@@ -231,8 +241,8 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const parsed = typeof message === 'string' ? parseClientMessage(message) : null;
-    const attachment = ws.deserializeAttachment() as Attachment | null;
-    if (attachment !== null) {
+    const { player, seat } = attachmentOf(ws);
+    if (seat !== null) {
       // A joined socket has its seat.
       if (!parsed?.ok || parsed.value.type === 'join') {
         sendError(ws, 'bad-message');
@@ -241,10 +251,10 @@ export class GameRoom extends DurableObject<Env> {
       if (parsed.value.type === 'rematch') {
         // One vote at a time: a second vote must not run while the rematch
         // room is being created and create another one.
-        await this.ctx.blockConcurrencyWhile(() => this.rematch(ws, attachment.seat));
+        await this.ctx.blockConcurrencyWhile(() => this.rematch(ws, seat));
         return;
       }
-      await this.play(ws, attachment.seat, parsed.value);
+      await this.play(ws, seat, parsed.value);
       return;
     }
     if (!parsed?.ok || parsed.value.type !== 'join') {
@@ -254,7 +264,7 @@ export class GameRoom extends DurableObject<Env> {
     const join = parsed.value;
     // One join at a time: the deal awaits the seed hash, and a second join
     // must not run in between and deal again.
-    await this.ctx.blockConcurrencyWhile(() => this.join(ws, join));
+    await this.ctx.blockConcurrencyWhile(() => this.join(ws, player, join));
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
@@ -268,9 +278,9 @@ export class GameRoom extends DurableObject<Env> {
   /** Handles the loss of a socket. It waits for a running join, so that a drop
    *  during the deal sees the dealt game. */
   private async drop(ws: WebSocket): Promise<void> {
-    const attachment = ws.deserializeAttachment() as Attachment | null;
-    if (attachment !== null) {
-      await this.ctx.blockConcurrencyWhile(() => this.disconnect(attachment.seat));
+    const { seat } = attachmentOf(ws);
+    if (seat !== null) {
+      await this.ctx.blockConcurrencyWhile(() => this.disconnect(seat));
     }
   }
 
@@ -318,15 +328,15 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Closes the other sockets of `seat`, which the joining one replaces.
-   *  Without its attachment a replaced socket has no seat, so its close is no
+   *  A replaced socket loses its seat, so its close is no
    *  drop. */
   private replaceSockets(seat: PlayerIndex): void {
     for (const socket of this.ctx.getWebSockets()) {
-      const attachment = socket.deserializeAttachment() as Attachment | null;
-      if (attachment?.seat !== seat) {
+      const attachment = attachmentOf(socket);
+      if (attachment.seat !== seat) {
         continue;
       }
-      socket.serializeAttachment(null);
+      socket.serializeAttachment({ ...attachment, seat: null } satisfies Attachment);
       if (socket.readyState === WebSocket.READY_STATE_OPEN) {
         socket.close(REPLACED_CLOSE_CODE, 'replaced');
       }
@@ -361,10 +371,43 @@ export class GameRoom extends DurableObject<Env> {
     return true;
   }
 
+  /** The seat that the socket takes, which changes `room`: that of its player,
+   *  else the empty second one. A socket without a player proves its seat with
+   *  the token instead, or takes the empty one under the name it sends. */
+  private claimSeat(
+    room: Room,
+    player: Attachment['player'],
+    { token, name }: JoinMessage,
+  ): PlayerIndex | 'room-full' | 'unknown-token' {
+    if (player) {
+      const own = room.seats.findIndex((seat) => seat.playerId === player.id);
+      if (own !== -1) {
+        return own as PlayerIndex;
+      }
+    } else if (token !== null) {
+      return seatOfToken(room, token) ?? 'unknown-token';
+    }
+    if (room.seats[1].token !== null) {
+      return 'room-full';
+    }
+    room.seats[1] = {
+      ...emptySeat(),
+      playerId: player?.id ?? null,
+      token: newSeatToken(),
+      name: player?.name ?? name,
+      connected: true,
+    };
+    return 1;
+  }
+
   /** Seats the socket, then deals or sends the current state. A seat that comes
    *  back to a running game resumes it for both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
-  private async join(ws: WebSocket, { token, name }: JoinMessage): Promise<void> {
+  private async join(
+    ws: WebSocket,
+    player: Attachment['player'],
+    message: JoinMessage,
+  ): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       refuse(ws, 'expired');
@@ -376,27 +419,13 @@ export class GameRoom extends DurableObject<Env> {
     if (running) {
       await this.abandonExpired(room, running);
     }
-    let seat: PlayerIndex;
-    let seatToken: string;
-    let returning = false;
-    if (token !== null) {
-      const proven = seatOfToken(room, token);
-      if (proven === null) {
-        refuse(ws, 'unknown-token');
-        return;
-      }
-      seat = proven;
-      seatToken = token;
-      returning = !room.seats[seat].connected;
-      room.seats[seat].connected = true;
-    } else if (room.seats[1].token === null) {
-      seat = 1;
-      seatToken = newSeatToken();
-      room.seats[seat] = { ...emptySeat(), token: seatToken, name, connected: true };
-    } else {
-      refuse(ws, 'room-full');
+    const seat = this.claimSeat(room, player, message);
+    if (typeof seat === 'string') {
+      refuse(ws, seat);
       return;
     }
+    const returning = !room.seats[seat].connected;
+    room.seats[seat].connected = true;
     const game = await getGame(this.ctx.storage);
     const resumed =
       returning && game && game.state.status !== 'finished' ? resume(room, game, seat) : null;
@@ -406,8 +435,8 @@ export class GameRoom extends DurableObject<Env> {
       ...(resumed ? [putGame(this.ctx.storage, resumed), this.schedule(room, resumed)] : []),
     ]);
     this.replaceSockets(seat);
-    ws.serializeAttachment({ seat } satisfies Attachment);
-    send(ws, { type: 'joined', seat, token: seatToken, gameId: room.gameId });
+    ws.serializeAttachment({ player, seat } satisfies Attachment);
+    send(ws, { type: 'joined', seat, token: room.seats[seat].token!, gameId: room.gameId });
 
     if (resumed) {
       this.broadcast(room, resumed);
@@ -547,9 +576,9 @@ export class GameRoom extends DurableObject<Env> {
   /** The open sockets that have joined, each with its seat. */
   private joinedSockets(): { socket: WebSocket; seat: PlayerIndex }[] {
     return this.ctx.getWebSockets().flatMap((socket) => {
-      const attachment = socket.deserializeAttachment() as Attachment | null;
-      return attachment && socket.readyState === WebSocket.READY_STATE_OPEN
-        ? [{ socket, seat: attachment.seat }]
+      const { seat } = attachmentOf(socket);
+      return seat !== null && socket.readyState === WebSocket.READY_STATE_OPEN
+        ? [{ socket, seat }]
         : [];
     });
   }

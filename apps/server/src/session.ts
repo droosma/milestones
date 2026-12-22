@@ -1,6 +1,6 @@
-// How a player proves a seat: a secret token that the client sends in `join`.
-// The accounts goal swaps it for the sign-in cookie (DESIGN.md section 10),
-// here and where `join` reads the message.
+// How a player without a sign-in proves a seat: a secret token that the client
+// sends in `join`. A signed-in player has the seat of their account instead
+// (DESIGN.md section 10).
 
 import type { PlayerIndex } from '@milestones/engine';
 

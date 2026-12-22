@@ -42,15 +42,36 @@ async function createGame(request: Request, env: Env, player: Player | null): Pr
   return Response.json({ gameId: id.toString(), token }, { status: 201 });
 }
 
-/** Hands a WebSocket upgrade to the room with that id. */
-function openSocket(request: Request, env: Env, gameId: string): Response | Promise<Response> {
+/** Hands a WebSocket upgrade to the room with that id, and tells the room who
+ *  the signed-in player is. */
+async function openSocket(request: Request, env: Env, gameId: string): Promise<Response> {
   let id: DurableObjectId;
   try {
     id = env.GAME_ROOM.idFromString(gameId);
   } catch {
     return new Response('Not found', { status: 404 });
   }
-  return env.GAME_ROOM.get(id).fetch(request);
+  // The room trusts these headers, so the client's own never reach it.
+  const headers = new Headers(request.headers);
+  for (const name of [...headers.keys()]) {
+    if (name.startsWith('x-player-')) headers.delete(name);
+  }
+  const auth = await playerOf(request, env);
+  if (auth !== null) {
+    headers.set('X-Player-Id', auth.player.id);
+    // A header holds no text outside Latin-1.
+    headers.set('X-Player-Name', encodeURIComponent(auth.player.name));
+  }
+  const response = await env.GAME_ROOM.get(id).fetch(new Request(request, { headers }));
+  if (!auth?.setCookie) {
+    return response;
+  }
+  // The headers of a fetched response cannot change.
+  return new Response(null, {
+    status: response.status,
+    webSocket: response.webSocket,
+    headers: { 'Set-Cookie': auth.setCookie },
+  });
 }
 
 /** Answers for the signed-in player, with 401 when there is none. */
@@ -114,7 +135,7 @@ export default {
       gameId !== undefined &&
       request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
     ) {
-      return openSocket(request, env, gameId);
+      return sameOrigin(request, env) ? openSocket(request, env, gameId) : forbidden();
     }
     return new Response('Not found', { status: 404 });
   },
