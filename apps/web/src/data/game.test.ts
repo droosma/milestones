@@ -1,9 +1,15 @@
-import { type Card, type Color, faceOf, getProfile } from '@milestones/engine';
+import { type Card, type Color, createDeck, faceOf, getProfile } from '@milestones/engine';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type GameClient, GameContext, createFakeGameClient, useGameView } from './game';
+import {
+  type GameClient,
+  GameContext,
+  type SceneData,
+  createFakeGameClient,
+  useGameView,
+} from './game';
 import { SCENES } from './scenes';
 
 type FaceSpec =
@@ -23,6 +29,48 @@ function findCard(cards: readonly Card[], side: 'color' | 'wild', spec: FaceSpec
     throw new Error(`test: no card matches ${JSON.stringify(spec)}`);
   }
   return card;
+}
+
+/** Builds the standard-hand3 client with a changed scene. */
+function createChangedClient(change: (scene: SceneData) => SceneData): GameClient {
+  const original = SCENES['standard-hand3']!;
+  const spy = vi.spyOn(SCENES, 'standard-hand3').mockImplementation(() => change(original()));
+  const client = createFakeGameClient('standard-hand3');
+  spy.mockRestore();
+  return client;
+}
+
+/** A card of the classic deck that the scene does not use. */
+function spareCard(scene: SceneData, spec: FaceSpec): Card {
+  const used = [
+    ...scene.you.hand,
+    ...scene.scriptedDraws,
+    ...scene.discardPile,
+    ...scene.opponent.melds.flatMap((meld) => meld.cards),
+  ];
+  const usedIds = new Set(used.map((card) => card.id));
+  const unused = createDeck('classic').filter((card) => !usedIds.has(card.id));
+  return findCard(unused, 'color', spec);
+}
+
+/** Lays down milestone 3 after the scripted draw: the set of 7s with the
+ *  wild, and the run of 9 to 12. */
+function layDownMilestone(client: GameClient): void {
+  const hand = client.view().you.hand;
+  const number = (value: number, color: Color): Card =>
+    findCard(hand, 'color', { kind: 'number', value, color });
+  const set = [
+    number(7, 'amber'),
+    number(7, 'violet'),
+    number(7, 'teal'),
+    findCard(hand, 'color', { kind: 'wild' }),
+  ];
+  const run = [number(9, 'teal'), number(10, 'coral'), number(11, 'amber'), number(12, 'violet')];
+  const result = client.layDown([
+    { cardIds: set.map((card) => card.id) },
+    { cardIds: run.map((card) => card.id) },
+  ]);
+  expect(result.ok).toBe(true);
 }
 
 /** The card count the conservation rule protects: your hand, your melds, the
@@ -294,10 +342,19 @@ describe('standard-hand3 layDown', () => {
 });
 
 describe('standard-hand3 hit', () => {
-  /** Draws the scripted teal 7 so the step is 'play'. */
+  /** Draws the scripted teal 7 and lays the milestone down, so a hit is
+   *  allowed. A coral 8 and a second wild are added to the hand: they stay
+   *  in it after the lay down. */
   function inPlayStep(): GameClient {
-    const client = createFakeGameClient('standard-hand3');
+    const client = createChangedClient((scene) => {
+      const spares = [
+        spareCard(scene, { kind: 'number', value: 8, color: 'coral' }),
+        spareCard(scene, { kind: 'wild' }),
+      ];
+      return { ...scene, you: { ...scene.you, hand: [...scene.you.hand, ...spares] } };
+    });
     client.draw('pile');
+    layDownMilestone(client);
     return client;
   }
 
@@ -316,8 +373,8 @@ describe('standard-hand3 hit', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     const after = client.view();
     expect(after).not.toBe(before); // a new view object
-    expect(before.you.hand).toHaveLength(12); // the old view never mutates
-    expect(after.you.hand).toHaveLength(11);
+    expect(before.you.hand).toHaveLength(6); // the old view never mutates
+    expect(after.you.hand).toHaveLength(5);
     expect(after.you.hand.some((card) => card.id === two.id)).toBe(false);
     const meld = after.opponent.melds[0]!;
     expect(meld.kind).toBe('run');
@@ -348,14 +405,71 @@ describe('standard-hand3 hit', () => {
       value: 2,
       color: 'amber',
     });
-    // You hold no melds before the lay down: seat 0 has no meld 0, while
-    // seat 1 holds Mira's run of 7.
-    const own = client.hit(two.id, 0, 0);
-    expect(own.ok).toBe(false);
-    if (!own.ok) {
-      expect(own.error).toBe('unknown-card');
-    }
+    // Meld 0 of seat 0 is your set of 7s, meld 0 of seat 1 Mira's run.
+    expect(client.hit(two.id, 0, 0)).toEqual({ ok: false, error: 'card-does-not-fit' });
     expect(client.hit(two.id, 1, 0).ok).toBe(true);
+  });
+
+  it('moves a legal hit from the hand onto your own meld', () => {
+    const client = inPlayStep();
+    const eight = findCard(client.view().you.hand, 'color', {
+      kind: 'number',
+      value: 8,
+      color: 'coral',
+    });
+    const before = client.view();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    const result = client.hit(eight.id, 0, 1);
+
+    expect(result.ok).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    const after = client.view();
+    const run = after.you.melds[1]!;
+    expect(run.start).toBe(8);
+    expect(run.end).toBe(12);
+    expect(run.cards).toHaveLength(5);
+    expect(after.you.melds[0]).toEqual(before.you.melds[0]);
+    expect(after.you.hand).toHaveLength(before.you.hand.length - 1);
+    expect(after.you.hand.some((card) => card.id === eight.id)).toBe(false);
+    expect(after.opponent.melds).toEqual(before.opponent.melds);
+    expect(after.step).toBe('play');
+  });
+
+  it('refuses a hit before your milestone is down and changes nothing', () => {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    const two = findCard(client.view().you.hand, 'color', {
+      kind: 'number',
+      value: 2,
+      color: 'amber',
+    });
+    const before = client.view();
+
+    expect(client.hit(two.id, 1, 0)).toEqual({ ok: false, error: 'must-lay-down-first' });
+    expect(client.view()).toBe(before);
+  });
+
+  it('ends the turn when the hit empties the hand', () => {
+    // The milestone cards and a coral 8 only: the hit goes out.
+    const client = createChangedClient((scene) => {
+      const hand = [
+        ...[0, 1, 2, 3, 4, 5, 6].map((index) => scene.you.hand[index]!),
+        spareCard(scene, { kind: 'number', value: 8, color: 'coral' }),
+      ];
+      return { ...scene, you: { ...scene.you, hand } };
+    });
+    client.draw('pile');
+    layDownMilestone(client);
+    const last = client.view().you.hand[0]!;
+
+    expect(client.hit(last.id, 0, 1).ok).toBe(true);
+
+    const after = client.view();
+    expect(after.you.hand).toHaveLength(0);
+    expect(after.step).toBe('done');
+    expect(after.drawnCardId).toBeNull();
   });
 
   it('returns the engine error and changes nothing on an illegal hit', () => {
@@ -379,7 +493,7 @@ describe('standard-hand3 hit', () => {
     expect(listener).not.toHaveBeenCalled();
     expect(client.view()).toBe(before);
     expect(before.opponent.melds[0]!.cards).toHaveLength(7);
-    expect(before.you.hand).toHaveLength(12);
+    expect(before.you.hand).toHaveLength(6);
   });
 
   it('refuses a hit outside the play step', () => {
@@ -616,6 +730,17 @@ describe('resign()', () => {
     expect(result?.winner).toBe('opponent');
     // The game is over: the step refuses further moves.
     expect(client.view().step).toBe('done');
+  });
+
+  it('derives the opponent initials from the name', () => {
+    const client = createChangedClient((scene) => ({
+      ...scene,
+      opponent: { ...scene.opponent, name: 'Jo de Vries' },
+    }));
+
+    client.resign();
+
+    expect(client.result()?.players[1]).toMatchObject({ name: 'Jo de Vries', initials: 'JD' });
   });
 
   it('is ignored when the game is already over', () => {

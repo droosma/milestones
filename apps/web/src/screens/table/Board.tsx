@@ -3,27 +3,13 @@ import { type JSX, useContext } from 'react';
 import { type LaidMeld, type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
-import { GameContext, type TableView, useGameView } from '../../data/game';
+import { GameContext, initials, type TableView, useGameView } from '../../data/game';
 import { Avatar } from '../../ui/Avatar';
 import { MODES } from '../modes';
 import { FlipStatus } from './FlipStatus';
 import { MilestoneTrail } from './MilestoneTrail';
 import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
-
-/** The initials of a player name, as the avatar of the opponent strip shows
- *  them: the first letter of the first two words, in upper case. The table
- *  keeps deriving them from the name: the opponent view of the table carries
- *  no `initials` field, unlike `PlayerCard` (issue #157). */
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .filter((word) => word !== '')
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase();
-}
 
 /** The first name of a player, for the points line of the header: the design
  *  shows "Mira 35 pts" for "Mira K.". */
