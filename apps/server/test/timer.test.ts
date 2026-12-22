@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type PlayerIndex, faceOf, other } from '@milestones/engine';
 import { type ViewerEvent } from '@milestones/protocol';
 
-import { TURN_MS, dealtRoom, nextOf, readStorage, setClock } from './helpers.js';
+import { TURN_MS, dealtRoom, nextOf, readLog, readStorage, setClock } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
@@ -86,6 +86,11 @@ describe('the live turn timer', () => {
     const { events, state, now } = await expireTurn(room);
 
     expect(timeoutOf(events)).toEqual({ type: 'timedOut', player: current, count: 1 });
+    expect((await readLog(room.stub)).at(-1)).toMatchObject({
+      type: 'timeout',
+      seat: current,
+      events: expect.arrayContaining([{ type: 'timedOut', player: current, count: 1 }]),
+    });
     // A discarded Block gives the same player the next turn.
     const blocked = events.some((event) => event.type === 'turnSkipped');
     expect(state.view).toMatchObject({

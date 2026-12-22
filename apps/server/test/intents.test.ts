@@ -1,18 +1,13 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
-import { type PlayerIndex, faceOf, other, viewFor } from '@milestones/engine';
+import { type PlayerIndex, createDeck, faceOf, other, viewFor } from '@milestones/engine';
 
-import { listEvents } from '../src/storage.js';
-import { connectAs, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+import { getGame, putGame } from '../src/storage.js';
+import { connectAs, createRoom, dealtRoom, nextOf, readLog, readStorage } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
-
-const readLog = (stub: Room['stub']) =>
-  runInDurableObject(stub, async (_room, state) =>
-    listEvents(state.storage).map((row) => JSON.parse(row.json) as unknown),
-  );
 
 /** A dealt room with the clients of the player on turn and of the other one. */
 async function turnRoom() {
@@ -52,7 +47,47 @@ describe('game intents', () => {
       expect(discarded[seat].view).toEqual(viewFor(state, seat));
     }
     // The log keeps what the player who moved may see: nothing is filtered out.
-    expect(await readLog(stub)).toEqual([drawn[current].events, discard]);
+    expect(await readLog(stub)).toEqual([
+      { type: 'deal', starter: current },
+      {
+        type: 'move',
+        seat: current,
+        intent: { type: 'draw', source: 'pile' },
+        events: drawn[current].events,
+      },
+      {
+        type: 'move',
+        seat: current,
+        intent: { type: 'discard', cardId: card.id },
+        events: discard,
+      },
+    ]);
+  });
+
+  it('logs the card groups of a lay-down and the end of a hit on a run', async () => {
+    const { stub, player, current } = await turnRoom();
+    // A hand with the run of 4 that the player needs and a card that extends it.
+    // Amber 1 to 4, teal 5 and a card that stays, so that nobody goes out.
+    const deck = createDeck('express');
+    await runInDurableObject(stub, async (_room, state) => {
+      const game = (await getGame(state.storage))!;
+      game.state.step = 'play';
+      game.state.players[current].milestone = 5;
+      game.state.players[current].hand = [0, 1, 2, 3, 16, 8].map((id) => deck[id]!);
+      await putGame(state.storage, game);
+    });
+    const layDown = { type: 'layDown', groups: [{ cardIds: [0, 1, 2, 3], runStart: 1 }] };
+    const hit = { type: 'hit', cardId: 16, owner: current, meldIndex: 0, end: 'high' };
+
+    player.send(JSON.stringify(layDown));
+    await nextMove(player);
+    player.send(JSON.stringify(hit));
+    await nextMove(player);
+
+    expect((await readLog(stub)).slice(1)).toMatchObject([
+      { type: 'move', seat: current, intent: layDown, events: [{ type: 'laidDown' }] },
+      { type: 'move', seat: current, intent: hit, events: [{ type: 'hit', cardId: 16 }] },
+    ]);
   });
 
   it('refuses a move out of turn to the sender only and changes nothing', async () => {
@@ -63,7 +98,7 @@ describe('game intents', () => {
 
     expect(await opponent.next()).toMatchObject({ type: 'error', code: 'not-your-turn' });
     expect(await readStorage(stub)).toEqual(before);
-    expect(await readLog(stub)).toEqual([]);
+    expect(await readLog(stub)).toMatchObject([{ type: 'deal' }]);
     // The next message of the player on turn is their own move, not the error.
     player.send(JSON.stringify({ type: 'draw', source: 'pile' }));
     await nextMove(player);

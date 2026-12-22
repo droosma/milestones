@@ -2,7 +2,7 @@ import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
-import { type GameEvent, PROFILES, type ProfileId } from '@milestones/engine';
+import { PROFILES, type ProfileId } from '@milestones/engine';
 
 import type { InitBody } from '../src/room.js';
 import { hashSeed } from '../src/shuffle.js';
@@ -49,8 +49,12 @@ describe('bot against bot', () => {
         expect(await hashSeed(result.seed)).toBe(result.seedHash);
       }
       const rows = await runInDurableObject(stub, (_room, state) => listEvents(state.storage));
-      const lastMove = JSON.parse(rows.at(-1)!.json) as GameEvent[];
-      expect(lastMove.at(-1)?.type).toBe('gameEnded');
+      expect(rows[0]!.entry.type).toBe('deal');
+      const lastMove = rows.at(-1)!.entry;
+      expect(lastMove.type).toBe('move');
+      expect('events' in lastMove && lastMove.events.at(-1)?.type).toBe('gameEnded');
+      const times = rows.map((row) => row.at);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
     },
     GAME_TIMEOUT_MS,
   );

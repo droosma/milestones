@@ -18,6 +18,7 @@ import {
 
 import { GRACE_MS, graceDeadline, inGrace, nextAlarm, turnSeconds } from './clock.js';
 import type { Env } from './env.js';
+import type { LogEntry } from './log.js';
 import { addOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
@@ -320,6 +321,7 @@ export class GameRoom extends DurableObject<Env> {
       changed.deadline = null;
     }
     // No await between the writes: they are stored together or not at all.
+    appendEvent(this.ctx.storage, now, { type: 'drop', seat });
     await Promise.all([
       putRoom(this.ctx.storage, room),
       putGame(this.ctx.storage, changed),
@@ -351,10 +353,11 @@ export class GameRoom extends DurableObject<Env> {
       throw new Error(`abandon failed: ${abandoned.error}`);
     }
     const { state, events } = abandoned.value;
-    // `commit` writes the game before its first await, so both are stored together.
+    // `commit` writes the entry and the game before its first await, so they are
+    // stored together with the room.
     await Promise.all([
       putRoom(this.ctx.storage, room),
-      this.commit(room, { ...game, state }, events, false),
+      this.commit(room, { ...game, state }, { type: 'abandon', seat, events }, false),
     ]);
   }
 
@@ -416,9 +419,14 @@ export class GameRoom extends DurableObject<Env> {
     const returning = !room.seats[seat].connected;
     room.seats[seat].connected = true;
     const game = await getGame(this.ctx.storage);
+    // Read before `resume`, which removes the window.
+    const closesWindow = room.seats[seat].graceDeadline !== undefined;
     const resumed =
       returning && game && game.state.status !== 'finished' ? resume(room, game, seat) : null;
     // No await between the writes: they are stored together or not at all.
+    if (resumed && closesWindow) {
+      appendEvent(this.ctx.storage, Date.now(), { type: 'rejoin', seat });
+    }
     await Promise.all([
       putRoom(this.ctx.storage, room),
       ...(resumed ? [putGame(this.ctx.storage, resumed), this.schedule(room, resumed)] : []),
@@ -567,22 +575,23 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const { events } = applied.value;
-    await this.commit(room, applied.value.game, events, endsTurn(events));
+    const entry = { type: 'move', seat, intent, events } as const;
+    await this.commit(room, applied.value.game, entry, endsTurn(events));
   }
 
-  /** Stores a changed game with its events and the next timers, sets the alarm
-   *  and broadcasts the change. */
+  /** Stores a changed game with its log entry and the next timers, sets the
+   *  alarm and broadcasts the events of the change. */
   private async commit(
     room: Room,
     changed: StoredGame,
-    events: GameEvent[],
+    entry: Extract<LogEntry, { events: GameEvent[] }>,
     newTurn: boolean,
   ): Promise<void> {
     const game = { ...changed, ...timersAfter(room, changed, newTurn) };
     // No await between the writes: they are stored together or not at all.
-    appendEvent(this.ctx.storage, Date.now(), events);
+    appendEvent(this.ctx.storage, Date.now(), entry);
     await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
-    this.broadcast(room, game, events);
+    this.broadcast(room, game, entry.events);
     if (game.state.status === 'finished') {
       await this.forgetOpenGame(room.gameId);
     }
@@ -636,6 +645,7 @@ export class GameRoom extends DurableObject<Env> {
     };
     const game = { ...dealt, ...timersAfter(room, dealt, true) };
     // No await between the writes: they are stored together or not at all.
+    appendEvent(this.ctx.storage, Date.now(), { type: 'deal', starter });
     await Promise.all([
       putRoom(this.ctx.storage, room),
       putGame(this.ctx.storage, game),
@@ -689,7 +699,8 @@ export class GameRoom extends DurableObject<Env> {
       throw new Error(`timeout move failed: ${JSON.stringify(timedOut.error)}`);
     }
     const { state, events } = timedOut.value;
+    const seat = game.state.current;
     // A timeout always ends the turn.
-    await this.commit(room, { ...game, state }, events, true);
+    await this.commit(room, { ...game, state }, { type: 'timeout', seat, events }, true);
   }
 }

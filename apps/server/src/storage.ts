@@ -4,6 +4,8 @@
 
 import type { GameState, ProfileId } from '@milestones/engine';
 
+import type { LogEntry } from './log.js';
+
 export type Seat = {
   // Null while the seat is empty; rooms written before sign-in lack it.
   playerId: string | null;
@@ -33,10 +35,9 @@ export type StoredGame = {
   graceDeadline: number | null;
 };
 
-export type EventRow = {
-  seq: number;
+export type LoggedEntry = {
   at: number;
-  json: string;
+  entry: LogEntry;
 };
 
 export const getRoom = (storage: DurableObjectStorage) => storage.get<Room>('room');
@@ -55,11 +56,14 @@ export function createEventsTable(storage: DurableObjectStorage): void {
 }
 
 /** Appends one row to the log; SQLite assigns the next `seq`. */
-export function appendEvent(storage: DurableObjectStorage, at: number, event: unknown): void {
-  storage.sql.exec('INSERT INTO events (at, json) VALUES (?, ?)', at, JSON.stringify(event));
+export function appendEvent(storage: DurableObjectStorage, at: number, entry: LogEntry): void {
+  storage.sql.exec('INSERT INTO events (at, json) VALUES (?, ?)', at, JSON.stringify(entry));
 }
 
 /** The whole event log, oldest first. */
-export function listEvents(storage: DurableObjectStorage): EventRow[] {
-  return storage.sql.exec<EventRow>('SELECT seq, at, json FROM events ORDER BY seq').toArray();
+export function listEvents(storage: DurableObjectStorage): LoggedEntry[] {
+  return storage.sql
+    .exec<{ at: number; json: string }>('SELECT at, json FROM events ORDER BY seq')
+    .toArray()
+    .map(({ at, json }) => ({ at, entry: JSON.parse(json) as LogEntry }));
 }

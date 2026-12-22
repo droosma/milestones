@@ -187,12 +187,12 @@ describe('event log', () => {
     const { stub } = await createRoom();
 
     await runInDurableObject(stub, (_room, state) => {
-      appendEvent(state.storage, 1000, { type: 'draw' });
-      appendEvent(state.storage, 2000, { type: 'discard' });
+      appendEvent(state.storage, 1000, { type: 'drop', seat: 1 });
+      appendEvent(state.storage, 2000, { type: 'rejoin', seat: 1 });
 
       expect(listEvents(state.storage)).toEqual([
-        { seq: 1, at: 1000, json: '{"type":"draw"}' },
-        { seq: 2, at: 2000, json: '{"type":"discard"}' },
+        { at: 1000, entry: { type: 'drop', seat: 1 } },
+        { at: 2000, entry: { type: 'rejoin', seat: 1 } },
       ]);
     });
   });
