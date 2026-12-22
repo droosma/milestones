@@ -371,7 +371,7 @@ describe('game over', () => {
       minutes: 3,
       hands: [{ you: 5, opponent: 40 }],
       players: [{ name: 'Ana' }, { name: 'Ben' }],
-      fairShuffle: { seed: 'abc123' },
+      fairShuffle: { seed: 'abc123', seedHash: null },
     });
 
     client.rematch();
@@ -382,6 +382,24 @@ describe('game over', () => {
     expect(client.result()?.rematchAsked).toEqual({ you: false, opponent: true });
     socket().receive({ ...over, rematchVotes: [true, true], rematchGameId: 'g2' });
     expect(client.result()?.rematchGameId).toBe('g2');
+  });
+});
+
+describe('seed hash', () => {
+  const atDeal = 'a1'.repeat(32);
+
+  it('keeps the hash of the deal across a reload, whatever comes later', () => {
+    seated(state(dealt(), { seedHash: atDeal })).close();
+
+    const client = seated(state(dealt(), { seedHash: 'b2'.repeat(32) }));
+    socket().receive(gameOver);
+    expect(client.result()?.fairShuffle).toEqual({ seed: 'abc123', seedHash: atDeal });
+  });
+
+  it('takes the hash a rejoin sends when none is kept', () => {
+    const client = seated(state(dealt(), { seedHash: atDeal }));
+    socket().receive(gameOver);
+    expect(client.result()?.fairShuffle.seedHash).toBe(atDeal);
   });
 });
 

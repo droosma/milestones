@@ -154,19 +154,45 @@
   font-size: 17px;
 }
 
-/* The fair shuffle line: the shield, the proof text and the Details link. */
+/* The fair shuffle line: the shield, the outcome and Details, which opens
+   below the line. */
 
 .fair {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   color: var(--color-text-muted);
   font-size: 12px;
 }
 
-.fairDetails {
-  margin-left: auto;
+.fairWarning {
+  color: var(--color-card-coral);
+  font-weight: 600;
+}
+
+.fairText {
+  flex: 1;
+}
+
+.fairDetails summary {
   text-decoration: underline;
+  cursor: pointer;
+}
+
+.fairDetails[open] {
+  flex-basis: 100%;
+}
+
+.fairValues {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.fairValues dd {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-family: monospace;
 }
 
 .spacer {

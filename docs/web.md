@@ -55,11 +55,11 @@ private window. See _Play a friend_ for the screens of the game route.
 
 ### What the browser keeps
 
-| Key                            | Storage          | What it holds                                                      |
-| ------------------------------ | ---------------- | ------------------------------------------------------------------ |
-| `milestones.name`              | `localStorage`   | the display name, 1 to 20 characters                               |
-| `milestones.token.<gameId>`    | `sessionStorage` | the token of your seat                                             |
-| `milestones.progress.<gameId>` | `sessionStorage` | the start and end time and the points of each hand, for the result |
+| Key                            | Storage          | What it holds                                                                                 |
+| ------------------------------ | ---------------- | --------------------------------------------------------------------------------------------- |
+| `milestones.name`              | `localStorage`   | the display name, 1 to 20 characters                                                          |
+| `milestones.token.<gameId>`    | `sessionStorage` | the token of your seat                                                                        |
+| `milestones.progress.<gameId>` | `sessionStorage` | the start and end time, the points of each hand and the seed hash of the deal, for the result |
 
 `sessionStorage` belongs to one tab: a reload takes the same seat, while the
 link typed into a new tab has no token and joins as a new player, which the
@@ -624,7 +624,7 @@ row per player — the avatar with the initials, the milestone count ("10 of 10
 milestones") and the total penalty points — the rating before and after the
 game ("1602 → 1616") with the change and its sign ("+14"), the six KPI tiles
 (Avg turn, Hands won, Hits, Blocks played, Wilds used, Timeouts) and the
-"Fair shuffle verified · seed revealed" line. Two ways out: **Home** opens
+shuffle check line. Two ways out: **Home** opens
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
@@ -633,13 +633,18 @@ does not check the seed against its hash, so the line reads "Fair shuffle".
 **Rematch** sends the request to the server and is disabled while you are not
 connected.
 
-On the fake scenes, the KPI tiles, the rating before and after, the player avatars and the fair
-shuffle proof are fake sample values in the seam, in the shape the real data
-will have: the KPIs and the rating history belong to the Accounts and stats
-goal (DESIGN.md sections 9 and 13), and the fair shuffle with the revealed
-seed lives server-side (DESIGN.md section 10, Proposed). The `GameResult`
-type in `src/data/game.ts` marks each of them with the goal that will serve
-it.
+The shuffle check (`src/data/shuffle.ts`) hashes the revealed seed with Web
+Crypto in the browser and compares it with the `seedHash` of the deal. The line
+says that they match, warns that they do not, or says that nothing was checked
+(no hash is kept, or the page has no `crypto.subtle`, which needs a secure
+context). **Details** shows the seed and the hash. The check says nothing about
+how the deck follows from the seed.
+
+On the fake scenes, the KPI tiles, the rating before and after, the player avatars and the
+shuffle seed are fake sample values in the seam, in the shape the real data
+has. The seed comes with its real hash, so the check passes. The KPIs and the
+rating history belong to the Accounts and stats goal (DESIGN.md sections 9 and
+13); the `GameResult` type in `src/data/game.ts` marks them.
 
 ## Account screens
 

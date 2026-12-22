@@ -1,9 +1,10 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
 
-import { type GameClient, createFakeGameClient, firstName } from '../data/game';
+import { type FairShuffle, type GameClient, createFakeGameClient, firstName } from '../data/game';
+import { type ShuffleCheck, checkShuffle } from '../data/shuffle';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
@@ -13,6 +14,70 @@ import styles from './ResultScreen.module.css';
  *  points, "-8" when it took them away. */
 function formatRatingChange(change: number): string {
   return change > 0 ? `+${change}` : `${change}`;
+}
+
+/** What the fair shuffle line says: only what the browser compared. */
+const SHUFFLE_TEXT: Record<ShuffleCheck | 'checking', string> = {
+  checking: 'Checking the revealed seed…',
+  match: 'The revealed seed matches the hash from the deal',
+  mismatch: 'Warning: the revealed seed does not match the hash from the deal',
+  unchecked: 'The revealed seed was not checked against a hash from the deal',
+};
+
+/** The fair shuffle line with the outcome of the check, and Details with the
+ *  two values that were compared. */
+function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
+  const [checked, setChecked] = useState<{ key: string; outcome: ShuffleCheck } | null>(null);
+  const key = `${seed} ${seedHash}`;
+
+  useEffect(() => {
+    let current = true;
+    void checkShuffle({ seed, seedHash }).then((outcome) => {
+      if (current) {
+        setChecked({ key: `${seed} ${seedHash}`, outcome });
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [seed, seedHash]);
+
+  const outcome = checked?.key === key ? checked.outcome : 'checking';
+
+  return (
+    <section
+      className={outcome === 'mismatch' ? `${styles.fair} ${styles.fairWarning}` : styles.fair}
+      aria-label="Shuffle check"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={outcome === 'match' ? 'var(--color-reliable)' : 'currentColor'}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" />
+        {outcome === 'match' && <path d="M8.5 12 L11 14.5 L15.5 9.5" />}
+        {outcome === 'mismatch' && <path d="M12 8 V13 M12 16.5 V16.6" />}
+      </svg>
+      <span className={styles.fairText} role={outcome === 'mismatch' ? 'alert' : undefined}>
+        {SHUFFLE_TEXT[outcome]}
+      </span>
+      <details className={styles.fairDetails}>
+        <summary>Details</summary>
+        <dl className={styles.fairValues}>
+          <dt>Revealed seed</dt>
+          <dd>{seed}</dd>
+          <dt>SHA-256 hash from the deal</dt>
+          <dd>{seedHash ?? 'None'}</dd>
+        </dl>
+      </details>
+    </section>
+  );
 }
 
 /** The result screen of one scripted scene, the `#/result` route. */
@@ -129,29 +194,7 @@ export function ResultView({
         </>
       )}
 
-      <section className={styles.fair} aria-label="Fair shuffle">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="var(--color-reliable)"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" />
-          <path d="M8.5 12 L11 14.5 L15.5 9.5" />
-        </svg>
-        <span>
-          {result.fairShuffle.verified ? 'Fair shuffle verified · seed revealed' : 'Fair shuffle'}
-        </span>
-        {/* The design links Details to the fair shuffle proof, which the
-            server serves later (DESIGN.md section 10, Proposed). There is no
-            destination yet, so the line draws the link as plain text. */}
-        <span className={styles.fairDetails}>Details</span>
-      </section>
+      <ShuffleLine {...result.fairShuffle} />
 
       <div className={styles.spacer} />
 

@@ -212,6 +212,12 @@ function flipWild(): SceneData {
   };
 }
 
+/** A sample seed and its real SHA-256, so the check of the fake passes. */
+export const SAMPLE_SHUFFLE = {
+  seed: '7f3a9c2e1b',
+  seedHash: '607199ac53c0e16ac71e6930caaaa581e0921777048f61f0e63cae0624183d8f',
+};
+
 /** The end state of the result screen: Standard, 9 hands, 31 minutes, you win
  *  with 85 penalty points against Mira's 120, and the rating goes from 1602
  *  to 1616 (+14). The KPI tiles, the rating before and after, the player
@@ -298,9 +304,7 @@ function standardWin(): SceneData {
         { label: 'Wilds used', value: '4' },
         { label: 'Timeouts', value: '0' },
       ],
-      // The fair shuffle proof the server serves later (DESIGN.md section
-      // 10, Proposed): a sample seed stands in until it exists.
-      fairShuffle: { verified: true, seed: '7f3a9c2e1b' },
+      fairShuffle: SAMPLE_SHUFFLE,
     },
     arrangement: null,
   };

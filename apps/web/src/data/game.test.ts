@@ -11,6 +11,7 @@ import {
   useGameView,
 } from './game';
 import { SCENES } from './scenes';
+import { checkShuffle } from './shuffle';
 
 type FaceSpec =
   { kind: 'number'; value: number; color: Color } | { kind: 'wild' } | { kind: 'block' };
@@ -668,7 +669,7 @@ describe('result()', () => {
     expect(createFakeGameClient('flip-wild').result()).toBeNull();
   });
 
-  it('returns the end state of standard-win', () => {
+  it('returns the end state of standard-win', async () => {
     const client = createFakeGameClient('standard-win');
     const result = client.result();
     expect(result).not.toBeNull();
@@ -710,8 +711,7 @@ describe('result()', () => {
       'Wilds used',
       'Timeouts',
     ]);
-    expect(result?.fairShuffle.verified).toBe(true);
-    expect(result?.fairShuffle.seed).not.toBe('');
+    await expect(checkShuffle(result!.fairShuffle)).resolves.toBe('match');
   });
 });
 

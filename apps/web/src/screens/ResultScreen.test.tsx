@@ -6,7 +6,9 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ResultScreen } from './ResultScreen';
+import { createFakeGameClient } from '../data/game';
+import { SAMPLE_SHUFFLE } from '../data/scenes';
+import { ResultScreen, ResultView } from './ResultScreen';
 
 afterEach(() => {
   cleanup();
@@ -54,12 +56,36 @@ describe('ResultScreen', () => {
     expect(within(kpis).getByText('Timeouts')).toBeDefined();
   });
 
-  it('shows the fair shuffle line with the seed revealed', () => {
+  it('checks the seed against the hash of the deal and shows both in Details', async () => {
+    const user = userEvent.setup();
     render(<ResultScreen scene="standard-win" />);
 
-    const fair = screen.getByRole('region', { name: 'Fair shuffle' });
-    expect(within(fair).getByText('Fair shuffle verified · seed revealed')).toBeDefined();
-    expect(within(fair).getByText('Details')).toBeDefined();
+    const check = screen.getByRole('region', { name: 'Shuffle check' });
+    expect(
+      await within(check).findByText('The revealed seed matches the hash from the deal'),
+    ).toBeDefined();
+    expect(within(check).queryByRole('alert')).toBeNull();
+
+    await user.click(within(check).getByText('Details'));
+    expect(check.querySelector('details')?.open).toBe(true);
+    expect(within(check).getByText(SAMPLE_SHUFFLE.seed)).toBeDefined();
+    expect(within(check).getByText(SAMPLE_SHUFFLE.seedHash)).toBeDefined();
+  });
+
+  it.each([
+    [null, 'The revealed seed was not checked against a hash from the deal'],
+    ['0'.repeat(64), 'Warning: the revealed seed does not match the hash from the deal'],
+  ])('with the hash %s says "%s"', async (seedHash, text) => {
+    const fake = createFakeGameClient('standard-win');
+    const result = fake.result()!;
+    const client = {
+      ...fake,
+      result: () => ({ ...result, fairShuffle: { seed: 'abc123', seedHash } }),
+    };
+    render(<ResultView client={client} />);
+
+    expect(await screen.findByText(text)).toBeDefined();
+    expect(screen.queryByRole('alert') !== null).toBe(seedHash !== null);
   });
 
   it('shows the waiting text on Rematch and stays on the screen', async () => {
