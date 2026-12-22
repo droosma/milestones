@@ -1,0 +1,219 @@
+// The server message schemas: the one validated definition of what the server
+// sends over the WebSocket, shared by the server and the web app. The view,
+// the events and the error codes mirror the engine types `PlayerView`,
+// `GameEvent` and `ActionError` field by field; the type-level tests in
+// server.test.ts keep the two in step.
+
+import { COLORS, type Result, err, ok } from '@milestones/engine';
+import { z } from 'zod';
+
+const PlayerIndex = z.union([z.literal(0), z.literal(1)]);
+const Side = z.enum(['color', 'wild']);
+const Color = z.enum(COLORS);
+const DrawSource = z.enum(['pile', 'discard']);
+
+const Face = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('number'),
+    value: z.number(),
+    color: Color.nullable(),
+    flip: z.boolean(),
+  }),
+  z.object({ kind: z.literal('wild'), color: Color.nullable(), flip: z.boolean() }),
+  z.object({ kind: z.literal('block') }),
+]);
+
+const VisibleCard = z.object({ id: z.number(), face: Face });
+
+const ViewMeld = z.object({
+  kind: z.enum(['set', 'run', 'colorRun', 'color', 'odd', 'even', 'oddRun', 'evenRun', 'pairRun']),
+  cards: z.array(VisibleCard),
+  faces: z.array(Face),
+  value: z.number().nullable(),
+  color: Color.nullable(),
+  start: z.number().nullable(),
+  end: z.number().nullable(),
+});
+
+const PublicPlayer = z.object({
+  handCount: z.number(),
+  milestone: z.number(),
+  laidDown: z.boolean(),
+  melds: z.array(ViewMeld),
+  penalty: z.number(),
+});
+
+/** The engine `PlayerView`: everything one player may see of the game. */
+export const PlayerView = z.object({
+  profileId: z.enum(['standard', 'express', 'flip']),
+  you: PlayerIndex,
+  side: Side,
+  hand: z.array(VisibleCard),
+  opponentOtherSide: z.array(Face).nullable(),
+  drawTopOtherSide: Face.nullable(),
+  players: z.tuple([PublicPlayer, PublicPlayer]),
+  discardTop: VisibleCard.nullable(),
+  discardCount: z.number(),
+  drawCount: z.number(),
+  current: PlayerIndex,
+  step: z.enum(['draw', 'play', 'hand-over']),
+  handNumber: z.number(),
+  handStarter: PlayerIndex,
+  suddenDeath: z.boolean(),
+  status: z.enum(['playing', 'finished']),
+  winner: PlayerIndex.nullable(),
+  endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']).nullable(),
+});
+
+/** The engine `GameEvent`. */
+export const GameEvent = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('drew'),
+    player: PlayerIndex,
+    source: DrawSource,
+    cardId: z.number(),
+  }),
+  z.object({ type: z.literal('reshuffled'), drawCount: z.number() }),
+  z.object({ type: z.literal('laidDown'), player: PlayerIndex, milestone: z.number() }),
+  z.object({
+    type: z.literal('hit'),
+    player: PlayerIndex,
+    owner: PlayerIndex,
+    meldIndex: z.number(),
+    cardId: z.number(),
+  }),
+  z.object({ type: z.literal('discarded'), player: PlayerIndex, cardId: z.number() }),
+  z.object({ type: z.literal('flipped'), player: PlayerIndex, side: Side }),
+  z.object({ type: z.literal('blocked'), player: PlayerIndex }),
+  z.object({ type: z.literal('turnSkipped'), player: PlayerIndex }),
+  z.object({ type: z.literal('wentOut'), player: PlayerIndex }),
+  z.object({
+    type: z.literal('handEnded'),
+    handNumber: z.number(),
+    wentOut: PlayerIndex.nullable(),
+    penalties: z.tuple([z.number(), z.number()]),
+    advanced: z.tuple([z.boolean(), z.boolean()]),
+  }),
+  z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
+  z.object({ type: z.literal('timedOut'), player: PlayerIndex, count: z.number() }),
+  z.object({ type: z.literal('gameEnded'), winner: PlayerIndex }),
+]);
+
+/** Why the server refused a message: an engine `ActionError` or one of the
+ *  server's own codes. */
+export const ErrorCode = z.enum([
+  // ActionError
+  'game-over',
+  'hand-over',
+  'not-your-turn',
+  'wrong-step',
+  'card-not-in-hand',
+  'discard-pile-empty',
+  'cannot-take-block',
+  'already-laid-down',
+  'wrong-group-count',
+  'duplicate-card',
+  'must-lay-down-first',
+  'no-such-meld',
+  // MeldError
+  'too-few-cards',
+  'contains-block',
+  'no-number-card',
+  'mixed-values',
+  'mixed-colors',
+  'wrong-parity',
+  'duplicate-value',
+  'not-consecutive',
+  'out-of-range',
+  'not-pairs',
+  // HitError
+  'card-does-not-fit',
+  'run-is-full',
+  'invalid-meld',
+  // server
+  'bad-message',
+  'not-joined',
+  'room-full',
+  'unknown-token',
+  'not-started',
+  'expired',
+]);
+
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+/** What a player may know about a seat of the room. */
+export const SeatInfo = z.object({
+  name: z.string().nullable(),
+  connected: z.boolean(),
+  graceUsed: z.boolean(),
+});
+
+export type SeatInfo = z.infer<typeof SeatInfo>;
+
+/** Sent once after a join. */
+export const Joined = z.object({
+  type: z.literal('joined'),
+  seat: PlayerIndex,
+  token: z.string(),
+  gameId: z.string(),
+});
+
+/** The game as the viewer sees it now. `deadline` is the end of the current
+ *  turn in epoch milliseconds, null before the deal and after the end;
+ *  `seedHash` is the hex SHA-256 of the shuffle seed, null before the deal. */
+export const State = z.object({
+  type: z.literal('state'),
+  view: PlayerView,
+  seats: z.tuple([SeatInfo, SeatInfo]),
+  deadline: z.number().int().nullable(),
+  paused: z.boolean(),
+  seedHash: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+});
+
+/** The events of the last change, filtered for the viewer. */
+export const Events = z.object({
+  type: z.literal('events'),
+  events: z.array(GameEvent),
+});
+
+export const ErrorMessage = z.object({
+  type: z.literal('error'),
+  code: ErrorCode,
+  message: z.string(),
+});
+
+/** The end of the game. `seed` is the revealed shuffle seed. */
+export const GameOver = z.object({
+  type: z.literal('gameOver'),
+  winner: PlayerIndex,
+  endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']),
+  seed: z.string(),
+  rematchGameId: z.string().nullable(),
+});
+
+export const ServerMessage = z.discriminatedUnion('type', [
+  Joined,
+  State,
+  Events,
+  ErrorMessage,
+  GameOver,
+]);
+
+export type ServerMessage = z.infer<typeof ServerMessage>;
+
+/** Parses one raw WebSocket frame into a `ServerMessage`. `bad-json` when the
+ *  frame is not valid JSON, `bad-message` when it is valid JSON but not one of
+ *  the server messages. */
+export function parseServerMessage(raw: string): Result<ServerMessage, 'bad-json' | 'bad-message'> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return err('bad-json');
+  }
+  const result = ServerMessage.safeParse(parsed);
+  return result.success ? ok(result.data) : err('bad-message');
+}
