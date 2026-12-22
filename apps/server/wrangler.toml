@@ -9,3 +9,9 @@ class_name = "GameRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["GameRoom"]
+
+# No database_id: local runs and tests do not need it, the deploy fills it in.
+[[d1_databases]]
+binding = "DB"
+database_name = "milestones"
+migrations_dir = "migrations"

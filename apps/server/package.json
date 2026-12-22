@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "echo y | wrangler d1 migrations apply DB --local && wrangler dev",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "wrangler deploy --dry-run --outdir dist"
   },

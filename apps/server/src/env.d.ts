@@ -5,6 +5,7 @@ declare global {
   namespace Cloudflare {
     interface Env {
       GAME_ROOM: DurableObjectNamespace<GameRoom>;
+      DB: D1Database;
     }
   }
 }
