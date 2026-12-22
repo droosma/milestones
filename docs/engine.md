@@ -656,10 +656,11 @@ From `timeout.ts` and `actions.ts`. The engine holds no clock: the server calls
 async deadline runs out, so a game never stalls. A missed async deadline plays
 the same timeout move; the deadline length is a server setting.
 
-| Function / constant                                                                               | What it does                                                       |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `applyTimeout(state: GameState): Result<{ state: GameState; events: GameEvent[] }, TimeoutError>` | Plays the timed-out player's turn for them and counts the timeout. |
-| `TIMEOUTS_TO_FORFEIT`                                                                             | Timeouts in a row that forfeit the game: `3`.                      |
+| Function / constant                                                                                                   | What it does                                                                 |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `applyAbandon(state: GameState, player: PlayerIndex): Result<{ state: GameState; events: GameEvent[] }, 'game-over'>` | Ends a running game: the abandoning player leaves and the other player wins. |
+| `applyTimeout(state: GameState): Result<{ state: GameState; events: GameEvent[] }, TimeoutError>`                     | Plays the timed-out player's turn for them and counts the timeout.           |
+| `TIMEOUTS_TO_FORFEIT`                                                                                                 | Timeouts in a row that forfeit the game: `3`.                                |
 
 The timeout move reuses `applyAction`, so every rule — Block, Flip, going out —
 applies:
@@ -691,6 +692,23 @@ either player, also when it is not their turn and also between hands, while the
 game is `'playing'`. The game ends at once: the other player wins, `endReason`
 is `'resign'` and the events hold a `gameEnded`. On a finished game it fails
 with `game-over`.
+
+**Abandoning** (`applyAbandon` from `abandon.ts`) ends a running game when a
+player leaves for good: allowed at any time while the game is `'playing'`,
+also when it is not the player's turn and also between hands. The other player
+wins, `endReason` is `'abandon'` and the events hold a `gameEnded`. The reason
+tells the abandon apart from a resign and a timeout forfeit, because an
+abandon hurts the leaving player's reliability while a resign does not
+(DESIGN.md section 6). On a finished game it fails with `game-over`.
+
+```ts
+import { applyAbandon } from '@milestones/engine';
+
+// The server calls applyAbandon when a player leaves for good; the other
+// player wins and the end reason is 'abandon'.
+const abandoned = applyAbandon(state, 0);
+// abandoned.value.state.status is 'finished', winner is 1, endReason 'abandon'.
+```
 
 ```ts
 import { applyAction, applyTimeout, newGame } from '@milestones/engine';

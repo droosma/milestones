@@ -36,7 +36,7 @@ export type GameState = {
   suddenDeath: boolean;
   status: 'playing' | 'finished';
   winner: PlayerIndex | null;
-  endReason: 'completed' | 'resign' | 'timeout-forfeit' | null;
+  endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon' | null;
 };
 
 /** The other player. */
