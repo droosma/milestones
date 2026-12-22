@@ -10,6 +10,8 @@ declare global {
       APP_ORIGIN?: string;
       /** `true` allows `?dev=<name>` on a local host. Only the `dev` script sets it. */
       DEV_SIGN_IN?: string;
+      GOOGLE_CLIENT_ID?: string;
+      GOOGLE_CLIENT_SECRET?: string;
     }
   }
 }

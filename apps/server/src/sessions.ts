@@ -15,6 +15,12 @@ const setCookieHeader = (value: string, maxAge: number) =>
 
 const sessionCookie = (value: string) => setCookieHeader(value, LIFETIME_DAYS * 24 * 60 * 60);
 
+export const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+
 /** The session value in the `Cookie` header, or null when there is no well-formed one. */
 function cookieValue(request: Request): string | null {
   for (const pair of (request.headers.get('Cookie') ?? '').split(';')) {
@@ -32,11 +38,7 @@ export async function createSession(
   playerId: string,
   now: number,
 ): Promise<{ setCookie: string }> {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const value = btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
+  const value = base64url(crypto.getRandomValues(new Uint8Array(32)));
   await db
     .prepare(
       'INSERT INTO sessions (token_hash, player_id, created_at, seen_at) VALUES (?, ?, ?, ?)',
