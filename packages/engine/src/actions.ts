@@ -65,9 +65,11 @@ export type ActionError =
  *  `resign` is allowed at any time by either player, also when it is not
  *  their turn and also between hands: the game ends and the other player
  *  wins (DESIGN.md section 6).
- *  A turn that ends without a timeout clears that player's streak of
- *  timeouts in a row: the discard that ends the turn clears it, and only
- *  `applyTimeout` grows it. */
+ *  Any valid move clears that player's streak of timeouts in a row: the
+ *  lay-down, the hit or the discard clears it, also when it goes out and
+ *  ends the hand. The draw is no streak-breaking move — every turn opens
+ *  with one, so a turn that ends in a timeout still counts — and only
+ *  `applyTimeout` grows the streak. */
 export function applyAction(
   state: GameState,
   player: PlayerIndex,
@@ -88,7 +90,25 @@ export function applyAction(
     return err('not-your-turn');
   }
 
-  return applyToState(state, player, action);
+  const applied = applyToState(state, player, action);
+  if (!applied.ok) {
+    return applied;
+  }
+  // Any valid move clears the player's timeout streak (DESIGN.md 6): the
+  // lay-down, the hit or the discard, also when it goes out and ends the
+  // hand. Only applyTimeout grows the streak; a timeout's own forced
+  // discard passes through here too, and applyTimeout then overwrites the
+  // clear with the counted streak. The draw is no streak-breaking move:
+  // every turn opens with one, so a turn that ends in a timeout still
+  // counts (issue #165).
+  if (action.type === 'draw') {
+    return applied;
+  }
+  const { state: next, events } = applied.value;
+  return ok({
+    state: { ...next, players: withPlayer(next, player, { timeoutsInARow: 0 }) },
+    events,
+  });
 }
 
 /** Applies the turn actions; `resign` is handled by `applyAction` itself. */
@@ -215,6 +235,8 @@ function applyDiscard(
   const wentOut = rest.length === 0;
 
   if (wentOut) {
+    // The discard that goes out ends the hand like any other valid move and
+    // clears the streak in `applyAction` (DESIGN.md 6).
     return ok(
       finishHand(
         {
@@ -259,18 +281,12 @@ function applyDiscard(
     events.push({ type: 'flipped', player, side });
   }
 
-  // A discard ends the turn, so when it is not part of a timeout the turn
-  // ended without one and the streak is cleared (DESIGN.md 6). A timeout's
-  // own discard passes through here too; `applyTimeout` then overwrites the
-  // clear with the counted streak.
-  const players = withPlayer({ ...state, players: withHand(state, player, rest) }, player, {
-    timeoutsInARow: 0,
-  });
-
+  // The discard ends the turn and clears the streak in `applyAction`
+  // (DESIGN.md 6).
   return ok({
     state: {
       ...state,
-      players,
+      players: withHand(state, player, rest),
       discardPile,
       drawPile: flips ? [...state.drawPile].reverse() : state.drawPile,
       side,

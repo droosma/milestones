@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyAction } from './actions.js';
 import { type Card, type CardId } from './cards.js';
+import { type LaidMeld } from './melds.js';
 import { TIMEOUTS_TO_FORFEIT, applyTimeout } from './timeout.js';
 import { type GameState, type PlayerIndex, allCardIds, newGame } from './state.js';
 import { deckIds, n, sorted, unwrap } from './test-helpers.js';
@@ -204,6 +205,242 @@ describe('timeout forfeit', () => {
       player: 0,
       count: 1,
     });
+  });
+});
+
+describe('going out and the timeout streak', () => {
+  it('clears the streak for the next hand when the last card is discarded', () => {
+    const state = controlledState({
+      hand0: [n('amber', 1)],
+      hand1: [n('violet', 3)],
+      drawPile: [],
+      discardPile: [n('amber', 5)],
+      step: 'play',
+      timeouts: [2, 0],
+    });
+
+    const result = unwrap(
+      applyAction(state, 0, { type: 'discard', cardId: state.players[0]!.hand[0]!.id }),
+    );
+
+    // The hand ended and the next one was dealt. The discard that goes out
+    // ends the turn without a timeout, so it clears the streak.
+    expect(result.events[2]).toEqual({
+      type: 'handEnded',
+      handNumber: 1,
+      wentOut: 0,
+      penalties: [0, 5],
+      advanced: [false, false],
+    });
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.players[0]!.timeoutsInARow).toBe(0);
+  });
+
+  it('does not forfeit after a clean go-out: three timeouts across it count one in the new hand', () => {
+    // Two timeouts in a row, the player goes out by discarding their last
+    // card, then times out once more in the next hand: the go-out ended the
+    // turn without a timeout, so the last timeout counts 1 and no forfeit.
+    let state = controlledState({
+      hand0: [n('amber', 1)],
+      hand1: [n('violet', 3)],
+      drawPile: [n('coral', 4), n('coral', 5), n('coral', 6)],
+      discardPile: [n('amber', 5)],
+    });
+
+    // Two timeouts in a row by player 0.
+    state = { ...unwrap(applyTimeout(state)).state, current: 0 };
+    state = { ...unwrap(applyTimeout(state)).state, current: 0 };
+    expect(state.players[0]!.timeoutsInARow).toBe(2);
+
+    // Player 0 discards their last card and goes out; the next hand is dealt.
+    const out = unwrap(
+      applyAction({ ...state, step: 'play' }, 0, {
+        type: 'discard',
+        cardId: state.players[0]!.hand[0]!.id,
+      }),
+    );
+    expect(out.state.handNumber).toBe(2);
+    expect(out.state.players[0]!.timeoutsInARow).toBe(0);
+
+    // One more timeout by player 0 in the new hand: the count is one again,
+    // no forfeit.
+    const result = unwrap(applyTimeout({ ...out.state, current: 0 }));
+    expect(result.state.players[0]!.timeoutsInARow).toBe(1);
+    expect(result.state.status).toBe('playing');
+    expect(result.events[result.events.length - 1]).toEqual({
+      type: 'timedOut',
+      player: 0,
+      count: 1,
+    });
+  });
+
+  it('still counts a timeout whose discard goes out', () => {
+    const state = controlledState({
+      hand0: [n('amber', 1)],
+      hand1: [n('violet', 3)],
+      drawPile: [],
+      discardPile: [n('amber', 5)],
+      step: 'play',
+    });
+
+    const result = unwrap(applyTimeout(state));
+
+    // The timeout discard went out and ended the hand, but the turn ended
+    // with a timeout: the streak grows, it is not cleared.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.players[0]!.timeoutsInARow).toBe(1);
+    expect(result.state.status).toBe('playing');
+    expect(result.events[result.events.length - 1]).toEqual({
+      type: 'timedOut',
+      player: 0,
+      count: 1,
+    });
+  });
+
+  it('clears the streak for the next hand when the last cards are laid down', () => {
+    // A lay down that empties the hand goes out and ends the hand: it is a
+    // valid move, so it clears the streak like any other (DESIGN.md 6).
+    const firstSet = [n('amber', 3), n('teal', 3), n('violet', 3)];
+    const secondSet = [n('coral', 5), n('amber', 5), n('teal', 5)];
+    const state = controlledState({
+      hand0: [...firstSet, ...secondSet],
+      hand1: [n('violet', 3)],
+      drawPile: [],
+      discardPile: [n('amber', 5)],
+      step: 'play',
+      timeouts: [2, 0],
+    });
+
+    const result = unwrap(
+      applyAction(state, 0, {
+        type: 'layDown',
+        groups: [
+          { cardIds: firstSet.map((card) => card.id) },
+          { cardIds: secondSet.map((card) => card.id) },
+        ],
+      }),
+    );
+
+    expect(result.events[0]).toEqual({ type: 'laidDown', player: 0, milestone: 0 });
+    expect(result.events[1]).toEqual({ type: 'wentOut', player: 0 });
+    // The hand ended and the next one was dealt; the go-out cleared the
+    // streak that carried over.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.players[0]!.timeoutsInARow).toBe(0);
+  });
+
+  it('clears the streak for the next hand when the last card hits', () => {
+    // A hit that empties the hand goes out and ends the hand: it is a valid
+    // move, so it clears the streak like any other (DESIGN.md 6).
+    const hitCard = n('amber', 3);
+    const setCards = [n('amber', 3), n('teal', 3), n('violet', 3)];
+    const meld: LaidMeld = {
+      kind: 'set',
+      cards: setCards,
+      faces: setCards.map((card) => card.front),
+      value: 3,
+      color: null,
+      start: null,
+      end: null,
+    };
+    const base = controlledState({
+      hand0: [hitCard],
+      hand1: [n('violet', 7)],
+      drawPile: [],
+      discardPile: [n('amber', 5)],
+      step: 'play',
+      timeouts: [2, 0],
+    });
+    const state: GameState = {
+      ...base,
+      players: [{ ...base.players[0]!, laidDown: true, melds: [meld] }, base.players[1]!],
+    };
+
+    const result = unwrap(
+      applyAction(state, 0, { type: 'hit', cardId: hitCard.id, owner: 0, meldIndex: 0 }),
+    );
+
+    expect(result.events[0]).toEqual({
+      type: 'hit',
+      player: 0,
+      owner: 0,
+      meldIndex: 0,
+      cardId: hitCard.id,
+    });
+    expect(result.events[1]).toEqual({ type: 'wentOut', player: 0 });
+    // The hand ended and the next one was dealt; the go-out cleared the
+    // streak that carried over.
+    expect(result.state.handNumber).toBe(2);
+    expect(result.state.players[0]!.timeoutsInARow).toBe(0);
+  });
+
+  it('clears the streak when a lay down does not end the hand', () => {
+    // Any valid move clears the streak, also one that does not end the
+    // hand: the player goes on to discard with a cleared streak.
+    const firstSet = [n('amber', 3), n('teal', 3), n('violet', 3)];
+    const secondSet = [n('coral', 5), n('amber', 5), n('teal', 5)];
+    const extra = n('coral', 7);
+    const state = controlledState({
+      hand0: [...firstSet, ...secondSet, extra],
+      hand1: [n('violet', 3)],
+      drawPile: [n('coral', 4)],
+      discardPile: [n('amber', 5)],
+      step: 'play',
+      timeouts: [2, 0],
+    });
+
+    const result = unwrap(
+      applyAction(state, 0, {
+        type: 'layDown',
+        groups: [
+          { cardIds: firstSet.map((card) => card.id) },
+          { cardIds: secondSet.map((card) => card.id) },
+        ],
+      }),
+    );
+
+    expect(result.state.step).toBe('play');
+    expect(result.state.current).toBe(0);
+    expect(result.state.players[0]!.hand).toEqual([extra]);
+    expect(result.state.players[0]!.timeoutsInARow).toBe(0);
+  });
+
+  it('clears the streak when a hit does not end the hand', () => {
+    // Any valid move clears the streak, also a hit that leaves the player
+    // with cards to discard.
+    const hitCard = n('amber', 3);
+    const extra = n('coral', 7);
+    const setCards = [n('amber', 3), n('teal', 3), n('violet', 3)];
+    const meld: LaidMeld = {
+      kind: 'set',
+      cards: setCards,
+      faces: setCards.map((card) => card.front),
+      value: 3,
+      color: null,
+      start: null,
+      end: null,
+    };
+    const base = controlledState({
+      hand0: [hitCard, extra],
+      hand1: [n('violet', 3)],
+      drawPile: [],
+      discardPile: [n('amber', 5)],
+      step: 'play',
+      timeouts: [2, 0],
+    });
+    const state: GameState = {
+      ...base,
+      players: [{ ...base.players[0]!, laidDown: true, melds: [meld] }, base.players[1]!],
+    };
+
+    const result = unwrap(
+      applyAction(state, 0, { type: 'hit', cardId: hitCard.id, owner: 0, meldIndex: 0 }),
+    );
+
+    expect(result.state.step).toBe('play');
+    expect(result.state.current).toBe(0);
+    expect(result.state.players[0]!.hand).toEqual([extra]);
+    expect(result.state.players[0]!.timeoutsInARow).toBe(0);
   });
 });
 
