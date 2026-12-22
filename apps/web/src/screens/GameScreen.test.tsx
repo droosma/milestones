@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { newGame, viewFor } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -83,6 +87,17 @@ afterEach(() => {
 });
 
 describe('Play a friend', () => {
+  it('stretches the waiting screen to the frame, so its content is centered', () => {
+    // jsdom computes no layout, so the test reads the stylesheet: a
+    // percentage height does not resolve inside AppFrame's flex column.
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'GameScreen.module.css'),
+      'utf8',
+    );
+
+    expect(/\.screen \{[^}]*\}/.exec(css)?.[0]).toContain('flex: 1;');
+  });
+
   it('asks for the name once, posts the mode and name and opens the game route', async () => {
     const user = userEvent.setup();
     const fetch = vi.fn(async () =>
