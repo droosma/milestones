@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PROFILES } from '@milestones/engine';
 
-import { JOIN_TIMEOUT_MS, nextAlarm, turnSeconds } from '../src/clock.js';
+import { JOIN_TIMEOUT_MS, nextAlarm, saveDelay, turnSeconds } from '../src/clock.js';
 import type { Room, StoredGame } from '../src/storage.js';
 
 const room = { createdAt: 1_000 } as Room;
@@ -29,5 +29,33 @@ describe('nextAlarm', () => {
     ['neither deadline', null, null, null],
   ])('handles %s', (_case, deadline, grace, expected) => {
     expect(nextAlarm(room, game(deadline, grace), 2_000)).toBe(expected);
+  });
+});
+
+describe('nextAlarm after the end', () => {
+  const ended = (nextSaveAt: number | null, rematchRetryAt: number | null) =>
+    ({ createdAt: 1_000, ending: { nextSaveAt, rematchRetryAt } }) as Room;
+
+  it.each([
+    ['only the save', 5_000, null, 5_000],
+    ['only the rematch retry', null, 6_000, 6_000],
+    ['the save first', 5_000, 6_000, 5_000],
+    ['the rematch retry first', 7_000, 6_000, 6_000],
+    ['nothing left', null, null, null],
+  ])('handles %s', (_case, save, retry, expected) => {
+    expect(nextAlarm(ended(save, retry), game(null, null), 2_000)).toBe(expected);
+  });
+});
+
+describe('saveDelay', () => {
+  it.each([
+    [1, 5_000],
+    [2, 10_000],
+    [3, 20_000],
+    [10, 2_560_000],
+    [11, 3_600_000],
+    [100, 3_600_000],
+  ])('waits after failure %i', (attempts, delay) => {
+    expect(saveDelay(attempts)).toBe(delay);
   });
 });

@@ -133,7 +133,7 @@ describe('the limit of open games', () => {
       await nextOf(guest, 'gameOver');
 
       await vi.waitFor(() =>
-        expect(logged).toHaveBeenCalledWith('could not remove the open game', expect.anything()),
+        expect(logged).toHaveBeenCalledWith('could not save the game', gameId),
       );
     } finally {
       await env.DB.exec('ALTER TABLE open_games_gone RENAME TO open_games');

@@ -28,12 +28,25 @@ export function graceDeadline(room: Room): number | null {
   return ends.length > 0 ? Math.min(...ends) : null;
 }
 
+const SAVE_RETRY_MS = 5000;
+const MAX_SAVE_RETRY_MS = 60 * 60 * 1000;
+
+/** How long to wait after the failed save number `attempts`: 5 s, then twice
+ *  as long each time, up to one hour. */
+export function saveDelay(attempts: number): number {
+  return Math.min(SAVE_RETRY_MS * 2 ** (attempts - 1), MAX_SAVE_RETRY_MS);
+}
+
 /** When the alarm of the room must fire: the unjoined expiry before the deal,
- *  then the earlier of the turn and the grace deadline. Never before `now`;
- *  null when nothing is due. */
+ *  then the earlier of the turn and the grace deadline, and after the end the
+ *  earlier of the save and the rematch retry. Never before `now`; null when
+ *  nothing is due. */
 export function nextAlarm(room: Room, game: StoredGame | null, now: number): number | null {
-  const due = game
-    ? [game.deadline, game.graceDeadline].filter((time) => time !== null)
-    : [room.createdAt + JOIN_TIMEOUT_MS];
+  const times = room.ending
+    ? [room.ending.nextSaveAt, room.ending.rematchRetryAt]
+    : game
+      ? [game.deadline, game.graceDeadline]
+      : [room.createdAt + JOIN_TIMEOUT_MS];
+  const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;
 }

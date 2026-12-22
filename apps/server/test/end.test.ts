@@ -1,6 +1,6 @@
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../src/env.js';
 import { hashSeed } from '../src/shuffle.js';
@@ -21,6 +21,10 @@ async function finishedRoom() {
     await nextOf(client, 'state');
     results.push(await nextOf(client, 'gameOver'));
   }
+  // The save follows the result: let it finish before a test touches the room.
+  await vi.waitFor(async () =>
+    expect((await readStorage(room.stub)).room.ending!.saved).toBe(true),
+  );
   return { ...room, results };
 }
 
@@ -44,6 +48,10 @@ async function agreeRematch({ creator, guest }: { creator: Client; guest: Client
 }
 
 const stubOf = (gameId: string) => env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('the end of a game', () => {
   it('sends both seats the result and the seed of the deal', async () => {
@@ -218,6 +226,7 @@ describe('rematch', () => {
     await runInDurableObject(room.stub, (instance) => {
       Object.defineProperty(instance, 'env', { value: env });
     });
+    vi.spyOn(Date, 'now').mockReturnValue(failed.alarm!);
     expect(await runDurableObjectAlarm(room.stub)).toBe(true);
 
     const result = await nextOf(room.creator, 'gameOver');
