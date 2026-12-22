@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  type GameEvent,
+  type PlayerIndex,
+  applyAction,
+  chooseAction,
+  newGame,
+  viewFor,
+} from '@milestones/engine';
+import type { Intent } from '@milestones/protocol';
+
+import type { LogEntry } from '../src/log.js';
+import { summarize } from '../src/summary.js';
+
+type Logged = { at: number; entry: LogEntry };
+
+const deal = (at: number): Logged => ({ at, entry: { type: 'deal', starter: 0 } });
+
+const move = (at: number, seat: PlayerIndex, intent: Intent, events: GameEvent[]): Logged => ({
+  at,
+  entry: { type: 'move', seat, intent, events },
+});
+
+const draw = (at: number, seat: PlayerIndex) =>
+  move(at, seat, { type: 'draw', source: 'pile' }, [
+    { type: 'drew', player: seat, source: 'pile', cardId: 1 },
+  ]);
+
+const discard = (at: number, seat: PlayerIndex, ...after: GameEvent[]) =>
+  move(at, seat, { type: 'discard', cardId: 1 }, [
+    { type: 'discarded', player: seat, cardId: 1 },
+    ...after,
+  ]);
+
+const hit = (at: number, seat: PlayerIndex, owner: PlayerIndex, ...after: GameEvent[]) =>
+  move(at, seat, { type: 'hit', cardId: 2, owner, meldIndex: 0 }, [
+    { type: 'hit', player: seat, owner, meldIndex: 0, cardId: 2 },
+    ...after,
+  ]);
+
+const layDown = (at: number, seat: PlayerIndex) =>
+  move(at, seat, { type: 'layDown', groups: [] }, [
+    { type: 'laidDown', player: seat, milestone: 0 },
+  ]);
+
+const block = (player: PlayerIndex): GameEvent[] => [
+  { type: 'blocked', player },
+  { type: 'turnSkipped', player },
+];
+
+const handEnd = (
+  handNumber: number,
+  penalties: [number, number],
+  advanced: [boolean, boolean],
+): GameEvent[] => [
+  { type: 'handEnded', handNumber, wentOut: null, penalties, advanced },
+  { type: 'handStarted', handNumber: handNumber + 1, starter: 0 },
+];
+
+const timeout = (at: number, seat: PlayerIndex): Logged => ({
+  at,
+  entry: {
+    type: 'timeout',
+    seat,
+    events: [
+      { type: 'drew', player: seat, source: 'pile', cardId: 3 },
+      { type: 'discarded', player: seat, cardId: 3 },
+      { type: 'timedOut', player: seat, count: 1 },
+    ],
+  },
+});
+
+const drop = (at: number, seat: PlayerIndex): Logged => ({ at, entry: { type: 'drop', seat } });
+
+const rejoin = (at: number, seat: PlayerIndex): Logged => ({
+  at,
+  entry: { type: 'rejoin', seat },
+});
+
+describe('summarize', () => {
+  it('computes every number of both seats', () => {
+    const log = [
+      deal(1000),
+      draw(2000, 0),
+      discard(5000, 0), // seat 0: 4000
+      draw(6000, 1),
+      drop(7000, 0), // in the turn of seat 1
+      rejoin(8000, 0),
+      discard(12000, 1, ...block(0)), // seat 1: 7000
+      draw(13000, 1),
+      layDown(14000, 1),
+      hit(15000, 1, 1),
+      discard(21000, 1), // seat 1: 9000
+      drop(22000, 0),
+      rejoin(25000, 0),
+      draw(26000, 0),
+      discard(30000, 0), // left out: seat 0 dropped
+      timeout(60000, 1), // left out
+      draw(61000, 0),
+      layDown(62000, 0),
+      hit(63000, 0, 1),
+      // Seat 0 goes out: 5000.
+      hit(65000, 0, 0, { type: 'wentOut', player: 0 }, ...handEnd(1, [0, 35], [true, true])),
+      draw(68000, 1),
+      discard(73000, 1), // seat 1: 8000
+      // Nothing is left to draw: the hand ends, and no turn is counted.
+      move(75000, 0, { type: 'draw', source: 'pile' }, handEnd(2, [20, 15], [false, false])),
+      drop(75500, 1), // in the turn of seat 0
+      rejoin(75800, 1),
+      draw(76000, 0),
+      discard(76500, 0), // seat 0: 1500
+      draw(77000, 1),
+      // Seat 1 goes out: 3500.
+      discard(80000, 1, { type: 'wentOut', player: 1 }, ...handEnd(3, [10, 0], [false, true])),
+    ];
+
+    expect(summarize(log)).toEqual([
+      {
+        hands: 3,
+        milestones: 1,
+        penalty: 30,
+        hits: 2,
+        blocksPlayed: 0,
+        blocksReceived: 1,
+        timeouts: 0,
+        drops: 2,
+        reconnects: 2,
+        turnMs: [4000, 5000, 1500],
+      },
+      {
+        hands: 3,
+        milestones: 2,
+        penalty: 50,
+        hits: 1,
+        blocksPlayed: 1,
+        blocksReceived: 0,
+        timeouts: 1,
+        drops: 1,
+        reconnects: 1,
+        turnMs: [7000, 9000, 8000, 3500],
+      },
+    ]);
+  });
+
+  it("starts the blocker's next turn at the moment of the Block", () => {
+    const [blocker, blocked] = summarize([
+      deal(0),
+      discard(4000, 0, ...block(1)),
+      discard(9000, 0),
+    ]);
+
+    expect(blocker).toMatchObject({ blocksPlayed: 1, blocksReceived: 0, turnMs: [4000, 5000] });
+    expect(blocked).toMatchObject({ blocksPlayed: 0, blocksReceived: 1, turnMs: [] });
+  });
+
+  it('counts no hand in a game resigned in the first hand', () => {
+    const seats = summarize([
+      deal(0),
+      discard(3000, 0),
+      move(4000, 1, { type: 'resign' }, [{ type: 'gameEnded', winner: 0 }]),
+    ]);
+
+    expect(seats.map((seat) => seat.hands)).toEqual([0, 0]);
+    expect(seats.map((seat) => seat.turnMs)).toEqual([[3000], []]);
+  });
+
+  it('gives the penalties of the final state for a complete bot game', () => {
+    let state = newGame('express', 'summary', 0);
+    const log: Logged[] = [deal(0)];
+    while (state.status === 'playing' && log.length < 20000) {
+      const seat = state.current;
+      const intent = chooseAction(viewFor(state, seat));
+      const applied = applyAction(state, seat, intent);
+      if (!applied.ok) {
+        throw new Error(applied.error);
+      }
+      state = applied.value.state;
+      log.push(move(log.length * 1000, seat, intent, applied.value.events));
+    }
+
+    expect(state.status).toBe('finished');
+    const seats = summarize(log);
+    expect(seats.map((seat) => seat.penalty)).toEqual(state.players.map((p) => p.penalty));
+    expect(seats.map((seat) => seat.hands)).toEqual([state.handNumber, state.handNumber]);
+  });
+});
