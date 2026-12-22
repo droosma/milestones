@@ -134,6 +134,41 @@
   flex-wrap: wrap;
 }
 
+/* A meld that is a hit target, or a run with a target at each end. */
+.meldGroup {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+/* The gold highlight of a hit target. */
+.hitTarget {
+  padding: 2px;
+  border: 2px solid var(--color-gold);
+  border-radius: var(--radius-sm);
+  background: var(--color-gold-glow);
+  color: var(--color-gold);
+  cursor: pointer;
+}
+
+/* The low and high end targets of a run, as tall as its cards. */
+.hitEnd {
+  align-self: stretch;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* The error line of the table: why the last hit was refused. */
+.errorLine {
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-card-coral);
+}
+
 /* The piles row: draw pile, turn timer, discard pile. */
 .piles {
   display: flex;

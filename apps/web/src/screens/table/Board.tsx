@@ -1,12 +1,13 @@
 import { type JSX, useContext } from 'react';
 
-import { type LaidMeld, type Side, faceOf, getProfile } from '@milestones/engine';
+import { type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
-import { GameContext, initials, type TableView, useGameView } from '../../data/game';
+import { GameContext, initials, useGameView } from '../../data/game';
 import { Avatar } from '../../ui/Avatar';
 import { MODES } from '../modes';
 import { FlipStatus } from './FlipStatus';
+import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
 import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
@@ -24,29 +25,11 @@ function flippedSide(side: Side): Side {
   return side === 'color' ? 'wild' : 'color';
 }
 
-/** The laid-down melds of one player as small cards: one card per card the
- *  melds hold, in display order. */
-export function LaidCards(props: {
-  melds: readonly LaidMeld[];
-  side: TableView['side'];
-  label?: string;
-}): JSX.Element {
-  return (
-    <div className={styles.melds} role="group" aria-label={props.label ?? 'Laid-down melds'}>
-      {props.melds.flatMap((meld) =>
-        meld.cards.map((card) => (
-          <Card key={card.id} face={faceOf(card, props.side)} side={props.side} width={30} />
-        )),
-      )}
-    </div>
-  );
-}
-
 /** The middle of the table of docs/design/Main.dc.html: the opponent strip,
  *  both piles around the turn timer and the milestone trail. Reads the view
  *  from the game client and draws the piles as buttons, enabled only in the
- *  draw step. */
-export function Board(): JSX.Element {
+ *  draw step. `hitting` makes the opponent's melds targets of a hit. */
+export function Board(props: { hitting?: Hitting }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
   const canDraw = view.step === 'draw';
@@ -129,7 +112,12 @@ export function Board(): JSX.Element {
             </div>
           </>
         )}
-        <LaidCards melds={view.opponent.melds} side={view.side} />
+        <LaidCards
+          melds={view.opponent.melds}
+          side={view.side}
+          owner={`${view.opponent.name}'s`}
+          hitting={props.hitting}
+        />
         <MilestoneTrail
           label={`${view.opponent.name}'s milestones: ${view.opponent.milestone - 1} of ${milestones.length} done`}
           current={view.opponent.milestone}
