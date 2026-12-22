@@ -287,6 +287,23 @@ const OPPONENTS: Record<ProfileId, PlayerCard> = {
   },
 };
 
+/** The fake thresholds of the Matching-on panel of Searching.dc.html, with
+ *  the widening rules of DESIGN.md section 8: the skill window grows with the
+ *  wait, pace is dropped after 20 seconds and region after 40. They sit next
+ *  to the fake account client so real matchmaking can replace them later. */
+export const MATCHING_CRITERIA_RULES = {
+  /** The starting skill window: the rating ± this. */
+  skillWindow: 120,
+  /** The window grows by this many rating points… */
+  skillWindowStep: 20,
+  /** …every this many seconds waited. */
+  skillWindowStepSeconds: 10,
+  /** DESIGN.md section 8: pace is ignored after this many seconds. */
+  paceDroppedAt: 20,
+  /** DESIGN.md section 8: region is ignored after this many seconds. */
+  regionDroppedAt: 40,
+} as const;
+
 /**
  * The fake account client. It serves the sample data of the account screens in
  * `docs/design/`; the accounts goal replaces it with a real client.

@@ -55,7 +55,7 @@ The modules of the app shell:
 - `src/screens/HomeScreen.tsx` — the home screen of `#/`: the player card,
   the mode picker and the ways to start a game. See _Find a game_.
 - `src/screens/SearchingScreen.tsx` — the searching screen of `#/searching`:
-  the wait timer, the bot offer and Cancel. See _Find a game_.
+  the wait timer, the Matching-on panel, the bot offer and Cancel. See _Find a game_.
 - `src/screens/MatchFoundScreen.tsx` — the match found screen of `#/match`:
   the two players, the coin toss and the way to the table. See _Find a
   game_.
@@ -134,6 +134,10 @@ through one client, never through fetches of their own.
   buddies and one opponent per mode. The accounts goal replaces it with a
   real client that reads the server (DESIGN.md sections 10 and 13); the
   screens keep calling `useAccount()`, so the swap needs no screen change.
+- `MATCHING_CRITERIA_RULES` — the fake thresholds of the Matching-on panel of
+  the searching screen: the skill window and its growth, and the seconds after
+  which pace and region are dropped. They sit next to the fake client so real
+  matchmaking can replace them. See _Find a game_.
 
 ### AccountClient
 
@@ -183,8 +187,9 @@ the mode picker, the async-games banner and the two ways to start a game.
 `src/screens/SearchingScreen.tsx`, the design of
 `docs/design/Searching.dc.html`: the header with the mode name and its hand
 size on the left and the player region on the right, the pulsing search
-indicator with your avatar, the time waited counting up each second as m:ss
-(`formatWaited`) and Cancel, which opens Home and ends the search.
+indicator with your avatar, the Matching-on panel, the time waited counting
+up each second as m:ss (`formatWaited`) and Cancel, which opens Home and ends
+the search.
 
 - `FAKE_MATCH_SECONDS` (4): after this many seconds the fake match is found
   and the screen opens Match found with the same mode. It stands in for real
@@ -196,6 +201,14 @@ indicator with your avatar, the time waited counting up each second as m:ss
 - `hold`, the route parameter `hold=1`, keeps the screen searching instead of
   opening Match found. The screenshot route uses it, so the capture shows
   the searching screen.
+- The Matching-on panel lists the four criteria rows of the design — Skill,
+  Reliability, Pace and Region — from `matchingCriteria(waited, me)`. The
+  fake thresholds live in `MATCHING_CRITERIA_RULES` in `src/data/account.ts`,
+  next to the fake account client, so real matchmaking can replace them
+  later (DESIGN.md section 8): the skill window starts at the rating ± 120
+  and grows by 20 every 10 s waited, shown as "Widening"; Reliability is
+  always "Matched"; Pace is "Matched" until 0:20 and "Dropped at 0:20"
+  after; Region reads "Until 0:40" until 0:40 and "Dropped at 0:40" after.
 
 ### Match found
 
