@@ -79,6 +79,25 @@ describe('TimerRing', () => {
     expect(ring.getAttribute('aria-valuemax')).toBe('60');
     expect(screen.getByText('Your turn')).toBeDefined();
   });
+
+  it.each([
+    [0, '0s', '0 seconds'],
+    [59, '59s', '59 seconds'],
+    [60, '1m', '1 minute'],
+    [3599, '59m', '59 minutes'],
+    [3600, '1h', '1 hour'],
+    [86399, '23h', '23 hours'],
+    [86400, '24h', '24 hours'],
+  ])('shows %i seconds left as %s', (secondsLeft, short, long) => {
+    render(<TimerRing secondsLeft={secondsLeft} turnSeconds={86400} label="Your turn" />);
+
+    expect(screen.getByText(short)).toBeDefined();
+    const ring = screen.getByRole('progressbar', {
+      name: `Turn timer: ${long} of 24 hours left`,
+    });
+    expect(ring.getAttribute('aria-valuetext')).toBe(`${long} left`);
+    expect(ring.getAttribute('aria-valuenow')).toBe(String(secondsLeft));
+  });
 });
 
 describe('Flip table', () => {

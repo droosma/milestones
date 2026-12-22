@@ -8,8 +8,21 @@ const SIZE = 92;
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+/** A duration in its largest whole unit. Rounds down, so a deadline never
+ *  reads longer than it is. */
+function formatDuration(seconds: number): { short: string; long: string } {
+  const [size, symbol, unit] =
+    seconds >= 3600
+      ? ([3600, 'h', 'hour'] as const)
+      : seconds >= 60
+        ? ([60, 'm', 'minute'] as const)
+        : ([1, 's', 'second'] as const);
+  const count = Math.floor(seconds / size);
+  return { short: `${count}${symbol}`, long: `${count} ${unit}${count === 1 ? '' : 's'}` };
+}
+
 /** The turn timer: an SVG ring whose gold stroke shows the fraction of the
- *  turn left, with the seconds and a label in the middle. Static in a scene:
+ *  turn left, with the time left and a label in the middle. Static in a scene:
  *  no countdown runs here. */
 export function TimerRing(props: {
   secondsLeft: number;
@@ -19,14 +32,16 @@ export function TimerRing(props: {
   const { secondsLeft, turnSeconds, label } = props;
   const fraction = turnSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / turnSeconds)) : 0;
   const elapsed = fraction * CIRCUMFERENCE;
+  const left = formatDuration(secondsLeft);
   return (
     <div
       className={styles.timer}
       role="progressbar"
-      aria-label={`Turn timer: ${secondsLeft} of ${turnSeconds} seconds left`}
+      aria-label={`Turn timer: ${left.long} of ${formatDuration(turnSeconds).long} left`}
       aria-valuemin={0}
       aria-valuemax={turnSeconds}
       aria-valuenow={secondsLeft}
+      aria-valuetext={`${left.long} left`}
     >
       <svg
         className={styles.timerSvg}
@@ -55,7 +70,7 @@ export function TimerRing(props: {
         />
       </svg>
       <div className={styles.timerCenter}>
-        <div className={styles.timerSeconds}>{secondsLeft}s</div>
+        <div className={styles.timerSeconds}>{left.short}</div>
         <div className={styles.timerLabel}>{label}</div>
       </div>
     </div>
