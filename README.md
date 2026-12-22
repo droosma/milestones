@@ -22,4 +22,9 @@ It is an installable web app (PWA) running on Cloudflare Workers and Durable
 Objects. See [DESIGN.md](DESIGN.md) for the rules, matchmaking and
 architecture.
 
+## Run it locally
+
+`npm run dev` starts the server (`wrangler dev`, port 8787) and the web app
+(Vite, port 5173). Vite proxies `/api` to the server. Ctrl-C stops both.
+
 Development runs on [xms-factory](https://github.com/xebia/xms-factory).
