@@ -152,8 +152,11 @@ function applyDraw(
 
   if (source === 'pile') {
     if (drawPile.length === 0) {
-      if (discardPile.length <= 1) {
-        // Nothing can be drawn: the hand ends and nobody went out.
+      // One reshuffle per hand at most (DESIGN.md 4, "Empty draw pile"): when
+      // the draw pile runs out a second time in the same hand, or the discard
+      // pile holds at most its top card, nothing can be drawn: the hand ends
+      // with nobody going out and is scored as usual.
+      if (reshufflesThisHand >= 1 || discardPile.length <= 1) {
         return ok(finishHand(state, events));
       }
       // Keep the top discard; shuffle the rest into a new draw pile.
