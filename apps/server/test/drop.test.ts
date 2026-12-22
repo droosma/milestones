@@ -46,7 +46,7 @@ async function rejoin(gameId: string, token: string) {
 const socketOf = (state: DurableObjectState, seat: PlayerIndex) =>
   state
     .getWebSockets()
-    .find((ws) => (ws.deserializeAttachment() as { seat: PlayerIndex }).seat === seat)!;
+    .find((ws) => (ws.deserializeAttachment() as { seat: PlayerIndex } | null)?.seat === seat)!;
 
 /** Reads the end of a game that `winner` won because the opponent left. */
 async function expectAbandon(client: Client, winner: PlayerIndex) {
@@ -244,18 +244,6 @@ describe('a dropped connection', () => {
     });
 
     expect((await readStorage(stub)).game!.state.status).toBe('playing');
-  });
-
-  it('is no drop while the seat has another open socket', async () => {
-    const { gameId, stub, onTurn } = await running();
-    await rejoin(gameId, onTurn.token);
-
-    await runInDurableObject(stub, async (room, state) => {
-      await room.webSocketClose!(socketOf(state, onTurn.seat));
-    });
-
-    const { room } = await readStorage(stub);
-    expect(room.seats[onTurn.seat]).toMatchObject({ connected: true, graceUsed: false });
   });
 
   it('only marks the seat before the deal', async () => {

@@ -38,6 +38,10 @@ import {
  *  rematch room. */
 export const REMATCH_RETRY_MS = 5000;
 
+/** The close code of a socket that a newer socket of its seat replaced. The
+ *  client does not reconnect after it. */
+const REPLACED_CLOSE_CODE = 4000;
+
 /** A seat that is taken when the room is created. */
 type SeatInit = { token: string; name: string };
 
@@ -252,7 +256,7 @@ export class GameRoom extends DurableObject<Env> {
   private async drop(ws: WebSocket): Promise<void> {
     const attachment = ws.deserializeAttachment() as Attachment | null;
     if (attachment !== null) {
-      await this.ctx.blockConcurrencyWhile(() => this.disconnect(ws, attachment.seat));
+      await this.ctx.blockConcurrencyWhile(() => this.disconnect(attachment.seat));
     }
   }
 
@@ -265,17 +269,11 @@ export class GameRoom extends DurableObject<Env> {
   /** Marks the seat of a lost socket disconnected. In a running game the first
    *  drop opens the reconnect window and pauses the seat's own turn; a second
    *  one abandons the game. */
-  private async disconnect(ws: WebSocket, seat: PlayerIndex): Promise<void> {
+  private async disconnect(seat: PlayerIndex): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     // A close can follow an error of the same socket: the seat is then already
-    // disconnected. A seat with another open socket has not dropped.
-    const stillThere = this.ctx.getWebSockets().some((other) => {
-      const attachment = other.deserializeAttachment() as Attachment | null;
-      return (
-        other !== ws && attachment?.seat === seat && other.readyState === WebSocket.READY_STATE_OPEN
-      );
-    });
-    if (!room || !room.seats[seat].connected || stillThere) {
+    // disconnected.
+    if (!room || !room.seats[seat].connected) {
       return;
     }
     const dropped = room.seats[seat];
@@ -303,6 +301,22 @@ export class GameRoom extends DurableObject<Env> {
       this.schedule(room, changed),
     ]);
     this.broadcast(room, changed);
+  }
+
+  /** Closes the other sockets of `seat`, which the joining one replaces.
+   *  Without its attachment a replaced socket has no seat, so its close is no
+   *  drop. */
+  private replaceSockets(seat: PlayerIndex): void {
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment() as Attachment | null;
+      if (attachment?.seat !== seat) {
+        continue;
+      }
+      socket.serializeAttachment(null);
+      if (socket.readyState === WebSocket.READY_STATE_OPEN) {
+        socket.close(REPLACED_CLOSE_CODE, 'replaced');
+      }
+    }
   }
 
   /** Ends the game because `seat` left for good. */
@@ -357,6 +371,7 @@ export class GameRoom extends DurableObject<Env> {
       putRoom(this.ctx.storage, room),
       ...(resumed ? [putGame(this.ctx.storage, resumed), this.schedule(room, resumed)] : []),
     ]);
+    this.replaceSockets(seat);
     ws.serializeAttachment({ seat } satisfies Attachment);
     send(ws, { type: 'joined', seat, token: seatToken, gameId: room.gameId });
 
