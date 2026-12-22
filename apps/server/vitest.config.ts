@@ -11,6 +11,7 @@ export default defineConfig(async () => {
         miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
       }),
     ],
-    test: { setupFiles: ['./test/setup.ts'] },
+    // `scripts` runs in Node: see the root vitest.config.ts.
+    test: { include: ['test/**/*.test.ts'], setupFiles: ['./test/setup.ts'] },
   };
 });
