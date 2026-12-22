@@ -372,8 +372,10 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** The seat that the socket takes, which changes `room`: that of its player,
-   *  else the empty second one. A socket without a player proves its seat with
-   *  the token instead, or takes the empty one under the name it sends. */
+   *  else the one without a player that its token proves, which becomes the
+   *  player's, else the empty second one. A socket without a player proves its
+   *  seat with the token instead, or takes the empty one under the name it
+   *  sends. */
   private claimSeat(
     room: Room,
     player: Attachment['player'],
@@ -383,6 +385,12 @@ export class GameRoom extends DurableObject<Env> {
       const own = room.seats.findIndex((seat) => seat.playerId === player.id);
       if (own !== -1) {
         return own as PlayerIndex;
+      }
+      // Taken before the player signed in.
+      const proven = token === null ? null : seatOfToken(room, token);
+      if (proven !== null && room.seats[proven].playerId === null) {
+        room.seats[proven] = { ...room.seats[proven], playerId: player.id, name: player.name };
+        return proven;
       }
     } else if (token !== null) {
       return seatOfToken(room, token) ?? 'unknown-token';
