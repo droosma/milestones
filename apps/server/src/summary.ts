@@ -36,7 +36,7 @@ export function summarize(
 ): [SeatSummary, SeatSummary] {
   const seats: [SeatSummary, SeatSummary] = [emptySummary(), emptySummary()];
   let turnStart = 0;
-  // Who dropped since `turnStart`.
+  // Who was away at some time since `turnStart`.
   const dropped = new Set<PlayerIndex>();
   const startTurn = (at: number) => {
     turnStart = at;
@@ -55,6 +55,9 @@ export function summarize(
     }
     if (entry.type === 'rejoin') {
       seats[entry.seat].reconnects += 1;
+      // A player who comes back in this turn was away in it, also after a drop
+      // in an earlier turn or before the deal, which the log does not have.
+      dropped.add(entry.seat);
       continue;
     }
 

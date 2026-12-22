@@ -154,6 +154,27 @@ describe('summarize', () => {
     expect(blocked).toMatchObject({ blocksPlayed: 0, blocksReceived: 1, turnMs: [] });
   });
 
+  it('leaves out a turn that began while its player was away', () => {
+    const [, away] = summarize([
+      deal(0),
+      drop(1000, 1),
+      discard(2000, 0),
+      rejoin(30000, 1),
+      discard(32000, 1), // left out: away until 30000
+      discard(33000, 0),
+      discard(37000, 1), // 4000
+    ]);
+
+    expect(away.turnMs).toEqual([4000]);
+  });
+
+  it('leaves out the first turn of a player who was away at the deal', () => {
+    // A drop before the deal is not in the log, but the rejoin is.
+    const [starter] = summarize([deal(0), rejoin(30000, 0), discard(32000, 0)]);
+
+    expect(starter.turnMs).toEqual([]);
+  });
+
   it('counts no hand in a game resigned in the first hand', () => {
     const seats = summarize([
       deal(0),
