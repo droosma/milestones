@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:fake": "vite --mode fake",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "screenshots": "tsx scripts/screenshots.ts",

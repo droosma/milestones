@@ -125,7 +125,12 @@ async function main(): Promise<void> {
 
   // Bind explicitly to 127.0.0.1: on Node 17+ the default 'localhost' can
   // resolve to ::1 only, while the browser URL below uses 127.0.0.1.
-  const server = await createServer({ root: webRoot, server: { port: 0, host: '127.0.0.1' } });
+  const server = await createServer({
+    root: webRoot,
+    // The fake player client: no server runs next to this one.
+    mode: 'fake',
+    server: { port: 0, host: '127.0.0.1' },
+  });
   try {
     await server.listen();
     const address = server.httpServer?.address();
