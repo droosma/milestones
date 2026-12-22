@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '../App';
+import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { ProfileScreen } from './ProfileScreen';
 
@@ -66,8 +67,12 @@ describe('ProfileScreen', () => {
   it('navigates to the games screen when the Games tab is clicked', async () => {
     const user = userEvent.setup();
     history.replaceState(null, '', '/#/profile');
-    render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Alex R.' })).toBeDefined();
+    render(
+      <PlayerProvider client={createFakePlayerClient()}>
+        <App />
+      </PlayerProvider>,
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alex R.' })).toBeDefined();
 
     await user.click(screen.getByRole('button', { name: 'Games' }));
 

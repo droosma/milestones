@@ -46,6 +46,16 @@
   --color-gold-dim: #3b3424; /* the disabled gold button face */
   --color-gold-dim-text: #b8ac8c; /* the disabled gold button text */
 
+  /* The "Continue with Google" button and its logo, from Google's branding
+     guidelines for Sign in with Google (light theme). Not ours to change. */
+  --color-google-surface: #ffffff;
+  --color-google-border: #747775;
+  --color-google-text: #1f1f1f;
+  --color-google-blue: #4285f4;
+  --color-google-green: #34a853;
+  --color-google-yellow: #fbbc05;
+  --color-google-red: #ea4335;
+
   /* Text */
   --color-text: #f4f1ea;
   --color-text-muted: #a9b6c6;

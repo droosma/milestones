@@ -101,6 +101,7 @@ describe('ROUTES', () => {
       'buddies',
       'challenge',
       'games',
+      'signin',
     ]);
     // The challenge entry shares the buddies screen: it captures the sheet.
     // The laydown entry shares the table screen: it captures the sheet.
@@ -116,6 +117,7 @@ describe('ROUTES', () => {
         'profile',
         'buddies',
         'games',
+        'signin',
       ]),
     );
   });
@@ -156,5 +158,14 @@ describe('the game route', () => {
     expect(parseRoute('#/game')).toEqual({ screen: 'home' });
     expect(parseRoute('#/game/a/b')).toEqual({ screen: 'home' });
     expect(parseRoute('#/game/..')).toEqual({ screen: 'home' });
+  });
+});
+
+describe('the sign-in route', () => {
+  it('marks a failed attempt only for error=1', () => {
+    expect(parseRoute('#/signin?error=1')).toEqual({ screen: 'signin', failed: true });
+    expect(parseRoute('#/signin?error=2')).toEqual({ screen: 'signin', failed: false });
+    expect(parseRoute('#/signin')).toEqual({ screen: 'signin', failed: false });
+    expect(formatRoute({ screen: 'signin', failed: true })).toBe('#/signin?error=1');
   });
 });

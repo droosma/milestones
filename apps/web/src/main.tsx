@@ -2,6 +2,8 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
+// The font of the "Continue with Google" button.
+import '@fontsource/roboto/500.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
@@ -12,6 +14,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import { createFakePlayerClient, createPlayerClient, PlayerProvider } from './data/player';
+import { parseRoute } from './router';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -20,7 +23,10 @@ if (rootElement === null) {
 
 // `npm run dev:fake` and the screenshots run without a server.
 const playerClient =
-  import.meta.env.MODE === 'fake' ? createFakePlayerClient() : createPlayerClient();
+  import.meta.env.MODE === 'fake'
+    ? // A page opened on the sign-in route is signed out, so it shows the screen.
+      createFakePlayerClient(parseRoute(window.location.hash).screen !== 'signin')
+    : createPlayerClient();
 
 createRoot(rootElement).render(
   <StrictMode>

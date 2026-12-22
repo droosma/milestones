@@ -44,20 +44,43 @@ This starts the server (`wrangler dev`, port 8787, see
 `/api`, WebSockets included, to the server, so the app and the API share one
 origin. Ctrl-C stops both.
 
-1. Open the app, pick a mode and press **Play a friend**.
+1. Open the app, sign in (see _Sign-in_), pick a mode and press **Play a
+   friend**.
 2. Give a display name, once per browser.
 3. Send the friend the link of the waiting screen, `#/game/<id>`.
-4. The friend opens it, gives a name and takes the second seat. The server
-   deals, and both see the table.
+4. The friend opens it, signs in, gives a name and takes the second seat. The
+   server deals, and both see the table.
 
 To play both seats on one machine, open the link in a second browser or a
-private window. See _Play a friend_ for the screens of the game route.
+private window, or in a second tab as the other test player. See _Play a
+friend_ for the screens of the game route.
+
+## Sign-in
+
+`src/App.tsx` asks `usePlayer()` of `src/data/player.ts` who the player is, and
+shows the screen of the route only to a signed-in player:
+
+| Player state  | What every route shows                                                 |
+| ------------- | ---------------------------------------------------------------------- |
+| `loading`     | an empty frame                                                         |
+| `signed-out`  | `SignInScreen`; the route stays, so signing in leads back to it        |
+| `unreachable` | `UnreachableScreen`, whose **Try again** button loads the player again |
+| `signed-in`   | the screen of the route                                                |
+
+**Continue with Google** opens
+`/api/auth/google/start?returnTo=<current hash route>`. A failed sign-in comes
+back on `#/signin?error=1`, which says so and returns to Home after the next
+sign-in. A signed-in player who opens `#/signin` goes to Home.
+
+When `GET /api/auth/config` says `dev: true`, as under `npm run dev`, the screen
+also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only.
 
 ### What the browser keeps
 
 | Key                            | Storage          | What it holds                                                                                 |
 | ------------------------------ | ---------------- | --------------------------------------------------------------------------------------------- |
 | `milestones.name`              | `localStorage`   | the display name, 1 to 20 characters                                                          |
+| `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only                                              |
 | `milestones.token.<gameId>`    | `sessionStorage` | the token of your seat                                                                        |
 | `milestones.progress.<gameId>` | `sessionStorage` | the start and end time, the points of each hand and the seed hash of the deal, for the result |
 
@@ -88,8 +111,8 @@ The modules of the app shell:
 
 - `index.html` — the shell page: one `#root` element and the `src/main.tsx`
   module script.
-- `src/main.tsx` — the entry point. Loads the Inter and Space Grotesk fonts
-  from `@fontsource`, imports `styles/tokens.css`, and mounts `App` into
+- `src/main.tsx` — the entry point. Loads the Inter, Space Grotesk and Roboto
+  fonts from `@fontsource` (Roboto is for the Google button), imports `styles/tokens.css`, and mounts `App` into
   `#root` inside `StrictMode`.
 - `src/App.tsx` — reads the current route with `useRoute` and renders the
   screen inside `AppFrame`, wrapped in `AccountProvider` with the fake
@@ -100,6 +123,9 @@ The modules of the app shell:
   opens and `SCREEN_TABS` the tab each screen highlights. It also writes the
   committed route to `<html data-route>`, the signal the screenshot script
   waits for. See _Find a game_, _Table_ and _Account screens_.
+- `src/screens/SignInScreen.tsx` and `src/screens/UnreachableScreen.tsx` — what
+  stands in for a route without a signed-in player. See _Sign-in_.
+- `src/ui/BrandMark.tsx` — the mark of Milestones, on Home and on sign-in.
 - `src/router.ts` — the hash router: `ROUTES`, `parseRoute`, `formatRoute`,
   `navigate` and `useRoute`. See _Routes_.
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
@@ -182,6 +208,7 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `buddies`   | `#/buddies?challenge=<id>`            | `challenge`: optional, the id of the buddy to challenge.                                                                                                                                           |
 | `challenge` | `#/buddies?challenge=<id>`            | `challenge`: the id of the buddy to challenge. A screenshot entry that shares the `buddies` route: it captures the Challenge sheet over the list.                                                  |
 | `games`     | `#/games`                             | none                                                                                                                                                                                               |
+| `signin`    | `#/signin?error=1`                    | `error`: optional, `1` says that the sign-in did not work. In fake mode, a page opened on this route is signed out, so the screenshot script captures the screen.                                  |
 
 `#/game/<id>` opens a game on the server (see _Play a friend_). The id holds
 only letters, digits, `_` and `-`; any other opens home. It has no `ROUTES`
