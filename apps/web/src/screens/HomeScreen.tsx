@@ -4,12 +4,11 @@ import type { JSX } from 'react';
 import type { ProfileId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
-import { createGame, loadName, saveName } from '../data/friendGame';
+import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGame';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { MODES, MODE_ORDER } from './modes';
-import { NameSheet } from './NameSheet';
 import styles from './HomeScreen.module.css';
 
 /** The home screen of docs/design/Home.dc.html: the signed-in player, the
@@ -22,9 +21,10 @@ export function HomeScreen(): JSX.Element {
   // The design mock of Home.dc.html opens with Express selected.
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const selected = MODES[selectedId];
-  const [askingName, setAskingName] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<Extract<CreateResult, { ok: false }>['reason'] | null>(
+    null,
+  );
   // A player who left Home while the game was created stays where they are.
   const mounted = useRef(true);
   useEffect(() => {
@@ -34,19 +34,19 @@ export function HomeScreen(): JSX.Element {
     };
   }, []);
 
-  const playFriend = async (name: string): Promise<void> => {
+  const playFriend = async (): Promise<void> => {
     setCreating(true);
-    setFailed(false);
-    const gameId = await createGame(selectedId, name);
+    setFailure(null);
+    const created = await createGame(selectedId);
     if (!mounted.current) {
       return;
     }
-    if (gameId === null) {
+    if (!created.ok) {
       setCreating(false);
-      setFailed(true);
+      setFailure(created.reason);
       return;
     }
-    navigate({ screen: 'game', gameId });
+    navigate({ screen: 'game', gameId: created.gameId });
   };
 
   return (
@@ -180,20 +180,17 @@ export function HomeScreen(): JSX.Element {
             className={styles.friendButton}
             disabled={creating}
             onClick={() => {
-              const name = loadName();
-              if (name === null) {
-                setAskingName(true);
-              } else {
-                void playFriend(name);
-              }
+              void playFriend();
             }}
           >
             Play a friend
           </button>
         </div>
-        {failed && (
+        {failure !== null && (
           <p className={styles.error} role="alert">
-            Could not create the game. Try again.
+            {failure === 'too-many-games'
+              ? TOO_MANY_GAMES
+              : 'Could not create the game. Try again.'}
           </p>
         )}
         <button
@@ -206,19 +203,6 @@ export function HomeScreen(): JSX.Element {
           Challenge a buddy
         </button>
       </div>
-
-      {askingName && (
-        <NameSheet
-          onSubmit={(name) => {
-            saveName(name);
-            setAskingName(false);
-            void playFriend(name);
-          }}
-          onClose={() => {
-            setAskingName(false);
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import {
 import { type ClientMessage, type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { wsUrl } from './api';
+import { TOO_MANY_GAMES } from './friendGame';
 import {
   type ConnectionState,
   type GameClient,
@@ -29,7 +30,6 @@ import {
   initials,
   milestoneProgress,
 } from './game';
-import { loadToken, saveToken } from './session';
 
 type StateMessage = Extract<ServerMessage, { type: 'state' }>;
 type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
@@ -57,7 +57,7 @@ const YOUR_COLOR = '#1F4A47';
 const OPPONENT_COLOR = '#5B3A6E';
 
 /** What the result needs of the game so far. No message carries it, so it is
- *  kept next to the token and survives a reload. */
+ *  kept in `sessionStorage` and survives a reload. */
 type Progress = {
   startedAt: number | null;
   /** When the result first arrived; absent while the game runs. */
@@ -132,9 +132,9 @@ export type ServerGameClient = GameClient & {
   close(): void;
 };
 
-/** Joins the game `gameId` as `name` and follows it. The token of the seat is
- *  kept in `sessionStorage`, so a reload or a reconnect takes the same seat.
- *  `socketFactory` lets a test pass a fake socket. */
+/** Joins the game `gameId` and follows it. The sign-in cookie names the player,
+ *  so a reload or a reconnect takes the same seat; `name` is what the screens
+ *  show until the server sends the seats. `socketFactory` lets a test pass a fake socket. */
 export function createServerGameClient(
   gameId: string,
   name: string,
@@ -302,7 +302,6 @@ export function createServerGameClient(
   function receive(message: ServerMessage): void {
     switch (message.type) {
       case 'joined':
-        saveToken(gameId, message.token);
         joined = true;
         retries = 0;
         clearTimeout(giveUpTimer);
@@ -345,7 +344,7 @@ export function createServerGameClient(
         }
         break;
       case 'error':
-        errorText = message.message;
+        errorText = message.code === 'too-many-games' ? TOO_MANY_GAMES : message.message;
         if (FATAL_ERRORS.includes(message.code)) {
           stop();
         }
@@ -401,8 +400,7 @@ export function createServerGameClient(
     const current = socketFactory(wsUrl(`/api/games/${gameId}`));
     socket = current;
     current.addEventListener('open', () => {
-      const token = loadToken(gameId);
-      current.send(JSON.stringify({ type: 'join', token, name } satisfies ClientMessage));
+      current.send(JSON.stringify({ type: 'join', token: null, name } satisfies ClientMessage));
     });
     current.addEventListener('message', (event) => {
       const message = parseServerMessage(String(event.data));
