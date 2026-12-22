@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { type MeldGroup } from '../actions.js';
-import { type Card, type CardId, type Color } from '../cards.js';
-import { type MeldRequirement, formMeld } from '../melds.js';
 import { type Milestone, type ProfileId, getProfile } from '../profiles.js';
 import { newGame } from '../state.js';
 import { type VisibleCard, viewFor } from '../view.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
-
-// Hand builders: a VisibleCard is the id plus the face that lies up, which is
-// all the plan sees. Ids come from a file-local counter so they are unique
-// within the file.
-let nextCardId = 0;
-const num = (color: Color | null, value: number): VisibleCard => ({
-  id: nextCardId++,
-  face: { kind: 'number', value, color, flip: false },
-});
-const star = (color: Color | null = null): VisibleCard => ({
-  id: nextCardId++,
-  face: { kind: 'wild', color, flip: false },
-});
+import { expectGroupIsLayDown, num, star } from './test-helpers.js';
 
 function milestoneOf(profileId: ProfileId, id: number): Milestone {
   const milestone = getProfile(profileId).milestones.find((m) => m.id === id);
@@ -27,29 +13,6 @@ function milestoneOf(profileId: ProfileId, id: number): Milestone {
     throw new Error(`profile ${profileId} has no milestone ${id}`);
   }
   return milestone;
-}
-
-/** Rebuilds the cards of a group from the hand and checks the group against
- *  its requirement with formMeld, the way applyLayDown would. */
-function expectGroupIsLayDown(
-  group: MeldGroup,
-  requirement: MeldRequirement,
-  hand: readonly VisibleCard[],
-): void {
-  const byId = new Map<CardId, VisibleCard>(hand.map((card) => [card.id, card]));
-  const cards: Card[] = group.cardIds.map((cardId) => {
-    const visible = byId.get(cardId);
-    if (visible === undefined) {
-      throw new Error(`group references card ${cardId} that is not in the hand`);
-    }
-    return { id: visible.id, front: visible.face, back: null };
-  });
-  const options = group.runStart === undefined ? undefined : { runStart: group.runStart };
-  const formed = formMeld(requirement, cards, 'color', options);
-  if (!formed.ok) {
-    throw new Error(`group does not form its meld: ${formed.error}`);
-  }
-  expect(formed.ok).toBe(true);
 }
 
 /** Checks the contract of `placed`: one count per requirement, never more

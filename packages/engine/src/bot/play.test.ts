@@ -1,121 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
 import { type MeldGroup } from '../actions.js';
-import { type Card, type CardId, type Color } from '../cards.js';
-import { type MeldRequirement, formMeld } from '../melds.js';
-import { type Milestone, type ProfileId, getProfile } from '../profiles.js';
-import { type PlayerView, type PublicPlayer, type ViewMeld, type VisibleCard } from '../view.js';
+import { type Milestone, getProfile } from '../profiles.js';
+import { type PlayerView, type VisibleCard } from '../view.js';
 import { choosePlay } from './play.js';
-
-// Hand builders: a VisibleCard is the id plus the face that lies up, which is
-// all choosePlay sees. Ids come from a file-local counter so they are unique
-// within the file.
-let nextCardId = 0;
-const num = (color: Color | null, value: number): VisibleCard => ({
-  id: nextCardId++,
-  face: { kind: 'number', value, color, flip: false },
-});
-const star = (color: Color | null = null): VisibleCard => ({
-  id: nextCardId++,
-  face: { kind: 'wild', color, flip: false },
-});
-const block = (): VisibleCard => ({ id: nextCardId++, face: { kind: 'block' } });
-
-/** A meld on the table, as the view carries it: the cards with the faces that
- *  lie up, and the fields of the laid meld. */
-const meld = (
-  kind: ViewMeld['kind'],
-  cards: VisibleCard[],
-  fields: Pick<ViewMeld, 'value' | 'color' | 'start' | 'end'>,
-): ViewMeld => ({ kind, cards, faces: cards.map((card) => card.face), ...fields });
-
-const run = (cards: VisibleCard[], start: number, end: number): ViewMeld =>
-  meld('run', cards, { value: null, color: null, start, end });
-
-const set = (cards: VisibleCard[], value: number): ViewMeld =>
-  meld('set', cards, { value, color: null, start: null, end: null });
-
-const colorRun = (color: Color, cards: VisibleCard[], start: number, end: number): ViewMeld =>
-  meld('colorRun', cards, { value: null, color, start, end });
-
-type Setup = {
-  hand: VisibleCard[];
-  laidDown?: boolean;
-  melds?: ViewMeld[]; // the bot's own melds on the table
-  opponentMelds?: ViewMeld[];
-  profileId?: ProfileId;
-  milestone?: number; // index into the profile's milestone list
-  you?: 0 | 1;
-};
-
-/** A hand-built view: choosePlay is a pure unit on views, so the tests build
- *  the PlayerView directly instead of playing a game. */
-function viewOf(setup: Setup): PlayerView {
-  const you = setup.you ?? 0;
-  const publicPlayerOf = (handCount: number, over: Partial<PublicPlayer>): PublicPlayer => ({
-    handCount,
-    milestone: 0,
-    laidDown: false,
-    melds: [],
-    penalty: 0,
-    ...over,
-  });
-  const me = publicPlayerOf(setup.hand.length, {
-    milestone: setup.milestone ?? 0,
-    laidDown: setup.laidDown ?? false,
-    melds: setup.melds ?? [],
-  });
-  const opponent = publicPlayerOf(5, { melds: setup.opponentMelds ?? [] });
-  return {
-    profileId: setup.profileId ?? 'standard',
-    you,
-    side: 'color',
-    hand: setup.hand,
-    opponentOtherSide: null,
-    drawTopOtherSide: null,
-    players: you === 0 ? [me, opponent] : [opponent, me],
-    discardTop: null,
-    discardCount: 0,
-    drawCount: 20,
-    current: you,
-    step: 'play',
-    handNumber: 1,
-    handStarter: 0,
-    suddenDeath: false,
-    status: 'playing',
-    winner: null,
-    endReason: null,
-  };
-}
+import {
+  block,
+  colorRun,
+  expectGroupIsLayDown,
+  num,
+  run,
+  set,
+  star,
+  viewOf,
+} from './test-helpers.js';
 
 /** The milestone the view's player must lay down, read the way
  *  `currentMilestoneForView` reads it. */
 function milestoneFor(view: PlayerView): Milestone {
   const { milestones } = getProfile(view.profileId);
   return milestones[view.players[view.you]!.milestone]!;
-}
-
-/** Rebuilds the cards of a group from the hand and checks the group against
- *  its requirement with formMeld, the way applyLayDown would. */
-function expectGroupIsLayDown(
-  group: MeldGroup,
-  requirement: MeldRequirement,
-  hand: readonly VisibleCard[],
-): void {
-  const byId = new Map<CardId, VisibleCard>(hand.map((card) => [card.id, card]));
-  const cards: Card[] = group.cardIds.map((cardId) => {
-    const visible = byId.get(cardId);
-    if (visible === undefined) {
-      throw new Error(`group references card ${cardId} that is not in the hand`);
-    }
-    return { id: visible.id, front: visible.face, back: null };
-  });
-  const options = group.runStart === undefined ? undefined : { runStart: group.runStart };
-  const formed = formMeld(requirement, cards, 'color', options);
-  if (!formed.ok) {
-    throw new Error(`group does not form its meld: ${formed.error}`);
-  }
-  expect(formed.ok).toBe(true);
 }
 
 /** Checks every group of a lay-down against the milestone's requirements, in
