@@ -11,6 +11,7 @@ import {
   faceOf,
   formMeld,
   getProfile,
+  runGapValues,
 } from '@milestones/engine';
 
 import { Card } from '../../cards/Card';
@@ -34,64 +35,6 @@ export const MELD_ERROR_TEXT = {
   'out-of-range': 'The run does not fit 1 to 12',
   'not-pairs': 'The cards do not form pairs',
 } satisfies Record<MeldError, string>;
-
-/** The step between two consecutive values of a run kind; undefined for the
- *  groups that are no run. */
-const RUN_STEP: Partial<Record<MeldRequirement['kind'], number>> = {
-  run: 1,
-  colorRun: 1,
-  oddRun: 2,
-  evenRun: 2,
-};
-
-/** The parity a run kind pins its start to; undefined when any start fits. */
-const RUN_PARITY: Partial<Record<MeldRequirement['kind'], number>> = {
-  oddRun: 1,
-  evenRun: 0,
-};
-
-/** The number values a run kind still misses: the values of the window that
- *  misses the fewest of them, the lowest start on a tie. Null for the groups
- *  that are no run. */
-function runGapValues(
-  requirement: MeldRequirement,
-  cards: readonly EngineCard[],
-  side: Side,
-): number[] | null {
-  const step = RUN_STEP[requirement.kind];
-  if (step === undefined) {
-    return null;
-  }
-  const parity = RUN_PARITY[requirement.kind] ?? -1;
-  const values = new Set<number>();
-  for (const card of cards) {
-    const face = faceOf(card, side);
-    if (face.kind === 'number') {
-      values.add(face.value);
-    }
-  }
-  if (values.size === 0) {
-    // Without a number card there is no gap to name: the group needs cards.
-    return null;
-  }
-  let best: number[] | null = null;
-  for (let start = 1; start + step * (requirement.size - 1) <= 12; start++) {
-    if (parity >= 0 && start % 2 !== parity) {
-      continue;
-    }
-    const missing: number[] = [];
-    for (let index = 0; index < requirement.size; index++) {
-      const value = start + step * index;
-      if (!values.has(value)) {
-        missing.push(value);
-      }
-    }
-    if (best === null || missing.length < best.length) {
-      best = missing;
-    }
-  }
-  return best;
-}
 
 /** The English article before a run value: "an 8" and "an 11", "a 5". */
 function articleFor(value: number): string {

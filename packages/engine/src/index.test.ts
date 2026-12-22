@@ -28,6 +28,7 @@ describe('the package entry point', () => {
       'nextInt',
       'shuffle',
       'formMeld',
+      'runGapValues',
       'hit',
       'canHit',
       'PROFILES',
