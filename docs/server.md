@@ -50,6 +50,8 @@ Answers:
   `GameRoom` Durable Object. `token` is a random UUID that proves seat 0.
 - `400` when the body is not JSON or breaks a rule above.
 - `403` when a signed-in caller breaks the [origin rule](#origin-rule).
+- `409` with `{ "error": "too-many-games" }` when a signed-in caller has reached
+  the [limit of open games](#open-games).
 - `500` when the room could not be set up.
 
 ```sh
@@ -170,7 +172,7 @@ read of an expired session deletes it.
 
 ## Database
 
-Players and sessions live in the D1 database `milestones`, bound as `DB` in
+Players, sessions and open games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
 | Table        | Columns                                            | Holds                                                     |
@@ -178,6 +180,7 @@ Players and sessions live in the D1 database `milestones`, bound as `DB` in
 | `players`    | `id`, `name`, `name_chosen`, `created_at`          | one row per player                                        |
 | `identities` | `provider`, `subject`, `player_id`                 | who signs in as a player; `provider` is `google` or `dev` |
 | `sessions`   | `token_hash`, `player_id`, `created_at`, `seen_at` | one row per [session](#sessions)                          |
+| `open_games` | `game_id`, `player_id`, `mode`, `opened_at`        | one row per seated player of an [open game](#open-games)  |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. A schema change is a new file there. `npm run dev`
@@ -187,6 +190,27 @@ them to their own database. To apply them by hand, run this in `apps/server`:
 ```sh
 npx wrangler d1 migrations apply DB --local
 ```
+
+## Open games
+
+A signed-in player has at most 5 open games. The D1 table `open_games` holds
+one row for each seated player of each game. `apps/server/src/openGames.ts` is
+its only reader and writer.
+
+- The room adds the rows when it is created and when a seat gets its player.
+- It removes them when the game ends and when the room expires.
+- A row older than 24 hours does not count, so a missed removal cannot lock a
+  player out.
+- A failed D1 call is logged and never stops a game. A failed count limits
+  nobody.
+
+At the limit, `POST /api/games` answers `409`. A WebSocket upgrade for a game
+that is not one of the five carries `X-Player-Full: 1` to the room, which then
+refuses a new seat with `too-many-games`. A player who has a seat is let in.
+
+A rematch is not refused. Players who are not signed in have no limit. The
+count is read before the row is added, so requests sent at the same moment can
+pass it together.
 
 ## Storage of `GameRoom`
 
@@ -459,8 +483,8 @@ The error codes:
   `duplicate-value`, `not-consecutive`, `out-of-range`, `not-pairs`.
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
-- From the server: `bad-message`, `not-joined`, `room-full`, `unknown-token`,
-  `not-started`, `expired`.
+- From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
+  `unknown-token`, `not-started`, `expired`.
 
 #### `gameOver`
 
@@ -483,6 +507,7 @@ The first message on a socket must be `join`. Until then every other frame gets
 | the token of a seat                       | the socket takes that seat  |
 | `token` null, seat 1 empty                | a new token for seat 1      |
 | `token` null, seat 1 taken                | `room-full`, then close     |
+| a new seat, [at the limit](#open-games)   | `too-many-games`, close     |
 | a token of no seat                        | `unknown-token`, then close |
 | any token, for a room that does not exist | `expired`, then close       |
 

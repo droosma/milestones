@@ -174,7 +174,13 @@ describe('ServerMessage types', () => {
     // engine drops does not stay behind.
     expectTypeOf<Extract<ErrorCode, ActionError>>().toEqualTypeOf<ActionError>();
     expectTypeOf<Exclude<ErrorCode, ActionError>>().toEqualTypeOf<
-      'bad-message' | 'not-joined' | 'room-full' | 'unknown-token' | 'not-started' | 'expired'
+      | 'bad-message'
+      | 'not-joined'
+      | 'room-full'
+      | 'too-many-games'
+      | 'unknown-token'
+      | 'not-started'
+      | 'expired'
     >();
     expectTypeOf<Message<'gameOver'>['endReason']>().toEqualTypeOf<
       NonNullable<GameState['endReason']>

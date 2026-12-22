@@ -137,6 +137,7 @@ export const ErrorCode = z.enum([
   'bad-message',
   'not-joined',
   'room-full',
+  'too-many-games',
   'unknown-token',
   'not-started',
   'expired',

@@ -19,6 +19,7 @@ import {
 
 import { GRACE_MS, graceDeadline, inGrace, nextAlarm, turnSeconds } from './clock.js';
 import type { Env } from './env.js';
+import { addOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
 import { newSeatToken, seatOfToken } from './session.js';
@@ -56,7 +57,11 @@ export type InitBody = {
 
 /** Kept on every socket; it survives hibernation. The socket has joined once
  *  it has a seat. */
-type Attachment = { player: { id: string; name: string } | null; seat: PlayerIndex | null };
+type Attachment = {
+  // `full`: the player is at the limit of open games, and this is none of them.
+  player: { id: string; name: string; full: boolean } | null;
+  seat: PlayerIndex | null;
+};
 
 type JoinMessage = Extract<ClientMessage, { type: 'join' }>;
 
@@ -64,6 +69,7 @@ const ERROR_TEXT = {
   'bad-message': 'This message is not supported',
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
+  'too-many-games': 'You already have the most open games allowed',
   'unknown-token': 'This token does not belong to a seat of this game',
   expired: 'This game no longer exists',
   'not-started': 'The game has not started yet',
@@ -99,7 +105,11 @@ const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment
 /** The signed-in player of an upgrade, as the Worker names them. */
 function playerFrom({ headers }: Request): Attachment['player'] {
   const id = headers.get('X-Player-Id');
-  return id === null ? null : { id, name: decodeURIComponent(headers.get('X-Player-Name')!) };
+  if (id === null) {
+    return null;
+  }
+  const name = decodeURIComponent(headers.get('X-Player-Name')!);
+  return { id, name, full: headers.get('X-Player-Full') === '1' };
 }
 
 const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(message));
@@ -108,7 +118,10 @@ const sendError = (ws: WebSocket, code: ErrorCode) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
 /** Turns a socket away: the error, then the close. */
-function refuse(ws: WebSocket, code: 'room-full' | 'unknown-token' | 'expired'): void {
+function refuse(
+  ws: WebSocket,
+  code: 'room-full' | 'too-many-games' | 'unknown-token' | 'expired',
+): void {
   sendError(ws, code);
   ws.close(1008, code);
 }
@@ -231,6 +244,7 @@ export class GameRoom extends DurableObject<Env> {
     };
     await putRoom(this.ctx.storage, room);
     await this.schedule(room, null);
+    await this.recordOpenGame(room);
     return new Response(null, { status: 204 });
   }
 
@@ -380,7 +394,7 @@ export class GameRoom extends DurableObject<Env> {
     room: Room,
     player: Attachment['player'],
     { token, name }: JoinMessage,
-  ): PlayerIndex | 'room-full' | 'unknown-token' {
+  ): PlayerIndex | 'room-full' | 'too-many-games' | 'unknown-token' {
     if (player) {
       const own = room.seats.findIndex((seat) => seat.playerId === player.id);
       if (own !== -1) {
@@ -397,6 +411,9 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (room.seats[1].token !== null) {
       return 'room-full';
+    }
+    if (player?.full) {
+      return 'too-many-games';
     }
     room.seats[1] = {
       ...emptySeat(),
@@ -427,6 +444,7 @@ export class GameRoom extends DurableObject<Env> {
     if (running) {
       await this.abandonExpired(room, running);
     }
+    const playersBefore = room.seats.map((taken) => taken.playerId);
     const seat = this.claimSeat(room, player, message);
     if (typeof seat === 'string') {
       refuse(ws, seat);
@@ -457,6 +475,36 @@ export class GameRoom extends DurableObject<Env> {
       }
     } else if (readyToDeal(room)) {
       await this.deal(room);
+    }
+
+    // A new seat, or one that just got its player.
+    const taken = room.seats[seat].playerId !== playersBefore[seat];
+    if (taken && game?.state.status !== 'finished') {
+      await this.recordOpenGame(room);
+    }
+  }
+
+  /** Counts the game toward the limit of each seated player. A failure is
+   *  logged: it never stops the game. */
+  private async recordOpenGame({ gameId, mode, seats }: Room): Promise<void> {
+    const openedAt = Date.now();
+    try {
+      for (const { playerId } of seats) {
+        if (playerId) {
+          await addOpenGame(this.env.DB, { gameId, playerId, mode, openedAt });
+        }
+      }
+    } catch (error) {
+      console.error('could not add the open game', error);
+    }
+  }
+
+  /** Frees the place of the game for its players. A failure is logged. */
+  private async forgetOpenGame(gameId: string): Promise<void> {
+    try {
+      await removeOpenGame(this.env.DB, gameId);
+    } catch (error) {
+      console.error('could not remove the open game', error);
     }
   }
 
@@ -573,6 +621,9 @@ export class GameRoom extends DurableObject<Env> {
     appendEvent(this.ctx.storage, Date.now(), events);
     await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
     this.broadcast(room, game, events);
+    if (game.state.status === 'finished') {
+      await this.forgetOpenGame(room.gameId);
+    }
   }
 
   /** Sets the one alarm of the room to whatever is due next. */
@@ -659,6 +710,7 @@ export class GameRoom extends DurableObject<Env> {
         for (const { socket } of this.joinedSockets()) {
           refuse(socket, 'expired');
         }
+        await this.forgetOpenGame(room.gameId);
       }
       return;
     }
