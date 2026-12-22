@@ -29,14 +29,19 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 3. Matchmaking: **Searching for opponent**. The player waits in the queue for
    that mode. They see the time waited and can cancel.
 4. Buddy: the buddy gets an invite and accepts or declines (section 7).
-5. **Match found**: both players see each other's name, rank and reliability badge.
+5. **Match found**: both players see each other's name. Rank and reliability badge
+   come with matchmaking.
 6. **Coin toss**: the server tosses a coin and both clients show the result. The
    winner starts hand 1. After that, the starting player alternates each hand.
 7. **Deal**: the server deals according to the game profile.
 8. **Playing**: turns until a player wins (section 4). In an async game the player
    can leave and come back; "My games" lists every async game and whose turn it is.
-9. **Result**: the winner, the score, the rating change and the KPI deltas.
-   Offer **Rematch** (both must accept) and **Back to home**.
+9. **Result**: the winner, the score and the KPI deltas; the rating change comes
+   with matchmaking. Offer **Rematch** (both must accept) and **Back to home**.
+
+- **Decided**: A rematch is a new game.
+- **Decided**: A player cannot play against their own account.
+- **Decided**: A player has at most 5 open games.
 
 ## 3. Cards
 
@@ -135,7 +140,7 @@ color side in play.
 down, hit, discard), and the server validates them and sends each player their
 own view. A client never receives the opponent's hand or the order of the draw pile.
 
-**Proposed**: Fair shuffle. The server shuffles with a cryptographic RNG. At deal
+**Decided**: Fair shuffle. The server shuffles with a cryptographic RNG. At deal
 time it sends the SHA-256 hash of the shuffle seed, and it reveals the seed when
 the game ends. Players can then verify that the deck was not changed mid-game.
 
@@ -237,9 +242,10 @@ Async games:
 
 Both:
 
-- **Proposed**: **Resign** is a normal loss. It does not hurt reliability. Leaving
-  silently (an abandon or a timeout forfeit) does: this is what "leaving the other
-  player hanging" means.
+- **Decided**: A resign, an abandon and a timeout forfeit each count as a loss.
+- **Proposed**: **Resign** does not hurt reliability. Leaving silently (an abandon
+  or a timeout forfeit) does: this is what "leaving the other player hanging"
+  means.
 
 ## 7. Buddies and async play
 
@@ -256,8 +262,8 @@ Both:
 - **Proposed**: In an async game, every turn sends a push notification to the
   other player ("Your turn against Mira"). Push respects the player's quiet hours,
   in their own timezone (default 22:00 to 08:00).
-- **Proposed**: A player can have up to 10 async games at once. "My games" lists
-  them, with the games where it is the player's turn first.
+- **Proposed**: "My games" lists the async games, with the games where it is the
+  player's turn first. They count toward the limit on open games (section 2).
 - **Proposed**: Live and async games use the same engine and the same `GameRoom`.
   Only the timer policy differs (section 6).
 - **Open**: async games against strangers through matchmaking.
@@ -305,39 +311,53 @@ would be matched with weak players, and those players would suffer for it.
 
 ## 9. KPIs: player profile and game records
 
-**Proposed**: Store every game as an event log: every intent, with a server
-timestamp. All KPIs are derived from it, so new KPIs can be computed later from
-past games.
+**Decided**: Every move of a game is stored with its time, as an event log. All
+KPIs are derived from it, so new KPIs can be computed later from past games. A
+game that was never dealt counts as nothing.
 
-Per player, per mode, kept apart for rated, buddy and bot games:
+**Decided**: The profile shows these now:
 
-- Games played, won, lost, resigned, abandoned and lost by timeout forfeit
-- Win rate. Current and longest win streak
+- The number of games and the month the player joined
+- Per mode: games played, won and lost
+- Games abandoned, games lost by timeout forfeit and reconnects, as plain counts
+- Median turn time, milestones per hand, average penalty points per hand and hits
+  per game
+- Blocks played and received
+- Win rate when starting first versus second
+- Longest win streak
+
+Ratings and the reliability score come with matchmaking. Until then, neither is
+shown.
+
+**Proposed**: The other KPIs. Per player, per mode, kept apart for rated, buddy
+and bot games:
+
+- Games resigned
+- Win rate. Current win streak
 - Glicko-2 rating, RD and volatility. Peak rating (rated games only)
 - Rating history (one point per game)
 
 Per player, across modes:
 
-- Reliability score, abandon rate, timeout rate, timeout forfeits
+- Reliability score, abandon rate, timeout rate
 - Disconnects per game, reconnect success rate
-- Live turn time: median and 90th percentile, overall and per mode
+- Live turn time: 90th percentile, and both median and 90th percentile per mode
 - Async response time: median hours per turn, missed deadlines
-- Average hands per game, and milestones completed per hand
-- Average penalty points per hand
+- Average hands per game
 - Hands won (went out first), and how often they went out within 3 turns of
   laying down
-- Blocks played and received. Wilds and Stars used. Flips triggered. Hits made
-- Win rate when starting first versus second (also checks game balance)
+- Wilds and Stars used. Flips triggered
 - Rematches offered and accepted
 - Buddies, challenges sent and accepted
 - Blocks and reports given and received
-- Country, timezone, usual data center, and usual play hours
-- First seen, last seen, total play time
+- Country, timezone and usual data center (not stored until matchmaking and quiet
+  hours, section 10), and usual play hours
+- Last seen, total play time
 
-Per game: the mode, the pace (live or async), how it was made (matchmaking,
-buddy, bot), both players, the coin toss result, the result and how it ended
-(win, resign, abandon, timeout forfeit), the hand count, the duration, the
-shuffle seed and the event log.
+**Proposed**: Per game: the mode, the pace (live or async), how it was made
+(matchmaking, buddy, bot), both players, the coin toss result, the result and how
+it ended (win, resign, abandon, timeout forfeit), the hand count, the duration,
+the shuffle seed and the event log.
 
 ## 10. Architecture
 
@@ -352,8 +372,11 @@ shuffle seed and the event log.
 | Matchmaking queue, one per mode                                   | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
 | A game, live or async, one per game                               | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
 | A signed-in player's connection: invites, presence, notifications | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
-| Accounts, buddies, push subscriptions, stats, finished games      | D1 (SQLite)                                                                | 5 GB; 100,000 rows written a day                        |
+| Accounts, buddies, push subscriptions, stats, finished games      | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
 
+- **Decided**: One Worker serves the site and the API.
+- **Decided**: Deploys are started by hand in GitHub Actions, never on merge. Only
+  the owner starts one, or the Chief of Staff when the owner says so.
 - WebSockets use the Hibernation API. An idle game then costs no duration, and
   incoming messages are billed at 20 messages per request. A Standard game of
   about 250 messages costs roughly 15 requests, so the free plan fits thousands
@@ -395,31 +418,41 @@ apps/web            React + Vite PWA
   to show legal moves and to hint at valid melds.
 - Server tests use `@cloudflare/vitest-pool-workers`. End-to-end tests use
   Playwright (later).
+- **Decided**: Tests use a stand-in for Google, and no test uses a real account or
+  secret. The browser test stays out of CI.
 - Android: installable from Chrome as a PWA. **Open**: a Play Store listing
   through a Trusted Web Activity (Bubblewrap), which needs a one-time Google Play
   developer fee.
 
 ### Sign-in
 
-- **Decided**: Sign in with Google, Microsoft or GitHub (OAuth 2.0 / OpenID
-  Connect), handled in the Worker. A player account can link more than one
-  provider.
-- **Proposed**: The session is an HttpOnly cookie, and the WebSocket upgrade is
-  authenticated with that same cookie.
+- **Decided**: Sign in with Google only at launch (OAuth 2.0 / OpenID Connect),
+  handled in the Worker. Anyone with a Google account may sign in.
+- **Decided**: Microsoft and GitHub follow later, so the data model keeps the
+  provider. There is no account linking yet.
+- **Decided**: The session is an HttpOnly cookie, valid for 30 days after the last
+  visit. The same cookie authenticates the WebSocket upgrade.
 - **Open**: email magic link.
 
 ### Privacy
 
-- **Proposed**: Store only what play needs: the provider and its subject id, a
-  display name, an optional avatar, country, timezone, data center, buddies and
-  push subscriptions. No IP addresses.
-- **Proposed**: The player can delete their account. Their games stay, with the
-  player shown as "deleted player".
+- **Decided**: Stored: the provider and its subject id, a display name that the
+  player chooses, the join date and the games.
+- **Decided**: Not stored: email address, picture, country, timezone or IP address.
+  Country, timezone and data center wait for matchmaking and quiet hours.
+- **Decided**: Others see only the player's name and initials. Only the player sees
+  their own stats.
+- **Decided**: A player can delete their account. Opponents keep their games, with
+  the player shown as "Deleted player".
+- **Proposed**: Buddies and push subscriptions are stored once those features
+  exist.
 
 ## 11. User interface
 
 Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9UaRYfyBY1
 
+- **Decided**: A production build shows only what works. Find opponent, Buddies,
+  Challenge and async games are hidden there and stay available in development.
 - **Proposed**: Phone-first, portrait, 390 px wide as the reference size. One
   thumb reaches every action: the hand and the action buttons sit at the bottom.
 - **Proposed**: The look: an ink-navy table (`#0F1B2A`), warm paper cards
