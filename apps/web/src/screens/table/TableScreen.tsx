@@ -1,8 +1,9 @@
-import { type JSX, useContext, useMemo, useState } from 'react';
+import { type JSX, useContext, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { type CardId, type RunEnd, getProfile } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
+import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
 import { Board } from './Board';
 import handStyles from './Hand.module.css';
@@ -109,10 +110,15 @@ export function TableBody(): JSX.Element {
 /** The table screen: a `GameContext` provider over the scripted scene of the
  *  route, with the board and the hand slot at the bottom. The `sheet` prop names
  *  the sheet over the dimmed table; 'laydown' opens the lay-down sheet of
- *  LayDownSheet.tsx. */
+ *  LayDownSheet.tsx. Once the game has a result, the screen shows it in place
+ *  of the table. */
 export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): JSX.Element {
   // One fake client per scene, rebuilt only when the scene changes.
   const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
+  const result = useSyncExternalStore(client.subscribe, client.result);
+  if (result !== null) {
+    return <ResultView key={props.scene} client={client} />;
+  }
   return (
     <GameContext.Provider value={client}>
       <div className={styles.screen}>

@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
 
-import { createFakeGameClient } from '../data/game';
+import { type GameClient, createFakeGameClient } from '../data/game';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
@@ -21,14 +21,19 @@ function firstName(name: string): string {
   return name.split(' ')[0] ?? name;
 }
 
-/** The result screen of docs/design/Result.dc.html: the headline, the mode
+/** The result screen of one scripted scene, the `#/result` route. */
+export function ResultScreen(props: { scene: string }): JSX.Element {
+  // One fake client per scene, rebuilt only when the scene changes.
+  const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
+  return <ResultView client={client} />;
+}
+
+/** The result of a client's game, as docs/design/Result.dc.html draws it: the headline, the mode
  *  line, one row per player with the avatar, the milestone count and the
  *  total penalty points, the rating before and after with the change, the
  *  six KPI tiles, the fair shuffle line and the two ways out: Home, and
  *  Rematch, which waits until both players accept. */
-export function ResultScreen(props: { scene: string }): JSX.Element {
-  // One fake client per scene, rebuilt only when the scene changes.
-  const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
+export function ResultView({ client }: { client: GameClient }): JSX.Element {
   const view = client.view();
   const result = client.result();
   // Rematch only asks: the game restarts when both players accept, so the

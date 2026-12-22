@@ -50,6 +50,22 @@ describe('TableScreen', () => {
     expect(screen.getByRole('img', { name: 'Your milestones: 2 of 10 done' })).toBeDefined();
   });
 
+  it('shows the result of the current game in place of the table after a resign', async () => {
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Game menu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Resign' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Mira K. wins' })).toBeDefined();
+    // The points of the game on the table, not of a fresh scene.
+    const players = screen.getByRole('region', { name: 'Players' });
+    expect(within(players).getByText('20')).toBeDefined();
+    expect(within(players).getByText('35')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Game menu' })).toBeNull();
+  });
+
   it('shows as many small cards in the opponent strip as their melds hold', () => {
     render(<TableScreen scene="standard-hand3" sheet={null} />);
 
