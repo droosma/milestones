@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { JSX } from 'react';
 
+import { getProfile } from '@milestones/engine';
+
 import { createFakeGameClient } from '../data/game';
 import { navigate } from '../router';
+import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
 import styles from './ResultScreen.module.css';
 
@@ -12,10 +15,17 @@ function formatRatingChange(change: number): string {
   return change > 0 ? `+${change}` : `${change}`;
 }
 
+/** The first name of a player, for the Rematch button: the design shows
+ *  "Rematch Mira" for "Mira K.", as the table header does (issue #160). */
+function firstName(name: string): string {
+  return name.split(' ')[0] ?? name;
+}
+
 /** The result screen of docs/design/Result.dc.html: the headline, the mode
- *  line, the penalty points per hand with the totals, the rating change and
- *  the two ways out: Rematch, which waits until both players accept, and
- *  Back to home. */
+ *  line, one row per player with the avatar, the milestone count and the
+ *  total penalty points, the rating before and after with the change, the
+ *  six KPI tiles, the fair shuffle line and the two ways out: Home, and
+ *  Rematch, which waits until both players accept. */
 export function ResultScreen(props: { scene: string }): JSX.Element {
   // One fake client per scene, rebuilt only when the scene changes.
   const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
@@ -34,9 +44,8 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
     );
   }
 
-  const youTotal = result.hands.reduce((sum, hand) => sum + hand.you, 0);
-  const opponentTotal = result.hands.reduce((sum, hand) => sum + hand.opponent, 0);
   const headline = result.winner === 'you' ? 'You win!' : `${view.opponent.name} wins`;
+  const milestoneTotal = getProfile(view.mode).milestones.length;
 
   return (
     <div className={styles.screen}>
@@ -64,31 +73,65 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
         </p>
       </section>
 
-      <section className={styles.hands} aria-label="Penalty points per hand">
-        <div className={styles.handHead}>
-          <span>Hand</span>
-          <span>You</span>
-          <span>{view.opponent.name}</span>
-        </div>
-        <ul className={styles.handList}>
-          {result.hands.map((hand, index) => (
-            <li className={styles.handRow} key={index}>
-              <span>Hand {index + 1}</span>
-              <span>{hand.you}</span>
-              <span>{hand.opponent}</span>
-            </li>
-          ))}
-        </ul>
-        <div className={styles.totalRow}>
-          <span>Total</span>
-          <span>{youTotal}</span>
-          <span>{opponentTotal}</span>
-        </div>
+      <section className={styles.players} aria-label="Players">
+        {result.players.map((player) => (
+          <div className={styles.playerRow} key={player.name}>
+            <Avatar initials={player.initials} color={player.avatarColor} size={36} />
+            <div className={styles.playerInfo}>
+              <div className={styles.playerName}>{player.name}</div>
+              <div className={styles.playerMilestones}>
+                {player.milestonesDone} of {milestoneTotal} milestones
+              </div>
+            </div>
+            <div className={styles.playerPoints}>
+              <div className={styles.pointsValue}>{player.points}</div>
+              <div className={styles.pointsLabel}>penalty pts</div>
+            </div>
+          </div>
+        ))}
       </section>
 
-      <section className={styles.rating} aria-label="Rating change">
-        <span className={styles.ratingLabel}>Rating change</span>
+      <section className={styles.rating} aria-label="Rating">
+        <div>
+          <div className={styles.ratingLabel}>{MODES[view.mode].name} rating</div>
+          <div className={styles.ratingValue}>
+            {result.ratingBefore} → {result.ratingAfter}
+          </div>
+        </div>
         <span className={styles.ratingDelta}>{formatRatingChange(result.ratingChange)}</span>
+      </section>
+
+      <section className={styles.kpis} aria-label="Key stats">
+        {result.kpis.map((kpi) => (
+          <div className={styles.kpi} key={kpi.label}>
+            <div className={styles.kpiLabel}>{kpi.label}</div>
+            <div className={styles.kpiValue}>{kpi.value}</div>
+          </div>
+        ))}
+      </section>
+
+      <section className={styles.fair} aria-label="Fair shuffle">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="var(--color-reliable)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" />
+          <path d="M8.5 12 L11 14.5 L15.5 9.5" />
+        </svg>
+        <span>
+          {result.fairShuffle.verified ? 'Fair shuffle verified · seed revealed' : 'Fair shuffle'}
+        </span>
+        {/* The design links Details to the fair shuffle proof, which the
+            server serves later (DESIGN.md section 10, Proposed). There is no
+            destination yet, so the line draws the link as plain text. */}
+        <span className={styles.fairDetails}>Details</span>
       </section>
 
       <div className={styles.spacer} />
@@ -101,7 +144,7 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
             navigate({ screen: 'home' });
           }}
         >
-          Back to home
+          Home
         </button>
         <button
           type="button"
@@ -111,7 +154,9 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
             setWaiting(true);
           }}
         >
-          {waiting ? `Waiting for ${view.opponent.name}…` : 'Rematch'}
+          {waiting
+            ? `Waiting for ${view.opponent.name}…`
+            : `Rematch ${firstName(view.opponent.name)}`}
         </button>
       </div>
     </div>

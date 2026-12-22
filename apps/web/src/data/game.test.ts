@@ -418,6 +418,36 @@ describe('result()', () => {
     const opponentTotal = result?.hands.reduce((sum, hand) => sum + hand.opponent, 0);
     expect(youTotal).toBe(view.you.points);
     expect(opponentTotal).toBe(view.opponent.points);
+    // The player rows carry the same totals, with the design's avatars and
+    // milestone counts.
+    expect(result?.players).toHaveLength(2);
+    expect(result?.players[0]).toMatchObject({
+      name: 'You',
+      initials: 'AR',
+      milestonesDone: 10,
+      points: youTotal,
+    });
+    expect(result?.players[1]).toMatchObject({
+      name: 'Mira K.',
+      initials: 'MK',
+      milestonesDone: 9,
+      points: opponentTotal,
+    });
+    // The rating before and after differ by the change.
+    expect(result?.ratingBefore).toBe(1602);
+    expect(result!.ratingAfter).toBe(result!.ratingBefore + result!.ratingChange);
+    // The six KPI tiles and the fair shuffle proof of the design.
+    expect(result?.kpis).toHaveLength(6);
+    expect(result?.kpis.map((kpi) => kpi.label)).toEqual([
+      'Avg turn',
+      'Hands won',
+      'Hits',
+      'Blocks played',
+      'Wilds used',
+      'Timeouts',
+    ]);
+    expect(result?.fairShuffle.verified).toBe(true);
+    expect(result?.fairShuffle.seed).not.toBe('');
   });
 });
 
