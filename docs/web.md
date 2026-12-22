@@ -515,7 +515,8 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   card back, with the "other side shown" label under it (DESIGN.md 5).
   The discard pile draws its top card and names it with `cardLabel`. The
   `TimerRing` shows the time left as a gold ring, labelled "Your turn", or
-  "Their turn" when the view's `step` is `'done'`. `TurnTimer` feeds it: it
+  with the opponent's first name ("Mira's turn") when the view's `step` is
+  `'done'`. `TurnTimer` feeds it: it
   counts down to the view's `deadline`, holds while `paused`, and without a
   deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
   `lastEvent` text.

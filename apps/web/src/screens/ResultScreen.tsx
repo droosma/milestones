@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
 
-import { type GameClient, createFakeGameClient } from '../data/game';
+import { type GameClient, createFakeGameClient, firstName } from '../data/game';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
@@ -13,12 +13,6 @@ import styles from './ResultScreen.module.css';
  *  points, "-8" when it took them away. */
 function formatRatingChange(change: number): string {
   return change > 0 ? `+${change}` : `${change}`;
-}
-
-/** The first name of a player, for the Rematch button: the design shows
- *  "Rematch Mira" for "Mira K.", as the table header does (issue #160). */
-function firstName(name: string): string {
-  return name.split(' ')[0] ?? name;
 }
 
 /** The result screen of one scripted scene, the `#/result` route. */

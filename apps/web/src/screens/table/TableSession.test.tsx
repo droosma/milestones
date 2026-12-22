@@ -116,7 +116,7 @@ describe('Turn ring', () => {
 
   it('says whose turn it is', () => {
     renderBoard(patchedClient({ step: 'done' }));
-    expect(screen.getByText('Their turn')).toBeDefined();
+    expect(screen.getByText("Mira's turn")).toBeDefined();
     expect(screen.queryByText('Your turn')).toBeNull();
   });
 

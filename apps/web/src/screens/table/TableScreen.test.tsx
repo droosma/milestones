@@ -250,3 +250,19 @@ describe('Board piles', () => {
     expect(discard.disabled).toBe(true);
   });
 });
+
+describe('Turn ring', () => {
+  it('names you on your turn and the opponent on theirs', async () => {
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+    expect(screen.getByText('Your turn')).toBeDefined();
+
+    await userEvent.click(screen.getByRole('button', { name: /draw pile/i }));
+    expect(screen.getByText('Your turn')).toBeDefined();
+
+    // Discarding a selected card ends the turn.
+    await userEvent.click(screen.getByRole('button', { name: 'amber 7' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Discard amber 7' }));
+    expect(screen.getByText("Mira's turn")).toBeDefined();
+    expect(screen.queryByText('Your turn')).toBeNull();
+  });
+});

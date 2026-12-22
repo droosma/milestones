@@ -574,6 +574,11 @@ export function checkLayDown(
   return ok(laid);
 }
 
+/** The first word of a player name, for short lines of text. */
+export function firstName(name: string): string {
+  return name.split(' ')[0] ?? name;
+}
+
 /** The initials of a player name, as an avatar shows them: the first letter
  *  of the first two words, in upper case. The opponent view of the table
  *  carries no `initials` field, unlike `PlayerCard` (issue #157). */
