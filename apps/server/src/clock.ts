@@ -11,6 +11,9 @@ export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 /** How long a dropped player has to reconnect. */
 export const GRACE_MS = 60 * 1000;
 
+/** How long a finished room is kept after the end, once its game is saved. */
+export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
+
 /** The length of a live turn in `mode`, in seconds. */
 export function turnSeconds(mode: ProfileId): number {
   return getProfile(mode).turnSeconds;
@@ -39,11 +42,16 @@ export function saveDelay(attempts: number): number {
 
 /** When the alarm of the room must fire: the unjoined expiry before the deal,
  *  then the earlier of the turn and the grace deadline, and after the end the
- *  earlier of the save and the rematch retry. Never before `now`; null when
- *  nothing is due. */
+ *  earliest of the save, the rematch retry and, once saved, the deletion.
+ *  Never before `now`; null when nothing is due. */
 export function nextAlarm(room: Room, game: StoredGame | null, now: number): number | null {
-  const times = room.ending
-    ? [room.ending.nextSaveAt, room.ending.rematchRetryAt]
+  const { ending } = room;
+  const times = ending
+    ? [
+        ending.nextSaveAt,
+        ending.rematchRetryAt,
+        ending.saved ? ending.endedAt + KEEP_FINISHED_MS : null,
+      ]
     : game
       ? [game.deadline, game.graceDeadline]
       : [room.createdAt + JOIN_TIMEOUT_MS];

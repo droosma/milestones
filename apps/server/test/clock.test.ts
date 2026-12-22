@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { PROFILES } from '@milestones/engine';
 
-import { JOIN_TIMEOUT_MS, nextAlarm, saveDelay, turnSeconds } from '../src/clock.js';
+import {
+  JOIN_TIMEOUT_MS,
+  KEEP_FINISHED_MS,
+  nextAlarm,
+  saveDelay,
+  turnSeconds,
+} from '../src/clock.js';
 import type { Room, StoredGame } from '../src/storage.js';
 
 const room = { createdAt: 1_000 } as Room;
@@ -44,6 +50,21 @@ describe('nextAlarm after the end', () => {
     ['nothing left', null, null, null],
   ])('handles %s', (_case, save, retry, expected) => {
     expect(nextAlarm(ended(save, retry), game(null, null), 2_000)).toBe(expected);
+  });
+});
+
+describe('nextAlarm of a saved room', () => {
+  const saved = (rematchRetryAt: number | null) =>
+    ({
+      ending: { endedAt: 1_000, saved: true, nextSaveAt: null, rematchRetryAt },
+    }) as Room;
+
+  it.each([
+    ['only the deletion', null, 2_000, 1_000 + KEEP_FINISHED_MS],
+    ['the rematch retry first', 6_000, 2_000, 6_000],
+    ['a deletion that is overdue', null, 2_000 + KEEP_FINISHED_MS, 2_000 + KEEP_FINISHED_MS],
+  ])('handles %s', (_case, retry, now, expected) => {
+    expect(nextAlarm(saved(retry), game(null, null), now)).toBe(expected);
   });
 });
 

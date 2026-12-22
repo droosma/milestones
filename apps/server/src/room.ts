@@ -16,7 +16,15 @@ import {
   parseClientMessage,
 } from '@milestones/protocol';
 
-import { GRACE_MS, graceDeadline, inGrace, nextAlarm, saveDelay, turnSeconds } from './clock.js';
+import {
+  GRACE_MS,
+  KEEP_FINISHED_MS,
+  graceDeadline,
+  inGrace,
+  nextAlarm,
+  saveDelay,
+  turnSeconds,
+} from './clock.js';
 import type { Env } from './env.js';
 import { type FinishedGame, saveGame } from './games.js';
 import type { LogEntry } from './log.js';
@@ -30,7 +38,6 @@ import {
   type Seat,
   type StoredGame,
   appendEvent,
-  createEventsTable,
   getGame,
   getRoom,
   listEvents,
@@ -236,11 +243,6 @@ const readyToDeal = (room: Room) =>
   room.seats.every((seat) => seat.playerId && (room.rematchOf === null || seat.connected));
 
 export class GameRoom extends DurableObject<Env> {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    createEventsTable(ctx.storage);
-  }
-
   override async fetch(request: Request): Promise<Response> {
     // The Worker forwards only WebSocket upgrades of `GET /api/games/:id` here.
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
@@ -674,15 +676,31 @@ export class GameRoom extends DurableObject<Env> {
     });
   }
 
+  /** Deletes all storage of the room and turns away every open socket. */
+  private async expire(gameId: string): Promise<void> {
+    await this.ctx.storage.deleteAll();
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState === WebSocket.READY_STATE_OPEN) {
+        refuse(socket, 'expired');
+      }
+    }
+    await this.forgetOpenGame(gameId);
+  }
+
   /** The alarm of a finished room. It has more than one reason to fire, so it
    *  does only what is due and then sets the alarm for the rest. */
   private async finishedAlarm(game: StoredGame): Promise<void> {
-    await this.ctx.blockConcurrencyWhile(async () => {
+    const expired = await this.ctx.blockConcurrencyWhile(async () => {
       const room = (await getRoom(this.ctx.storage))!;
+      const { ending } = room;
+      if (ending?.saved && ending.endedAt + KEEP_FINISHED_MS <= Date.now()) {
+        await this.expire(room.gameId);
+        return true;
+      }
       const retryAt = room.ending?.rematchRetryAt ?? null;
       // A room without an ending set its alarm only for the rematch.
       if (room.ending && (retryAt === null || retryAt > Date.now())) {
-        return;
+        return false;
       }
       if (room.ending) {
         room.ending.rematchRetryAt = null;
@@ -692,7 +710,11 @@ export class GameRoom extends DurableObject<Env> {
       if (agreed && this.joinedSockets().length > 0) {
         await this.openRematch(room, game);
       }
+      return false;
     });
+    if (expired) {
+      return;
+    }
     const room = (await getRoom(this.ctx.storage))!;
     const nextSaveAt = room.ending?.nextSaveAt ?? null;
     if (nextSaveAt !== null && nextSaveAt <= Date.now()) {
@@ -765,9 +787,9 @@ export class GameRoom extends DurableObject<Env> {
    *  not both players joined: deletes all of its storage and turns away whoever
    *  waits. In a running game:
    *  abandons it when a reconnect window ran out, and plays the timeout move
-   *  when the turn deadline has passed. After the end: does what is due of
-   *  trying again to open an agreed rematch, while a player still waits, and to
-   *  save the game. */
+   *  when the turn deadline has passed. After the end: deletes a saved room
+   *  that was kept long enough, else does what is due of trying again to open
+   *  an agreed rematch, while a player still waits, and to save the game. */
   override async alarm(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
@@ -780,11 +802,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (!game) {
       if (!room.seats[1].playerId || room.rematchOf !== null) {
-        await this.ctx.storage.deleteAll();
-        for (const { socket } of this.joinedSockets()) {
-          refuse(socket, 'expired');
-        }
-        await this.forgetOpenGame(room.gameId);
+        await this.expire(room.gameId);
       }
       return;
     }

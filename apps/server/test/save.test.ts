@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerIndex, faceOf } from '@milestones/engine';
 
-import { GRACE_MS, JOIN_TIMEOUT_MS } from '../src/clock.js';
+import { GRACE_MS, JOIN_TIMEOUT_MS, KEEP_FINISHED_MS } from '../src/clock.js';
 import type { Env } from '../src/env.js';
 import { readLog as readSavedLog } from '../src/games.js';
 import { listOpenGames } from '../src/openGames.js';
@@ -135,7 +135,7 @@ describe('the save of a finished game', () => {
       nextSaveAt: null,
       rematchRetryAt: null,
     });
-    expect((await readStorage(room.stub)).alarm).toBeNull();
+    expect((await readStorage(room.stub)).alarm).toBe(START + KEEP_FINISHED_MS);
   });
 
   it('saves a completed game', async () => {
@@ -216,7 +216,7 @@ describe('the save of a finished game', () => {
     await alarmAt(room.stub, START + 15_000);
 
     await expectSaved(room, 1, 'resign');
-    expect((await readStorage(room.stub)).alarm).toBeNull();
+    expect((await readStorage(room.stub)).alarm).toBe(START + KEEP_FINISHED_MS);
     expect(logged.mock.calls).toEqual([
       ['could not save the game', room.gameId],
       ['could not save the game', room.gameId],
@@ -291,7 +291,7 @@ describe('the save of a finished game', () => {
     }
 
     await expectSaved(room, 1, 'resign');
-    expect((await readStorage(room.stub)).alarm).toBeNull();
+    expect((await readStorage(room.stub)).alarm).toBe(START + KEEP_FINISHED_MS);
   });
 
   it('does not save a game that was never dealt', async () => {
@@ -304,5 +304,118 @@ describe('the save of a finished game', () => {
 
     expect(await creator.next()).toMatchObject({ type: 'error', code: 'expired' });
     expect(await savedRows(gameId)).toEqual([]);
+  });
+});
+
+/** What is left in the room: its keys and its own SQL tables. */
+const leftovers = (stub: Room['stub']) =>
+  runInDurableObject(stub, async (_room, state) => ({
+    keys: [...(await state.storage.list()).keys()],
+    tables: state.storage.sql
+      .exec("SELECT name FROM sqlite_master WHERE name = 'events'")
+      .toArray(),
+    alarm: await state.storage.getAlarm(),
+  }));
+
+const empty = { keys: [], tables: [], alarm: null };
+
+/** The player gets `expired` on a join and is turned away. */
+async function expectExpired(room: Room) {
+  const late = await connectAs(room.gameId, room.players[0]);
+  late.join();
+  expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });
+  expect(await late.closed).toBe(1008);
+}
+
+describe('the deletion of a finished room', () => {
+  const dayLater = START + KEEP_FINISHED_MS;
+
+  /** A room whose resigned game is saved, with the result read. */
+  async function savedRoom() {
+    const room = await runningRoom();
+    room.creator.send(resign);
+    await readEnd(room.creator);
+    await readEnd(room.guest);
+    await expectSaved(room, 1, 'resign');
+    return room;
+  }
+
+  it('keeps the result for 23 hours and deletes everything after 24', async () => {
+    const room = await savedRoom();
+
+    await alarmAt(room.stub, dayLater - 60 * 60 * 1000);
+    const again = await connectAs(room.gameId, room.players[1]);
+    again.join();
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+    expect(await nextOf(again, 'gameOver')).toMatchObject({ winner: 1 });
+    expect((await readStorage(room.stub)).alarm).toBe(dayLater);
+    // A socket that has not joined is closed too.
+    const idle = await connectAs(room.gameId, room.players[0]);
+
+    await alarmAt(room.stub, dayLater);
+
+    for (const client of [room.guest, again, idle]) {
+      // The newer socket of its seat replaced the first one of the guest.
+      if (client !== room.guest) {
+        expect(await client.next()).toMatchObject({ type: 'error', code: 'expired' });
+        expect(await client.closed).toBe(1008);
+      }
+    }
+    expect(await room.creator.next()).toMatchObject({ type: 'error', code: 'expired' });
+    expect(await leftovers(room.stub)).toEqual(empty);
+    await evictDurableObject(room.stub);
+    await expectExpired(room);
+    expect(await leftovers(room.stub)).toEqual(empty);
+    // The saved game stays.
+    expect(await savedRows(room.gameId)).toHaveLength(1);
+  });
+
+  it('waits for the save of a game that is not saved after 24 hours', async () => {
+    quietly();
+    const room = await runningRoom();
+    await failSaves(room.stub, 2);
+    room.creator.send(resign);
+    await readEnd(room.creator);
+    await vi.waitFor(async () =>
+      expect((await readStorage(room.stub)).room.ending!.saveAttempts).toBe(1),
+    );
+
+    await alarmAt(room.stub, dayLater);
+
+    const waiting = await readStorage(room.stub);
+    expect(waiting.room.ending).toMatchObject({ saved: false, saveAttempts: 2 });
+    expect(waiting.alarm).toBe(waiting.room.ending!.nextSaveAt);
+    expect(waiting.game).toBeDefined();
+
+    // This attempt saves; the deletion is then overdue.
+    await alarmAt(room.stub, waiting.alarm!);
+    // The overdue alarm can fire on its own before the test runs it.
+    await runDurableObjectAlarm(room.stub);
+
+    await vi.waitFor(async () => expect(await leftovers(room.stub)).toEqual(empty));
+    expect(await savedRows(room.gameId)).toHaveLength(1);
+  });
+
+  it('is not cancelled by a rematch retry', async () => {
+    quietly();
+    const room = await savedRoom();
+    await failRematch(room.stub);
+    for (const voter of [room.creator, room.guest]) {
+      voter.send(rematch);
+      await nextOf(room.creator, 'gameOver');
+      await nextOf(room.guest, 'gameOver');
+    }
+
+    await alarmAt(room.stub, START + REMATCH_RETRY_MS);
+    await nextOf(room.creator, 'gameOver');
+    expect((await readStorage(room.stub)).alarm).toBe(START + 2 * REMATCH_RETRY_MS);
+    await useRooms(room.stub, env.GAME_ROOM);
+    await alarmAt(room.stub, START + 2 * REMATCH_RETRY_MS);
+    expect((await readStorage(room.stub)).alarm).toBe(dayLater);
+    await alarmAt(room.stub, dayLater);
+
+    expect(await leftovers(room.stub)).toEqual(empty);
+    await expectExpired(room);
   });
 });

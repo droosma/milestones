@@ -61,7 +61,9 @@ export const getGame = (storage: DurableObjectStorage) => storage.get<StoredGame
 export const putGame = (storage: DurableObjectStorage, game: StoredGame) =>
   storage.put('game', game);
 
-export function createEventsTable(storage: DurableObjectStorage): void {
+/** Created on first use, not when the room wakes: a join of a deleted room
+ *  must leave its storage empty. */
+function createEventsTable(storage: DurableObjectStorage): void {
   storage.sql.exec(
     'CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL)',
   );
@@ -69,11 +71,13 @@ export function createEventsTable(storage: DurableObjectStorage): void {
 
 /** Appends one row to the log; SQLite assigns the next `seq`. */
 export function appendEvent(storage: DurableObjectStorage, at: number, entry: LogEntry): void {
+  createEventsTable(storage);
   storage.sql.exec('INSERT INTO events (at, json) VALUES (?, ?)', at, JSON.stringify(entry));
 }
 
 /** The whole event log, oldest first. */
 export function listEvents(storage: DurableObjectStorage): LoggedEntry[] {
+  createEventsTable(storage);
   return storage.sql
     .exec<{ at: number; json: string }>('SELECT at, json FROM events ORDER BY seq')
     .toArray()

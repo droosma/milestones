@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type PlayerIndex, faceOf, other } from '@milestones/engine';
 import { type ViewerEvent } from '@milestones/protocol';
 
+import { KEEP_FINISHED_MS } from '../src/clock.js';
+
 import { TURN_MS, dealtRoom, nextOf, readLog, readStorage, setClock } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
@@ -67,8 +69,10 @@ describe('the live turn timer', () => {
 
     player.send(JSON.stringify({ type: 'resign' }));
     expect(await read()).toBeNull();
-    // The alarm is kept until the game is saved.
-    await vi.waitFor(async () => expect((await readStorage(room.stub)).alarm).toBeNull());
+    // Once the game is saved, only the deletion of the room is left.
+    await vi.waitFor(async () =>
+      expect((await readStorage(room.stub)).alarm).toBe(1_900_000_005_000 + KEEP_FINISHED_MS),
+    );
   });
 
   it('changes nothing when the alarm fires before the deadline', async () => {
@@ -125,6 +129,9 @@ describe('the live turn timer', () => {
         endReason: 'timeout-forfeit',
       });
     }
-    expect((await readStorage(room.stub)).alarm).toBeNull();
+    await vi.waitFor(async () => {
+      const { room: stored, alarm } = await readStorage(room.stub);
+      expect(alarm).toBe(stored.ending!.endedAt + KEEP_FINISHED_MS);
+    });
   });
 });
