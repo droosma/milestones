@@ -6,11 +6,13 @@ import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, initials, useGameView } from '../../data/game';
 import { Avatar } from '../../ui/Avatar';
 import { MODES } from '../modes';
+import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
-import { TimerRing } from './TimerRing';
 import styles from './Table.module.css';
+import { TableMenu } from './TableMenu';
+import { TurnTimer } from './TurnTimer';
 
 /** The first name of a player, for the points line of the header: the design
  *  shows "Mira 35 pts" for "Mira K.". */
@@ -42,6 +44,8 @@ export function Board(props: { hitting?: Hitting }): JSX.Element {
   return (
     <div className={styles.board}>
       <header className={styles.header}>
+        {/* Balances the menu button, so the titles stay centred. */}
+        <div className={styles.headerSpacer} />
         <div className={styles.headerTitles}>
           <h1 className={styles.headerTitle}>
             {MODES[view.mode].name} · Hand {view.handNumber}
@@ -51,7 +55,10 @@ export function Board(props: { hitting?: Hitting }): JSX.Element {
           </p>
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
+        <TableMenu />
       </header>
+
+      <ConnectionBanner />
 
       <section className={styles.panel} aria-label={`Opponent ${view.opponent.name}`}>
         <div className={styles.opponentTop}>
@@ -148,11 +155,7 @@ export function Board(props: { hitting?: Hitting }): JSX.Element {
             <span className={styles.pileLabel}>other side shown</span>
           )}
         </div>
-        <TimerRing
-          secondsLeft={view.secondsLeft}
-          turnSeconds={view.secondsTotal}
-          label="Your turn"
-        />
+        <TurnTimer />
         <div className={styles.pileColumn}>
           <button
             type="button"
