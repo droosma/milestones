@@ -388,8 +388,9 @@ the shuffle seed and the event log.
   installed PWA.
 - The `GameRoom` is created near the two players, using a location hint from
   their regions.
-- A finished game is written to D1 as one row: the summary columns plus the
-  compressed event log. One row per game keeps writes far below the daily limit.
+- A finished game is written to D1 as one row for the game, with the compressed
+  event log, and one summary row for each player. Three rows per game keep writes
+  far below the daily limit.
 
 Alternatives we rejected:
 
