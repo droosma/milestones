@@ -86,6 +86,7 @@ From `melds.ts`.
 | Function                                                                                                                         | What it does                                                                                                                                              |
 | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `formMeld(requirement: MeldRequirement, cards: readonly Card[], side: Side, options?: FormOptions): Result<LaidMeld, MeldError>` | Checks the cards, seen from `side`, against the requirement and returns the laid meld. More cards than `requirement.size` are allowed if every card fits. |
+| `runGapValues(requirement: MeldRequirement, cards: readonly Card[], side: Side): number[] \| null`                               | The number values a run kind still misses (see below). `null` for the kinds that are no run.                                                              |
 
 A `MeldRequirement` pairs a `MeldKind` — `'set'`, `'run'`, `'colorRun'`,
 `'color'`, `'odd'`, `'even'`, `'oddRun'`, `'evenRun'` or `'pairRun'` — with a
@@ -119,6 +120,29 @@ const cards = [deck[0]!, deck[1]!]; // two amber 1s: a set of 1s
 const meld = formMeld({ kind: 'set', size: 2 }, cards, 'color');
 // `meld.value` is the LaidMeld; its `value` field is the set's number.
 if (meld.ok) console.log(meld.value.value); // 1
+```
+
+`runGapValues` answers what a short or misfit run still misses, for the
+status lines a client shows: of every start that keeps the run within 1..12
+with the kind's parity (odd starts for `oddRun`, even starts for `evenRun`),
+it returns the values of the window that misses the fewest of the number
+values the cards hold, the lowest start on a tie. It returns `null` for the
+kinds that are no run, and `null` when no card shows a number face: without
+a number card there is no gap to name, only missing cards. The step, the
+parity and the 1..12 window live here and nowhere else, so a hint built on
+it cannot drift from `formMeld` when a run rule changes.
+
+```ts
+import { createDeck, runGapValues } from '@milestones/engine';
+
+const deck = createDeck('classic');
+// A run of 4 holding the 9, the 10 and the 12 still misses the 11.
+runGapValues(
+  { kind: 'run', size: 4 },
+  [deck[40]!, deck[90]!, deck[70]!], // teal 9, coral 10, violet 12
+  'color',
+); // [11]
+runGapValues({ kind: 'set', size: 4 }, [deck[0]!], 'color'); // null: no run
 ```
 
 ## Hits

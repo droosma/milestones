@@ -150,6 +150,18 @@ function formPairRun(
 
 type RunKind = 'run' | 'colorRun' | 'oddRun' | 'evenRun';
 
+/** The shape of the four run kinds in one table: `step` is the gap between
+ *  two consecutive values, `parity` the parity the start pins to (1 odd,
+ *  0 even, -1 any). `formRun` and `runGapValues` both read it, so a run rule
+ *  change cannot leave one of them behind. Kinds outside the table are no
+ *  run. */
+const RUN_SHAPES: Partial<Record<MeldKind, { step: number; parity: number }>> = {
+  run: { step: 1, parity: -1 },
+  colorRun: { step: 1, parity: -1 },
+  oddRun: { step: 2, parity: 1 },
+  evenRun: { step: 2, parity: 0 },
+};
+
 /** One sequence algorithm for the four run kinds. The run covers
  *  start, start + step, ..., start + step * (len - 1), all within 1..12;
  *  step is 1 for run and colorRun, 2 for oddRun and evenRun. */
@@ -160,14 +172,15 @@ function formRun(
   numberFaces: readonly NumberFace[],
   options?: FormOptions,
 ): Result<LaidMeld, MeldError> {
-  const step = kind === 'oddRun' || kind === 'evenRun' ? 2 : 1;
+  // formMeld only calls formRun for the four run kinds, all in the table.
+  const shape = RUN_SHAPES[kind]!;
+  const step = shape.step;
   const len = cards.length;
 
   // 1. odd and even runs need the right parity on every number face.
-  if (step === 2) {
-    const parity = kind === 'oddRun' ? 1 : 0;
+  if (shape.parity >= 0) {
     for (const face of numberFaces) {
-      if (face.value % 2 !== parity) {
+      if (face.value % 2 !== shape.parity) {
         return err('wrong-parity');
       }
     }
@@ -197,14 +210,7 @@ function formRun(
   }
 
   // 5. pick the start: the pinned one when given, else the lowest that fits.
-  const start = chooseRunStart(
-    step,
-    kind === 'oddRun' ? 1 : kind === 'evenRun' ? 0 : -1,
-    len,
-    min,
-    max,
-    options?.runStart,
-  );
+  const start = chooseRunStart(step, shape.parity, len, min, max, options?.runStart);
   if (start === null) {
     return err('out-of-range');
   }
@@ -233,6 +239,49 @@ function formRun(
     start,
     end,
   });
+}
+
+/** The number values a run kind still misses: of every start that keeps the
+ *  run within 1..12 with the kind's parity, the window that misses the fewest
+ *  of the values, the lowest start on a tie. Null for the kinds that are no
+ *  run, and null when no card shows a number face: without a number card
+ *  there is no gap to name, only missing cards. */
+export function runGapValues(
+  requirement: MeldRequirement,
+  cards: readonly Card[],
+  side: Side,
+): number[] | null {
+  const shape = RUN_SHAPES[requirement.kind];
+  if (shape === undefined) {
+    return null;
+  }
+  const values = new Set<number>();
+  for (const card of cards) {
+    const face = faceOf(card, side);
+    if (face.kind === 'number') {
+      values.add(face.value);
+    }
+  }
+  if (values.size === 0) {
+    return null;
+  }
+  let best: number[] | null = null;
+  for (let start = 1; start + shape.step * (requirement.size - 1) <= 12; start++) {
+    if (shape.parity >= 0 && start % 2 !== shape.parity) {
+      continue;
+    }
+    const missing: number[] = [];
+    for (let index = 0; index < requirement.size; index++) {
+      const value = start + shape.step * index;
+      if (!values.has(value)) {
+        missing.push(value);
+      }
+    }
+    if (best === null || missing.length < best.length) {
+      best = missing;
+    }
+  }
+  return best;
 }
 
 /** The lowest start with the right parity that keeps the run within 1..12 and
