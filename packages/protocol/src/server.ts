@@ -144,11 +144,13 @@ export const ErrorCode = z.enum([
 
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
-/** What a player may know about a seat of the room. */
+/** What a player may know about a seat of the room. `graceEndsAt` is the end of
+ *  its running reconnect window in epoch milliseconds, else null. */
 export const SeatInfo = z.object({
   name: z.string().nullable(),
   connected: z.boolean(),
   graceUsed: z.boolean(),
+  graceEndsAt: z.number().int().nullable(),
 });
 
 export type SeatInfo = z.infer<typeof SeatInfo>;

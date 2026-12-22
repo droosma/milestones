@@ -21,8 +21,8 @@ const parseJson = (message: unknown) => parseServerMessage(JSON.stringify(messag
 const bad = { ok: false, error: 'bad-message' };
 
 const seats = [
-  { name: 'Ada', connected: true, graceUsed: false },
-  { name: null, connected: false, graceUsed: true },
+  { name: 'Ada', connected: true, graceUsed: false, graceEndsAt: null },
+  { name: null, connected: false, graceUsed: true, graceEndsAt: 1_800_000_000_000 },
 ];
 
 const stateMessage = (view: PlayerView) => ({

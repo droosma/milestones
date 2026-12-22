@@ -39,9 +39,6 @@ type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
 /** How long after a drop the client stops trying to reconnect. */
 const GIVE_UP_MS = 60_000;
-/** The reconnect grace of a dropped player (DESIGN.md 6). The server does not
- *  send its end, so the client counts it from when it learns of the drop. */
-const GRACE_MS = 60_000;
 /** The close code of a socket that another socket of the same seat replaced:
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
@@ -323,10 +320,7 @@ export function createServerGameClient(
         recordHands(progress.hands, message.view);
         sessionStorage.setItem(progressKey, JSON.stringify(progress));
         const opponent = message.seats[other(message.view.you)];
-        graceEndsAt =
-          opponent.connected || message.view.status === 'finished'
-            ? null
-            : (graceEndsAt ?? Date.now() + GRACE_MS);
+        graceEndsAt = message.view.status === 'finished' ? null : opponent.graceEndsAt;
         break;
       }
       case 'events':

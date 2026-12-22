@@ -38,8 +38,8 @@ describe('GET /api/games/:id', () => {
         type: 'state',
         view: viewFor(game!.state, seat),
         seats: [
-          { name: 'Ana', connected: true, graceUsed: false },
-          { name: 'Bo', connected: true, graceUsed: false },
+          { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null },
+          { name: 'Bo', connected: true, graceUsed: false, graceEndsAt: null },
         ],
         deadline: game!.deadline,
         paused: false,

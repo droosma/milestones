@@ -51,7 +51,7 @@ function state(
   view: PlayerView = dealt(),
   over: Partial<Extract<ServerMessage, { type: 'state' }>> = {},
 ): ServerMessage {
-  const seat = { name: 'Ana', connected: true, graceUsed: false };
+  const seat = { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null };
   return {
     type: 'state',
     view,
@@ -145,11 +145,14 @@ describe('state', () => {
 
   it('reports a dropped opponent and the end of the grace', () => {
     const client = seated();
-    const seat = { name: 'Ana', connected: true, graceUsed: false };
+    const seat = { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null };
     vi.advanceTimersByTime(20_000);
     socket().receive(
       state(dealt(), {
-        seats: [seat, { name: 'Ben', connected: false, graceUsed: true }],
+        seats: [
+          seat,
+          { name: 'Ben', connected: false, graceUsed: true, graceEndsAt: NOW + 50_000 },
+        ],
         deadline: null,
         paused: true,
       }),
@@ -157,7 +160,7 @@ describe('state', () => {
     expect(client.view().connection).toEqual({
       you: 'connected',
       opponent: 'reconnecting',
-      opponentGraceEndsAt: NOW + 80_000,
+      opponentGraceEndsAt: NOW + 50_000,
     });
     expect(client.view().secondsLeft).toBe(5);
   });
