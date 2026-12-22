@@ -1,6 +1,5 @@
 import { newGame } from '@milestones/engine';
 import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,17 +11,10 @@ import {
   putGame,
   putRoom,
 } from '../src/storage.js';
+import { createRoom } from './helpers.js';
 
 const createGame = (body: string) =>
   SELF.fetch('https://example.com/api/games', { method: 'POST', body });
-
-async function createRoom(name = 'Ana') {
-  const response = await createGame(JSON.stringify({ mode: 'express', name }));
-  expect(response.status).toBe(201);
-  const created = await response.json<{ gameId: string; token: string }>();
-  const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(created.gameId));
-  return { ...created, stub };
-}
 
 const readRoom = (stub: DurableObjectStub) =>
   runInDurableObject(stub, (_room, state) => getRoom(state.storage));

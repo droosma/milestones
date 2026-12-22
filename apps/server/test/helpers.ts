@@ -1,16 +1,25 @@
 import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
+import { type PlayerIndex, other } from '@milestones/engine';
 import { type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { getGame, getRoom } from '../src/storage.js';
 
-export async function createRoom() {
+/** The length of an express turn, the mode of these rooms. */
+export const TURN_MS = 20_000;
+export const START = 1_900_000_000_000;
+
+/** Sets the clock of the room and of the test. */
+export const setClock = (now: number) => vi.spyOn(Date, 'now').mockReturnValue(now);
+
+export async function createRoom(name = 'Ana') {
   const response = await SELF.fetch('https://example.com/api/games', {
     method: 'POST',
-    body: JSON.stringify({ mode: 'express', name: 'Ana' }),
+    body: JSON.stringify({ mode: 'express', name }),
   });
+  expect(response.status).toBe(201);
   const created = await response.json<{ gameId: string; token: string }>();
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(created.gameId));
   return { ...created, stub };
@@ -91,4 +100,27 @@ export async function dealtRoom() {
   const creatorState = await nextOf(creator, 'state');
   const guestState = await nextOf(guest, 'state');
   return { ...room, creator, guest, joined, creatorState, guestState };
+}
+
+/** A room dealt at `START`, with the player on turn and the one waiting. */
+export async function runningRoom() {
+  setClock(START);
+  const room = await dealtRoom();
+  const current: PlayerIndex = room.creatorState.view.current;
+  const seated = (seat: PlayerIndex) => ({
+    seat,
+    client: [room.creator, room.guest][seat]!,
+    token: [room.token, room.joined.token][seat]!,
+    state: [room.creatorState, room.guestState][seat]!,
+  });
+  return { ...room, onTurn: seated(current), waiting: seated(other(current)) };
+}
+
+/** Joins with the token of a seat and reads `joined` and `state`. */
+export async function rejoin(gameId: string, token: string) {
+  const client = await connect(gameId);
+  client.join(token);
+  const joined = await nextOf(client, 'joined');
+  const state = await nextOf(client, 'state');
+  return { ...client, joined, state };
 }

@@ -1,46 +1,30 @@
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type PlayerIndex, faceOf, other } from '@milestones/engine';
+import { type PlayerIndex, faceOf } from '@milestones/engine';
 
-import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+import {
+  START,
+  TURN_MS,
+  connect,
+  createRoom,
+  type dealtRoom,
+  nextOf,
+  readStorage,
+  rejoin,
+  runningRoom as running,
+  setClock,
+} from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
 
-/** The length of an express turn and of the reconnect window. */
-const TURN_MS = 20_000;
+/** The length of the reconnect window. */
 const GRACE_MS = 60_000;
-const START = 1_900_000_000_000;
-
-/** Sets the clock of the room and of the test. */
-const setClock = (now: number) => vi.spyOn(Date, 'now').mockReturnValue(now);
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-/** A room dealt at `START`, with the player on turn and the one waiting. */
-async function running() {
-  setClock(START);
-  const room = await dealtRoom();
-  const current: PlayerIndex = room.creatorState.view.current;
-  const seated = (seat: PlayerIndex) => ({
-    seat,
-    client: [room.creator, room.guest][seat]!,
-    token: [room.token, room.joined.token][seat]!,
-  });
-  return { ...room, onTurn: seated(current), waiting: seated(other(current)) };
-}
-
-/** Joins again with the token of a seat and reads `joined` and `state`. */
-async function rejoin(gameId: string, token: string) {
-  const client = await connect(gameId);
-  client.join(token);
-  await nextOf(client, 'joined');
-  const state = await nextOf(client, 'state');
-  return { ...client, state };
-}
 
 /** The first socket that joined as `seat`, as the room sees it. */
 const socketOf = (state: DurableObjectState, seat: PlayerIndex) =>

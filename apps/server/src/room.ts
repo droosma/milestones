@@ -97,7 +97,7 @@ const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(m
 const sendError = (ws: WebSocket, code: ErrorCode) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
-/** Refuses a join: the error, then the close. */
+/** Turns a socket away: the error, then the close. */
 function refuse(ws: WebSocket, code: 'room-full' | 'unknown-token' | 'expired'): void {
   sendError(ws, code);
   ws.close(1008, code);
@@ -573,7 +573,8 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Before the deal: expires a room that nobody joined, or a rematch room that
-   *  not both players joined, and deletes all of its storage. In a running game:
+   *  not both players joined: deletes all of its storage and turns away whoever
+   *  waits. In a running game:
    *  abandons it when a reconnect window ran out, and plays the timeout move
    *  when the turn deadline has passed. After the end: tries again to open an
    *  agreed rematch, while a player still waits. */
@@ -596,6 +597,9 @@ export class GameRoom extends DurableObject<Env> {
     if (!game) {
       if (room.seats[1].token === null || room.rematchOf !== null) {
         await this.ctx.storage.deleteAll();
+        for (const { socket } of this.joinedSockets()) {
+          refuse(socket, 'expired');
+        }
       }
       return;
     }

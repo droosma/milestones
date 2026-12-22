@@ -1,4 +1,4 @@
-import { SELF } from 'cloudflare:test';
+import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
@@ -137,6 +137,18 @@ describe('GET /api/games/:id', () => {
 
     expect(await client.next()).toMatchObject({ type: 'error', code: 'expired' });
     expect(await client.closed).toBe(1008);
+  });
+
+  it('tells the waiting creator when the room expires', async () => {
+    const { gameId, token, stub } = await createRoom();
+    const creator = await connect(gameId);
+    creator.join(token, 'Ana');
+    await nextOf(creator, 'joined');
+
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    expect(await creator.next()).toMatchObject({ type: 'error', code: 'expired' });
+    expect(await creator.closed).toBe(1008);
   });
 
   it.each([
