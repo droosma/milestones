@@ -13,7 +13,8 @@ npm run dev -w apps/server
 
 This starts `wrangler dev`, which serves the Worker on
 `http://localhost:8787`. It runs on your machine, Durable Objects and their
-storage included. You need no Cloudflare account and no secret.
+storage included. You need no Cloudflare account and no secret. Only
+[Sign in with Google](#sign-in-with-google) needs one.
 
 `npm run dev` starts the server and the web app together. Vite proxies `/api`
 to port 8787.
@@ -52,10 +53,42 @@ curl -X POST http://localhost:8787/api/games \
 Opens the WebSocket of a game; see [Joining](#joining). Without
 `Upgrade: websocket`, or with a malformed id, the answer is `404`.
 
+### `GET /api/auth/google/start?returnTo=<hash route>`
+
+Starts [Sign in with Google](#sign-in-with-google). Answers `302` to Google, or
+`503` when the credentials are not set.
+
+### `GET /api/auth/google/callback`
+
+Where Google sends the player back. Always answers `302`: to `/` plus `returnTo`
+with a session cookie, or to `/#/signin?error=1`.
+
+## Sign in with Google
+
+`apps/server/src/google.ts` signs a player in with the authorization code flow
+of OpenID Connect, with PKCE. It asks for the scope `openid profile`, never for
+an email address.
+
+It needs the variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` of a
+Google OAuth client. For a local run, put them in `apps/server/.env`, which git
+ignores. The redirect address of the client is `/api/auth/google/callback` on
+the origin of the app.
+
+- The start route keeps `state`, `nonce`, the PKCE verifier and `returnTo` in
+  the cookie `__Host-oauth` for 10 minutes. `returnTo` must start with `#/`,
+  otherwise it is `#/`.
+- The callback checks `state`, exchanges the code, and checks the claims `iss`,
+  `aud`, `exp` and `nonce` of the ID token. The first sign-in of a subject
+  creates the player, with `given_name` as the suggested name. It then creates
+  the session and clears `__Host-oauth`.
+- Every failure, a cancel at Google too, clears `__Host-oauth`, creates no
+  session and logs the reason without the code, the tokens or the subject.
+
 ## Sessions
 
-`apps/server/src/sessions.ts` creates, reads and ends a sign-in session. No
-route uses it yet.
+`apps/server/src/sessions.ts` creates, reads and ends a sign-in session.
+[Sign in with Google](#sign-in-with-google) creates one, `/api/me` reads it and
+`POST /api/auth/signout` ends it.
 
 The cookie `__Host-milestones` holds 32 random bytes in base64url. The D1 table
 `sessions` stores only the SHA-256 of that value. A session is valid for 30 days

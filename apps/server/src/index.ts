@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
+import { finishGoogle, startGoogle } from './google.js';
 import { getMe, patchMe, signOut } from './me.js';
 import type { Player } from './players.js';
 import type { InitBody } from './room.js';
@@ -72,6 +73,12 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === 'GET' && pathname === '/api/health') {
       return Response.json({ ok: true });
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/google/start') {
+      return startGoogle(request, env);
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/google/callback') {
+      return finishGoogle(request, env);
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return createGame(request, env);
