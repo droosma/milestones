@@ -91,6 +91,41 @@ describe('rematch', () => {
     expect((await readStorage(room.stub)).room.rematchGameId).toBe(rematchGameId);
   });
 
+  it('opens one new game when the second voter asks twice while it is created', async () => {
+    const room = await finishedRoom();
+    let opened = 0;
+    await runInDurableObject(room.stub, (instance) => {
+      const { env: real } = instance as unknown as { env: Env };
+      const slow = {
+        idFromString: (id: string) => real.GAME_ROOM.idFromString(id),
+        newUniqueId: () => {
+          opened += 1;
+          return real.GAME_ROOM.newUniqueId();
+        },
+        get: (id: DurableObjectId) => ({
+          fetch: async (url: string, init?: RequestInit) => {
+            // The second message arrives before the new room exists.
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return real.GAME_ROOM.get(id).fetch(url, init);
+          },
+        }),
+      };
+      Object.defineProperty(instance, 'env', { value: { GAME_ROOM: slow } });
+    });
+    await ask(room.creator, [room.creator, room.guest]);
+
+    room.guest.send(rematch);
+    room.guest.send(rematch);
+
+    const result = await nextOf(room.creator, 'gameOver');
+    expect(await nextOf(room.guest, 'gameOver')).toEqual(result);
+    // The next message is the answer to `resign`: no second result was sent.
+    room.guest.send(JSON.stringify({ type: 'resign' }));
+    expect(await room.guest.next()).toMatchObject({ type: 'error', code: 'game-over' });
+    expect(opened).toBe(1);
+    expect((await readStorage(room.stub)).room.rematchGameId).toBe(result.rematchGameId);
+  });
+
   it.each([0, 1] as const)('deals once both joined, seat %i first', async (firstSeat) => {
     const room = await finishedRoom();
     const rematchGameId = await agreeRematch(room);
