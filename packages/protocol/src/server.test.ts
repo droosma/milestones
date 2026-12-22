@@ -31,6 +31,7 @@ const stateMessage = (view: PlayerView) => ({
   seats,
   deadline: 1_800_000_000_000,
   paused: false,
+  pausedRemaining: null,
   seedHash: 'a1'.repeat(32),
 });
 
@@ -93,6 +94,11 @@ describe('parseServerMessage', () => {
     expect(parseJson(message)).toEqual({ ok: true, value: message });
   });
 
+  it('round-trips a paused state with the time left of the turn', () => {
+    const message = { ...stateMessage(view), deadline: null, paused: true, pausedRemaining: 4_200 };
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
   it('parses a joined', () => {
     expect(parseJson(joined)).toEqual({ ok: true, value: joined });
   });
@@ -129,6 +135,8 @@ describe('parseServerMessage', () => {
       { ...state, view: { ...view, hand: undefined } },
       { ...state, seats: [seats[0]] },
       { ...state, deadline: 'soon' },
+      { ...state, pausedRemaining: undefined },
+      { ...state, pausedRemaining: -1 },
       { ...state, seedHash: 'abc' },
       { type: 'events', events: [{ type: 'drew', player: 0 }] },
       { type: 'error', code: 'oops', message: 'Refused.' },

@@ -51,7 +51,11 @@ describe('a dropped connection', () => {
     onTurn.client.close();
 
     const state = await nextOf(waiting.client, 'state');
-    expect(state).toMatchObject({ paused: true, deadline: null });
+    expect(state).toMatchObject({
+      paused: true,
+      deadline: null,
+      pausedRemaining: TURN_MS - 8_000,
+    });
     expect(state.seats[onTurn.seat]).toMatchObject({
       connected: false,
       graceUsed: true,

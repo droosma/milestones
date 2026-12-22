@@ -117,6 +117,7 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
     seats: [seatInfo(room.seats[0]), seatInfo(room.seats[1])],
     deadline: game.deadline,
     paused: game.pausedRemaining !== null,
+    pausedRemaining: game.pausedRemaining,
     seedHash: game.seedHash,
   };
 }

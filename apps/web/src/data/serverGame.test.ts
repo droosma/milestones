@@ -58,6 +58,7 @@ function state(
     seats: view.you === 0 ? [seat, { ...seat, name: 'Ben' }] : [{ ...seat, name: 'Ben' }, seat],
     deadline: NOW + 25_000,
     paused: false,
+    pausedRemaining: null,
     seedHash: null,
     ...over,
   };
@@ -155,6 +156,7 @@ describe('state', () => {
         ],
         deadline: null,
         paused: true,
+        pausedRemaining: 5_000,
       }),
     );
     expect(client.view().connection).toEqual({
@@ -163,6 +165,13 @@ describe('state', () => {
       opponentGraceEndsAt: NOW + 50_000,
     });
     expect(client.view().secondsLeft).toBe(5);
+  });
+
+  it('shows the time left of a paused turn to a client that just loaded', () => {
+    const client = seated(
+      state(dealt(1), { deadline: null, paused: true, pausedRemaining: 4_200 }),
+    );
+    expect(client.view()).toMatchObject({ paused: true, deadline: null, secondsLeft: 5 });
   });
 
   it('names the last event and marks the drawn card', () => {
