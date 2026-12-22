@@ -2,7 +2,7 @@ import { PROFILES, type ProfileId } from '@milestones/engine';
 import { Join } from '@milestones/protocol';
 import { z } from 'zod';
 
-import { playerOf, sameOrigin } from './auth.js';
+import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { getMe, patchMe, signOut } from './me.js';
 import type { Player } from './players.js';
@@ -82,6 +82,9 @@ export default {
     if (request.method === 'PATCH' && pathname === '/api/me') {
       if (!sameOrigin(request, env)) return forbidden();
       return forPlayer(request, env, (player) => patchMe(request, env, player));
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/config') {
+      return Response.json({ dev: devSignInAllowed(request, env) });
     }
     if (request.method === 'POST' && pathname === '/api/auth/signout') {
       return sameOrigin(request, env) ? signOut(request, env) : forbidden();
