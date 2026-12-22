@@ -102,6 +102,8 @@ function standardHand3(): SceneData {
     step: 'draw',
     secondsLeft: 18,
     secondsTotal: 30,
+    deadline: null,
+    paused: false,
     side: 'color',
     you: {
       name: 'You',
@@ -175,6 +177,8 @@ function flipWild(): SceneData {
     step: 'play',
     secondsLeft: 25,
     secondsTotal: 30,
+    deadline: null,
+    paused: false,
     side: 'wild',
     you: {
       name: 'You',
@@ -221,6 +225,8 @@ function standardWin(): SceneData {
     step: 'done',
     secondsLeft: 0,
     secondsTotal: 30,
+    deadline: null,
+    paused: false,
     side: 'color',
     you: {
       name: 'You',

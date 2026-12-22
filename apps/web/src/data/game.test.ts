@@ -293,6 +293,126 @@ describe('standard-hand3 layDown', () => {
   });
 });
 
+describe('standard-hand3 hit', () => {
+  /** Draws the scripted teal 7 so the step is 'play'. */
+  function inPlayStep(): GameClient {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    return client;
+  }
+
+  it('moves a legal hit from the hand onto the opponent meld and notifies', () => {
+    const client = inPlayStep();
+    const hand = client.view().you.hand;
+    // The amber 2 fits the low end of Mira's run of 7 (3 to 9).
+    const two = findCard(hand, 'color', { kind: 'number', value: 2, color: 'amber' });
+    const before = client.view();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    const result = client.hit(two.id, 1, 0);
+
+    expect(result.ok).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    const after = client.view();
+    expect(after).not.toBe(before); // a new view object
+    expect(before.you.hand).toHaveLength(12); // the old view never mutates
+    expect(after.you.hand).toHaveLength(11);
+    expect(after.you.hand.some((card) => card.id === two.id)).toBe(false);
+    const meld = after.opponent.melds[0]!;
+    expect(meld.kind).toBe('run');
+    expect(meld.start).toBe(2); // the run grew at the low end
+    expect(meld.end).toBe(9);
+    expect(meld.cards).toHaveLength(8);
+    expect(after.step).toBe('play'); // the turn continues
+  });
+
+  it('joins a wild face at the end the hit picks', () => {
+    const client = inPlayStep();
+    const wild = findCard(client.view().you.hand, 'color', { kind: 'wild' });
+
+    const result = client.hit(wild.id, 1, 0, 'low');
+
+    expect(result.ok).toBe(true);
+    const meld = client.view().opponent.melds[0]!;
+    // Without `end` the wild would have joined the high end, making 10.
+    expect(meld.start).toBe(2);
+    expect(meld.end).toBe(9);
+    expect(meld.cards).toHaveLength(8);
+  });
+
+  it('routes the hit by the owner seat', () => {
+    const client = inPlayStep();
+    const two = findCard(client.view().you.hand, 'color', {
+      kind: 'number',
+      value: 2,
+      color: 'amber',
+    });
+    // You hold no melds before the lay down: seat 0 has no meld 0, while
+    // seat 1 holds Mira's run of 7.
+    const own = client.hit(two.id, 0, 0);
+    expect(own.ok).toBe(false);
+    if (!own.ok) {
+      expect(own.error).toBe('unknown-card');
+    }
+    expect(client.hit(two.id, 1, 0).ok).toBe(true);
+  });
+
+  it('returns the engine error and changes nothing on an illegal hit', () => {
+    const client = inPlayStep();
+    const five = findCard(client.view().you.hand, 'color', {
+      kind: 'number',
+      value: 5,
+      color: 'teal',
+    });
+    const before = client.view();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    // The teal 5 fits neither end of the run of 7 (3 to 9).
+    const result = client.hit(five.id, 1, 0);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBe('card-does-not-fit');
+    }
+    expect(listener).not.toHaveBeenCalled();
+    expect(client.view()).toBe(before);
+    expect(before.opponent.melds[0]!.cards).toHaveLength(7);
+    expect(before.you.hand).toHaveLength(12);
+  });
+
+  it('refuses a hit outside the play step', () => {
+    const fresh = createFakeGameClient('standard-hand3');
+    const inDraw = fresh.hit(fresh.view().you.hand[0]!.id, 1, 0);
+    expect(inDraw.ok).toBe(false);
+    if (!inDraw.ok) {
+      expect(inDraw.error).toBe('wrong-step');
+    }
+
+    const client = inPlayStep();
+    client.discard(client.view().you.hand[0]!.id); // step 'done'
+    const inDone = client.hit(client.view().you.hand[0]!.id, 1, 0);
+    expect(inDone.ok).toBe(false);
+    if (!inDone.ok) {
+      expect(inDone.error).toBe('wrong-step');
+    }
+  });
+
+  it('reports unknown-card for a card that is not in the hand', () => {
+    const client = inPlayStep();
+    const before = client.view();
+
+    const result = client.hit(9999, 1, 0);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBe('unknown-card');
+    }
+    expect(client.view()).toBe(before); // nothing changed, no new view
+  });
+});
+
 describe('you.progress', () => {
   /** Checks the contract of the progress: one group per requirement, every
    *  count within its requirement's size, and the counts plus the cards away
@@ -407,6 +527,27 @@ describe('flip-wild', () => {
   });
 });
 
+describe('view().connection and the turn deadline', () => {
+  it('reports both players connected on every scene', () => {
+    for (const sceneId of Object.keys(SCENES)) {
+      const view = createFakeGameClient(sceneId).view();
+      expect(view.connection).toEqual({
+        you: 'connected',
+        opponent: 'connected',
+        opponentGraceEndsAt: null,
+      });
+    }
+  });
+
+  it('serves the scene deadline and pause: the live scenes run no async deadline', () => {
+    for (const sceneId of Object.keys(SCENES)) {
+      const view = createFakeGameClient(sceneId).view();
+      expect(view.deadline).toBeNull();
+      expect(view.paused).toBe(false);
+    }
+  });
+});
+
 describe('result()', () => {
   it('is null while the game runs', () => {
     expect(createFakeGameClient('standard-hand3').result()).toBeNull();
@@ -457,6 +598,37 @@ describe('result()', () => {
     ]);
     expect(result?.fairShuffle.verified).toBe(true);
     expect(result?.fairShuffle.seed).not.toBe('');
+  });
+});
+
+describe('resign()', () => {
+  it('sets a result with the opponent as winner', () => {
+    const client = createFakeGameClient('standard-hand3');
+    expect(client.result()).toBeNull();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    client.resign();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    const result = client.result();
+    expect(result).not.toBeNull();
+    expect(result?.winner).toBe('opponent');
+    // The game is over: the step refuses further moves.
+    expect(client.view().step).toBe('done');
+  });
+
+  it('is ignored when the game is already over', () => {
+    const client = createFakeGameClient('standard-win');
+    const before = client.result();
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    client.resign();
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(client.result()).toBe(before);
+    expect(client.result()?.winner).toBe('you');
   });
 });
 

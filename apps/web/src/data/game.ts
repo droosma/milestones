@@ -11,17 +11,21 @@ import {
   type Card,
   type CardId,
   type Face,
+  type HitError,
   type LaidMeld,
   type MeldError,
   type MeldGroup,
   type MeldRequirement,
+  type PlayerIndex,
   type ProfileId,
   type Result,
+  type RunEnd,
   type Side,
   err,
   faceOf,
   formMeld,
   getProfile,
+  hit,
   ok,
   planMilestone,
 } from '@milestones/engine';
@@ -158,6 +162,18 @@ export type GameResult = {
   fairShuffle: FairShuffle;
 };
 
+/** The connection state of the two players, as the server reports it
+ *  (DESIGN.md 6): a dropped player may reconnect inside a grace period;
+ *  after it the game is forfeit. The fake client always reports both
+ *  players connected. */
+export type ConnectionState = {
+  you: 'connected' | 'reconnecting';
+  opponent: 'connected' | 'reconnecting' | 'gone';
+  /** When the opponent's reconnect grace ends (epoch ms), or null when no
+   *  grace period runs. */
+  opponentGraceEndsAt: number | null;
+};
+
 /** Everything one table screen renders. Never mutated: every change to the
  *  game produces a new object of this shape. */
 export type TableView = {
@@ -166,6 +182,15 @@ export type TableView = {
   step: Step;
   secondsLeft: number;
   secondsTotal: number;
+  /** Async: the deadline of the current turn as epoch milliseconds
+   *  (DESIGN.md 6). Null in live games, where secondsLeft is the turn
+   *  timer. */
+  deadline: number | null;
+  /** True when the turn timer is paused, e.g. while the opponent reconnects
+   *  (DESIGN.md 6). */
+  paused: boolean;
+  /** The connection state of the two players (DESIGN.md 6). */
+  connection: ConnectionState;
   side: Side; // Flip: the side in play
   you: YouView;
   opponent: OpponentView;
@@ -189,6 +214,11 @@ export type SceneData = {
   step: Step;
   secondsLeft: number;
   secondsTotal: number;
+  /** Async: the deadline of the current turn as epoch milliseconds
+   *  (DESIGN.md 6); null in live games. */
+  deadline: number | null;
+  /** True when the turn timer is paused (DESIGN.md 6). */
+  paused: boolean;
   side: Side;
   you: YouSeat;
   opponent: OpponentView;
@@ -243,6 +273,21 @@ export type GameClient = {
   /** Lays down the milestone: one group per requirement, each checked with
    *  formMeld. Only in step 'play' and before laidDown; refused otherwise. */
   layDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
+  /** Adds a card from your hand onto a laid-down meld (DESIGN.md 4): the
+   *  engine's `hit` checks the fit and reports its error when the card does
+   *  not fit. `owner` picks whose meld the card joins: 0 is your seat, 1 the
+   *  opponent's. `end` picks the end a wild face joins on a sequence. Only
+   *  in step 'play'; a card that is not in your hand, or a meld that is not
+   *  there, reports 'unknown-card'. */
+  hit(
+    cardId: CardId,
+    owner: PlayerIndex,
+    meldIndex: number,
+    end?: RunEnd,
+  ): Result<void, HitError | 'wrong-step' | 'unknown-card'>;
+  /** Resigns the game: it ends with the opponent as winner (DESIGN.md 6: a
+   *  resign is a normal loss). Ignored when the game is already over. */
+  resign(): void;
   /** The scripted arrangement of the scene, or null: the stand-in for the
    *  engine's planner that the lay-down sheet's Auto-arrange fills from. */
   arrangement(): CardId[][] | null;
@@ -267,6 +312,8 @@ type FakeState = {
   step: Step;
   secondsLeft: number;
   secondsTotal: number;
+  deadline: number | null;
+  paused: boolean;
   side: Side;
   you: YouSeat;
   opponent: OpponentView;
@@ -287,6 +334,8 @@ function fakeClient(scene: SceneData): GameClient {
     step: scene.step,
     secondsLeft: scene.secondsLeft,
     secondsTotal: scene.secondsTotal,
+    deadline: scene.deadline,
+    paused: scene.paused,
     side: scene.side,
     you: { ...scene.you, hand: [...scene.you.hand], melds: [...scene.you.melds] },
     opponent: {
@@ -429,10 +478,89 @@ function fakeClient(scene: SceneData): GameClient {
       return ok(undefined);
     },
 
+    hit(cardId, owner, meldIndex, end) {
+      if (state.step !== 'play') {
+        return err('wrong-step');
+      }
+      const handIndex = state.you.hand.findIndex((card) => card.id === cardId);
+      if (handIndex === -1) {
+        return err('unknown-card');
+      }
+      // The seat whose melds the card joins: 0 is you, 1 the opponent.
+      const ownerMelds = owner === 0 ? state.you.melds : state.opponent.melds;
+      const meld = ownerMelds[meldIndex];
+      if (meld === undefined) {
+        // The seam's error set has no meld error: a meld that is not there
+        // reports 'unknown-card', like a card that is not in the hand.
+        return err('unknown-card');
+      }
+      const card = state.you.hand[handIndex]!;
+      const hitMeld = hit(meld, card, state.side, end);
+      if (!hitMeld.ok) {
+        return err(hitMeld.error);
+      }
+      // Replace the meld on its owner, then take the card out of the hand;
+      // the two patches merge when you hit your own meld.
+      const newMelds = ownerMelds.map((m, i) => (i === meldIndex ? hitMeld.value : m));
+      const hand = state.you.hand.filter((_, i) => i !== handIndex);
+      if (owner === 0) {
+        state.you = { ...state.you, hand, melds: newMelds };
+      } else {
+        state.you = { ...state.you, hand };
+        state.opponent = { ...state.opponent, melds: newMelds };
+      }
+      notify();
+      return ok(undefined);
+    },
+
+    resign() {
+      if (state.result !== null) {
+        return; // ignored: the game is already over
+      }
+      state.result = resignedResult(state);
+      state.step = 'done';
+      notify();
+    },
+
     arrangement: () =>
       state.arrangement === null ? null : state.arrangement.map((ids) => [...ids]),
 
     result: () => state.result,
+  };
+}
+
+/** The end state a resignation produces: the opponent wins (DESIGN.md 6: a
+ *  resign is a normal loss). The fake holds no hand history, rating record
+ *  or KPI data: it serves the points the players carry and leaves the rest
+ *  empty until the server client fills them (Accounts and stats goal,
+ *  DESIGN.md section 9). The player rows carry the sample identities of the
+ *  fake account client. */
+function resignedResult(state: FakeState): GameResult {
+  return {
+    winner: 'opponent',
+    hands: [],
+    minutes: 0,
+    players: [
+      {
+        name: state.you.name,
+        initials: 'AR',
+        avatarColor: '#1F4A47',
+        milestonesDone: state.you.milestone - 1,
+        points: state.you.points,
+      },
+      {
+        name: state.opponent.name,
+        initials: 'MK',
+        avatarColor: state.opponent.avatarColor,
+        milestonesDone: state.opponent.milestone - 1,
+        points: state.opponent.points,
+      },
+    ],
+    ratingBefore: 0,
+    ratingAfter: 0,
+    ratingChange: 0,
+    kpis: [],
+    fairShuffle: { verified: false, seed: '' },
   };
 }
 
@@ -470,6 +598,10 @@ function render(state: FakeState): TableView {
     step: state.step,
     secondsLeft: state.secondsLeft,
     secondsTotal: state.secondsTotal,
+    deadline: state.deadline,
+    paused: state.paused,
+    // The fake always reports both players connected (DESIGN.md 6).
+    connection: { you: 'connected', opponent: 'connected', opponentGraceEndsAt: null },
     side: state.side,
     you: {
       ...state.you,
