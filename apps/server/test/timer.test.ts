@@ -4,16 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type PlayerIndex, faceOf, other } from '@milestones/engine';
 import { type ViewerEvent } from '@milestones/protocol';
 
-import { dealtRoom, nextOf, readStorage } from './helpers.js';
+import { TURN_MS, dealtRoom, nextOf, readStorage, setClock } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
-
-/** The length of an express turn. */
-const TURN_MS = 20_000;
-
-/** Sets the clock of the room and of the test. */
-const setClock = (now: number) => vi.spyOn(Date, 'now').mockReturnValue(now);
 
 afterEach(() => {
   vi.restoreAllMocks();

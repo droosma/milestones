@@ -135,9 +135,10 @@ A seat is disconnected when its socket closes or fails. Before the deal and
 after the end of the game the room only marks the seat.
 
 In a running game, the first drop of a seat opens its **reconnect window** of
-60 seconds. A seat has that window once per game (`graceUsed`). A seat that
-dropped before the deal gets its window at the deal. Both seats get a new
-`state` when a drop opens the window.
+60 seconds. A seat has that window once per game (`graceUsed`). A seat that is
+not connected at the deal, because it dropped before it or never joined, gets
+its window at the deal. Both seats get a new `state` when a drop opens the
+window.
 
 - When the player on turn drops, their turn is **paused**: `paused` is true,
   `deadline` is null and the room keeps the time that was left.
@@ -163,7 +164,8 @@ is due, and sets it again after a change to the deadlines:
 
 - **Before the deal:** 10 minutes after the room was created. When it fires and
   seat 1 is still empty, the room deletes all of its storage. A rematch room
-  that is not dealt by then is deleted too.
+  that is not dealt by then is deleted too. A player who is connected to a
+  deleted room gets `expired`, and the socket is closed with code `1008`.
 - **In a running game:** the earlier of the turn deadline and the end of the
   first reconnect window. A paused turn has no deadline. When the alarm fires,
   a window that ran out abandons the game; otherwise a passed turn deadline
@@ -354,7 +356,9 @@ gets `bad-message`.
 The server answers `joined`. The room deals when both seats are taken, and each
 connected seat then gets its first `state`. In a new game the creator does not
 need to be connected for the deal. A rematch room also waits until both players
-have joined. A seat that joins after the deal gets the current `state`.
+have joined. A seat that joins after the deal gets the current `state`. A
+creator who has not joined by the deal gets the
+[reconnect window](#disconnects-and-reconnects).
 
 ## Playing
 

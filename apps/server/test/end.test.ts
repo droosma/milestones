@@ -129,6 +129,9 @@ describe('rematch', () => {
 
     expect(await runDurableObjectAlarm(stubOf(rematchGameId))).toBe(true);
 
+    // The player who waits is told, not left waiting.
+    expect(await client.next()).toMatchObject({ type: 'error', code: 'expired' });
+    expect(await client.closed).toBe(1008);
     const late = await connect(rematchGameId);
     late.join(room.joined.token);
     expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });

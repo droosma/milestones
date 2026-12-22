@@ -172,6 +172,11 @@ describe('privacy over a full hand', () => {
 
     // The hand was played to its end, with every way a card moves.
     expect(state.handNumber).toBe(2);
+    // The game still runs: no frame holds the seed or the rng it feeds.
+    for (const client of clients) {
+      expect(client.frames.join('')).not.toContain(SEED);
+      expect(client.frames.join('')).not.toContain('"rng"');
+    }
     for (const seat of SEATS) {
       expect(played[seat]!.map((event) => event.type)).toEqual(
         expect.arrayContaining(['drew', 'discarded', 'laidDown', 'hit', 'wentOut', 'handEnded']),

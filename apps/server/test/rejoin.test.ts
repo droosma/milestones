@@ -3,45 +3,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlayerIndex } from '@milestones/engine';
 
-import { connect, dealtRoom, nextOf, readStorage } from './helpers.js';
-
-/** The length of an express turn. */
-const TURN_MS = 20_000;
-const START = 1_900_000_000_000;
-
-/** Sets the clock of the room and of the test. */
-const setClock = (now: number) => vi.spyOn(Date, 'now').mockReturnValue(now);
+import {
+  START,
+  TURN_MS,
+  connect,
+  nextOf,
+  readStorage,
+  rejoin,
+  runningRoom as running,
+  setClock,
+} from './helpers.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-/** A room dealt at `START`, with the player on turn and the one waiting. */
-async function running() {
-  setClock(START);
-  const room = await dealtRoom();
-  const current: PlayerIndex = room.creatorState.view.current;
-  const seated = (seat: PlayerIndex) => ({
-    seat,
-    client: [room.creator, room.guest][seat]!,
-    token: [room.token, room.joined.token][seat]!,
-    state: [room.creatorState, room.guestState][seat]!,
-  });
-  return {
-    ...room,
-    onTurn: seated(current),
-    waiting: seated(current === 0 ? 1 : 0),
-  };
-}
-
-/** Joins with the token of a seat and reads `joined` and `state`. */
-async function rejoin(gameId: string, token: string) {
-  const client = await connect(gameId);
-  client.join(token);
-  const joined = await nextOf(client, 'joined');
-  const state = await nextOf(client, 'state');
-  return { ...client, joined, state };
-}
 
 describe('a rejoin in time', () => {
   it('gives the hand back and resumes the turn with the time left', async () => {
