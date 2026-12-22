@@ -228,16 +228,11 @@ export class GameRoom extends DurableObject<Env> {
     await this.ctx.blockConcurrencyWhile(() => this.join(ws, join));
   }
 
-  override async webSocketClose(
-    ws: WebSocket,
-    _code: number,
-    _reason: string,
-    _wasClean: boolean,
-  ): Promise<void> {
+  override async webSocketClose(ws: WebSocket): Promise<void> {
     await this.drop(ws);
   }
 
-  override async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
+  override async webSocketError(ws: WebSocket): Promise<void> {
     await this.drop(ws);
   }
 
