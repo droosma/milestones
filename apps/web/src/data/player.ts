@@ -1,0 +1,150 @@
+// The signed-in player: the client seam, its real and fake implementations,
+// and the React provider that loads the player once.
+
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { ReactNode } from 'react';
+
+import { createFakeAccountClient } from './account';
+import { apiUrl } from './api';
+
+export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
+
+export interface PlayerClient {
+  me(): Promise<SignedInPlayer | null>; // null: signed out; throws: unreachable
+  rename(name: string): Promise<SignedInPlayer>;
+  signOut(): Promise<void>;
+}
+
+export type PlayerState =
+  | { status: 'loading' }
+  | { status: 'signed-out' }
+  | { status: 'unreachable' }
+  | { status: 'signed-in'; player: SignedInPlayer };
+
+async function playerFrom(response: Response): Promise<SignedInPlayer> {
+  if (!response.ok) {
+    throw new Error(`/api/me answered HTTP ${response.status}`);
+  }
+  return (await response.json()) as SignedInPlayer;
+}
+
+/** The client of the server's `/api/me` and `/api/auth/signout`. */
+export function createPlayerClient(): PlayerClient {
+  return {
+    async me() {
+      const response = await fetch(apiUrl('/api/me'));
+      return response.status === 401 ? null : playerFrom(response);
+    },
+    async rename(name) {
+      const response = await fetch(apiUrl('/api/me'), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      return playerFrom(response);
+    },
+    async signOut() {
+      const response = await fetch(apiUrl('/api/auth/signout'), { method: 'POST' });
+      if (!response.ok) {
+        throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
+      }
+    },
+  };
+}
+
+/** A client without a server, so the app runs alone, as for screenshots. It
+ *  signs in the player of the fake account. */
+export function createFakePlayerClient(): PlayerClient {
+  const { id, name } = createFakeAccountClient().me();
+  // "Member since March", as the account screens show it.
+  let player: SignedInPlayer | null = {
+    id,
+    name,
+    nameChosen: true,
+    createdAt: Date.UTC(2026, 2, 1),
+  };
+  return {
+    me: async () => player,
+    async rename(newName) {
+      if (player === null) {
+        throw new Error('Signed out');
+      }
+      player = { ...player, name: newName, nameChosen: true };
+      return player;
+    },
+    async signOut() {
+      player = null;
+    },
+  };
+}
+
+export type Player = {
+  state: PlayerState;
+  /** Rejects, and keeps the state, when the client fails. */
+  rename(name: string): Promise<void>;
+  /** Rejects, and keeps the state, when the client fails. */
+  signOut(): Promise<void>;
+};
+
+const PlayerContext = createContext<Player | null>(null);
+
+export function PlayerProvider({
+  client,
+  children,
+}: {
+  client: PlayerClient;
+  children: ReactNode;
+}) {
+  const [state, setState] = useState<PlayerState>({ status: 'loading' });
+  // Kept across the second effect run of StrictMode, so `me()` is called once.
+  const loading = useRef<Promise<PlayerState> | null>(null);
+
+  useEffect(() => {
+    loading.current ??= client.me().then(
+      (player): PlayerState =>
+        player === null ? { status: 'signed-out' } : { status: 'signed-in', player },
+      (): PlayerState => ({ status: 'unreachable' }),
+    );
+    let mounted = true;
+    void loading.current.then((loaded) => {
+      if (mounted) setState(loaded);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [client]);
+
+  const value = useMemo<Player>(
+    () => ({
+      state,
+      async rename(name) {
+        const player = await client.rename(name);
+        setState({ status: 'signed-in', player });
+      },
+      async signOut() {
+        await client.signOut();
+        setState({ status: 'signed-out' });
+      },
+    }),
+    [client, state],
+  );
+
+  return createElement(PlayerContext.Provider, { value }, children);
+}
+
+/** The signed-in player and what can change it. Throws outside a provider. */
+export function usePlayer(): Player {
+  const player = useContext(PlayerContext);
+  if (!player) {
+    throw new Error('usePlayer() must be used within a PlayerProvider');
+  }
+  return player;
+}
