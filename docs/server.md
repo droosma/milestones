@@ -1,7 +1,8 @@
 # Milestones: the server
 
 The developer guide to `apps/server`, the Cloudflare Worker with the `GameRoom`
-Durable Object, and to the WebSocket messages of `packages/protocol`.
+Durable Object and the D1 database, and to the WebSocket messages of
+`packages/protocol`.
 
 ## Run it
 
@@ -13,8 +14,10 @@ npm run dev -w apps/server
 
 This starts `wrangler dev`, which serves the Worker on
 `http://localhost:8787`. It runs on your machine, Durable Objects and their
-storage included. You need no Cloudflare account and no secret. Only
-[Sign in with Google](#sign-in-with-google) needs one.
+storage and the [database](#database) included. It first applies the database
+migrations, and it allows the [dev player](#dev-player). You need no Cloudflare
+account and no secret. Only [Sign in with Google](#sign-in-with-google) needs a
+secret.
 
 `npm run dev` starts the server and the web app together. Vite proxies `/api`
 to port 8787.
@@ -63,6 +66,68 @@ Starts [Sign in with Google](#sign-in-with-google). Answers `302` to Google, or
 Where Google sends the player back. Always answers `302`: to `/` plus `returnTo`
 with a session cookie, or to `/#/signin?error=1`.
 
+### `GET /api/auth/config`
+
+Answers `200` with `{ "dev": boolean }`: whether this request may use the
+[dev player](#dev-player).
+
+### `POST /api/auth/signout`
+
+Ends the session of the cookie and answers `204` with a `Set-Cookie` that clears
+it, also when there is no session. Answers `403` when the request breaks the
+[origin rule](#origin-rule).
+
+### `GET /api/me`
+
+The signed-in player, from the [session](#sessions) cookie or the
+[dev player](#dev-player). Answers:
+
+- `200` with
+  `{ "id": string, "name": string, "nameChosen": boolean, "createdAt": number }`
+  and `Cache-Control: no-store`. `nameChosen` is false until the player confirms
+  a name. `createdAt` is in epoch milliseconds.
+- `401` when nobody is signed in.
+
+### `PATCH /api/me`
+
+The signed-in player chooses a name. The body is JSON with `name`, a string that
+is trimmed and then 1 to 20 characters long. Answers:
+
+- `200` like `GET /api/me`, with the new name and `nameChosen: true`.
+- `400` when the body is not JSON or breaks the rule above.
+- `401` when nobody is signed in.
+- `403` when the request breaks the [origin rule](#origin-rule).
+
+## Origin rule
+
+The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
+request otherwise. `npm run dev` sets it to the address of Vite,
+`http://localhost:5173`.
+
+`PATCH /api/me` and `POST /api/auth/signout` change something for the holder of
+the cookie, so their `Origin` header must equal the origin of the app. A missing
+or other `Origin` gets `403`, and nothing changes. The dev player does not lift
+this rule:
+
+```sh
+curl -X PATCH 'http://localhost:8787/api/me?dev=Ana' \
+  -H 'Origin: http://localhost:5173' -d '{"name":"Ana B"}'
+```
+
+## Dev player
+
+A developer can act as a test player without Google. `?dev=<name>` on
+`/api/me` picks that player, when both conditions hold:
+
+1. The variable `DEV_SIGN_IN` is `true`. The `dev` script of `apps/server` sets
+   it; `wrangler.toml` must not.
+2. The host of the request is `localhost` or `127.0.0.1`.
+
+The session cookie is then not read and no cookie is set, so two tabs of one
+browser can be two players. The first use of a name creates the player, with
+`nameChosen: true` and the name cut to the name rule; a later rename stays.
+When a condition does not hold, `?dev` has no effect.
+
 ## Sign in with Google
 
 `apps/server/src/google.ts` signs a player in with the authorization code flow
@@ -72,9 +137,8 @@ an email address.
 It needs the variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` of a
 Google OAuth client. For a local run, put them in `apps/server/.env`, which git
 ignores. The redirect address of the client is `/api/auth/google/callback` on
-the origin of the app. The origin of the app is `APP_ORIGIN` when it is set, as
-`npm run dev` sets it to the address of Vite, and the origin of the request
-otherwise. The callback redirects the player to that origin too.
+the [origin of the app](#origin-rule). The callback redirects the player to that
+origin too.
 
 - The start route keeps `state`, `nonce`, the PKCE verifier and `returnTo` in
   the cookie `__Host-oauth` for 10 minutes. `returnTo` must start with `#/`,
@@ -97,6 +161,26 @@ The cookie `__Host-milestones` holds 32 random bytes in base64url. The D1 table
 after `seen_at`. A read more than a day after `seen_at` updates it and returns a
 fresh `Set-Cookie` for the response, so the row is written at most once a day. A
 read of an expired session deletes it.
+
+## Database
+
+Players and sessions live in the D1 database `milestones`, bound as `DB` in
+`apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
+
+| Table        | Columns                                            | Holds                                                     |
+| ------------ | -------------------------------------------------- | --------------------------------------------------------- |
+| `players`    | `id`, `name`, `name_chosen`, `created_at`          | one row per player                                        |
+| `identities` | `provider`, `subject`, `player_id`                 | who signs in as a player; `provider` is `google` or `dev` |
+| `sessions`   | `token_hash`, `player_id`, `created_at`, `seen_at` | one row per [session](#sessions)                          |
+
+The schema is in the SQL files of `apps/server/migrations/`, applied in the
+order of their numbers. A schema change is a new file there. `npm run dev`
+applies the new ones to the local database, and the server tests apply all of
+them to their own database. To apply them by hand, run this in `apps/server`:
+
+```sh
+npx wrangler d1 migrations apply DB --local
+```
 
 ## Storage of `GameRoom`
 
