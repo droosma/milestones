@@ -1,0 +1,152 @@
+import {
+  type ActionError,
+  type GameEvent,
+  type GameState,
+  type PlayerView,
+  newGame,
+  viewFor,
+} from '@milestones/engine';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import { type ErrorCode, type ServerMessage, parseServerMessage } from './index.js';
+
+/** Parses a message object the way the client receives it: as one JSON frame. */
+const parseJson = (message: unknown) => parseServerMessage(JSON.stringify(message));
+
+const bad = { ok: false, error: 'bad-message' };
+
+const seats = [
+  { name: 'Ada', connected: true, graceUsed: false },
+  { name: null, connected: false, graceUsed: true },
+];
+
+const stateMessage = (view: PlayerView) => ({
+  type: 'state',
+  view,
+  seats,
+  deadline: 1_800_000_000_000,
+  paused: false,
+  seedHash: 'a1'.repeat(32),
+});
+
+const view = viewFor(newGame('flip', 'seed', 0), 0);
+
+const joined = { type: 'joined', seat: 1, token: 'session-token', gameId: 'game-1' };
+
+const gameOver = {
+  type: 'gameOver',
+  winner: 0,
+  endReason: 'abandon',
+  seed: 'seed',
+  rematchGameId: null,
+};
+
+const events: GameEvent[] = [
+  { type: 'drew', player: 0, source: 'pile', cardId: 1 },
+  { type: 'reshuffled', drawCount: 40 },
+  { type: 'laidDown', player: 0, milestone: 2 },
+  { type: 'hit', player: 0, owner: 1, meldIndex: 0, cardId: 2 },
+  { type: 'discarded', player: 0, cardId: 3 },
+  { type: 'flipped', player: 0, side: 'wild' },
+  { type: 'blocked', player: 1 },
+  { type: 'turnSkipped', player: 1 },
+  { type: 'wentOut', player: 0 },
+  { type: 'handEnded', handNumber: 1, wentOut: null, penalties: [0, 25], advanced: [true, false] },
+  { type: 'handStarted', handNumber: 2, starter: 1 },
+  { type: 'timedOut', player: 1, count: 2 },
+  { type: 'gameEnded', winner: 0 },
+];
+
+describe('parseServerMessage', () => {
+  it('round-trips a state with a real engine view', () => {
+    const message = stateMessage(view);
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
+  it('round-trips a state with a meld on the table', () => {
+    const state: GameState = newGame('flip', 'seed', 0);
+    const [card, ...hand] = state.players[0].hand;
+    const meld = {
+      kind: 'set' as const,
+      cards: [card!],
+      faces: [card!.front],
+      value: 3,
+      color: null,
+      start: null,
+      end: null,
+    };
+    const withMeld: GameState = {
+      ...state,
+      players: [{ ...state.players[0], hand, melds: [meld] }, state.players[1]],
+    };
+    const message = stateMessage(viewFor(withMeld, 1));
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
+  it('parses a state before the deal ends and after the end', () => {
+    const message = { ...stateMessage(view), deadline: null, seedHash: null };
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
+  it('parses a joined', () => {
+    expect(parseJson(joined)).toEqual({ ok: true, value: joined });
+  });
+
+  it('parses every game event', () => {
+    const message = { type: 'events', events };
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
+  it('parses an error with an engine code and with a server code', () => {
+    for (const code of ['not-your-turn', 'run-is-full', 'room-full', 'expired']) {
+      const message = { type: 'error', code, message: 'Refused.' };
+      expect(parseJson(message)).toEqual({ ok: true, value: message });
+    }
+  });
+
+  it('parses a game over', () => {
+    expect(parseJson(gameOver)).toEqual({ ok: true, value: gameOver });
+  });
+
+  it('refuses malformed messages', () => {
+    const state = stateMessage(view);
+    const malformed: unknown[] = [
+      null,
+      [],
+      { type: 'fly' },
+      { ...joined, seat: 2 },
+      { ...joined, token: undefined },
+      { ...state, view: { ...view, hand: undefined } },
+      { ...state, seats: [seats[0]] },
+      { ...state, deadline: 'soon' },
+      { ...state, seedHash: 'abc' },
+      { type: 'events', events: [{ type: 'drew', player: 0 }] },
+      { type: 'error', code: 'oops', message: 'Refused.' },
+      { ...gameOver, winner: null },
+      { ...gameOver, endReason: 'draw' },
+    ];
+    for (const message of malformed) {
+      expect(parseJson(message)).toEqual(bad);
+    }
+  });
+
+  it('refuses non-JSON with bad-json', () => {
+    expect(parseServerMessage('{oops}')).toEqual({ ok: false, error: 'bad-json' });
+  });
+});
+
+describe('ServerMessage types', () => {
+  // Type-level: these fail "npm run typecheck" when a schema drifts from the
+  // engine. Equality, not only assignability, so that a field or a variant the
+  // engine gains is not silently stripped or refused.
+  type Message<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+  it('types the view, the events and the error codes as the engine does', () => {
+    expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<PlayerView>();
+    expectTypeOf<Message<'events'>['events'][number]>().toEqualTypeOf<GameEvent>();
+    expectTypeOf<Extract<ErrorCode, ActionError>>().toEqualTypeOf<ActionError>();
+    expectTypeOf<Message<'gameOver'>['endReason']>().toEqualTypeOf<
+      NonNullable<GameState['endReason']>
+    >();
+  });
+});
