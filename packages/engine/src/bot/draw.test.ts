@@ -93,12 +93,15 @@ describe('chooseDraw', () => {
     expect(chooseDraw(view)).toEqual({ type: 'draw', source: 'discard' });
   });
 
-  it('takes a wild face on top even once laid down', () => {
+  it('takes a wild face on top even once laid down, when no meld can take it', () => {
+    // A wild face on top is always taken, even once the milestone is down and
+    // no meld on the table can take it. The table stays empty on purpose: a
+    // wild that fits a meld would make the test pass even if the bot took the
+    // wild only for the hit.
     const view = viewOf({
       hand: [num('amber', 7), num('teal', 7)],
       discardTop: star(),
       laidDown: true,
-      opponentMelds: [run([num('amber', 3), num('teal', 4), num('violet', 5)], 3, 5)],
     });
     expect(chooseDraw(view)).toEqual({ type: 'draw', source: 'discard' });
   });
