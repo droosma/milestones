@@ -33,6 +33,10 @@ import {
   putRoom,
 } from './storage.js';
 
+/** How long a finished room waits to try again after it could not create the
+ *  rematch room. */
+export const REMATCH_RETRY_MS = 5000;
+
 /** A seat that is taken when the room is created. */
 type SeatInit = { token: string; name: string };
 
@@ -153,6 +157,10 @@ export class GameRoom extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: client });
     }
     const { pathname } = new URL(request.url);
+    // Asked by the finished room that links to this one as its rematch.
+    if (request.method === 'GET' && pathname === '/status') {
+      return new Response(null, { status: (await getRoom(this.ctx.storage)) ? 204 : 404 });
+    }
     if (request.method !== 'POST' || pathname !== '/init') {
       return new Response('Not found', { status: 404 });
     }
@@ -240,6 +248,8 @@ export class GameRoom extends DurableObject<Env> {
     if (game) {
       send(ws, stateFor(room, game, seat));
       if (game.state.status === 'finished') {
+        // The client follows a linked rematch, so do not send it to a gone one.
+        await this.forgetExpiredRematch(room);
         send(ws, gameOverFor(room, game));
       }
     } else if (readyToDeal(room)) {
@@ -247,8 +257,8 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Records the vote of `seat` for a rematch. Once both seats voted, creates
-   *  the rematch room and tells both seats its id. */
+  /** Records the vote of `seat` for a rematch. Once both seats voted, opens
+   *  the rematch room. */
   private async rematch(ws: WebSocket, seat: PlayerIndex): Promise<void> {
     const game = await getGame(this.ctx.storage);
     if (game?.state.status !== 'finished') {
@@ -256,11 +266,18 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const room = (await getRoom(this.ctx.storage))!;
+    await this.forgetExpiredRematch(room);
     room.rematchVotes[seat] = true;
     await putRoom(this.ctx.storage, room);
     if (!room.rematchVotes.every(Boolean) || room.rematchGameId !== null) {
       return;
     }
+    await this.openRematch(room, game);
+  }
+
+  /** Creates the rematch room and tells both seats its id. When that fails, the
+   *  votes are kept and the alarm tries again. */
+  private async openRematch(room: Room, game: StoredGame): Promise<void> {
     const id = this.env.GAME_ROOM.newUniqueId();
     const seatInit = ({ token, name }: Seat): SeatInit => ({ token: token!, name: name! });
     const init: InitBody = {
@@ -268,12 +285,15 @@ export class GameRoom extends DurableObject<Env> {
       seats: [seatInit(room.seats[0]), seatInit(room.seats[1])],
       rematchOf: room.gameId,
     };
-    const response = await this.env.GAME_ROOM.get(id).fetch('https://room/init', {
-      method: 'POST',
-      body: JSON.stringify(init),
-    });
-    if (!response.ok) {
-      // The votes are kept: the next `rematch` tries again.
+    // A rejection that escapes `blockConcurrencyWhile` resets this room.
+    const created = await this.env.GAME_ROOM.get(id)
+      .fetch('https://room/init', { method: 'POST', body: JSON.stringify(init) })
+      .then(
+        (response) => response.ok,
+        () => false,
+      );
+    if (!created) {
+      await this.ctx.storage.setAlarm(Date.now() + REMATCH_RETRY_MS);
       return;
     }
     room.rematchGameId = id.toString();
@@ -281,6 +301,27 @@ export class GameRoom extends DurableObject<Env> {
     for (const { socket } of this.joinedSockets()) {
       send(socket, gameOverFor(room, game));
     }
+  }
+
+  /** Unlinks a rematch room that expired, so the players can ask again. */
+  private async forgetExpiredRematch(room: Room): Promise<void> {
+    if (room.rematchGameId === null) {
+      return;
+    }
+    const id = this.env.GAME_ROOM.idFromString(room.rematchGameId);
+    const expired = await this.env.GAME_ROOM.get(id)
+      .fetch('https://room/status')
+      .then(
+        (response) => response.status === 404,
+        // Unreachable is not expired: keep the link.
+        () => false,
+      );
+    if (!expired) {
+      return;
+    }
+    room.rematchGameId = null;
+    room.rematchVotes = [false, false];
+    await putRoom(this.ctx.storage, room);
   }
 
   /** Applies a move of `seat`. A refused move changes nothing and is answered
@@ -364,14 +405,25 @@ export class GameRoom extends DurableObject<Env> {
     this.broadcast(room, game);
   }
 
-  /** Expires a room that nobody joined, or a rematch room that not both
-   *  players joined: all of its storage is deleted. */
+  /** Before the deal: expires a room that nobody joined, or a rematch room that
+   *  not both players joined, and deletes all of its storage. After the end:
+   *  tries again to open an agreed rematch, while a player still waits. */
   override async alarm(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       return;
     }
     const game = await getGame(this.ctx.storage);
+    if (game?.state.status === 'finished') {
+      await this.ctx.blockConcurrencyWhile(async () => {
+        const current = (await getRoom(this.ctx.storage))!;
+        const agreed = current.rematchVotes.every(Boolean) && current.rematchGameId === null;
+        if (agreed && this.joinedSockets().length > 0) {
+          await this.openRematch(current, game);
+        }
+      });
+      return;
+    }
     if (!game) {
       if (room.seats[1].token === null || room.rematchOf !== null) {
         await this.ctx.storage.deleteAll();

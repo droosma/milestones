@@ -1,7 +1,8 @@
-import { runDurableObjectAlarm } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import type { Env } from '../src/env.js';
 import { hashSeed } from '../src/shuffle.js';
 import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
 
@@ -100,7 +101,9 @@ describe('rematch', () => {
       expect(state.view.status).toBe('playing');
       expect(state.seedHash).not.toBe(room.creatorState.seedHash);
     }
-    expect((await readStorage(stubOf(rematchGameId))).alarm).toBeNull();
+    // The expiry alarm is replaced by the one of the first turn.
+    const dealt = await readStorage(stubOf(rematchGameId));
+    expect(dealt.alarm).toBe(dealt.game!.deadline);
   });
 
   it('does nothing more than record a single vote', async () => {
@@ -129,6 +132,63 @@ describe('rematch', () => {
     const late = await connect(rematchGameId);
     late.join(room.joined.token);
     expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });
+  });
+
+  it.each([
+    ['rejects', () => Promise.reject(new Error('unreachable'))],
+    ['answers an error', () => Promise.resolve(new Response(null, { status: 500 }))],
+  ])('keeps the sockets and retries when the new room %s in /init', async (_case, fail) => {
+    const room = await finishedRoom();
+    await runInDurableObject(room.stub, (instance) => {
+      const { env: real } = instance as unknown as { env: Env };
+      const failing = {
+        newUniqueId: () => real.GAME_ROOM.newUniqueId(),
+        get: () => ({ fetch: fail }),
+      };
+      Object.defineProperty(instance, 'env', { value: { GAME_ROOM: failing }, writable: true });
+    });
+
+    room.creator.send(rematch);
+    room.guest.send(rematch);
+    // The sockets stay open: a later message is still answered.
+    room.guest.send(JSON.stringify({ type: 'resign' }));
+    expect(await room.guest.next()).toMatchObject({ type: 'error', code: 'game-over' });
+    const failed = await readStorage(room.stub);
+    expect(failed.room).toMatchObject({ rematchVotes: [true, true], rematchGameId: null });
+    expect(failed.alarm).not.toBeNull();
+
+    await runInDurableObject(room.stub, (instance) => {
+      Object.defineProperty(instance, 'env', { value: env });
+    });
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+
+    const result = await nextOf(room.creator, 'gameOver');
+    expect(await nextOf(room.guest, 'gameOver')).toEqual(result);
+    expect((await readStorage(stubOf(result.rematchGameId!))).room.rematchOf).toBe(room.gameId);
+  });
+
+  it('allows a new rematch after the linked one expired', async () => {
+    const room = await finishedRoom();
+    const expiredId = await agreeRematch(room);
+    expect(await runDurableObjectAlarm(stubOf(expiredId))).toBe(true);
+
+    const nextId = await agreeRematch(room);
+
+    expect(nextId).not.toBe(expiredId);
+    expect((await readStorage(stubOf(nextId))).room.rematchOf).toBe(room.gameId);
+  });
+
+  it('does not send a returning player to an expired rematch', async () => {
+    const room = await finishedRoom();
+    const expiredId = await agreeRematch(room);
+    expect(await runDurableObjectAlarm(stubOf(expiredId))).toBe(true);
+    const again = await connect(room.gameId);
+
+    again.join(room.token);
+
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+    expect((await nextOf(again, 'gameOver')).rematchGameId).toBeNull();
   });
 
   it('answers not-started before the end', async () => {
