@@ -5,6 +5,8 @@ import { expect, vi } from 'vitest';
 import { type PlayerIndex, other } from '@milestones/engine';
 import { type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
+import { findOrCreatePlayer } from '../src/players.js';
+import { createSession } from '../src/sessions.js';
 import { getGame, getRoom } from '../src/storage.js';
 
 /** The length of an express turn, the mode of these rooms. */
@@ -14,18 +16,31 @@ export const START = 1_900_000_000_000;
 /** Sets the clock of the room and of the test. */
 export const setClock = (now: number) => vi.spyOn(Date, 'now').mockReturnValue(now);
 
-export async function createRoom(name = 'Ana') {
-  const response = await SELF.fetch('https://example.com/api/games', {
-    method: 'POST',
-    body: JSON.stringify({ mode: 'express', name }),
-  });
-  expect(response.status).toBe(201);
-  const created = await response.json<{ gameId: string; token: string }>();
-  const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(created.gameId));
-  return { ...created, stub };
+export const ORIGIN = 'https://example.com';
+
+/** A new player with a session; `cookie` signs their requests. */
+export async function signIn(name = 'Ana', seenAt = Date.now()) {
+  const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
+  const player = await findOrCreatePlayer(env.DB, identity, name);
+  const { setCookie } = await createSession(env.DB, player.id, seenAt);
+  return { ...player, cookie: setCookie.split(';')[0]! };
 }
 
-export const ORIGIN = 'https://example.com';
+export type SignedIn = Awaited<ReturnType<typeof signIn>>;
+
+/** A room that a new player of that name created. */
+export async function createRoom(name = 'Ana') {
+  const host = await signIn(name);
+  const response = await SELF.fetch(`${ORIGIN}/api/games`, {
+    method: 'POST',
+    headers: { cookie: host.cookie, origin: ORIGIN },
+    body: JSON.stringify({ mode: 'express' }),
+  });
+  expect(response.status).toBe(201);
+  const { gameId } = await response.json<{ gameId: string }>();
+  const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+  return { gameId, host, stub };
+}
 
 /** A WebSocket upgrade from the app itself; `headers` adds to it or overrides it. */
 export const upgrade = (gameId: string, headers: Record<string, string> = {}) =>
@@ -64,8 +79,7 @@ export async function connect(gameId: string, headers: Record<string, string> = 
     frames,
     close: () => ws.close(1000),
     send: (data: string | ArrayBuffer) => ws.send(data),
-    join: (token: string | null, name = 'Bo') =>
-      ws.send(JSON.stringify({ type: 'join', token, name })),
+    join: () => ws.send(JSON.stringify({ type: 'join' })),
     next: () =>
       new Promise<ServerMessage>((resolve) => {
         const message = inbox.shift();
@@ -79,6 +93,9 @@ export async function connect(gameId: string, headers: Record<string, string> = 
 }
 
 type Client = Awaited<ReturnType<typeof connect>>;
+
+/** A socket of the player, who has not joined yet. */
+export const connectAs = (gameId: string, { cookie }: SignedIn) => connect(gameId, { cookie });
 
 export async function nextOf<T extends ServerMessage['type']>(client: Client, type: T) {
   const message = await client.next();
@@ -96,15 +113,17 @@ export const readStorage = (stub: Awaited<ReturnType<typeof createRoom>>['stub']
 /** A room with both seats filled and both first states read. */
 export async function dealtRoom() {
   const room = await createRoom();
-  const creator = await connect(room.gameId);
-  creator.join(room.token, 'Ana');
+  const creator = await connectAs(room.gameId, room.host);
+  creator.join();
   await nextOf(creator, 'joined');
-  const guest = await connect(room.gameId);
-  guest.join(null);
+  const other = await signIn('Bo');
+  const guest = await connectAs(room.gameId, other);
+  guest.join();
   const joined = await nextOf(guest, 'joined');
   const creatorState = await nextOf(creator, 'state');
   const guestState = await nextOf(guest, 'state');
-  return { ...room, creator, guest, joined, creatorState, guestState };
+  const players = [room.host, other] as const;
+  return { ...room, players, creator, guest, joined, creatorState, guestState };
 }
 
 /** A room dealt at `START`, with the player on turn and the one waiting. */
@@ -115,16 +134,16 @@ export async function runningRoom() {
   const seated = (seat: PlayerIndex) => ({
     seat,
     client: [room.creator, room.guest][seat]!,
-    token: [room.token, room.joined.token][seat]!,
+    player: room.players[seat],
     state: [room.creatorState, room.guestState][seat]!,
   });
   return { ...room, onTurn: seated(current), waiting: seated(other(current)) };
 }
 
-/** Joins with the token of a seat and reads `joined` and `state`. */
-export async function rejoin(gameId: string, token: string) {
-  const client = await connect(gameId);
-  client.join(token);
+/** Joins the seat of the player again and reads `joined` and `state`. */
+export async function rejoin(gameId: string, player: SignedIn) {
+  const client = await connectAs(gameId, player);
+  client.join();
   const joined = await nextOf(client, 'joined');
   const state = await nextOf(client, 'state');
   return { ...client, joined, state };

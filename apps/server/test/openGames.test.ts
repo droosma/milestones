@@ -3,24 +3,13 @@ import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_OPEN_GAMES, addOpenGame, listOpenGames } from '../src/openGames.js';
-import { findOrCreatePlayer } from '../src/players.js';
-import { createSession } from '../src/sessions.js';
-import { ORIGIN, connect, nextOf } from './helpers.js';
+import { ORIGIN, type SignedIn, connectAs, nextOf, signIn } from './helpers.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 const HOUR = 60 * 60 * 1000;
-
-async function signIn(name = 'Ana') {
-  const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
-  const player = await findOrCreatePlayer(env.DB, identity, name);
-  const { setCookie } = await createSession(env.DB, player.id, Date.now());
-  return { id: player.id, cookie: setCookie.split(';')[0]! };
-}
-
-type SignedIn = Awaited<ReturnType<typeof signIn>>;
 
 const post = ({ cookie }: SignedIn) =>
   SELF.fetch(`${ORIGIN}/api/games`, {
@@ -32,7 +21,7 @@ const post = ({ cookie }: SignedIn) =>
 async function create(player: SignedIn) {
   const response = await post(player);
   expect(response.status).toBe(201);
-  return response.json<{ gameId: string; token: string }>();
+  return response.json<{ gameId: string }>();
 }
 
 const createMany = async (player: SignedIn, count: number) => {
@@ -41,9 +30,9 @@ const createMany = async (player: SignedIn, count: number) => {
   return games;
 };
 
-async function join(gameId: string, { cookie }: SignedIn) {
-  const client = await connect(gameId, { cookie });
-  client.join(null);
+async function join(gameId: string, player: SignedIn) {
+  const client = await connectAs(gameId, player);
+  client.join();
   return client;
 }
 

@@ -1,6 +1,6 @@
 import { type PlayerIndex, chooseAction } from '@milestones/engine';
 
-import { connect } from './helpers.js';
+import { type SignedIn, connectAs } from './helpers.js';
 
 type BotResult = { winner: PlayerIndex; seed: string; seedHash: string; errors: number };
 
@@ -8,13 +8,9 @@ export type BotHandle = { done: Promise<BotResult> };
 
 /** A player over a WebSocket that answers every `state` on its own turn with
  *  `chooseAction`; `done` resolves with the result of the game. */
-export async function connectBot(
-  gameId: string,
-  token: string | null,
-  name: string,
-): Promise<BotHandle> {
-  const client = await connect(gameId);
-  client.join(token, name);
+export async function connectBot(gameId: string, player: SignedIn): Promise<BotHandle> {
+  const client = await connectAs(gameId, player);
+  client.join();
 
   async function play(): Promise<BotResult> {
     let seedHash = '';

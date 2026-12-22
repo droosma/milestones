@@ -43,12 +43,7 @@ const GIVE_UP_MS = 60_000;
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
 /** The errors no retry can fix. */
-const FATAL_ERRORS: readonly ErrorCode[] = [
-  'unknown-token',
-  'room-full',
-  'too-many-games',
-  'expired',
-];
+const FATAL_ERRORS: readonly ErrorCode[] = ['room-full', 'too-many-games', 'expired'];
 /** `WebSocket.OPEN`, also for a fake socket in a test. */
 const OPEN = 1;
 
@@ -400,7 +395,7 @@ export function createServerGameClient(
     const current = socketFactory(wsUrl(`/api/games/${gameId}`));
     socket = current;
     current.addEventListener('open', () => {
-      current.send(JSON.stringify({ type: 'join', token: null, name } satisfies ClientMessage));
+      current.send(JSON.stringify({ type: 'join' } satisfies ClientMessage));
     });
     current.addEventListener('message', (event) => {
       const message = parseServerMessage(String(event.data));

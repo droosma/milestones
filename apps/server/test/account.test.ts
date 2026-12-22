@@ -2,18 +2,17 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { findOrCreatePlayer } from '../src/players.js';
-import { createSession } from '../src/sessions.js';
 import {
   ORIGIN,
   START,
   TURN_MS,
+  type SignedIn,
   connect,
-  createRoom,
-  dealtRoom,
+  connectAs,
   nextOf,
   readStorage,
   setClock,
+  signIn,
   upgrade,
 } from './helpers.js';
 
@@ -23,30 +22,21 @@ afterEach(() => {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-async function signIn(name: string, seenAt = Date.now()) {
-  const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
-  const player = await findOrCreatePlayer(env.DB, identity, name);
-  const { setCookie } = await createSession(env.DB, player.id, seenAt);
-  return { ...player, cookie: setCookie.split(';')[0]! };
-}
-
-type SignedIn = Awaited<ReturnType<typeof signIn>>;
-
 async function createGameOf({ cookie }: SignedIn) {
   const response = await SELF.fetch(`${ORIGIN}/api/games`, {
     method: 'POST',
     headers: { cookie, origin: ORIGIN },
     body: JSON.stringify({ mode: 'express' }),
   });
-  const created = await response.json<{ gameId: string; token: string }>();
+  const created = await response.json<{ gameId: string }>();
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(created.gameId));
   return { ...created, stub };
 }
 
-/** A socket of the player that has sent a `join` with no token and another name. */
-async function joinAs(gameId: string, { cookie }: SignedIn, token: string | null = null) {
-  const client = await connect(gameId, { cookie });
-  client.join(token, 'Mallory');
+/** A socket of the player that has sent a `join`. */
+async function joinAs(gameId: string, player: SignedIn) {
+  const client = await connectAs(gameId, player);
+  client.join();
   return client;
 }
 
@@ -72,24 +62,20 @@ describe('a join by a signed-in player', () => {
     expect(states[1].seats.map((seat) => seat.name)).toEqual(['Ana', 'Bø 🎲']);
     const { room } = await readStorage(stub);
     expect(room.seats.map((seat) => seat.playerId)).toEqual([ana.id, bo.id]);
-    expect(room.seats[1].token).toBe(joined.token);
   });
 
-  it.each([
-    ['no token', null],
-    ['an unknown token', 'nope'],
-  ])('gives the creator seat 0 again, never seat 1, with %s', async (_case, sent) => {
+  it('gives the creator seat 0 again, never seat 1', async () => {
     const ana = await signIn('Ana');
-    const { gameId, token, stub } = await createGameOf(ana);
+    const { gameId, stub } = await createGameOf(ana);
     const first = await joinAs(gameId, ana);
     await nextOf(first, 'joined');
 
-    const second = await joinAs(gameId, ana, sent);
+    const second = await joinAs(gameId, ana);
 
-    expect(await second.next()).toEqual({ type: 'joined', seat: 0, token, gameId });
+    expect(await second.next()).toEqual({ type: 'joined', seat: 0, gameId });
     expect(await first.closed).toBe(4000);
     const { room, game } = await readStorage(stub);
-    expect(room.seats[1]).toMatchObject({ playerId: null, token: null });
+    expect(room.seats[1]).toMatchObject({ playerId: null, name: null });
     expect(game).toBeUndefined();
   });
 
@@ -120,41 +106,6 @@ describe('a join by a signed-in player', () => {
     expect(state).toMatchObject({ paused: false, deadline: back + 12_000 });
   });
 
-  it.each([0, 1] as const)(
-    'gives seat %i, taken before the sign-in, to the account that sends its token',
-    async (seat) => {
-      const room = await dealtRoom();
-      const token = [room.token, room.joined.token][seat];
-      const cy = await signIn('Cy');
-
-      const again = await joinAs(room.gameId, cy, token);
-
-      expect(await nextOf(again, 'joined')).toMatchObject({ seat, token });
-      expect((await nextOf(again, 'state')).seats[seat].name).toBe('Cy');
-      const stored = await readStorage(room.stub);
-      expect(stored.room.seats[seat].playerId).toBe(cy.id);
-    },
-  );
-
-  it('keeps seat 1 free for a creator who signs in before the deal', async () => {
-    const { gameId, token, stub } = await createRoom();
-
-    const creator = await joinAs(gameId, await signIn('Cy'), token);
-
-    expect((await nextOf(creator, 'joined')).seat).toBe(0);
-    const { room, game } = await readStorage(stub);
-    expect(room.seats[1].token).toBeNull();
-    expect(game).toBeUndefined();
-  });
-
-  it('does not give the seat of an account to another one with its token', async () => {
-    const { gameId, joined } = await dealtGame();
-
-    const third = await joinAs(gameId, await signIn('Cy'), joined.token);
-
-    expect(await third.next()).toMatchObject({ type: 'error', code: 'room-full' });
-  });
-
   it('renews the cookie of a session last seen two days ago', async () => {
     const ana = await signIn('Ana', Date.now() - 2 * DAY);
     const gameId = env.GAME_ROOM.newUniqueId().toString();
@@ -169,24 +120,30 @@ describe('a join by a signed-in player', () => {
 });
 
 describe('a WebSocket upgrade', () => {
-  it.each([
-    ['without a session', false],
-    ['with a session of its own', true],
-  ])('ignores forged player headers %s', async (_case, signedIn) => {
+  it('answers 401 without a session, also with forged player headers', async () => {
+    const ana = await signIn('Ana');
+    const { gameId } = await createGameOf(ana);
+
+    expect((await upgrade(gameId)).status).toBe(401);
+    const forged = { 'X-Player-Id': ana.id, 'X-Player-Name': 'Ana' };
+    expect((await upgrade(gameId, forged)).status).toBe(401);
+  });
+
+  it('ignores forged player headers with a session of its own', async () => {
     const ana = await signIn('Ana');
     const { gameId, stub } = await createGameOf(ana);
-    const mallory = signedIn ? await signIn('Mal') : null;
+    const mallory = await signIn('Mal');
 
     const client = await connect(gameId, {
-      ...(mallory ? { cookie: mallory.cookie } : {}),
+      cookie: mallory.cookie,
       'X-Player-Id': ana.id,
       'X-Player-Name': 'Ana',
     });
-    client.join(null, 'Mal');
+    client.join();
 
     expect((await nextOf(client, 'joined')).seat).toBe(1);
     const { room } = await readStorage(stub);
-    expect(room.seats[1]).toMatchObject({ playerId: mallory?.id ?? null, name: 'Mal' });
+    expect(room.seats[1]).toMatchObject({ playerId: mallory.id, name: 'Mal' });
   });
 
   it('answers 403 for a foreign origin', async () => {

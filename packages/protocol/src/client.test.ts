@@ -1,67 +1,32 @@
 import { type Action } from '@milestones/engine';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { type Intent, parseClientMessage } from './index.js';
+import { type Intent, PlayerName, parseClientMessage } from './index.js';
 
 /** Parses a message object the way the server receives it: as one JSON frame. */
 const parseJson = (message: unknown) => parseClientMessage(JSON.stringify(message));
 
-describe('parseClientMessage', () => {
-  it('parses a join with a token and a name', () => {
-    expect(parseJson({ type: 'join', token: 'session-token', name: 'Ada' })).toEqual({
-      ok: true,
-      value: { type: 'join', token: 'session-token', name: 'Ada' },
-    });
-  });
-
-  it('parses a join with a null token and trims the name', () => {
-    expect(parseJson({ type: 'join', token: null, name: '  Ada  ' })).toEqual({
-      ok: true,
-      value: { type: 'join', token: null, name: 'Ada' },
-    });
-  });
-
-  it('refuses a join without a name', () => {
-    expect(parseJson({ type: 'join', token: null })).toEqual({
-      ok: false,
-      error: 'bad-message',
-    });
-  });
-
-  it('refuses a join without a token', () => {
-    expect(parseJson({ type: 'join', name: 'Ada' })).toEqual({
-      ok: false,
-      error: 'bad-message',
-    });
-  });
-
-  it('refuses an empty name', () => {
-    expect(parseJson({ type: 'join', token: null, name: '' })).toEqual({
-      ok: false,
-      error: 'bad-message',
-    });
-  });
-
-  it('refuses a name that trims to empty', () => {
-    expect(parseJson({ type: 'join', token: null, name: '   ' })).toEqual({
-      ok: false,
-      error: 'bad-message',
-    });
-  });
-
-  it('refuses a name of 21 characters', () => {
-    expect(parseJson({ type: 'join', token: null, name: 'a'.repeat(21) })).toEqual({
-      ok: false,
-      error: 'bad-message',
-    });
+describe('PlayerName', () => {
+  it('trims the name', () => {
+    expect(PlayerName.parse('  Ada  ')).toBe('Ada');
   });
 
   it('accepts a name of 20 characters', () => {
-    const name = 'a'.repeat(20);
-    expect(parseJson({ type: 'join', token: null, name })).toEqual({
-      ok: true,
-      value: { type: 'join', token: null, name },
-    });
+    expect(PlayerName.parse('a'.repeat(20))).toBe('a'.repeat(20));
+  });
+
+  it.each([
+    ['an empty name', ''],
+    ['a name that trims to empty', '   '],
+    ['a name of 21 characters', 'a'.repeat(21)],
+  ])('refuses %s', (_case, name) => {
+    expect(PlayerName.safeParse(name).success).toBe(false);
+  });
+});
+
+describe('parseClientMessage', () => {
+  it('parses a join', () => {
+    expect(parseJson({ type: 'join' })).toEqual({ ok: true, value: { type: 'join' } });
   });
 
   it('parses a draw from the pile', () => {
@@ -165,7 +130,7 @@ describe('parseClientMessage', () => {
   });
 
   it('refuses a message without a type', () => {
-    expect(parseJson({ token: null, name: 'Ada' })).toEqual({
+    expect(parseJson({ source: 'pile' })).toEqual({
       ok: false,
       error: 'bad-message',
     });

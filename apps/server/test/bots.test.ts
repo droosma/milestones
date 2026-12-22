@@ -8,6 +8,7 @@ import type { InitBody } from '../src/room.js';
 import { hashSeed } from '../src/shuffle.js';
 import { listEvents } from '../src/storage.js';
 import { connectBot } from './botClient.js';
+import { signIn } from './helpers.js';
 
 /** A whole game is many round trips, far more than the default timeout allows
  *  on a slow machine. */
@@ -17,14 +18,15 @@ const GAME_TIMEOUT_MS = 120_000;
 async function createGame(name: string, mode: ProfileId) {
   const id = env.GAME_ROOM.idFromName(name);
   const stub = env.GAME_ROOM.get(id);
-  const token = crypto.randomUUID();
-  const init: InitBody = { mode, seats: [{ name: 'Ana', token }], rematchOf: null };
+  const players = [await signIn('Ana'), await signIn('Bo')] as const;
+  const seat = { playerId: players[0].id, name: 'Ana' };
+  const init: InitBody = { mode, seats: [seat], rematchOf: null };
   const response = await stub.fetch('https://room/init', {
     method: 'POST',
     body: JSON.stringify(init),
   });
   expect(response.status).toBe(204);
-  return { gameId: id.toString(), token, stub };
+  return { gameId: id.toString(), players, stub };
 }
 
 const games = (Object.keys(PROFILES) as ProfileId[]).flatMap((mode) =>
@@ -35,9 +37,9 @@ describe('bot against bot', () => {
   it.each(games)(
     'finishes $mode game $game over WebSockets',
     async ({ mode, game }) => {
-      const { gameId, token, stub } = await createGame(`bots-${mode}-${game}`, mode);
+      const { gameId, players, stub } = await createGame(`bots-${mode}-${game}`, mode);
 
-      const bots = [await connectBot(gameId, token, 'Ana'), await connectBot(gameId, null, 'Bo')];
+      const bots = [await connectBot(gameId, players[0]), await connectBot(gameId, players[1])];
       const [first, second] = await Promise.all(bots.map((bot) => bot.done));
 
       expect(first!.errors).toBe(0);

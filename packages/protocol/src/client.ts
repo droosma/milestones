@@ -7,13 +7,12 @@
 import { type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
-/** Joins a game or reconnects to one: `token` is null on the first join.
- *  The name is trimmed and must hold 1 to 20 characters. */
-export const Join = z.object({
-  type: z.literal('join'),
-  token: z.string().nullable(),
-  name: z.string().trim().min(1).max(20),
-});
+/** The name rule of a display name: trimmed, then 1 to 20 characters. */
+export const PlayerName = z.string().trim().min(1).max(20);
+
+/** Joins a game or reconnects to one. The sign-in of the socket names the
+ *  player. */
+export const Join = z.object({ type: z.literal('join') });
 
 /** Takes the top card of the draw pile or of the discard pile. */
 export const Draw = z.object({

@@ -6,7 +6,7 @@ import { type PlayerIndex, faceOf } from '@milestones/engine';
 import {
   START,
   TURN_MS,
-  connect,
+  connectAs,
   createRoom,
   type dealtRoom,
   nextOf,
@@ -14,6 +14,7 @@ import {
   rejoin,
   runningRoom as running,
   setClock,
+  signIn,
 } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
@@ -77,7 +78,7 @@ describe('a dropped connection', () => {
 
     setClock(START + 30_000);
     onTurn.client.close();
-    const again = await rejoin(gameId, onTurn.token);
+    const again = await rejoin(gameId, onTurn.player);
 
     expect(again.state.seats[waiting.seat]).toMatchObject({ graceEndsAt: START + GRACE_MS });
   });
@@ -110,7 +111,7 @@ describe('a dropped connection', () => {
     await nextOf(waiting.client, 'state');
 
     setClock(START + GRACE_MS);
-    const again = await rejoin(gameId, room[joiner].token);
+    const again = await rejoin(gameId, room[joiner].player);
 
     expect(again.state.view).toMatchObject({ winner: waiting.seat, endReason: 'abandon' });
     expect(await nextOf(again, 'gameOver')).toMatchObject({ endReason: 'abandon' });
@@ -123,7 +124,7 @@ describe('a dropped connection', () => {
     const { gameId, onTurn, waiting } = await running();
     onTurn.client.close();
     await nextOf(waiting.client, 'state');
-    const again = await rejoin(gameId, onTurn.token);
+    const again = await rejoin(gameId, onTurn.player);
     await nextOf(waiting.client, 'state');
 
     again.close();
@@ -185,7 +186,7 @@ describe('a dropped connection', () => {
     const { gameId, stub, onTurn, waiting } = await running();
     onTurn.client.close();
     await nextOf(waiting.client, 'state');
-    await rejoin(gameId, onTurn.token);
+    await rejoin(gameId, onTurn.player);
 
     const back = await readStorage(stub);
     expect(back.game).toMatchObject({
@@ -208,7 +209,7 @@ describe('a dropped connection', () => {
     await nextOf(waiting.client, 'state');
 
     setClock(START + 30_000);
-    const again = await rejoin(gameId, onTurn.token);
+    const again = await rejoin(gameId, onTurn.player);
 
     const resumed = { paused: false, deadline: START + 30_000 + 12_000 };
     expect(again.state).toMatchObject(resumed);
@@ -231,7 +232,7 @@ describe('a dropped connection', () => {
     await nextOf(onTurn.client, 'state');
 
     setClock(START + 5_000);
-    const again = await rejoin(gameId, waiting.token);
+    const again = await rejoin(gameId, waiting.player);
 
     expect(again.state).toMatchObject({ paused: false, deadline: START + TURN_MS });
     expect(await nextOf(onTurn.client, 'state')).toMatchObject({ deadline: START + TURN_MS });
@@ -250,7 +251,7 @@ describe('a dropped connection', () => {
       expect((await readStorage(stub)).room.seats[onTurn.seat].connected).toBe(false);
     });
 
-    await rejoin(gameId, waiting.token);
+    await rejoin(gameId, waiting.player);
 
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({
@@ -274,9 +275,9 @@ describe('a dropped connection', () => {
   });
 
   it('only marks the seat before the deal', async () => {
-    const { gameId, token, stub } = await createRoom();
-    const creator = await connect(gameId);
-    creator.join(token, 'Ana');
+    const { gameId, host, stub } = await createRoom();
+    const creator = await connectAs(gameId, host);
+    creator.join();
     await nextOf(creator, 'joined');
     const before = await readStorage(stub);
 
@@ -295,9 +296,9 @@ describe('a dropped connection', () => {
 
   it('opens the window at the deal for a creator who dropped before it', async () => {
     setClock(START);
-    const { gameId, token, stub } = await createRoom();
-    const creator = await connect(gameId);
-    creator.join(token, 'Ana');
+    const { gameId, host, stub } = await createRoom();
+    const creator = await connectAs(gameId, host);
+    creator.join();
     await nextOf(creator, 'joined');
     creator.close();
     await vi.waitFor(async () => {
@@ -305,8 +306,8 @@ describe('a dropped connection', () => {
     });
 
     setClock(START + 5_000);
-    const guest = await connect(gameId);
-    guest.join(null);
+    const guest = await connectAs(gameId, await signIn('Bo'));
+    guest.join();
     await nextOf(guest, 'joined');
     const state = await nextOf(guest, 'state');
 

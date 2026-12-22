@@ -41,7 +41,7 @@ function start() {
   });
 }
 
-const joined: ServerMessage = { type: 'joined', seat: 0, token: 'tok-1', gameId: 'g1' };
+const joined: ServerMessage = { type: 'joined', seat: 0, gameId: 'g1' };
 
 /** The view of seat `seat` of a fresh deal in which seat 0 starts. */
 const dealt = (seat: 0 | 1 = 0, mode: ProfileId = 'standard'): PlayerView =>
@@ -86,17 +86,17 @@ afterEach(() => {
 });
 
 describe('join', () => {
-  it('joins and reconnects without a token, and stores none', () => {
+  it('joins and reconnects with the same message, and stores nothing', () => {
     start();
     expect(socket().url).toMatch(/^ws:\/\/.*\/api\/games\/g1$/);
     socket().open();
-    expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ana' }]);
+    expect(socket().sent).toEqual([{ type: 'join' }]);
 
     socket().receive(joined);
     socket().drop();
     vi.advanceTimersByTime(500);
     socket().open();
-    expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ana' }]);
+    expect(socket().sent).toEqual([{ type: 'join' }]);
     expect(sessionStorage.length).toBe(0);
     expect(localStorage.length).toBe(0);
   });

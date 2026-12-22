@@ -138,7 +138,6 @@ export const ErrorCode = z.enum([
   'not-joined',
   'room-full',
   'too-many-games',
-  'unknown-token',
   'not-started',
   'expired',
 ]);
@@ -160,7 +159,6 @@ export type SeatInfo = z.infer<typeof SeatInfo>;
 export const Joined = z.object({
   type: z.literal('joined'),
   seat: PlayerIndex,
-  token: z.string(),
   gameId: z.string(),
 });
 
