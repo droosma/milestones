@@ -62,7 +62,8 @@ export function MilestonePanel(props: {
   note?: string;
   /** Whether the panel draws the have/need group chips and the milestone
    *  trail. docs/design/Flip.dc.html draws the Flip panel without them;
-   *  every other mode follows docs/design/Main.dc.html. Default true. */
+   *  every other mode follows docs/design/Main.dc.html. Default true.
+   *  Once laid down the chips are left out: they count the remaining hand. */
   showProgress?: boolean;
 }): JSX.Element {
   const { progress, laidDown } = props;
@@ -84,20 +85,22 @@ export function MilestonePanel(props: {
       {props.note === undefined ? null : <div className={styles.milestoneNote}>{props.note}</div>}
       {showProgress ? (
         <>
-          <div className={styles.milestoneGroups}>
-            {progress.groups.map((group, index) => (
-              <div key={`${group.requirement.kind}-${index}`} className={styles.milestoneGroup}>
-                <span>{requirementLabel(group.requirement)}</span>
-                <span
-                  className={
-                    group.have >= group.requirement.size ? styles.groupDone : styles.groupOpen
-                  }
-                >
-                  {group.have}/{group.requirement.size}
-                </span>
-              </div>
-            ))}
-          </div>
+          {laidDown ? null : (
+            <div className={styles.milestoneGroups}>
+              {progress.groups.map((group, index) => (
+                <div key={`${group.requirement.kind}-${index}`} className={styles.milestoneGroup}>
+                  <span>{requirementLabel(group.requirement)}</span>
+                  <span
+                    className={
+                      group.have >= group.requirement.size ? styles.groupDone : styles.groupOpen
+                    }
+                  >
+                    {group.have}/{group.requirement.size}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           <MilestoneTrail
             label={`Your milestones: ${progress.milestone - 1} of ${progress.total} done`}
             current={progress.milestone}

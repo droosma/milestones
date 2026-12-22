@@ -123,6 +123,10 @@ describe('MilestonePanel', () => {
     render(<MilestonePanel progress={progress} laidDown />);
     expect(screen.getByText('Laid down')).toBeDefined();
     expect(screen.queryByText('1 card away')).toBeNull();
+    // The group progress counts the remaining hand, so no chip is drawn.
+    expect(screen.queryByText('Set of 4')).toBeNull();
+    expect(screen.queryByText('3/4')).toBeNull();
+    expect(screen.getByRole('img', { name: /Your milestones/ })).toBeDefined();
   });
 
   it('shows the milestone as ready when nothing is away', () => {
