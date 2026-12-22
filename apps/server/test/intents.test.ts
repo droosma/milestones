@@ -80,6 +80,7 @@ describe('game intents', () => {
       const { events, view } = await nextMove(client);
       expect(events).toEqual([{ type: 'gameEnded', winner: other(seat) }]);
       expect(view).toMatchObject({ status: 'finished', winner: other(seat), endReason: 'resign' });
+      await nextOf(client, 'gameOver');
     }
     clients[seat].send(JSON.stringify({ type: 'resign' }));
     expect(await clients[seat].next()).toMatchObject({ type: 'error', code: 'game-over' });

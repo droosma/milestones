@@ -4,6 +4,7 @@ import {
   type GameEvent,
   type PlayerIndex,
   type ProfileId,
+  applyTimeout,
   newGame,
   viewFor,
 } from '@milestones/engine';
@@ -15,6 +16,7 @@ import {
   parseClientMessage,
 } from '@milestones/protocol';
 
+import { nextAlarm, turnSeconds } from './clock.js';
 import type { Env } from './env.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
@@ -30,9 +32,6 @@ import {
   putGame,
   putRoom,
 } from './storage.js';
-
-/** How long a new room waits for the second player before it expires. */
-export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** The body of the internal `POST /init`, sent only by the Worker. */
 export type InitRequest = {
@@ -98,13 +97,38 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
     type: 'state',
     view: viewFor(game.state, seat),
     seats: [seatInfo(room.seats[0]), seatInfo(room.seats[1])],
-    deadline: null,
+    deadline: game.deadline,
     paused: false,
     seedHash: game.seedHash,
   };
 }
 
 const emptySeat = (): Seat => ({ token: null, name: null, connected: false, graceUsed: false });
+
+/** The `gameOver` message of a finished game; it reveals the seed. */
+function gameOverFor(room: Room, { state, seed }: StoredGame): ServerMessage {
+  return {
+    type: 'gameOver',
+    winner: state.winner!,
+    endReason: state.endReason!,
+    seed,
+    rematchGameId: room.rematchGameId,
+  };
+}
+
+/** The turn deadline after a change: none once the game ended, a full turn
+ *  when `newTurn`, the running one otherwise. */
+function deadlineAfter(room: Room, game: StoredGame, newTurn: boolean): number | null {
+  if (game.state.status === 'finished') {
+    return null;
+  }
+  return newTurn ? Date.now() + turnSeconds(room.mode) * 1000 : game.deadline;
+}
+
+/** Whether a move ended a turn: a discard does (also a Block, which gives the
+ *  same player the next turn), and so does the deal of a new hand. */
+const endsTurn = (events: GameEvent[]) =>
+  events.some((event) => event.type === 'discarded' || event.type === 'handStarted');
 
 export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -125,7 +149,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     const { mode, name, token } = await request.json<InitRequest>();
     const createdAt = Date.now();
-    await putRoom(this.ctx.storage, {
+    const room: Room = {
       gameId: this.ctx.id.toString(),
       mode,
       createdAt,
@@ -133,8 +157,9 @@ export class GameRoom extends DurableObject<Env> {
       rematchOf: null,
       rematchVotes: [false, false],
       rematchGameId: null,
-    });
-    await this.ctx.storage.setAlarm(createdAt + JOIN_TIMEOUT_MS);
+    };
+    await putRoom(this.ctx.storage, room);
+    await this.schedule(room, null);
     return new Response(null, { status: 204 });
   }
 
@@ -187,7 +212,6 @@ export class GameRoom extends DurableObject<Env> {
       seat = 1;
       seatToken = crypto.randomUUID();
       room.seats[seat] = { ...emptySeat(), token: seatToken, name, connected: true };
-      await this.ctx.storage.deleteAlarm();
     } else {
       refuse(ws, 'room-full');
       return;
@@ -218,13 +242,33 @@ export class GameRoom extends DurableObject<Env> {
       sendError(ws, applied.error);
       return;
     }
-    // No await between the two writes: they are stored together or not at all.
-    appendEvent(this.ctx.storage, Date.now(), applied.value.events);
-    await putGame(this.ctx.storage, applied.value.game);
-    this.broadcast(room, applied.value.game, applied.value.events);
+    const { events } = applied.value;
+    await this.commit(room, applied.value.game, events, endsTurn(events));
   }
 
-  /** Sends every joined socket its own view, after the events that led to it. */
+  /** Stores a changed game with its events and the next turn deadline, sets
+   *  the alarm and broadcasts the change. */
+  private async commit(
+    room: Room,
+    changed: StoredGame,
+    events: GameEvent[],
+    newTurn: boolean,
+  ): Promise<void> {
+    const game = { ...changed, deadline: deadlineAfter(room, changed, newTurn) };
+    // No await between the writes: they are stored together or not at all.
+    appendEvent(this.ctx.storage, Date.now(), events);
+    await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
+    this.broadcast(room, game, events);
+  }
+
+  /** Sets the one alarm of the room to whatever is due next. */
+  private schedule(room: Room, game: StoredGame | null): Promise<void> {
+    const at = nextAlarm(room, game, Date.now());
+    return at === null ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(at);
+  }
+
+  /** Sends every joined socket its own view, after the events that led to it.
+   *  The result follows the final view. */
   private broadcast(room: Room, game: StoredGame, events: GameEvent[] = []): void {
     for (const ws of this.ctx.getWebSockets()) {
       const attachment = ws.deserializeAttachment() as Attachment | null;
@@ -233,6 +277,9 @@ export class GameRoom extends DurableObject<Env> {
           send(ws, { type: 'events', events: eventsFor(events, attachment.seat) });
         }
         send(ws, stateFor(room, game, attachment.seat));
+        if (game.state.status === 'finished') {
+          send(ws, gameOverFor(room, game));
+        }
       }
     }
   }
@@ -242,7 +289,7 @@ export class GameRoom extends DurableObject<Env> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random bit picks the starter.
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
-    const game: StoredGame = {
+    const dealt: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,
       seedHash,
@@ -250,15 +297,37 @@ export class GameRoom extends DurableObject<Env> {
       pausedRemaining: null,
       graceDeadline: null,
     };
-    await putGame(this.ctx.storage, game);
+    const game = { ...dealt, deadline: deadlineAfter(room, dealt, true) };
+    await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
     this.broadcast(room, game);
   }
 
-  /** Expires a room that nobody joined: all of its storage is deleted. */
+  /** Expires a room that nobody joined: all of its storage is deleted. In a
+   *  dealt game, plays the timeout move when the turn deadline has passed. */
   override async alarm(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
-    if (room && room.seats[1].token === null) {
-      await this.ctx.storage.deleteAll();
+    if (!room) {
+      return;
     }
+    if (room.seats[1].token === null) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    const game = await getGame(this.ctx.storage);
+    if (!game) {
+      return;
+    }
+    if (game.deadline === null || game.deadline > Date.now()) {
+      await this.schedule(room, game);
+      return;
+    }
+    const timedOut = applyTimeout(game.state);
+    if (!timedOut.ok) {
+      // A running game has a deadline, so this is a turn that cannot advance.
+      throw new Error(`timeout move failed: ${JSON.stringify(timedOut.error)}`);
+    }
+    const { state, events } = timedOut.value;
+    // A timeout always ends the turn.
+    await this.commit(room, { ...game, state }, events, true);
   }
 }
