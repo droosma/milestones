@@ -2,7 +2,10 @@ import { PROFILES, type ProfileId } from '@milestones/engine';
 import { Join } from '@milestones/protocol';
 import { z } from 'zod';
 
+import { playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
+import { getMe, patchMe, signOut } from './me.js';
+import type { Player } from './players.js';
 import type { InitBody } from './room.js';
 import { newSeatToken } from './session.js';
 
@@ -45,6 +48,25 @@ function openSocket(request: Request, env: Env, gameId: string): Response | Prom
   return env.GAME_ROOM.get(id).fetch(request);
 }
 
+/** Answers for the signed-in player, with 401 when there is none. */
+async function forPlayer(
+  request: Request,
+  env: Env,
+  answer: (player: Player) => Response | Promise<Response>,
+): Promise<Response> {
+  const auth = await playerOf(request, env);
+  if (auth === null) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  const response = await answer(auth.player);
+  if (auth.setCookie !== null) {
+    response.headers.append('Set-Cookie', auth.setCookie);
+  }
+  return response;
+}
+
+const forbidden = () => new Response('Forbidden', { status: 403 });
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -53,6 +75,16 @@ export default {
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return createGame(request, env);
+    }
+    if (request.method === 'GET' && pathname === '/api/me') {
+      return forPlayer(request, env, getMe);
+    }
+    if (request.method === 'PATCH' && pathname === '/api/me') {
+      if (!sameOrigin(request, env)) return forbidden();
+      return forPlayer(request, env, (player) => patchMe(request, env, player));
+    }
+    if (request.method === 'POST' && pathname === '/api/auth/signout') {
+      return sameOrigin(request, env) ? signOut(request, env) : forbidden();
     }
     const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
     if (
