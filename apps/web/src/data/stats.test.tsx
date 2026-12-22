@@ -58,13 +58,10 @@ describe.each([
   ['useStats', useStats, '/api/me/stats', () => SAMPLE.stats()],
   ['useMyGames', useMyGames, '/api/me/games', () => SAMPLE.games()],
 ] as const)('%s', (_, useHook, path, sample) => {
-  it('is loading, then ready with the reply', async () => {
+  it('is ready with the reply', async () => {
     const data = await sample();
     const fetch = stubFetch(() => Response.json(data));
     const { seen } = renderWithClient<unknown>(useHook);
-    await waitFor(() => {
-      expect(seen.value).toEqual({ status: 'loading' });
-    });
     await waitFor(() => {
       expect(seen.value).toEqual({ status: 'ready', data });
     });
@@ -81,6 +78,14 @@ describe.each([
     const { seen } = renderWithClient<unknown>(useHook);
     await waitFor(() => {
       expect(seen.value).toEqual({ status: 'failed' });
+    });
+  });
+
+  it('is loading until the reply arrives', async () => {
+    vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
+    const { seen } = renderWithClient<unknown>(useHook);
+    await waitFor(() => {
+      expect(seen.value).toEqual({ status: 'loading' });
     });
   });
 
