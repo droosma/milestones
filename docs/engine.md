@@ -551,7 +551,10 @@ The heuristics behind the action, each decided by one module:
   requirement that leaves the fewest cards missing, breaking ties by the lower
   penalty of the cards used, and reports the cards the best plan uses (`useful`)
   so the bot keeps them. A plan with nothing missing is the complete lay-down,
-  checked with `formMeld` before it is reported.
+  checked with `formMeld` before it is reported. The search stays inside the
+  bot's 5 ms budget per call: `plan.test.ts` warms the JIT, then times an
+  11-card hand — the most cards a hand holds mid-turn — against the largest
+  milestone and requires the plan under 5 ms per call.
 - **The play** (`choosePlay`, `bot/play.ts`): before the lay-down, the milestone
   goes down as soon as the plan completes it. After it, the first card in hand
   that fits a meld on the table is hit — number faces before wild faces, and
