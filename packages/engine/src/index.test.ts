@@ -42,6 +42,7 @@ describe('the package entry point', () => {
       'applyAction',
       'currentMilestone',
       'endHand',
+      'applyAbandon',
       'applyTimeout',
       'TIMEOUTS_TO_FORFEIT',
       'viewFor',
