@@ -104,11 +104,19 @@ describe('Play a friend', () => {
     expect(/\.screen \{[^}]*\}/.exec(css)?.[0]).toContain('flex: 1;');
   });
 
-  it('asks for the name once, posts the mode and name and opens the game route', async () => {
+  it.each([
+    [201, null],
+    [409, 'You already have 5 open games. Finish one first.'],
+    [500, 'Could not create the game. Try again.'],
+    ['a network error', 'Could not create the game. Try again.'],
+  ])('posts only the mode and handles %s', async (status, text) => {
     const user = userEvent.setup();
-    const fetch = vi.fn(async () =>
-      Response.json({ gameId: 'g1', token: 'tok-1' }, { status: 201 }),
-    );
+    const fetch = vi.fn(async () => {
+      if (typeof status !== 'number') {
+        throw new TypeError('Failed to fetch');
+      }
+      return Response.json({ gameId: 'g1', token: 'tok-1' }, { status });
+    });
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('WebSocket', FakeSocket);
     render(
@@ -118,61 +126,40 @@ describe('Play a friend', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Play a friend' }));
-    await user.type(screen.getByRole('textbox', { name: 'Display name' }), '  Ana ');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'express', name: 'Ana' }),
+      body: JSON.stringify({ mode: 'express' }),
     });
-    await screen.findByRole('heading', { name: 'Waiting for your friend' });
-    expect(window.location.hash).toBe('#/game/g1');
-    expect(localStorage.getItem('milestones.name')).toBe('Ana');
-    expect(sessionStorage.getItem('milestones.token.g1')).toBe('tok-1');
-  });
-
-  it('does not ask for a stored name, and reports a game that was not created', async () => {
-    const user = userEvent.setup();
-    localStorage.setItem('milestones.name', 'Ana');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('no', { status: 500 })),
-    );
-    render(
-      <PlayerProvider client={createFakePlayerClient()}>
-        <App />
-      </PlayerProvider>,
-    );
-
-    await user.click(await screen.findByRole('button', { name: 'Play a friend' }));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not create the game');
-    expect(window.location.hash).toBe('');
+    if (text === null) {
+      await screen.findByRole('heading', { name: 'Waiting for your friend' });
+      expect(window.location.hash).toBe('#/game/g1');
+    } else {
+      expect((await screen.findByRole('alert')).textContent).toBe(text);
+      expect(window.location.hash).toBe('');
+    }
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });
 
 describe('GameScreen', () => {
-  it('asks a friend without a name for it, then joins', async () => {
-    const user = userEvent.setup();
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
-    expect(sockets).toHaveLength(0);
-
-    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Ben');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
+  it('joins with the name of the account and asks for none', () => {
+    render(<GameScreen gameId="g1" name="Ben" socketFactory={factory} />);
     act(() => {
       socket().open();
     });
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ben' }]);
   });
 
   it('shows the link while waiting and Copy writes it to the clipboard', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
 
     const link = `${location.origin}${location.pathname}#/game/g1`;
@@ -184,8 +171,7 @@ describe('GameScreen', () => {
   });
 
   it('shows why a game cannot be joined', () => {
-    localStorage.setItem('milestones.name', 'Cai');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Cai" socketFactory={factory} />);
     act(() => {
       socket().open();
     });
@@ -197,8 +183,7 @@ describe('GameScreen', () => {
 
   it('renders the table after the deal, with the lay-down sheet on the same route', async () => {
     const user = userEvent.setup();
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state);
 
@@ -216,8 +201,7 @@ describe('GameScreen', () => {
 
   it('shows the result, sends rematch and follows the rematch game', async () => {
     const user = userEvent.setup();
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null));
 
@@ -233,13 +217,12 @@ describe('GameScreen', () => {
     // Back must not reopen the old game, which would redirect forward again.
     expect(history.length).toBe(entries);
     expect(window.location.hash).toBe('#/game/g2');
-    // The same seat in the new game.
-    expect(sessionStorage.getItem('milestones.token.g2')).toBe('tok-1');
+    // The sign-in cookie takes the seat: no token is kept.
+    expect(Object.keys(sessionStorage)).toEqual(['milestones.progress.g1']);
   });
 
   it('says that the opponent asked for a rematch, also after a rejoin', () => {
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null, [false, true]));
 
@@ -249,8 +232,7 @@ describe('GameScreen', () => {
   });
 
   it('shows after a rejoin that the opponent has not answered', () => {
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null, [true, false]));
 
@@ -260,8 +242,7 @@ describe('GameScreen', () => {
   });
 
   it('lets a player retry when both asked and no rematch opened', () => {
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null, [true, true]));
 
@@ -271,8 +252,7 @@ describe('GameScreen', () => {
 
   it('shows both rows of two friends with the same name, after one hand', () => {
     const error = vi.spyOn(console, 'error');
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server({ ...state, seats: [seat, seat], view: { ...dealt, handNumber: 2 } }, gameOver(null));
 
@@ -284,8 +264,7 @@ describe('GameScreen', () => {
 
   it('disables Rematch on the result screen while the connection is down', () => {
     vi.useFakeTimers();
-    localStorage.setItem('milestones.name', 'Ana');
-    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null));
     const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });

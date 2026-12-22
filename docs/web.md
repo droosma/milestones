@@ -46,10 +46,9 @@ origin. Ctrl-C stops both.
 
 1. Open the app, sign in (see _Sign-in_), pick a mode and press **Play a
    friend**.
-2. Give a display name, once per browser.
-3. Send the friend the link of the waiting screen, `#/game/<id>`.
-4. The friend opens it, signs in, gives a name and takes the second seat. The
-   server deals, and both see the table.
+2. Send the friend the link of the waiting screen, `#/game/<id>`.
+3. The friend opens it, signs in and takes the second seat. The server deals,
+   and both see the table.
 
 To play both seats on one machine, open the link in a second browser or a
 private window, or in a second tab as the other test player. See _Play a
@@ -79,19 +78,16 @@ also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only
 
 | Key                            | Storage          | What it holds                                                                                 |
 | ------------------------------ | ---------------- | --------------------------------------------------------------------------------------------- |
-| `milestones.name`              | `localStorage`   | the display name, 1 to 20 characters                                                          |
 | `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only                                              |
-| `milestones.token.<gameId>`    | `sessionStorage` | the token of your seat                                                                        |
 | `milestones.progress.<gameId>` | `sessionStorage` | the start and end time, the points of each hand and the seed hash of the deal, for the result |
 
-`sessionStorage` belongs to one tab: a reload takes the same seat, while the
-link typed into a new tab has no token and joins as a new player, which the
-server refuses with `room-full` once both seats are taken.
+The app keeps no name and no seat token. The sign-in cookie names the player,
+so every tab and browser of the same player takes the same seat.
 
 ### Reconnects
 
-After a reload or a dropped connection the client joins again with its token,
-takes the same seat and draws the state the server sends. In a running game
+After a reload or a dropped connection the client joins again as the signed-in
+player, takes the same seat and draws the state the server sends. In a running game
 the server counts a reload as a drop too, and a seat may drop only once: the
 second drop abandons the game (see [server.md](server.md)).
 
@@ -157,15 +153,16 @@ The modules of the app shell:
   See _Account screens_.
 - `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the async
   games, the invites and the finished games. See _Account screens_.
-- `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`, and
-  `src/screens/NameSheet.tsx`, the sheet that asks for the display name. See
+- `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`. See
   _Play a friend_.
+- `src/screens/NameSheet.tsx` — the sheet that asks for the display name at the
+  first sign-in and on the profile.
 - `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
   distinct face of the Classic and the Flip deck, built from the engine decks.
 - `src/data/` — the data seam. `game.ts` defines the `GameClient` and
   `TableView` types the table screens read and the fake client; `serverGame.ts`
-  is the client of a game on the server; `friendGame.ts` keeps the display name
-  and creates a game; `session.ts` keeps the seat tokens; `api.ts` builds the same-origin HTTP and WebSocket URLs;
+  is the client of a game on the server; `friendGame.ts` holds the name rule
+  and creates a game; `api.ts` builds the same-origin HTTP and WebSocket URLs;
   `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
   `account.ts` defines the `AccountClient` seam and the fake account data.
@@ -291,27 +288,23 @@ the mode picker, the async-games banner and the two ways to start a game.
 
 ### Play a friend
 
-`src/data/friendGame.ts` holds the display name (`localStorage`,
-`milestones.name`, 1 to 20 characters) and the create request;
-`src/data/session.ts` keeps the seat tokens, the place to swap in the sign-in
-cookie. **Play a
-friend** asks for the name once (`src/screens/NameSheet.tsx`), sends
-`POST /api/games` with the mode and the name, keeps the returned token in
-`sessionStorage` (`milestones.token.<gameId>`) and opens `#/game/<gameId>`.
+`src/data/friendGame.ts` holds the create request. **Play a friend** sends
+`POST /api/games` with the mode only and opens `#/game/<gameId>`. The server
+gives the seat to the signed-in player, under the name of the account.
 
 When the server does not create the game, Home says "Could not create the game.
-Try again."
+Try again." A player at the limit of open games (HTTP 409) reads "You already
+have 5 open games. Finish one first."
 
-`src/screens/GameScreen.tsx` is that route. It creates the server client, so a
-browser that opens the link without a name gives one first, and one without a
-token joins as the second player.
+`src/screens/GameScreen.tsx` is that route. It creates the server client with
+the name of the account; a player without a seat joins as the second player.
 
 - Before the deal: **Waiting for your friend**, the game link and **Copy**. A
   refused join shows the reason instead.
 - After the deal: the table. The lay-down sheet opens on the same route.
 - After the game: the result, without rating and KPI tiles, because a game
   with a friend is unrated. **Rematch** sends `rematch`; when the server names
-  the new game, the tab takes its token along and opens it.
+  the new game, the tab opens it.
 
 ### Searching
 

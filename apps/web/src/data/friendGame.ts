@@ -1,13 +1,13 @@
-// A game with a friend: the display name of this browser, and the request that
+// A game with a friend: the name rule of a display name, and the request that
 // creates a game on the server.
 
 import type { ProfileId } from '@milestones/engine';
 import { Join } from '@milestones/protocol';
 
 import { apiUrl } from './api';
-import { saveToken } from './session';
 
-const NAME_KEY = 'milestones.name';
+/** What a player at the limit of open games reads. */
+export const TOO_MANY_GAMES = 'You already have 5 open games. Finish one first.';
 
 /** The name as the server takes it (1 to 20 characters, trimmed), or null. */
 export function validName(name: string): string | null {
@@ -15,31 +15,23 @@ export function validName(name: string): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** The stored display name, or null when none is stored. */
-export function loadName(): string | null {
-  return validName(localStorage.getItem(NAME_KEY) ?? '');
-}
+export type CreateResult =
+  { ok: true; gameId: string } | { ok: false; reason: 'too-many-games' | 'failed' };
 
-export function saveName(name: string): void {
-  localStorage.setItem(NAME_KEY, name);
-}
-
-/** Creates a game with the caller in the first seat and keeps the token of
- *  that seat. Returns the game id, or null when the server did not create it. */
-export async function createGame(mode: ProfileId, name: string): Promise<string | null> {
+/** Creates a game with the signed-in player in the first seat. */
+export async function createGame(mode: ProfileId): Promise<CreateResult> {
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, name }),
+      body: JSON.stringify({ mode }),
     });
     if (!response.ok) {
-      return null;
+      return { ok: false, reason: response.status === 409 ? 'too-many-games' : 'failed' };
     }
-    const { gameId, token } = (await response.json()) as { gameId: string; token: string };
-    saveToken(gameId, token);
-    return gameId;
+    const { gameId } = (await response.json()) as { gameId: string };
+    return { ok: true, gameId };
   } catch {
-    return null;
+    return { ok: false, reason: 'failed' };
   }
 }

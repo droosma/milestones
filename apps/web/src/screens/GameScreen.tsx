@@ -1,13 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
-import { loadName, saveName } from '../data/friendGame';
 import { GameContext } from '../data/game';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
-import { carryToken } from '../data/session';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
-import { NameSheet } from './NameSheet';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
 import { TableBody } from './table/TableScreen';
@@ -16,34 +13,24 @@ import tableStyles from './table/Table.module.css';
 type SocketFactory = (url: string) => WebSocket;
 
 /** A game on the server (`#/game/<id>`): the waiting screen until the deal,
- *  then the table, then the result. A browser without a name gives one first.
+ *  then the table, then the result. `name` is that of the signed-in account.
  *  `socketFactory` lets a test pass a fake socket. */
-export function GameScreen(props: { gameId: string; socketFactory?: SocketFactory }): JSX.Element {
-  const [name, setName] = useState(loadName);
+export function GameScreen(props: {
+  gameId: string;
+  name: string;
+  socketFactory?: SocketFactory;
+}): JSX.Element {
   const [client, setClient] = useState<ServerGameClient | null>(null);
 
   // An effect, not a memo: the client opens a socket, which must be closed.
   useEffect(() => {
-    if (name === null) {
-      return;
-    }
-    const created = createServerGameClient(props.gameId, name, props.socketFactory);
+    const created = createServerGameClient(props.gameId, props.name, props.socketFactory);
     setClient(created);
     return () => {
       created.close();
     };
-  }, [props.gameId, name, props.socketFactory]);
+  }, [props.gameId, props.name, props.socketFactory]);
 
-  if (name === null) {
-    return (
-      <NameSheet
-        onSubmit={(entered) => {
-          saveName(entered);
-          setName(entered);
-        }}
-      />
-    );
-  }
   return client === null ? <></> : <Game gameId={props.gameId} client={client} />;
 }
 
@@ -59,9 +46,8 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     if (rematchGameId === null) {
       return;
     }
-    carryToken(gameId, rematchGameId);
     redirect({ screen: 'game', gameId: rematchGameId });
-  }, [gameId, rematchGameId]);
+  }, [rematchGameId]);
 
   // A sheet of a turn that ended must not come back in the next one.
   useEffect(() => {

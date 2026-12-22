@@ -1,15 +1,9 @@
 import { type Browser, type Page, expect, test } from '@playwright/test';
 
-/** A player of their own: a new context has its own storage, so the name and
- *  the seat token of one player are not those of the other. */
+/** A tab of its own: the test player is kept per tab. */
 async function newPlayer(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
   return context.newPage();
-}
-
-async function enterName(page: Page, name: string): Promise<void> {
-  await page.getByLabel('Display name').fill(name);
-  await page.getByRole('button', { name: 'Continue' }).click();
 }
 
 const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
@@ -24,14 +18,12 @@ test('two players share a game, take a turn and survive a reload', async ({
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play a friend' }).click();
-  await enterName(ana, 'Ana');
   await expect(ana.getByRole('heading', { name: 'Waiting for your friend' })).toBeVisible();
   const link = await ana.getByText(/#\/game\//).innerText();
 
   const ben = await newPlayer(browser);
   await ben.goto(link);
   await ben.getByRole('button', { name: 'Play as Ben' }).click();
-  await enterName(ben, 'Ben');
 
   for (const page of [ana, ben]) {
     await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();

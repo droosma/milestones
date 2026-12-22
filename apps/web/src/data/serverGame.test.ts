@@ -76,6 +76,7 @@ function seated(message: ServerMessage = state()) {
 beforeEach(() => {
   sockets = [];
   sessionStorage.clear();
+  localStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
 });
@@ -85,19 +86,19 @@ afterEach(() => {
 });
 
 describe('join', () => {
-  it('joins with null first, stores the token and reconnects with it', () => {
+  it('joins and reconnects without a token, and stores none', () => {
     start();
     expect(socket().url).toMatch(/^ws:\/\/.*\/api\/games\/g1$/);
     socket().open();
     expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ana' }]);
 
     socket().receive(joined);
-    expect(sessionStorage.getItem('milestones.token.g1')).toBe('tok-1');
-
     socket().drop();
     vi.advanceTimersByTime(500);
     socket().open();
-    expect(socket().sent).toEqual([{ type: 'join', token: 'tok-1', name: 'Ana' }]);
+    expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ana' }]);
+    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.length).toBe(0);
   });
 });
 
@@ -285,6 +286,22 @@ describe('errors', () => {
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(1);
     expect(client.view().lastEvent).toBe('The game is full');
+  });
+});
+
+describe('too many games', () => {
+  it('says what to do, and does not retry', () => {
+    const client = start();
+    socket().open();
+    socket().receive({
+      type: 'error',
+      code: 'too-many-games',
+      message: 'You already have the most open games allowed',
+    });
+    socket().drop();
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(client.view().lastEvent).toBe('You already have 5 open games. Finish one first.');
   });
 });
 

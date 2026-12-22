@@ -22,7 +22,7 @@ import type { TabId } from './ui/TabBar';
 
 /** The screen a route opens. Every screen has its own branch, so a new route
  *  screen without a screen here is a type error. */
-function screenFor(route: Route): JSX.Element {
+function screenFor(route: Route, playerName: string): JSX.Element {
   switch (route.screen) {
     case 'home':
       return <HomeScreen />;
@@ -47,7 +47,7 @@ function screenFor(route: Route): JSX.Element {
       return <></>;
     case 'game':
       // The key drops the state of the old game when a rematch opens the next.
-      return <GameScreen key={route.gameId} gameId={route.gameId} />;
+      return <GameScreen key={route.gameId} gameId={route.gameId} name={playerName} />;
   }
 }
 
@@ -111,7 +111,7 @@ export function App(): JSX.Element {
       case 'signed-in':
         // The route stays, so saving the name leads on to it.
         return state.player.nameChosen ? (
-          screenFor(route)
+          screenFor(route, state.player.name)
         ) : (
           <NameSheet
             initial={state.player.name}
