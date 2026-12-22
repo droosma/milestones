@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 
+import { previewsEnabled } from '../previews';
 import styles from './TabBar.module.css';
 
 export type TabId = 'play' | 'games' | 'buddies' | 'stats';
@@ -89,9 +90,10 @@ const TABS: ReadonlyArray<{ id: TabId; label: string; icon: JSX.Element }> = [
 ];
 
 export function TabBar(props: { active: TabId; onSelect: (tab: TabId) => void }): JSX.Element {
+  const tabs = previewsEnabled() ? TABS : TABS.filter((tab) => tab.id !== 'buddies');
   return (
     <nav aria-label="Main" className={styles.bar}>
-      {TABS.map((tab) => {
+      {tabs.map((tab) => {
         const active = tab.id === props.active;
         return (
           <button
