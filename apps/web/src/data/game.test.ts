@@ -41,6 +41,15 @@ describe('createFakeGameClient', () => {
   it('knows the three scenes', () => {
     expect(Object.keys(SCENES).sort()).toEqual(['flip-wild', 'standard-hand3', 'standard-win']);
   });
+
+  it('serves the opponent avatar colour of the design on every scene', () => {
+    for (const sceneId of Object.keys(SCENES)) {
+      const view = createFakeGameClient(sceneId).view();
+      // The avatar colour docs/design/Main.dc.html draws for Mira K., the same
+      // colour the fake account client serves for her.
+      expect(view.opponent.avatarColor).toBe('#3A2E5C');
+    }
+  });
 });
 
 describe('standard-hand3 draw', () => {

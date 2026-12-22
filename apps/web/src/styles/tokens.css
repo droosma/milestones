@@ -34,6 +34,17 @@
   --color-card-wild-side: #232b3b;
   --color-card-border: #e4dcca;
   --color-card-border-dark: rgb(255 255 255 / 16%);
+  --color-card-shadow: rgb(0 0 0 / 35%); /* the card drop shadow, Card.dc.html */
+
+  /* Sheets and table markers, from the design files */
+  --color-overlay: rgb(4 8 13 / 0.6); /* the dimmed table behind a sheet */
+  --color-handle: #3a5070; /* the drag handle of the sheets */
+  --color-slate: #5c7391; /* the offline dot and the current milestone segment */
+  --color-ready-border: #2f7d63; /* the border of a ready lay-down group */
+  --color-gold-deep: #d99a27; /* the coin's inner ring, MatchFound.dc.html */
+  --color-gold-glow: rgb(242 181 68 / 25%); /* the coin's glow */
+  --color-gold-dim: #3b3424; /* the disabled gold button face */
+  --color-gold-dim-text: #b8ac8c; /* the disabled gold button text */
 
   /* Text */
   --color-text: #f4f1ea;

@@ -113,6 +113,7 @@ function standardHand3(): SceneData {
     },
     opponent: {
       name: 'Mira K.',
+      avatarColor: '#3A2E5C',
       rating: 1512,
       points: 35,
       milestone: 4,
@@ -185,6 +186,7 @@ function flipWild(): SceneData {
     },
     opponent: {
       name: 'Mira K.',
+      avatarColor: '#3A2E5C',
       rating: 1512,
       points: 30,
       milestone: 2,
@@ -230,6 +232,7 @@ function standardWin(): SceneData {
     },
     opponent: {
       name: 'Mira K.',
+      avatarColor: '#3A2E5C',
       rating: 1512,
       points: 120,
       milestone: 10,

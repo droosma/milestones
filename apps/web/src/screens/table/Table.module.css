@@ -222,7 +222,7 @@
 }
 
 .trailCurrent {
-  background: #5c7391;
+  background: var(--color-slate);
 }
 
 .trailTodo {
