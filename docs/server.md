@@ -47,6 +47,11 @@ curl -X POST http://localhost:8787/api/games \
   -d '{"mode":"express","name":"Ana"}'
 ```
 
+### `GET /api/games/:id`
+
+Opens the WebSocket of a game; see [Joining](#joining). Without
+`Upgrade: websocket`, or with a malformed id, the answer is `404`.
+
 ## Storage of `GameRoom`
 
 Each game has one `GameRoom` with its own SQLite storage. The types are in
@@ -157,13 +162,15 @@ A Durable Object has one alarm. The room sets it to the earliest deadline that
 is due, and sets it again after a change to the deadlines:
 
 - **Before the deal:** 10 minutes after the room was created. When it fires and
-  seat 1 is still empty, the room deletes all of its storage.
+  seat 1 is still empty, the room deletes all of its storage. A rematch room
+  that is not dealt by then is deleted too.
 - **In a running game:** the earlier of the turn deadline and the end of the
   first reconnect window. A paused turn has no deadline. When the alarm fires,
   a window that ran out abandons the game; otherwise a passed turn deadline
   plays the timeout move.
-
-The end of the game clears the alarm.
+- **After the end:** the end of the game clears the alarm. It is set again only
+  to retry a rematch room that could not be created (see
+  [Game over and rematch](#game-over-and-rematch)).
 
 ## Protocol
 
@@ -171,20 +178,6 @@ The end of the game clears the alarm.
 the server and the web app. Each message is one JSON object with a `type`
 field. A client opens the WebSocket with `GET /api/games/:id` and sends `join`
 first.
-
-### Moves
-
-`draw`, `layDown`, `hit`, `discard` and `resign` are moves. Before the deal a
-move gets the error `not-started`. After it the room applies the move with the
-engine:
-
-- A refused move gets an `error` with the engine's code. Only the sender gets
-  it, and nothing changes.
-- An accepted move is stored. Each connected seat then gets an `events` message
-  and its own new `state`. The events are not filtered per viewer yet.
-
-A joined socket gets `bad-message` for anything that is not a move. `rematch` is
-not handled yet.
 
 **The server sends full `state` messages, never patches.** A client replaces
 what it shows with the latest `state`. It does not build the game from
@@ -335,3 +328,110 @@ The end of the game.
 | `endReason`     | `completed`, `resign`, `timeout-forfeit` or `abandon` |
 | `seed`          | string, the revealed shuffle seed                     |
 | `rematchGameId` | string or null                                        |
+
+## Joining
+
+The first message on a socket must be `join`. Until then every other frame gets
+`not-joined`, a `join` with an invalid name too, and the socket stays open.
+
+| `join` with                               | Result                      |
+| ----------------------------------------- | --------------------------- |
+| the token of a seat                       | the socket takes that seat  |
+| `token` null, seat 1 empty                | a new token for seat 1      |
+| `token` null, seat 1 taken                | `room-full`, then close     |
+| a token of no seat                        | `unknown-token`, then close |
+| any token, for a room that does not exist | `expired`, then close       |
+
+A refused socket is closed with code `1008`, and the error code is the close
+reason. A room answers `expired` when it was never created or its storage was
+deleted.
+
+The creator gets its token from `POST /api/games`. The second player learns its
+token from `joined`. A join with a token keeps the stored name; the `name` of
+the message is not used. A joined socket cannot join again: a second `join`
+gets `bad-message`.
+
+The server answers `joined`. The room deals when both seats are taken, and each
+connected seat then gets its first `state`. In a new game the creator does not
+need to be connected for the deal. A rematch room also waits until both players
+have joined. A seat that joins after the deal gets the current `state`.
+
+## Playing
+
+`draw`, `layDown`, `hit`, `discard` and `resign` are intents. The room applies
+an intent with the engine's `applyAction`, so the engine decides every rule.
+`resign` is allowed for either player, also out of turn.
+
+An accepted intent is stored first: the game and one row in the `events` table.
+Then each connected seat gets, in this order:
+
+1. `events`, filtered for that seat,
+2. its own `state`,
+3. `gameOver`, when the move ended the game.
+
+### Errors
+
+A refused message gets an `error`. Only the sender gets it, and nothing
+changes.
+
+| Case                                              | `code`            |
+| ------------------------------------------------- | ----------------- |
+| an intent before the deal                         | `not-started`     |
+| `rematch` before the end of the game              | `not-started`     |
+| an intent that breaks a rule                      | the engine's code |
+| an intent after the end of the game               | `game-over`       |
+| a second `join`, or a frame that is not a message | `bad-message`     |
+
+A binary frame or text that is not JSON counts as not a message.
+
+### The per-viewer event filter
+
+A client never learns a hidden card. Two functions filter what leaves the
+server:
+
+- `viewFor` of the engine builds the `view` of `state`. It holds the player's
+  own hand, only the hand count of the opponent, and the size of the draw pile
+  without its order. In Flip it also holds the faces of the other side that a
+  player sees at a real table, without card ids.
+- `eventsFor` in `apps/server/src/privacy.ts` filters `events`. A `drew` event
+  of the opponent with `source: "pile"` has no `cardId`. All other events are
+  public and pass unchanged.
+
+The `events` table keeps the events unfiltered.
+
+## Fair shuffle
+
+The code is in `apps/server/src/shuffle.ts`.
+
+- **Seed**: at the deal the room draws 32 bytes from `crypto.getRandomValues`
+  and writes them as 64 hex characters. The engine shuffles from this seed.
+- **Hash**: `seedHash` is the hex SHA-256 of the seed string (the 64
+  characters, not the 32 bytes). Every `state` after the deal carries it.
+- **Reveal**: the seed leaves the server only in `gameOver`, at the end of the
+  game. A player checks that its SHA-256 equals the `seedHash` of the deal.
+
+The starting player is a separate random coin toss, not part of the seed. A
+rematch gets a new seed.
+
+## Game over and rematch
+
+A game ends when a player wins, resigns, forfeits or abandons. Each connected seat
+then gets the final `state` and `gameOver`, with the winner, the end reason,
+the revealed seed and `rematchGameId: null`. A seat that joins after the end
+gets `joined`, the final `state` and `gameOver`.
+
+`rematch` is a vote, and it counts once per seat. A single vote sends nothing
+to either player. When both seats have voted, the room creates a new game room:
+
+- the same mode, and the same names and tokens in the same seats,
+- `rematchOf` set to the id of the finished game.
+
+Both connected seats then get `gameOver` again, now with `rematchGameId`. Each
+client opens that game and sends `join` with its token. The new room deals when
+both have joined.
+
+- If the new room cannot be created, the votes are kept. The finished room
+  tries again after 5 seconds, as long as a player is connected to it.
+- A new room that is not dealt within 10 minutes is deleted. The finished room
+  notices this at the next `rematch` or join, and clears the link and the
+  votes, so the players can ask again.
