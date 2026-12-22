@@ -18,6 +18,7 @@ import {
 import { type MeldRequirement, formMeld } from '../melds.js';
 import { type Milestone, getProfile } from '../profiles.js';
 import { type PlayerView, type VisibleCard } from '../view.js';
+import { toCard } from './laid.js';
 
 /** The best plan for one milestone. `groups` is the complete lay-down when the
  *  hand can finish the milestone (`missing` is 0 then), and null while cards
@@ -560,7 +561,7 @@ function groupsAreLayDown(
       if (visible === undefined) {
         return false;
       }
-      cards.push({ id: visible.id, front: visible.face, back: null });
+      cards.push(toCard(visible));
     }
     const options = candidate.runStart !== null ? { runStart: candidate.runStart } : undefined;
     if (!formMeld(candidate.requirement, cards, 'color', options).ok) {
