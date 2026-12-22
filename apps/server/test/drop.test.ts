@@ -214,4 +214,33 @@ describe('a dropped connection', () => {
     expect(after.game).toBeUndefined();
     expect(after.alarm).toBe(before.alarm);
   });
+
+  it('opens the window at the deal for a creator who dropped before it', async () => {
+    setClock(START);
+    const { gameId, token, stub } = await createRoom();
+    const creator = await connect(gameId);
+    creator.join(token, 'Ana');
+    await nextOf(creator, 'joined');
+    creator.close();
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[0].connected).toBe(false);
+    });
+
+    setClock(START + 5_000);
+    const guest = await connect(gameId);
+    guest.join(null);
+    await nextOf(guest, 'joined');
+    const state = await nextOf(guest, 'state');
+
+    expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: true });
+    expect(state.paused).toBe(state.view.current === 0);
+    expect((await readStorage(stub)).game!.graceDeadline).toBe(START + 5_000 + GRACE_MS);
+
+    setClock(START + 5_000 + GRACE_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await readStorage(stub)).game!.state).toMatchObject({
+      winner: 1,
+      endReason: 'abandon',
+    });
+  });
 });

@@ -245,6 +245,12 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  /** Opens the reconnect window of a disconnected seat, once per game. */
+  private openGrace(seat: Seat): void {
+    seat.graceUsed = true;
+    seat.graceDeadline = Date.now() + GRACE_MS;
+  }
+
   /** Marks the seat of a lost socket disconnected. In a running game the first
    *  drop opens the reconnect window and pauses the seat's own turn; a second
    *  one abandons the game. */
@@ -273,8 +279,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const now = Date.now();
-    dropped.graceUsed = true;
-    dropped.graceDeadline = now + GRACE_MS;
+    this.openGrace(dropped);
     const changed: StoredGame = { ...game, graceDeadline: graceDeadline(room) };
     if (game.state.current === seat && game.deadline !== null) {
       changed.pausedRemaining = Math.max(0, game.deadline - now);
@@ -484,16 +489,24 @@ export class GameRoom extends DurableObject<Env> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random bit picks the starter.
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
+    // A seat that dropped before the deal gets its window now.
+    const away = room.seats.filter((seat) => !seat.connected);
+    away.forEach((seat) => this.openGrace(seat));
     const dealt: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,
       seedHash,
       deadline: null,
       pausedRemaining: null,
-      graceDeadline: null,
+      graceDeadline: graceDeadline(room),
     };
     const game = { ...dealt, ...timersAfter(room, dealt, true) };
-    await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
+    // No await between the writes: they are stored together or not at all.
+    await Promise.all([
+      putRoom(this.ctx.storage, room),
+      putGame(this.ctx.storage, game),
+      this.schedule(room, game),
+    ]);
     this.broadcast(room, game);
   }
 
