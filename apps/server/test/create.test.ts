@@ -1,8 +1,17 @@
+import { newGame } from '@milestones/engine';
 import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
-import { appendEvent, getGame, getRoom, listEvents, putRoom } from '../src/storage.js';
+import {
+  type Game,
+  appendEvent,
+  getGame,
+  getRoom,
+  listEvents,
+  putGame,
+  putRoom,
+} from '../src/storage.js';
 
 const createGame = (body: string) =>
   SELF.fetch('https://example.com/api/games', { method: 'POST', body });
@@ -96,6 +105,26 @@ describe('GameRoom expiry alarm', () => {
     expect(await runDurableObjectAlarm(stub)).toBe(true);
 
     expect((await readRoom(stub))?.seats[1].name).toBe('Bo');
+  });
+});
+
+describe('stored game', () => {
+  it('reads back a dealt engine state unchanged', async () => {
+    const { stub } = await createRoom();
+    const game: Game = {
+      state: newGame('flip', 'seed', 0),
+      seed: 'seed',
+      seedHash: 'a1'.repeat(32),
+      deadline: 1_800_000_000_000,
+      pausedRemaining: null,
+      graceDeadline: null,
+    };
+
+    await runInDurableObject(stub, async (_room, state) => {
+      await putGame(state.storage, game);
+
+      expect(await getGame(state.storage)).toEqual(game);
+    });
   });
 });
 
