@@ -87,13 +87,15 @@ export function ResultView({
         </div>
         <h1 className={styles.title}>{headline}</h1>
         <p className={styles.meta}>
-          {MODES[view.mode].name} · {result.hands.length} hands · {result.minutes} min
+          {MODES[view.mode].name} · {result.hands.length}{' '}
+          {result.hands.length === 1 ? 'hand' : 'hands'} · {result.minutes} min
         </p>
       </section>
 
       <section className={styles.players} aria-label="Players">
-        {result.players.map((player) => (
-          <div className={styles.playerRow} key={player.name}>
+        {result.players.map((player, index) => (
+          // Two friends may give the same name; the rows never reorder.
+          <div className={styles.playerRow} key={index}>
             <Avatar initials={player.initials} color={player.avatarColor} size={36} />
             <div className={styles.playerInfo}>
               <div className={styles.playerName}>{player.name}</div>

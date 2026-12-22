@@ -192,7 +192,9 @@ script uses. The scene ids come from `SCENES` in `src/data/scenes.ts`:
 `standard-hand3`, `flip-wild` and `standard-win`.
 
 The `useRoute` hook re-renders the app on `hashchange`; `navigate` opens a
-route by setting `window.location.hash`.
+route by setting `window.location.hash`; `redirect` does the same in place of
+the current history entry, which a rematch uses so that Back does not return
+to the finished game.
 
 ## Account data
 
@@ -512,7 +514,8 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   the other side of its top card (`drawTopOtherSide`) face up instead of the
   card back, with the "other side shown" label under it (DESIGN.md 5).
   The discard pile draws its top card and names it with `cardLabel`. The
-  `TimerRing` shows the time left as a gold ring. `TurnTimer` feeds it: it
+  `TimerRing` shows the time left as a gold ring, labelled "Your turn", or
+  "Their turn" when the view's `step` is `'done'`. `TurnTimer` feeds it: it
   counts down to the view's `deadline`, holds while `paused`, and without a
   deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
   `lastEvent` text.
@@ -559,8 +562,8 @@ and nothing otherwise:
 - "Reconnecting…" while your own client is not connected. It stays after the
   client gave up.
 - "<opponent> disconnected — 0:42" while the opponent reconnects, with the
-  time left. The server sends no end time, so the client counts 60 s from the
-  moment it learns of the drop.
+  time left, counted down to the end of the reconnect window that the server
+  sends (`opponentGraceEndsAt`).
 
 ### Lay-down sheet
 

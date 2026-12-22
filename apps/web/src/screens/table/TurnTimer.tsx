@@ -13,7 +13,7 @@ export function TurnTimer(): JSX.Element {
     <TimerRing
       secondsLeft={countdown ?? view.secondsLeft}
       turnSeconds={view.secondsTotal}
-      label="Your turn"
+      label={view.step === 'done' ? 'Their turn' : 'Your turn'}
     />
   );
 }

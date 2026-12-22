@@ -223,6 +223,19 @@ describe('GameScreen', () => {
     expect(sessionStorage.getItem('milestones.token.g2')).toBe('tok-1');
   });
 
+  it('shows both rows of two friends with the same name, after one hand', () => {
+    const error = vi.spyOn(console, 'error');
+    localStorage.setItem('milestones.name', 'Ana');
+    render(<GameScreen gameId="g1" socketFactory={factory} />);
+    join();
+    server({ ...state, seats: [seat, seat], view: { ...dealt, handNumber: 2 } }, gameOver(null));
+
+    expect(screen.getAllByText('Ana')).toHaveLength(2);
+    expect(screen.getByText(/· 1 hand ·/)).toBeDefined();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('disables Rematch on the result screen while the connection is down', () => {
     vi.useFakeTimers();
     localStorage.setItem('milestones.name', 'Ana');

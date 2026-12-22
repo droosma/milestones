@@ -1,6 +1,6 @@
 // The data seam between the table screens and the game. Every screen reads
 // one `GameClient`: the fake client below drives scripted scenes, and the
-// real engine client replaces it later without screen changes.
+// client of `serverGame.ts` plays a game on the server.
 //
 // Rules of the seam:
 // - Never mutate a view: every change produces a new `TableView` object and
@@ -186,9 +186,9 @@ export type TableView = {
   step: Step;
   secondsLeft: number;
   secondsTotal: number;
-  /** Async: the deadline of the current turn as epoch milliseconds
-   *  (DESIGN.md 6). Null in live games, where secondsLeft is the turn
-   *  timer. */
+  /** The end of the current turn as epoch milliseconds (DESIGN.md 6), which
+   *  the turn ring counts down to. Null when no turn runs: before the deal,
+   *  while paused and after the end. Without it, secondsLeft is shown. */
   deadline: number | null;
   /** True when the turn timer is paused, e.g. while the opponent reconnects
    *  (DESIGN.md 6). */
@@ -218,8 +218,7 @@ export type SceneData = {
   step: Step;
   secondsLeft: number;
   secondsTotal: number;
-  /** Async: the deadline of the current turn as epoch milliseconds
-   *  (DESIGN.md 6); null in live games. */
+  /** See TableView.deadline; a scene has none. */
   deadline: number | null;
   /** True when the turn timer is paused (DESIGN.md 6). */
   paused: boolean;
