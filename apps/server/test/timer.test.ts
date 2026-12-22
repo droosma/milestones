@@ -1,7 +1,8 @@
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type GameEvent, type PlayerIndex, faceOf, other } from '@milestones/engine';
+import { type PlayerIndex, faceOf, other } from '@milestones/engine';
+import { type ViewerEvent } from '@milestones/protocol';
 
 import { dealtRoom, nextOf, readStorage } from './helpers.js';
 
@@ -36,7 +37,7 @@ async function expireTurn({ stub, creator, guest }: Room) {
   return { ...change, now };
 }
 
-const timeoutOf = (events: GameEvent[]) => events.find((event) => event.type === 'timedOut');
+const timeoutOf = (events: ViewerEvent[]) => events.find((event) => event.type === 'timedOut');
 
 describe('the live turn timer', () => {
   it('starts with the deal', async () => {
@@ -113,7 +114,7 @@ describe('the live turn timer', () => {
 
     const last = timeoutOf(change.events)!;
     expect(last).toMatchObject({ count: 3 });
-    const winner = other((last as Extract<GameEvent, { type: 'timedOut' }>).player);
+    const winner = other((last as Extract<ViewerEvent, { type: 'timedOut' }>).player);
     expect(change.state).toMatchObject({
       view: { status: 'finished', winner, endReason: 'timeout-forfeit' },
       deadline: null,
