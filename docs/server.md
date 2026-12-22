@@ -518,6 +518,11 @@ A seat is taken when it has a player id. A player who comes back keeps the
 stored name. A joined socket cannot join again: a second `join` gets
 `bad-message`.
 
+The Worker authenticates the upgrade, and the room trusts only the Worker. The
+Worker removes every `X-Player-*` header of the client and sets `X-Player-Id`
+and `X-Player-Name` (the name with `encodeURIComponent`) from the signed-in
+player.
+
 The server answers `joined`. The room deals when both seats are taken, and each
 connected seat then gets its first `state`. In a new game the creator does not
 need to be connected for the deal. A rematch room also waits until both players

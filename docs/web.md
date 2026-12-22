@@ -17,19 +17,24 @@ with a 390 x 844 px window, the reference size of `docs/design/`: on a phone,
 or in the browser device toolbar at that size, the app fills the window and
 every screen draws as designed.
 
-This runs the web app alone, which is enough for every screen on fake data. A
-real game needs the server too, see _Playing a real game_.
+This expects the server next to it: without one, every route shows
+`UnreachableScreen`. To run the web app alone, on fake data, use
+`npm run dev:fake -w apps/web`. Vite then runs in the mode `fake`, and
+`src/main.tsx` uses the fake player client (see _Player client_), which is
+signed in as the player of the fake account. A real game needs the server, see
+_Playing a real game_.
 
 The other scripts of `apps/web`, run from the repository root with
 `-w apps/web`:
 
-| Script                | What it does                            |
-| --------------------- | --------------------------------------- |
-| `npm run dev`         | the Vite dev server with hot reload     |
-| `npm run build`       | a production build into `apps/web/dist` |
-| `npm run typecheck`   | the TypeScript check, no output         |
-| `npm run screenshots` | one PNG per route, see _Screenshots_    |
-| `npm run e2e`         | the two-tab test, see _End-to-end test_ |
+| Script                | What it does                             |
+| --------------------- | ---------------------------------------- |
+| `npm run dev`         | the Vite dev server with hot reload      |
+| `npm run dev:fake`    | the same, without a server, on fake data |
+| `npm run build`       | a production build into `apps/web/dist`  |
+| `npm run typecheck`   | the TypeScript check, no output          |
+| `npm run screenshots` | one PNG per route, see _Screenshots_     |
+| `npm run e2e`         | the two-tab test, see _End-to-end test_  |
 
 ## Playing a real game
 
@@ -44,15 +49,23 @@ This starts the server (`wrangler dev`, port 8787, see
 `/api`, WebSockets included, to the server, so the app and the API share one
 origin. Ctrl-C stops both.
 
-1. Open the app, sign in (see _Sign-in_), pick a mode and press **Play a
-   friend**.
+1. Open the app, sign in (see _Sign-in_), confirm your name the first time,
+   pick a mode and press **Play a friend**.
 2. Send the friend the link of the waiting screen, `#/game/<id>`.
 3. The friend opens it, signs in and takes the second seat. The server deals,
    and both see the table.
 
-To play both seats on one machine, open the link in a second browser or a
-private window, or in a second tab as the other test player. See _Play a
-friend_ for the screens of the game route.
+See _Play a friend_ for the screens of the game route.
+
+To play both seats on one machine, use the two test players, one per tab:
+
+1. In the first tab, press **Play as Ana**, then **Play a friend**, and copy
+   the link.
+2. Paste the link into a new tab and press **Play as Ben**. The tab opens the
+   game, and the server deals.
+
+A second browser or a private window works too. A new tab of a browser that is
+signed in with Google is that same player, so it takes the same seat.
 
 ## Sign-in
 
@@ -72,7 +85,36 @@ back on `#/signin?error=1`, which says so and returns to Home after the next
 sign-in. A signed-in player who opens `#/signin` goes to Home.
 
 When `GET /api/auth/config` says `dev: true`, as under `npm run dev`, the screen
-also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only.
+also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only:
+in a development build, `apiUrl` and `wsUrl` of `src/data/api.ts` add
+`dev=<name>` to every API address (see _Dev player_ in [server.md](server.md)).
+
+### Player client
+
+`src/data/player.ts` is the seam to the signed-in player. A `PlayerClient` has
+three methods:
+
+| Method         | What it does                                                                         |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `me()`         | `GET /api/me`: the player, or null when signed out; throws when it cannot be reached |
+| `rename(name)` | `PATCH /api/me`: the player with the new name                                        |
+| `signOut()`    | `POST /api/auth/signout`, and forgets the test player of this tab                    |
+
+`createPlayerClient()` calls the server. `createFakePlayerClient(signedIn)`
+keeps the player of the fake account in memory, for `dev:fake` and the
+screenshots. `src/main.tsx` picks one and puts it in `PlayerProvider`, which
+loads the player once. `usePlayer()` gives the `state` of the table above,
+`reload()`, `rename(name)` and `signOut()`.
+
+### Name
+
+Other players see the display name of the account. While `nameChosen` is false,
+as after the first sign-in with Google, every route shows `NameSheet` with the
+suggested name, without the tab bar. Saving it leads on to the route. The test
+players have their name already.
+
+The profile screen has **Change name**, which opens the same sheet, and **Sign
+out** (see _Profile_). A name is 1 to 20 characters after trimming.
 
 ### What the browser keeps
 
@@ -107,9 +149,10 @@ The modules of the app shell:
 
 - `index.html` — the shell page: one `#root` element and the `src/main.tsx`
   module script.
-- `src/main.tsx` — the entry point. Loads the Inter, Space Grotesk and Roboto
-  fonts from `@fontsource` (Roboto is for the Google button), imports `styles/tokens.css`, and mounts `App` into
-  `#root` inside `StrictMode`.
+- `src/main.tsx` — the entry point. Puts the player client in
+  `PlayerProvider` (see _Player client_). Loads the Inter, Space Grotesk and
+  Roboto fonts from `@fontsource` (Roboto is for the Google button), imports
+  `styles/tokens.css`, and mounts `App` into `#root` inside `StrictMode`.
 - `src/App.tsx` — reads the current route with `useRoute` and renders the
   screen inside `AppFrame`, wrapped in `AccountProvider` with the fake
   account client. Every screen is built; the table and result screens take
@@ -165,8 +208,9 @@ The modules of the app shell:
   and creates a game; `api.ts` builds the same-origin HTTP and WebSocket URLs;
   `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
-  `account.ts` defines the `AccountClient` seam and the fake account data.
-  See _Account data_ and _Game data_.
+  `account.ts` defines the `AccountClient` seam and the fake account data;
+  `player.ts` is the player client.
+  See _Player client_, _Account data_ and _Game data_.
 - `src/screens/table/` — the table screens: `TableScreen.tsx` and its parts
   (`Board.tsx`, `Hand.tsx`, `ActionBar.tsx`, `LayDownSheet.tsx`,
   `LaidCards.tsx`, `TableMenu.tsx`, `ConnectionBanner.tsx`,
@@ -676,19 +720,22 @@ account client serves the sample data of `docs/design/` (`Profile.dc.html`,
 `Buddies.dc.html`, `Challenge.dc.html` and `Games.dc.html`) until the accounts
 goal replaces it (DESIGN.md sections 10 and 13; see _Account data_).
 
-Every action on these screens is local only until the accounts and
-async-play goals: the screens keep what the player picks in their own state,
-nothing reaches a server, and the fake client serves the same data on every
-call.
+Except **Change name** and **Sign out** on Profile, every action on these
+screens is local only until the accounts and async-play goals: the screens keep
+what the player picks in their own state, nothing reaches a server, and the fake
+client serves the same data on every call.
 
 ### Profile
 
 `src/screens/ProfileScreen.tsx`, the design of `docs/design/Profile.dc.html`,
-the screen the Stats tab opens. Read only, no action:
+the screen the Stats tab opens:
 
-- The header: the avatar with the initials and avatar color of
-  `account.me()`, the name, and the line of games played, member since and
-  region.
+- The header: the name of the signed-in player (`usePlayer()`), the avatar with
+  its initials in the avatar color of `account.me()`, and the line of games
+  played, member since and region of `account.me()`.
+- **Change name** opens `NameSheet`, which can be cancelled here. **Sign out**
+  ends the session and shows the sign-in screen; when it fails, the screen says
+  so.
 - One rating card per mode from `profileStats().ratings`: the mode name from
   `MODES`, the rating and the win–loss record.
 - The reliability card: the score of `me()`, the fill bar at that percentage,
@@ -884,10 +931,11 @@ chromium` and exits instead of failing with a stack trace.
 
 ## End-to-end test
 
-`e2e/two-tabs.spec.ts` plays a game in Chromium with two players, each in a
-browser context of their own: create a game, join by its link, draw and
-discard, check that the other player sees it, and reload. Run it from the
-repository root:
+`e2e/two-tabs.spec.ts` plays a game in two tabs of one Chromium browser
+context, as the test players Ana and Ben. Ana signs in and creates an Express
+game. Ben opens its link signed out, signs in and lands in the game. The starter
+draws and discards, the other tab sees it, Ben reloads and keeps his hand, then
+resigns, and both tabs show the result. Run it from the repository root:
 
 ```sh
 npm run e2e
