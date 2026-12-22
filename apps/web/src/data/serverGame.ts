@@ -1,0 +1,486 @@
+// The server-backed `GameClient`: one game of a GameRoom over WebSocket, in the
+// messages of `@milestones/protocol`. The server is authoritative (DESIGN.md
+// section 4): the client sends intents and draws what the server sends back.
+
+import {
+  type Card,
+  type CardId,
+  type Face,
+  type LaidMeld,
+  type PlayerIndex,
+  type PlayerView,
+  getProfile,
+  hit,
+  ok,
+  err,
+  other,
+  planMilestone,
+} from '@milestones/engine';
+import { type ClientMessage, type ServerMessage, parseServerMessage } from '@milestones/protocol';
+
+import { wsUrl } from './api';
+import {
+  type ConnectionState,
+  type GameClient,
+  type GameResult,
+  type Step,
+  type TableView,
+  checkLayDown,
+  initials,
+  milestoneProgress,
+} from './game';
+
+type StateMessage = Extract<ServerMessage, { type: 'state' }>;
+type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
+type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
+
+/** The wait before each reconnect attempt; the last one repeats. */
+const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
+/** How long after a drop the client stops trying to reconnect. */
+const GIVE_UP_MS = 60_000;
+/** The reconnect grace of a dropped player (DESIGN.md 6). The server does not
+ *  send its end, so the client counts it from when it learns of the drop. */
+const GRACE_MS = 60_000;
+/** The close code of a socket that another socket of the same seat replaced:
+ *  reconnecting would only take the seat back from that one. */
+const REPLACED_CLOSE_CODE = 4000;
+/** The errors no retry can fix. */
+const FATAL_ERRORS: readonly ErrorCode[] = ['unknown-token', 'room-full', 'expired'];
+/** `WebSocket.OPEN`, also for a fake socket in a test. */
+const OPEN = 1;
+
+/** The avatar colours until the accounts goal serves the players' own. */
+const YOUR_COLOR = '#1F4A47';
+const OPPONENT_COLOR = '#5B3A6E';
+
+/** A card built from the one face the server shows. `faceOf` answers that face
+ *  on either side, so a meld laid before a flip keeps the face it lies with. */
+const cardOf = (id: CardId, face: Face): Card => ({ id, front: face, back: null });
+
+function meldOf(meld: PlayerView['players'][number]['melds'][number]): LaidMeld {
+  return { ...meld, cards: meld.cards.map((card) => cardOf(card.id, card.face)) };
+}
+
+/** The line the table shows for an event. */
+function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): string {
+  const who = (player: PlayerIndex): string => (player === me ? 'You' : opponent);
+  switch (event.type) {
+    case 'drew':
+      return `${who(event.player)} drew from the ${event.source === 'pile' ? 'pile' : 'discard'}`;
+    case 'reshuffled':
+      return 'The discard pile was reshuffled';
+    case 'laidDown':
+      return `${who(event.player)} laid down`;
+    case 'hit':
+      return `${who(event.player)} hit a meld`;
+    case 'discarded':
+      return `${who(event.player)} discarded`;
+    case 'flipped':
+      return `${who(event.player)} flipped it`;
+    case 'blocked':
+      return `${who(event.player)} played a block`;
+    case 'turnSkipped':
+      return event.player === me ? 'Your turn is skipped' : `${opponent}'s turn is skipped`;
+    case 'wentOut':
+      return `${who(event.player)} went out`;
+    case 'handEnded':
+      return `Hand ${event.handNumber} ended`;
+    case 'handStarted':
+      return `Hand ${event.handNumber} started`;
+    case 'timedOut':
+      return `${who(event.player)} ran out of time`;
+    case 'gameEnded':
+      return event.winner === me ? 'You win' : `${opponent} wins`;
+  }
+}
+
+/** Joins the game `gameId` as `name` and follows it. The token of the seat is
+ *  kept in `sessionStorage`, so a reload or a reconnect takes the same seat.
+ *  `socketFactory` lets a test pass a fake socket. */
+export function createServerGameClient(
+  gameId: string,
+  name: string,
+  socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
+): GameClient & { rematch(): void; close(): void } {
+  const tokenKey = `milestones.token.${gameId}`;
+  const listeners = new Set<() => void>();
+
+  let socket: WebSocket;
+  let joined = false; // the current socket holds a seat
+  let stopped = false; // closed for good: no more reconnects
+  let retries = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
+
+  let latest: StateMessage | null = null;
+  let events: GameEvent[] = []; // of the last change
+  let errorText: string | null = null;
+  let drawnCardId: CardId | null = null;
+  let secondsLeft = 0;
+  let graceEndsAt: number | null = null;
+  let startedAt: number | null = null;
+  const hands: GameResult['hands'] = [];
+  let result: GameResult | null = null;
+  let connection: ConnectionState['you'] = 'connected';
+  let view = render();
+
+  function notify(): void {
+    view = render();
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  function render(): TableView {
+    const shared = {
+      connection: {
+        you: connection,
+        opponent: 'connected' as ConnectionState['opponent'],
+        opponentGraceEndsAt: graceEndsAt,
+      },
+    };
+    if (latest === null) {
+      // Before the deal there is no game to draw: an empty table.
+      return {
+        ...shared,
+        mode: 'standard',
+        handNumber: 1,
+        step: 'done',
+        secondsLeft: 0,
+        secondsTotal: getProfile('standard').turnSeconds,
+        deadline: null,
+        paused: false,
+        side: 'color',
+        you: {
+          name,
+          points: 0,
+          milestone: 1,
+          hand: [],
+          melds: [],
+          laidDown: false,
+          progress: milestoneProgress('standard', 1, [], 'color'),
+        },
+        opponent: {
+          name: 'Opponent',
+          avatarColor: OPPONENT_COLOR,
+          rating: 0,
+          points: 0,
+          milestone: 1,
+          handCount: 0,
+          melds: [],
+          laidDown: false,
+          otherSide: [],
+        },
+        drawCount: 0,
+        drawTopOtherSide: null,
+        discardTop: null,
+        discardCount: 0,
+        drawnCardId: null,
+        lastEvent: errorText,
+      };
+    }
+
+    const { view: game, seats } = latest;
+    const me = game.you;
+    const them = other(me);
+    const you = game.players[me];
+    const opponent = game.players[them];
+    const opponentName = seats[them].name ?? 'Opponent';
+    const hand = game.hand.map((card) => cardOf(card.id, card.face));
+    // The engine counts completed milestones; the screens number from 1.
+    const milestone = you.milestone + 1;
+    const step: Step =
+      game.status === 'playing' && game.current === me && game.step !== 'hand-over'
+        ? game.step
+        : 'done';
+    const last = events[events.length - 1];
+    if (!seats[them].connected) {
+      shared.connection.opponent = result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
+    }
+
+    return {
+      ...shared,
+      mode: game.profileId,
+      handNumber: game.handNumber,
+      step,
+      secondsLeft,
+      secondsTotal: getProfile(game.profileId).turnSeconds,
+      deadline: latest.deadline,
+      paused: latest.paused,
+      side: game.side,
+      you: {
+        name: seats[me].name ?? name,
+        points: you.penalty,
+        milestone,
+        hand,
+        melds: you.melds.map(meldOf),
+        laidDown: you.laidDown,
+        progress: milestoneProgress(game.profileId, milestone, hand, game.side),
+      },
+      opponent: {
+        name: opponentName,
+        avatarColor: OPPONENT_COLOR,
+        rating: 0, // ratings come with the accounts goal
+        points: opponent.penalty,
+        milestone: opponent.milestone + 1,
+        handCount: opponent.handCount,
+        melds: opponent.melds.map(meldOf),
+        laidDown: opponent.laidDown,
+        // These faces have no ids: negative ones keep them apart from cards.
+        otherSide: (game.opponentOtherSide ?? []).map((face, index) => cardOf(-1 - index, face)),
+      },
+      drawCount: game.drawCount,
+      drawTopOtherSide: game.drawTopOtherSide,
+      discardTop:
+        game.discardTop === null ? null : cardOf(game.discardTop.id, game.discardTop.face),
+      discardCount: game.discardCount,
+      drawnCardId:
+        step === 'play' && hand.some((card) => card.id === drawnCardId) ? drawnCardId : null,
+      // The table has no other line for text, so an error takes this one.
+      lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, opponentName)),
+    };
+  }
+
+  function send(message: ClientMessage): boolean {
+    if (!joined || socket.readyState !== OPEN) {
+      return false;
+    }
+    errorText = null;
+    socket.send(JSON.stringify(message));
+    return true;
+  }
+
+  function stop(): void {
+    stopped = true;
+    joined = false;
+    clearTimeout(retryTimer);
+    clearTimeout(giveUpTimer);
+    giveUpTimer = undefined;
+    socket.close();
+  }
+
+  function receive(message: ServerMessage): void {
+    switch (message.type) {
+      case 'joined':
+        sessionStorage.setItem(tokenKey, message.token);
+        joined = true;
+        retries = 0;
+        clearTimeout(giveUpTimer);
+        giveUpTimer = undefined;
+        connection = 'connected';
+        errorText = null;
+        break;
+      case 'state': {
+        latest = message;
+        errorText = null;
+        startedAt ??= Date.now();
+        const { turnSeconds } = getProfile(message.view.profileId);
+        if (message.deadline !== null) {
+          secondsLeft = Math.max(0, Math.ceil((message.deadline - Date.now()) / 1000));
+        } else if (!message.paused) {
+          secondsLeft = turnSeconds;
+        }
+        const opponent = message.seats[other(message.view.you)];
+        graceEndsAt =
+          opponent.connected || message.view.status === 'finished'
+            ? null
+            : (graceEndsAt ?? Date.now() + GRACE_MS);
+        break;
+      }
+      case 'events':
+        events = message.events;
+        errorText = null;
+        for (const event of events) {
+          // The server sends the events before the state they lead to.
+          if (latest === null) {
+            break;
+          }
+          const me = latest.view.you;
+          if (event.type === 'drew' && event.player === me) {
+            drawnCardId = event.cardId;
+          } else if (event.type === 'handEnded') {
+            hands.push({ you: event.penalties[me], opponent: event.penalties[other(me)] });
+          }
+        }
+        break;
+      case 'error':
+        errorText = message.message;
+        if (FATAL_ERRORS.includes(message.code)) {
+          stop();
+        }
+        break;
+      case 'gameOver': {
+        if (latest === null) {
+          return; // the server sends the final state first
+        }
+        const { view: game, seats } = latest;
+        const row = (seat: PlayerIndex, color: string): GameResult['players'][number] => {
+          const playerName = seats[seat].name ?? (seat === game.you ? name : 'Opponent');
+          return {
+            name: playerName,
+            initials: initials(playerName),
+            avatarColor: color,
+            milestonesDone: game.players[seat].milestone,
+            points: game.players[seat].penalty,
+          };
+        };
+        graceEndsAt = null;
+        result = {
+          winner: message.winner === game.you ? 'you' : 'opponent',
+          endReason: message.endReason,
+          rematchGameId: message.rematchGameId,
+          hands: [...hands],
+          // A rematch resends `gameOver`: the length stays that of the game.
+          minutes: result?.minutes ?? Math.round((Date.now() - (startedAt ?? Date.now())) / 60_000),
+          players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
+          ratingBefore: 0,
+          ratingAfter: 0,
+          ratingChange: 0,
+          kpis: [],
+          fairShuffle: { verified: false, seed: message.seed },
+        };
+        break;
+      }
+    }
+    notify();
+  }
+
+  function connect(): void {
+    const current = socketFactory(wsUrl(`/api/games/${gameId}`));
+    socket = current;
+    current.addEventListener('open', () => {
+      const token = sessionStorage.getItem(tokenKey);
+      current.send(JSON.stringify({ type: 'join', token, name } satisfies ClientMessage));
+    });
+    current.addEventListener('message', (event) => {
+      const message = parseServerMessage(String(event.data));
+      if (current === socket && !stopped && message.ok) {
+        receive(message.value);
+      }
+    });
+    current.addEventListener('close', (event) => {
+      if (current !== socket || stopped) {
+        return;
+      }
+      joined = false;
+      if (event.code === REPLACED_CLOSE_CODE) {
+        stopped = true;
+        clearTimeout(giveUpTimer);
+        errorText = 'This game is open somewhere else';
+        notify();
+        return;
+      }
+      connection = 'reconnecting';
+      giveUpTimer ??= setTimeout(() => {
+        errorText = 'Connection lost';
+        stop();
+        notify();
+      }, GIVE_UP_MS);
+      const delay = RETRY_DELAYS_MS[Math.min(retries, RETRY_DELAYS_MS.length - 1)]!;
+      retries += 1;
+      retryTimer = setTimeout(connect, delay);
+      notify();
+    });
+  }
+
+  connect();
+
+  return {
+    view: () => view,
+
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    draw(source) {
+      if (view.step === 'draw') {
+        send({ type: 'draw', source });
+      }
+    },
+
+    discard(cardId) {
+      if (view.step === 'play' && view.you.hand.some((card) => card.id === cardId)) {
+        send({ type: 'discard', cardId });
+      }
+    },
+
+    layDown(groups) {
+      const checked = checkLayDown(
+        {
+          mode: view.mode,
+          step: view.step,
+          laidDown: view.you.laidDown,
+          milestone: view.you.milestone,
+          hand: view.you.hand,
+          side: view.side,
+        },
+        groups,
+      );
+      if (!checked.ok) {
+        return checked;
+      }
+      const sent = send({
+        type: 'layDown',
+        groups: groups.map((group) => ({ ...group, cardIds: [...group.cardIds] })),
+      });
+      return sent ? ok(undefined) : err({ group: -1, error: 'wrong-step' });
+    },
+
+    hit(cardId, owner, meldIndex, end) {
+      if (latest === null || view.step !== 'play') {
+        return err('wrong-step');
+      }
+      if (!view.you.laidDown) {
+        return err('must-lay-down-first');
+      }
+      const card = view.you.hand.find((candidate) => candidate.id === cardId);
+      // `owner` is relative to you here, and a seat on the wire.
+      const meld = (owner === 0 ? view.you : view.opponent).melds[meldIndex];
+      if (card === undefined || meld === undefined) {
+        return err('unknown-card');
+      }
+      const fits = hit(meld, card, view.side, end);
+      if (!fits.ok) {
+        return err(fits.error);
+      }
+      const me = latest.view.you;
+      const sent = send({
+        type: 'hit',
+        cardId,
+        owner: owner === 0 ? me : other(me),
+        meldIndex,
+        ...(end === undefined ? {} : { end }),
+      });
+      return sent ? ok(undefined) : err('wrong-step');
+    },
+
+    resign() {
+      if (latest !== null && result === null) {
+        send({ type: 'resign' });
+      }
+    },
+
+    // The engine's planner stands where the fake's scripted arrangement does.
+    arrangement() {
+      const milestone = getProfile(view.mode).milestones[view.you.milestone - 1];
+      if (latest === null || milestone === undefined) {
+        return null;
+      }
+      const plan = planMilestone(latest.view.hand, milestone);
+      return plan.groups?.map((group) => [...group.cardIds]) ?? null;
+    },
+
+    result: () => result,
+
+    rematch() {
+      if (result !== null) {
+        send({ type: 'rematch' });
+      }
+    },
+
+    close: stop,
+  };
+}
