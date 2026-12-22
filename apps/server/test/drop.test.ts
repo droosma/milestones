@@ -38,8 +38,8 @@ async function rejoin(gameId: string, token: string) {
   const client = await connect(gameId);
   client.join(token);
   await nextOf(client, 'joined');
-  await nextOf(client, 'state');
-  return client;
+  const state = await nextOf(client, 'state');
+  return { ...client, state };
 }
 
 /** The first socket that joined as `seat`, as the room sees it. */
@@ -101,6 +101,7 @@ describe('a dropped connection', () => {
     onTurn.client.close();
     await nextOf(waiting.client, 'state');
     const again = await rejoin(gameId, onTurn.token);
+    await nextOf(waiting.client, 'state');
 
     again.close();
 
@@ -163,12 +164,74 @@ describe('a dropped connection', () => {
     await nextOf(waiting.client, 'state');
     await rejoin(gameId, onTurn.token);
 
+    const back = await readStorage(stub);
+    expect(back.game).toMatchObject({
+      deadline: START + TURN_MS,
+      pausedRemaining: null,
+      graceDeadline: null,
+    });
+    expect(back.alarm).toBe(START + TURN_MS);
+
+    // The turn timer runs again, so the late alarm plays the timeout move.
     setClock(START + GRACE_MS);
     expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await readStorage(stub)).game!.state.status).toBe('playing');
+  });
+
+  it('gives the player on turn the time that was left after a rejoin', async () => {
+    const { gameId, stub, onTurn, waiting } = await running();
+    setClock(START + 8_000);
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+
+    setClock(START + 30_000);
+    const again = await rejoin(gameId, onTurn.token);
+
+    const resumed = { paused: false, deadline: START + 30_000 + 12_000 };
+    expect(again.state).toMatchObject(resumed);
+    const seen = await nextOf(waiting.client, 'state');
+    expect(seen).toMatchObject(resumed);
+    expect(seen.seats[onTurn.seat]).toMatchObject({ connected: true, graceUsed: true });
+    const stored = await readStorage(stub);
+    expect(stored.room.seats[onTurn.seat].graceDeadline).toBeUndefined();
+    expect(stored.game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
+    expect(stored.alarm).toBe(resumed.deadline);
+  });
+
+  it('keeps the deadline when the player not on turn drops and rejoins', async () => {
+    const { gameId, stub, onTurn, waiting } = await running();
+    waiting.client.close();
+    await nextOf(onTurn.client, 'state');
+
+    setClock(START + 5_000);
+    const again = await rejoin(gameId, waiting.token);
+
+    expect(again.state).toMatchObject({ paused: false, deadline: START + TURN_MS });
+    expect(await nextOf(onTurn.client, 'state')).toMatchObject({ deadline: START + TURN_MS });
+    const stored = await readStorage(stub);
+    expect(stored.game!.graceDeadline).toBeNull();
+    expect(stored.alarm).toBe(START + TURN_MS);
+  });
+
+  it('keeps the window of the other seat when one of two returns', async () => {
+    const { gameId, stub, onTurn, waiting } = await running();
+    waiting.client.close();
+    await nextOf(onTurn.client, 'state');
+    setClock(START + 5_000);
+    onTurn.client.close();
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[onTurn.seat].connected).toBe(false);
+    });
+
+    await rejoin(gameId, waiting.token);
 
     const stored = await readStorage(stub);
-    expect(stored.game).toMatchObject({ graceDeadline: null, state: { status: 'playing' } });
-    expect(stored.alarm).toBeNull();
+    expect(stored.game).toMatchObject({
+      deadline: null,
+      pausedRemaining: TURN_MS - 5_000,
+      graceDeadline: START + 5_000 + GRACE_MS,
+    });
+    expect(stored.alarm).toBe(START + 5_000 + GRACE_MS);
   });
 
   it('counts a close that follows an error of the same socket once', async () => {
