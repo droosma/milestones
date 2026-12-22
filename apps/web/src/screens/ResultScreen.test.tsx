@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -75,5 +79,16 @@ describe('ResultScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Home' }));
 
     expect(window.location.hash).toBe('#/');
+  });
+
+  it('stretches to the frame, so the spacer keeps Home and Rematch at the bottom', () => {
+    // jsdom computes no layout, so the test reads the stylesheet: a
+    // percentage height does not resolve inside AppFrame's flex column.
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'ResultScreen.module.css'),
+      'utf8',
+    );
+
+    expect(/\.screen \{[^}]*\}/.exec(css)?.[0]).toContain('flex: 1;');
   });
 });
