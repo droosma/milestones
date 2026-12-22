@@ -8,6 +8,8 @@ declare global {
       DB: D1Database;
       /** The address of the app, when it is not the address of the API. */
       APP_ORIGIN?: string;
+      /** `true` allows `?dev=<name>` on a local host. Only the `dev` script sets it. */
+      DEV_SIGN_IN?: string;
     }
   }
 }

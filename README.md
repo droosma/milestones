@@ -27,6 +27,10 @@ architecture.
 `npm run dev` starts the server (`wrangler dev`, port 8787) and the web app
 (Vite, port 5173). Vite proxies `/api` to the server. Ctrl-C stops both.
 
+The local server needs no Google account: an API request with `?dev=<name>` acts
+as the test player of that name, for example
+`curl 'http://localhost:8787/api/me?dev=Ana'`.
+
 `npm run e2e` plays a two-tab game in Chromium against these servers, which it
 starts itself, so ports 5173 and 8787 must be free. Install the browser once with
 `npx playwright install chromium`. It is not part of `npm test` or CI.
