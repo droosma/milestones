@@ -1,7 +1,10 @@
 import { newGame } from '@milestones/engine';
 import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { findOrCreatePlayer } from '../src/players.js';
+import { createSession } from '../src/sessions.js';
 import {
   type StoredGame,
   appendEvent,
@@ -31,8 +34,8 @@ describe('POST /api/games', () => {
       mode: 'express',
       createdAt: expect.any(Number),
       seats: [
-        { token, name: 'Ana', connected: false, graceUsed: false },
-        { token: null, name: null, connected: false, graceUsed: false },
+        { playerId: null, token, name: 'Ana', connected: false, graceUsed: false },
+        { playerId: null, token: null, name: null, connected: false, graceUsed: false },
       ],
       rematchOf: null,
       rematchVotes: [false, false],
@@ -75,6 +78,73 @@ describe('POST /api/games', () => {
   });
 });
 
+describe('POST /api/games as a signed-in player', () => {
+  const ORIGIN = 'https://example.com';
+  const DAY = 24 * 60 * 60 * 1000;
+
+  async function signIn(seenAt = Date.now()) {
+    const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
+    const player = await findOrCreatePlayer(env.DB, identity, 'Mira');
+    const { setCookie } = await createSession(env.DB, player.id, seenAt);
+    return { player, cookie: setCookie.split(';')[0]! };
+  }
+
+  const create = (cookie: string, body: object, origin = ORIGIN) =>
+    SELF.fetch(`${ORIGIN}/api/games`, {
+      method: 'POST',
+      headers: { cookie, origin },
+      body: JSON.stringify(body),
+    });
+
+  const seatZero = async (response: Response) => {
+    const { gameId } = await response.json<{ gameId: string }>();
+    const id = env.GAME_ROOM.idFromString(gameId);
+    return (await readRoom(env.GAME_ROOM.get(id)))?.seats[0];
+  };
+
+  it.each([
+    ['only the mode', { mode: 'express' }],
+    ['another name, which is ignored', { mode: 'express', name: 'Mallory' }],
+  ])('seats the player under the account name for %s', async (_case, body) => {
+    const { player, cookie } = await signIn();
+
+    const response = await create(cookie, body);
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('Set-Cookie')).toBeNull();
+    expect(await seatZero(response)).toEqual({
+      playerId: player.id,
+      token: expect.any(String),
+      name: 'Mira',
+      connected: false,
+      graceUsed: false,
+    });
+  });
+
+  it('renews the cookie of a session last seen two days ago', async () => {
+    const { cookie } = await signIn(Date.now() - 2 * DAY);
+
+    const response = await create(cookie, { mode: 'express' });
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('Set-Cookie')).toContain(`${cookie}; HttpOnly`);
+  });
+
+  it('answers 400 without a mode', async () => {
+    const { cookie } = await signIn();
+
+    expect((await create(cookie, {})).status).toBe(400);
+  });
+
+  it('answers 403 from a foreign origin', async () => {
+    const { cookie } = await signIn();
+
+    const response = await create(cookie, { mode: 'express' }, 'https://evil.test');
+
+    expect(response.status).toBe(403);
+  });
+});
+
 describe('GameRoom expiry alarm', () => {
   it('deletes a room whose seat 1 is empty', async () => {
     const { stub } = await createRoom();
@@ -90,7 +160,13 @@ describe('GameRoom expiry alarm', () => {
     const { stub } = await createRoom();
     await runInDurableObject(stub, async (_room, state) => {
       const room = (await getRoom(state.storage))!;
-      room.seats[1] = { token: 'guest', name: 'Bo', connected: true, graceUsed: false };
+      room.seats[1] = {
+        playerId: null,
+        token: 'guest',
+        name: 'Bo',
+        connected: true,
+        graceUsed: false,
+      };
       await putRoom(state.storage, room);
     });
 

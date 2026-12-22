@@ -27,8 +27,8 @@ describe('GET /api/games/:id', () => {
     const { room, game, alarm } = await readStorage(stub);
     expect(alarm).toBe(game!.deadline);
     expect(room.seats).toEqual([
-      { token, name: 'Ana', connected: true, graceUsed: false },
-      { token: joined.token, name: 'Bo', connected: true, graceUsed: false },
+      { playerId: null, token, name: 'Ana', connected: true, graceUsed: false },
+      { playerId: null, token: joined.token, name: 'Bo', connected: true, graceUsed: false },
     ]);
     expect(game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
     expect(game!.deadline).not.toBeNull();

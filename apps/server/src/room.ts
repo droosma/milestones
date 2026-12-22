@@ -44,7 +44,7 @@ export const REMATCH_RETRY_MS = 5000;
 const REPLACED_CLOSE_CODE = 4000;
 
 /** A seat that is taken when the room is created. */
-type SeatInit = { token: string; name: string };
+type SeatInit = { playerId?: string; token: string; name: string };
 
 /** The body of the internal `POST /init`, sent by the Worker for a new game
  *  and by a finished room for its rematch. */
@@ -123,7 +123,13 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
   };
 }
 
-const emptySeat = (): Seat => ({ token: null, name: null, connected: false, graceUsed: false });
+const emptySeat = (): Seat => ({
+  playerId: null,
+  token: null,
+  name: null,
+  connected: false,
+  graceUsed: false,
+});
 
 /** The `gameOver` message of a finished game; it reveals the seed. */
 function gameOverFor(room: Room, { state, seed }: StoredGame): ServerMessage {
@@ -443,7 +449,11 @@ export class GameRoom extends DurableObject<Env> {
    *  votes are kept, both seats are told of them and the alarm tries again. */
   private async openRematch(room: Room, game: StoredGame): Promise<void> {
     const id = this.env.GAME_ROOM.newUniqueId();
-    const seatInit = ({ token, name }: Seat): SeatInit => ({ token: token!, name: name! });
+    const seatInit = ({ playerId, token, name }: Seat): SeatInit => ({
+      ...(playerId ? { playerId } : {}),
+      token: token!,
+      name: name!,
+    });
     const init: InitBody = {
       mode: room.mode,
       seats: [seatInit(room.seats[0]), seatInit(room.seats[1])],
