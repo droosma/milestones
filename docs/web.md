@@ -274,8 +274,10 @@ number, the turn `step` (`'draw'`, `'play'` or `'done'`), the timer
 player as `YouView` (name, penalty points, milestone, hand, melds, laid
 Down, and the `progress` of the milestone), the opponent as `OpponentView`
 (the same plus the rating, the hidden hand only as `handCount`, and Flip's
-`otherSide`), the draw count, the discard top and count, the card drawn this
-turn (`drawnCardId`) and the `lastEvent` text.
+`otherSide`), the draw count, Flip's `drawTopOtherSide` — the other side of
+the draw pile's top card, as a face only, the way the engine's `PlayerView`
+keeps the pile's ids and order hidden — the discard top and count, the card
+drawn this turn (`drawnCardId`) and the `lastEvent` text.
 
 `YouView.progress` is a `MilestoneProgress`: the milestone number and the
 number of milestones the profile holds, the milestone label, one group per
@@ -304,7 +306,8 @@ Three scenes exist:
   completes the set of 4, and the scripted arrangement the lay-down sheet
   opens with.
 - `flip-wild` — the Flip table of `docs/design/Flip.dc.html`: the wild side
-  in play, your wild-side hand and the other side of the opponent's hand.
+  in play, your wild-side hand, the other side of the opponent's hand and
+  the other side of the draw pile's top card (`drawTopOtherSide`, a teal 9).
 - `standard-win` — the end state of the result screen: a finished Standard
   game with its `GameResult`.
 
@@ -313,9 +316,10 @@ Scenes are built from real engine cards (`createDeck`, `faceOf`,
 load instead of drawing a wrong table.
 
 To add a scene, write a factory that returns a `SceneData` — mode, hand
-number, step, timer, side, the `you` and `opponent` views, `drawCount`, the
-`scriptedDraws` order, the `discardPile`, the `arrangement` (or null) and
-the `result` (or null) — and register its id in `SCENES`. Open it with
+number, step, timer, side, the `you` and `opponent` views, `drawCount`,
+`drawTopOtherSide` (or null), the `scriptedDraws` order, the `discardPile`,
+the `arrangement` (or null) and the `result` (or null) — and register its id
+in `SCENES`. Open it with
 `#/table?scene=<id>`. The `arrangement` is the scripted placement of hand
 cards into the milestone's requirement groups, one list of card ids per
 requirement in order; ids of cards not in the hand, a scripted draw for
@@ -351,13 +355,17 @@ milestone to play cards here" before the lay down. The `sheet` parameter
 `laydown` opens the lay-down sheet over the dimmed table.
 
 The milestone panel (`MilestonePanel.tsx`) shows the milestone in progress
-and how many cards are away (`Milestone ready`, `1 card away`, `N cards
-away`, `Laid down`). It draws the progress the client reports on the view
+and how many cards are away (`Ready to lay down`, `1 card away`, `N cards
+away`, `Laid down`); the ready words are green — the #6FE0B0 token of
+docs/design/Flip.dc.html — the other away states keep the gold of
+Main.dc.html. It draws the progress the client reports on the view
 (`view.you.progress`), worked out by the engine's hand planner from the hand,
 so it holds no rule of its own and updates live when the player draws or
 discards. One have/need chip per group — the requirement in words, from
 `requirementLabel`, and `have` of its size — the milestone label and the
-trail complete the panel. On the wild side a note under the requirement:
+trail complete the panel — except on the Flip table, where
+docs/design/Flip.dc.html draws the panel without the chips and the trail
+(`showProgress={false}`). On the wild side a note under the requirement:
 "Wild side: pick the color when you lay the cards down."
 
 ### Board
@@ -366,18 +374,20 @@ trail complete the panel. On the wild side a note under the requirement:
 
 - The header: the mode name and hand number, the points line ("You 20 pts ·
   Mira 35 pts") and the `FlipStatus` banner (see _Flip_).
-- The opponent strip: the avatar with the initials, the name and rating, the
+- The opponent strip: the avatar with the initials, the name and rating —
+  or the card count in Flip, as docs/design/Flip.dc.html draws it — the
   milestone with its label and "laid down", and the hidden hand as card
   backs — or, in Flip, the other side of the opponent's hand as real cards,
   drawn on the side not in play. Below, the laid-down melds and the
   milestone trail.
 - The piles around the turn timer: the draw pile and the discard pile as
   buttons, enabled only in the draw step, calling `draw('pile')` and
-  `draw('discard')`. The draw pile names the cards left; the discard pile
-  draws its top card and names it with `cardLabel`. The `TimerRing` shows
-  the seconds left as a gold ring; it is static in a scene, no countdown
-  runs here. Under the piles, the Flip "other side shown" label and the
-  `lastEvent` text.
+  `draw('discard')`. The draw pile names the cards left; in Flip it draws
+  the other side of its top card (`drawTopOtherSide`) face up instead of the
+  card back, with the "other side shown" label under it (DESIGN.md 5).
+  The discard pile draws its top card and names it with `cardLabel`. The
+  `TimerRing` shows the seconds left as a gold ring; it is static in a scene,
+  no countdown runs here. Under the piles, the `lastEvent` text.
 
 ### Hand
 
@@ -391,7 +401,10 @@ twelve fits the 390 px reference screen. The card drawn this turn
 lay-down sheet (the table route with `sheet=laydown`), enabled in the play
 step before the milestone is laid down; **Discard <card>** discards the
 selected card, enabled in the play step with a selection, and the label
-names the card with `cardLabel`.
+names the card with `cardLabel`. The emphasis follows the mode's design:
+docs/design/Flip.dc.html makes **Lay down** the gold primary button of the
+Flip table, docs/design/Main.dc.html and the other modes make **Discard**
+the primary one.
 
 ### Lay-down sheet
 
@@ -433,8 +446,10 @@ banner draws there and nowhere else — a gold "WILD SIDE" pill with the flip
 mark in the header. The `lastEvent` of the hand ("Mira flipped it") rides in
 the banner's accessible name, and the event itself lies on the discard pile
 as text under it. With the wild side in play, the opponent strip shows the
-other side of the opponent's hand (`otherSide`), drawn on the side not in
-play, and the milestone panel carries the wild-side note.
+other side of the opponent's hand (`otherSide`) and the card count beside
+the name, the draw pile shows the other side of its top card
+(`drawTopOtherSide`) face up, and the milestone panel carries the wild-side
+note without the group chips and the trail.
 
 ### Result
 

@@ -122,6 +122,7 @@ function standardHand3(): SceneData {
       otherSide: [],
     },
     drawCount: 61,
+    drawTopOtherSide: null,
     scriptedDraws,
     discardPile: [pick('color', isNumber(3, 'coral'))],
     drawnCardId: null,
@@ -162,6 +163,11 @@ function flipWild(): SceneData {
     pick('color', isNumber(4, 'coral')),
   ];
 
+  // The design draws the other side of the draw pile's top card under the
+  // pile: a teal 9 on the color side, while the wild side is in play
+  // (docs/design/Flip.dc.html, DESIGN.md 5).
+  const drawTop = pick('color', isNumber(9, 'teal'));
+
   return {
     mode: 'flip',
     handNumber: 2,
@@ -188,6 +194,8 @@ function flipWild(): SceneData {
       otherSide,
     },
     drawCount: 61,
+    // The color side is the other side of the wild side in play.
+    drawTopOtherSide: faceOf(drawTop, 'color'),
     scriptedDraws: [],
     // The design file shows the discard as a wild-side 5: "Mira flipped it".
     discardPile: [pick('wild', isNumber(5, null))],
@@ -227,6 +235,7 @@ function standardWin(): SceneData {
       otherSide: [],
     },
     drawCount: 0,
+    drawTopOtherSide: null,
     scriptedDraws: [],
     discardPile: [],
     drawnCardId: null,

@@ -34,10 +34,19 @@
   text-transform: uppercase;
 }
 
-/* The away count, in gold as docs/design/Main.dc.html draws it. */
+/* The away count, in gold as docs/design/Main.dc.html draws it. The ready
+   state is green as docs/design/Flip.dc.html draws it. */
 .milestoneAway {
   font-size: 12px;
   color: var(--color-gold);
+  font-weight: 600;
+}
+
+/* The ready away count, in the green of docs/design/Flip.dc.html
+   (#6FE0B0, the reliable token). */
+.milestoneReady {
+  font-size: 12px;
+  color: var(--color-reliable);
   font-weight: 600;
 }
 
@@ -117,7 +126,9 @@
   margin-left: -26px;
 }
 
-/* The action bar: Lay down beside the wider gold Discard button. */
+/* The action bar: the wider gold primary button beside the secondary one.
+   docs/design/Main.dc.html makes Discard primary; docs/design/Flip.dc.html
+   makes Lay down primary, so the ActionBar picks per mode. */
 .actionBar {
   display: flex;
   gap: 10px;
@@ -136,17 +147,17 @@
   opacity: 0.5;
 }
 
-.layDownButton {
-  flex: 1;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-card);
-  color: var(--color-text);
-}
-
-.discardButton {
+.primaryAction {
   flex: 1.3;
   border: none;
   background: var(--color-gold);
   color: var(--color-on-gold);
   font-weight: 700;
+}
+
+.secondaryAction {
+  flex: 1;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-card);
+  color: var(--color-text);
 }

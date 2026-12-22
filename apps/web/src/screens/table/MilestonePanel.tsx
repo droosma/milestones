@@ -33,13 +33,14 @@ export function requirementLabel(requirement: MeldRequirement): string {
 }
 
 /** The words of the away slot of the panel: how many cards the hand still
- *  misses, or that the milestone is laid down or ready. */
+ *  misses, or that the milestone is laid down or ready. The ready words are
+ *  "Ready to lay down", as docs/design/Flip.dc.html draws them. */
 function awayLabel(progress: MilestoneProgress, laidDown: boolean): string {
   if (laidDown) {
     return 'Laid down';
   }
   if (progress.away === 0) {
-    return 'Milestone ready';
+    return 'Ready to lay down';
   }
   if (progress.away === 1) {
     return '1 card away';
@@ -59,35 +60,51 @@ export function MilestonePanel(props: {
   laidDown: boolean;
   /** A note under the requirement, or undefined for no note. */
   note?: string;
+  /** Whether the panel draws the have/need group chips and the milestone
+   *  trail. docs/design/Flip.dc.html draws the Flip panel without them;
+   *  every other mode follows docs/design/Main.dc.html. Default true. */
+  showProgress?: boolean;
 }): JSX.Element {
   const { progress, laidDown } = props;
+  const showProgress = props.showProgress ?? true;
+  // The ready state reads green as docs/design/Flip.dc.html draws it; the
+  // other away states keep the gold of docs/design/Main.dc.html.
+  const ready = !laidDown && progress.away === 0;
   return (
     <section className={styles.milestonePanel} aria-label="Your milestone">
       <div className={styles.milestoneHead}>
         <span className={styles.milestoneCaption}>
           Your milestone {progress.milestone} of {progress.total}
         </span>
-        <span className={styles.milestoneAway}>{awayLabel(progress, laidDown)}</span>
+        <span className={ready ? styles.milestoneReady : styles.milestoneAway}>
+          {awayLabel(progress, laidDown)}
+        </span>
       </div>
       <div className={styles.milestoneRequirement}>{progress.label}</div>
       {props.note === undefined ? null : <div className={styles.milestoneNote}>{props.note}</div>}
-      <div className={styles.milestoneGroups}>
-        {progress.groups.map((group, index) => (
-          <div key={`${group.requirement.kind}-${index}`} className={styles.milestoneGroup}>
-            <span>{requirementLabel(group.requirement)}</span>
-            <span
-              className={group.have >= group.requirement.size ? styles.groupDone : styles.groupOpen}
-            >
-              {group.have}/{group.requirement.size}
-            </span>
+      {showProgress ? (
+        <>
+          <div className={styles.milestoneGroups}>
+            {progress.groups.map((group, index) => (
+              <div key={`${group.requirement.kind}-${index}`} className={styles.milestoneGroup}>
+                <span>{requirementLabel(group.requirement)}</span>
+                <span
+                  className={
+                    group.have >= group.requirement.size ? styles.groupDone : styles.groupOpen
+                  }
+                >
+                  {group.have}/{group.requirement.size}
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <MilestoneTrail
-        label={`Your milestones: ${progress.milestone - 1} of ${progress.total} done`}
-        current={progress.milestone}
-        total={progress.total}
-      />
+          <MilestoneTrail
+            label={`Your milestones: ${progress.milestone - 1} of ${progress.total} done`}
+            current={progress.milestone}
+            total={progress.total}
+          />
+        </>
+      ) : null}
     </section>
   );
 }

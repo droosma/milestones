@@ -373,6 +373,29 @@ describe('flip-wild', () => {
       expect(face.kind === 'number' || face.kind === 'wild').toBe(true);
     }
   });
+
+  it('carries the other side of the draw pile top card', () => {
+    const view = createFakeGameClient('flip-wild').view();
+    // docs/design/Flip.dc.html draws a teal 9 under the draw pile: the other
+    // side of its top card, on the color side while the wild side is in play.
+    expect(view.drawTopOtherSide).toEqual({ kind: 'number', value: 9, color: 'teal', flip: false });
+  });
+
+  it('fills milestone 3 with a wild-side color run and a set', () => {
+    // The wild side of the Flip deck: numbers carry no color, so the color
+    // run takes any consecutive numbers and the color is picked when the
+    // cards are laid down (DESIGN.md 5). The hand fills the milestone with
+    // a color run of 4-5 and a set of 9, 9 and a wild star, so the panel
+    // reads "Ready to lay down" as docs/design/Flip.dc.html draws it.
+    const view = createFakeGameClient('flip-wild').view();
+    expect(view.you.progress.away).toBe(0);
+    expect(view.you.progress.groups.map((group) => group.have)).toEqual([2, 3]);
+  });
+
+  it('carries no draw pile other side outside Flip', () => {
+    expect(createFakeGameClient('standard-hand3').view().drawTopOtherSide).toBeNull();
+    expect(createFakeGameClient('standard-win').view().drawTopOtherSide).toBeNull();
+  });
 });
 
 describe('result()', () => {
