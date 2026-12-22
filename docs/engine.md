@@ -282,8 +282,9 @@ The contract:
 - When a hand ends — a player went out, the draw pile ran out for the second
   time in the same hand, or neither pile can supply a draw — `applyAction`
   calls `endHand`, which scores the hand and either ends the
-  game or deals the next one (see _Ending a hand_), and the events hold the
-  hand's own events before the `handEnded` and `handStarted` events.
+  game or deals the next one (see _Ending a hand_): the events hold the
+  hand's own events, then a `handEnded`, and either the `handStarted` of
+  the next hand or the `gameEnded` of a win.
 - Any valid move clears the acting player's streak of timeouts in a row: the
   lay-down, the hit or the discard clears it, also when it goes out and ends
   the hand; the draw never breaks the streak, and only `applyTimeout` grows
