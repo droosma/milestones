@@ -19,6 +19,7 @@ import {
 import { type ClientMessage, type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { wsUrl } from './api';
+import { tokenKey } from './friendGame';
 import {
   type ConnectionState,
   type GameClient,
@@ -117,6 +118,14 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
   }
 }
 
+/** A `GameClient` over the server, with what only a real game has. */
+export type ServerGameClient = GameClient & {
+  /** True once the server sent the first state of the game. */
+  dealt(): boolean;
+  rematch(): void;
+  close(): void;
+};
+
 /** Joins the game `gameId` as `name` and follows it. The token of the seat is
  *  kept in `sessionStorage`, so a reload or a reconnect takes the same seat.
  *  `socketFactory` lets a test pass a fake socket. */
@@ -124,8 +133,8 @@ export function createServerGameClient(
   gameId: string,
   name: string,
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
-): GameClient & { rematch(): void; close(): void } {
-  const tokenKey = `milestones.token.${gameId}`;
+): ServerGameClient {
+  const key = tokenKey(gameId);
   const progressKey = `milestones.progress.${gameId}`;
   const progress: Progress = JSON.parse(
     sessionStorage.getItem(progressKey) ?? '{"startedAt":null,"hands":[]}',
@@ -288,7 +297,7 @@ export function createServerGameClient(
   function receive(message: ServerMessage): void {
     switch (message.type) {
       case 'joined':
-        sessionStorage.setItem(tokenKey, message.token);
+        sessionStorage.setItem(key, message.token);
         joined = true;
         retries = 0;
         clearTimeout(giveUpTimer);
@@ -385,7 +394,7 @@ export function createServerGameClient(
     const current = socketFactory(wsUrl(`/api/games/${gameId}`));
     socket = current;
     current.addEventListener('open', () => {
-      const token = sessionStorage.getItem(tokenKey);
+      const token = sessionStorage.getItem(key);
       current.send(JSON.stringify({ type: 'join', token, name } satisfies ClientMessage));
     });
     current.addEventListener('message', (event) => {
@@ -509,6 +518,8 @@ export function createServerGameClient(
     },
 
     result: () => result,
+
+    dealt: () => latest !== null,
 
     rematch() {
       if (result !== null) {

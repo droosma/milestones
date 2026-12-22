@@ -5,6 +5,7 @@ import { type Route, formatRoute, navigate, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
+import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
@@ -37,6 +38,9 @@ function screenFor(route: Route): JSX.Element {
       return <BuddiesScreen challenge={route.challenge} />;
     case 'games':
       return <GamesScreen />;
+    case 'game':
+      // The key drops the state of the old game when a rematch opens the next.
+      return <GameScreen key={route.gameId} gameId={route.gameId} />;
   }
 }
 
@@ -71,7 +75,7 @@ export function App(): JSX.Element {
   return (
     <AccountProvider client={account}>
       <AppFrame
-        tabs={route.screen !== 'table'}
+        tabs={route.screen !== 'table' && route.screen !== 'game'}
         activeTab={activeTab}
         onTabChange={(tab) => {
           navigate(TAB_ROUTES[tab]);

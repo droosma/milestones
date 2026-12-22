@@ -14,7 +14,11 @@ import styles from './Hand.module.css';
  *  follows the mode's design: docs/design/Flip.dc.html makes "Lay down" the
  *  gold primary button of the Flip table, docs/design/Main.dc.html and the
  *  other modes make "Discard" the primary one. */
-export function ActionBar(props: { selectedId: CardId | null }): JSX.Element {
+export function ActionBar(props: {
+  selectedId: CardId | null;
+  /** Opens the lay-down sheet of a table that is not on the table route. */
+  onLayDown?: () => void;
+}): JSX.Element {
   const view = useGameView();
   const route = useRoute();
   const client = useContext(GameContext);
@@ -35,6 +39,10 @@ export function ActionBar(props: { selectedId: CardId | null }): JSX.Element {
         className={`${styles.actionButton} ${flip ? styles.primaryAction : styles.secondaryAction}`}
         disabled={!canLayDown}
         onClick={() => {
+          if (props.onLayDown !== undefined) {
+            props.onLayDown();
+            return;
+          }
           navigate({
             screen: 'table',
             scene: route.screen === 'table' ? route.scene : '',

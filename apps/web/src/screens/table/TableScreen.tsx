@@ -32,7 +32,7 @@ type HitErrorName = Extract<ReturnType<GameClient['hit']>, { ok: false }>['error
  *  docs/design/Flip.dc.html on the Flip table. The selection lives here, so
  *  the hand, the action bar and the melds of both players share it. The `key`
  *  of the scene resets it when the scene changes. */
-export function TableBody(): JSX.Element {
+export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
@@ -100,7 +100,7 @@ export function TableBody(): JSX.Element {
               setHitError(null);
             }}
           />
-          <ActionBar selectedId={selected} />
+          <ActionBar selectedId={selected} onLayDown={props.onLayDown} />
         </div>
       </div>
     </>

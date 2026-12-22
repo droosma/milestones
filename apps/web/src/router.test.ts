@@ -145,3 +145,16 @@ describe('useRoute', () => {
     expect(result.current).toEqual({ screen: 'games' });
   });
 });
+
+describe('the game route', () => {
+  it('parses and formats #/game/<id>', () => {
+    expect(parseRoute('#/game/abc')).toEqual({ screen: 'game', gameId: 'abc' });
+    expect(formatRoute({ screen: 'game', gameId: 'abc' })).toBe('#/game/abc');
+  });
+
+  it('opens home without a usable id', () => {
+    expect(parseRoute('#/game')).toEqual({ screen: 'home' });
+    expect(parseRoute('#/game/a/b')).toEqual({ screen: 'home' });
+    expect(parseRoute('#/game/..')).toEqual({ screen: 'home' });
+  });
+});
