@@ -62,8 +62,10 @@ describe('a dropped connection', () => {
 
     const rows = await runInDurableObject(stub, (_room, state) => listEvents(state.storage));
     const seat = onTurn.seat;
+    // Not `seat`: a Block as the first discard gives the other player the turn.
+    const starter = (await readStorage(stub)).game!.state.handStarter;
     expect(rows).toEqual([
-      { at: START, entry: { type: 'deal', starter: seat } },
+      { at: START, entry: { type: 'deal', starter } },
       { at: START + 1_000, entry: { type: 'drop', seat } },
       { at: START + 2_000, entry: { type: 'rejoin', seat } },
       {

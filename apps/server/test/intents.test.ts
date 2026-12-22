@@ -48,7 +48,8 @@ describe('game intents', () => {
     }
     // The log keeps what the player who moved may see: nothing is filtered out.
     expect(await readLog(stub)).toEqual([
-      { type: 'deal', starter: current },
+      // Not `current`: a Block as the first discard gives the other player the turn.
+      { type: 'deal', starter: state.handStarter },
       {
         type: 'move',
         seat: current,
