@@ -36,4 +36,8 @@ as the test player of that name, for example
 starts itself, so ports 5173 and 8787 must be free. Install the browser once with
 `npx playwright install chromium`. It is not part of `npm test` or CI.
 
+`npm run deploy:check` builds the web app, writes the deploy configuration
+(`apps/server/wrangler.deploy.toml`, git-ignored) and runs a dry-run deploy. It
+needs no Cloudflare account. One Worker serves the app and the API.
+
 Development runs on [xms-factory](https://github.com/xebia/xms-factory).

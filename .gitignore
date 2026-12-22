@@ -29,3 +29,7 @@ node_modules/
 
 # Wrangler local state
 .wrangler/
+.dev.vars
+
+# Written by apps/server/scripts/deploy-config.mjs
+wrangler.deploy.toml

@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.config.json && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "e2e": "npm run e2e -w apps/web",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present && npm run deploy:check",
+    "deploy:check": "npm run build -w apps/web && node apps/server/scripts/deploy-config.mjs --check && wrangler deploy --dry-run -c apps/server/wrangler.deploy.toml"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
