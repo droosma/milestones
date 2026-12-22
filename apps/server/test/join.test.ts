@@ -43,6 +43,7 @@ describe('GET /api/games/:id', () => {
         ],
         deadline: game!.deadline,
         paused: false,
+        pausedRemaining: null,
         seedHash: await hashSeed(game!.seed),
       });
       expect(states[seat].view.you).toBe(seat);
