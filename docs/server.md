@@ -174,15 +174,17 @@ read of an expired session deletes it.
 
 ## Database
 
-Players, sessions and open games live in the D1 database `milestones`, bound as `DB` in
+Players, sessions, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table        | Columns                                            | Holds                                                     |
-| ------------ | -------------------------------------------------- | --------------------------------------------------------- |
-| `players`    | `id`, `name`, `name_chosen`, `created_at`          | one row per player                                        |
-| `identities` | `provider`, `subject`, `player_id`                 | who signs in as a player; `provider` is `google` or `dev` |
-| `sessions`   | `token_hash`, `player_id`, `created_at`, `seen_at` | one row per [session](#sessions)                          |
-| `open_games` | `game_id`, `player_id`, `mode`, `opened_at`        | one row per seated player of an [open game](#open-games)  |
+| Table          | Columns                                                                                                         | Holds                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `players`      | `id`, `name`, `name_chosen`, `created_at`                                                                       | one row per player                                                                |
+| `identities`   | `provider`, `subject`, `player_id`                                                                              | who signs in as a player; `provider` is `google` or `dev`                         |
+| `sessions`     | `token_hash`, `player_id`, `created_at`, `seen_at`                                                              | one row per [session](#sessions)                                                  |
+| `open_games`   | `game_id`, `player_id`, `mode`, `opened_at`                                                                     | one row per seated player of an [open game](#open-games)                          |
+| `games`        | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
+| `game_players` | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. A schema change is a new file there. `npm run dev`
@@ -192,6 +194,10 @@ them to their own database. To apply them by hand, run this in `apps/server`:
 ```sh
 npx wrangler d1 migrations apply DB --local
 ```
+
+`apps/server/src/games.ts` writes and reads the finished games. `saveGame` stores
+a game and both its players in one batch, and a repeat changes nothing. `readLog`
+gives the event log of a saved game. No game room saves its game yet.
 
 ## Open games
 
