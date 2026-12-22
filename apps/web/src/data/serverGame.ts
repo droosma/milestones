@@ -53,6 +53,29 @@ const OPEN = 1;
 const YOUR_COLOR = '#1F4A47';
 const OPPONENT_COLOR = '#5B3A6E';
 
+/** What the result needs of the game so far. No message carries it, so it is
+ *  kept next to the token and survives a reload. */
+type Progress = {
+  startedAt: number | null;
+  /** The penalty points of each ended hand, by seat. */
+  hands: [number, number][];
+};
+
+/** Adds the hands that ended since the last recorded one, from the change in
+ *  the penalty totals. Hands missed together cannot be told apart: their
+ *  points all go to the last of them. */
+function recordHands(hands: Progress['hands'], game: PlayerView): void {
+  // The hand that completes the game gets no next hand number.
+  const ended = game.handNumber - (game.endReason === 'completed' ? 0 : 1);
+  while (hands.length < ended) {
+    const points = (seat: PlayerIndex): number =>
+      hands.length === ended - 1
+        ? game.players[seat].penalty - hands.reduce((sum, hand) => sum + hand[seat], 0)
+        : 0;
+    hands.push([points(0), points(1)]);
+  }
+}
+
 /** A card built from the one face the server shows. `faceOf` answers that face
  *  on either side, so a meld laid before a flip keeps the face it lies with. */
 const cardOf = (id: CardId, face: Face): Card => ({ id, front: face, back: null });
@@ -103,6 +126,10 @@ export function createServerGameClient(
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
 ): GameClient & { rematch(): void; close(): void } {
   const tokenKey = `milestones.token.${gameId}`;
+  const progressKey = `milestones.progress.${gameId}`;
+  const progress: Progress = JSON.parse(
+    sessionStorage.getItem(progressKey) ?? '{"startedAt":null,"hands":[]}',
+  ) as Progress;
   const listeners = new Set<() => void>();
 
   let socket: WebSocket;
@@ -118,8 +145,6 @@ export function createServerGameClient(
   let drawnCardId: CardId | null = null;
   let secondsLeft = 0;
   let graceEndsAt: number | null = null;
-  let startedAt: number | null = null;
-  const hands: GameResult['hands'] = [];
   let result: GameResult | null = null;
   let connection: ConnectionState['you'] = 'connected';
   let view = render();
@@ -253,6 +278,7 @@ export function createServerGameClient(
   function stop(): void {
     stopped = true;
     joined = false;
+    connection = 'reconnecting'; // the seam has no other state for "not connected"
     clearTimeout(retryTimer);
     clearTimeout(giveUpTimer);
     giveUpTimer = undefined;
@@ -271,15 +297,22 @@ export function createServerGameClient(
         errorText = null;
         break;
       case 'state': {
-        latest = message;
-        errorText = null;
-        startedAt ??= Date.now();
         const { turnSeconds } = getProfile(message.view.profileId);
+        const secondsUntil = (deadline: number): number =>
+          Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (message.deadline !== null) {
-          secondsLeft = Math.max(0, Math.ceil((message.deadline - Date.now()) / 1000));
+          secondsLeft = secondsUntil(message.deadline);
         } else if (!message.paused) {
           secondsLeft = turnSeconds;
+        } else if (latest !== null && !latest.paused && latest.deadline !== null) {
+          // The pause starts now: the time left is that of the running turn.
+          secondsLeft = secondsUntil(latest.deadline);
         }
+        latest = message;
+        errorText = null;
+        progress.startedAt ??= Date.now();
+        recordHands(progress.hands, message.view);
+        sessionStorage.setItem(progressKey, JSON.stringify(progress));
         const opponent = message.seats[other(message.view.you)];
         graceEndsAt =
           opponent.connected || message.view.status === 'finished'
@@ -298,8 +331,6 @@ export function createServerGameClient(
           const me = latest.view.you;
           if (event.type === 'drew' && event.player === me) {
             drawnCardId = event.cardId;
-          } else if (event.type === 'handEnded') {
-            hands.push({ you: event.penalties[me], opponent: event.penalties[other(me)] });
           }
         }
         break;
@@ -329,9 +360,14 @@ export function createServerGameClient(
           winner: message.winner === game.you ? 'you' : 'opponent',
           endReason: message.endReason,
           rematchGameId: message.rematchGameId,
-          hands: [...hands],
+          hands: progress.hands.map((hand) => ({
+            you: hand[game.you],
+            opponent: hand[other(game.you)],
+          })),
           // A rematch resends `gameOver`: the length stays that of the game.
-          minutes: result?.minutes ?? Math.round((Date.now() - (startedAt ?? Date.now())) / 60_000),
+          minutes:
+            result?.minutes ??
+            Math.round((Date.now() - (progress.startedAt ?? Date.now())) / 60_000),
           players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
           ratingBefore: 0,
           ratingAfter: 0,
@@ -364,8 +400,7 @@ export function createServerGameClient(
       }
       joined = false;
       if (event.code === REPLACED_CLOSE_CODE) {
-        stopped = true;
-        clearTimeout(giveUpTimer);
+        stop();
         errorText = 'This game is open somewhere else';
         notify();
         return;

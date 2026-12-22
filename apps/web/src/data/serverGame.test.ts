@@ -146,6 +146,7 @@ describe('state', () => {
   it('reports a dropped opponent and the end of the grace', () => {
     const client = seated();
     const seat = { name: 'Ana', connected: true, graceUsed: false };
+    vi.advanceTimersByTime(20_000);
     socket().receive(
       state(dealt(), {
         seats: [seat, { name: 'Ben', connected: false, graceUsed: true }],
@@ -156,9 +157,9 @@ describe('state', () => {
     expect(client.view().connection).toEqual({
       you: 'connected',
       opponent: 'reconnecting',
-      opponentGraceEndsAt: NOW + 60_000,
+      opponentGraceEndsAt: NOW + 80_000,
     });
-    expect(client.view().secondsLeft).toBe(25);
+    expect(client.view().secondsLeft).toBe(5);
   });
 
   it('names the last event and marks the drawn card', () => {
@@ -268,22 +269,58 @@ describe('errors', () => {
   });
 });
 
+/** A view in hand `handNumber` with the penalty totals by seat. */
+function after(handNumber: number, [first, second]: [number, number]): PlayerView {
+  const view = dealt();
+  const [a, b] = view.players;
+  return {
+    ...view,
+    handNumber,
+    players: [
+      { ...a, penalty: first },
+      { ...b, penalty: second },
+    ],
+  };
+}
+
+const gameOver: ServerMessage = {
+  type: 'gameOver',
+  winner: 0,
+  endReason: 'completed',
+  seed: 'abc123',
+  rematchGameId: null,
+};
+
 describe('game over', () => {
+  it('keeps the hands and the start across a reload and a reconnect', () => {
+    seated().close();
+    socket().drop();
+    vi.advanceTimersByTime(60_000);
+
+    const client = seated(state(after(2, [5, 40])));
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    socket().open();
+    socket().receive(joined);
+    vi.advanceTimersByTime(59_500);
+    // The last hand completes the game, so the hand number stays.
+    socket().receive(
+      state({ ...after(2, [5, 70]), status: 'finished', endReason: 'completed', winner: 0 }),
+    );
+    socket().receive(gameOver);
+    expect(client.result()).toMatchObject({
+      minutes: 2,
+      hands: [
+        { you: 5, opponent: 40 },
+        { you: 0, opponent: 30 },
+      ],
+    });
+  });
+
   it('fills the result and takes a rematch', () => {
     const client = seated();
     expect(client.result()).toBeNull();
-    socket().receive({
-      type: 'events',
-      events: [
-        {
-          type: 'handEnded',
-          handNumber: 1,
-          wentOut: null,
-          penalties: [5, 40],
-          advanced: [true, false],
-        },
-      ],
-    });
+    socket().receive(state(after(2, [5, 40])));
     vi.advanceTimersByTime(3 * 60_000);
     const over = {
       type: 'gameOver' as const,
@@ -350,8 +387,9 @@ describe('reconnect', () => {
   });
 
   it('does not take the seat back from a socket that replaced it', () => {
-    seated();
+    const client = seated();
     socket().drop(4000);
+    expect(client.view().connection.you).toBe('reconnecting');
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(1);
   });
