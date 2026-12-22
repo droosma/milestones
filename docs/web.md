@@ -17,6 +17,9 @@ with a 390 x 844 px window, the reference size of `docs/design/`: on a phone,
 or in the browser device toolbar at that size, the app fills the window and
 every screen draws as designed.
 
+This runs the web app alone, which is enough for every screen on fake data. A
+real game needs the server too, see _Playing a real game_.
+
 The other scripts of `apps/web`, run from the repository root with
 `-w apps/web`:
 
@@ -26,6 +29,58 @@ The other scripts of `apps/web`, run from the repository root with
 | `npm run build`       | a production build into `apps/web/dist` |
 | `npm run typecheck`   | the TypeScript check, no output         |
 | `npm run screenshots` | one PNG per route, see _Screenshots_    |
+| `npm run e2e`         | the two-tab test, see _End-to-end test_ |
+
+## Playing a real game
+
+From the repository root:
+
+```sh
+npm run dev
+```
+
+This starts the server (`wrangler dev`, port 8787, see
+[server.md](server.md)) and the web app (Vite, port 5173). Vite proxies
+`/api`, WebSockets included, to the server, so the app and the API share one
+origin. Ctrl-C stops both.
+
+1. Open the app, pick a mode and press **Play a friend**.
+2. Give a display name, once per browser.
+3. Send the friend the link of the waiting screen, `#/game/<id>`.
+4. The friend opens it, gives a name and takes the second seat. The server
+   deals, and both see the table.
+
+To play both seats on one machine, open the link in a second browser or a
+private window. See _Play a friend_ for the screens of the game route.
+
+### What the browser keeps
+
+| Key                            | Storage          | What it holds                                                      |
+| ------------------------------ | ---------------- | ------------------------------------------------------------------ |
+| `milestones.name`              | `localStorage`   | the display name, 1 to 20 characters                               |
+| `milestones.token.<gameId>`    | `sessionStorage` | the token of your seat                                             |
+| `milestones.progress.<gameId>` | `sessionStorage` | the start time and the points of each hand, which the result needs |
+
+`sessionStorage` belongs to one tab: a reload takes the same seat, while the
+link typed into a new tab has no token and joins as a new player, which the
+server refuses with `room-full` once both seats are taken.
+
+### Reconnects
+
+After a reload or a dropped connection the client joins again with its token,
+takes the same seat and draws the state the server sends. In a running game
+the server counts a reload as a drop too, and a seat may drop only once: the
+second drop abandons the game (see [server.md](server.md)).
+
+- After a drop it retries after 0.5, 1, 2 and 4 s, then every 5 s. After 60 s
+  it gives up with "Connection lost".
+- When another socket takes the same seat, the server closes the old one. That
+  client does not reconnect and says "This game is open somewhere else".
+- The errors `unknown-token`, `room-full` and `expired` end the retries at
+  once.
+
+How long the server waits for a dropped player is in _Disconnects and
+reconnects_ of [server.md](server.md).
 
 ## Layout
 
@@ -39,8 +94,9 @@ The modules of the app shell:
 - `src/App.tsx` — reads the current route with `useRoute` and renders the
   screen inside `AppFrame`, wrapped in `AccountProvider` with the fake
   account client. Every screen is built; the table and result screens take
-  the scene id from the route, and the table route draws `AppFrame` without
-  the tab bar. It wires the tab bar: `TAB_ROUTES` names the route each tab
+  the scene id from the route, the game route takes the game id, and the table
+  and game routes draw `AppFrame` without the tab bar. It wires the tab bar:
+  `TAB_ROUTES` names the route each tab
   opens and `SCREEN_TABS` the tab each screen highlights. It also writes the
   committed route to `<html data-route>`, the signal the screenshot script
   waits for. See _Find a game_, _Table_ and _Account screens_.
@@ -75,25 +131,34 @@ The modules of the app shell:
   See _Account screens_.
 - `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the async
   games, the invites and the finished games. See _Account screens_.
+- `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`, and
+  `src/screens/NameSheet.tsx`, the sheet that asks for the display name. See
+  _Play a friend_.
 - `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
   distinct face of the Classic and the Flip deck, built from the engine decks.
-- `src/data/` — the fake data seam. `game.ts` defines the `GameClient` and
-  `TableView` types the table screens read; `scenes.ts` holds the three
+- `src/data/` — the data seam. `game.ts` defines the `GameClient` and
+  `TableView` types the table screens read and the fake client; `serverGame.ts`
+  is the client of a game on the server; `friendGame.ts` keeps the display name
+  and creates a game; `api.ts` builds the same-origin HTTP and WebSocket URLs;
+  `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
   `account.ts` defines the `AccountClient` seam and the fake account data.
-  See _Account data_ and _Game data_. The real engine client replaces this
-  seam later without screen changes.
+  See _Account data_ and _Game data_.
 - `src/screens/table/` — the table screens: `TableScreen.tsx` and its parts
   (`Board.tsx`, `Hand.tsx`, `ActionBar.tsx`, `LayDownSheet.tsx`,
+  `LaidCards.tsx`, `TableMenu.tsx`, `ConnectionBanner.tsx`,
   `MilestonePanel.tsx`, `MilestoneTrail.tsx`, `FlipStatus.tsx`,
-  `TimerRing.tsx`). See _Table_.
+  `TurnTimer.tsx`, `TimerRing.tsx`). See _Table_.
 - `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
   _Table_.
+- `src/ui/useCountdown.ts` — the hook that counts the seconds to a deadline.
 - `src/styles/tokens.css` — the design tokens: the palette, fonts, radii and
   spacing of `DESIGN.md` section 11, and the card, sheet and marker colours of
   the design files.
 - `scripts/screenshots.ts` — the Playwright screenshot script. See
   _Screenshots_.
+- `e2e/two-tabs.spec.ts` and `playwright.config.ts` — the two-tab test. See
+  _End-to-end test_.
 - `vite.config.ts` — Vite with the React plugin; unit tests run in jsdom.
 
 ## Routes
@@ -118,8 +183,9 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `challenge` | `#/buddies?challenge=<id>`            | `challenge`: the id of the buddy to challenge. A screenshot entry that shares the `buddies` route: it captures the Challenge sheet over the list.                                                  |
 | `games`     | `#/games`                             | none                                                                                                                                                                                               |
 
-`#/game/<id>` opens a game on the server (see _Play a friend_). It has no
-`ROUTES` entry, so the screenshot script does not capture it.
+`#/game/<id>` opens a game on the server (see _Play a friend_). The id holds
+only letters, digits, `_` and `-`; any other opens home. It has no `ROUTES`
+entry, so the screenshot script does not capture it.
 
 The `Name` column is the route name of `ROUTES`, the name the screenshot
 script uses. The scene ids come from `SCENES` in `src/data/scenes.ts`:
@@ -202,6 +268,9 @@ friend** asks for the name once (`src/screens/NameSheet.tsx`), sends
 `POST /api/games` with the mode and the name, keeps the returned token in
 `sessionStorage` (`milestones.token.<gameId>`) and opens `#/game/<gameId>`.
 
+When the server does not create the game, Home says "Could not create the game.
+Try again."
+
 `src/screens/GameScreen.tsx` is that route. It creates the server client, so a
 browser that opens the link without a name gives one first, and one without a
 token joins as the second player.
@@ -265,28 +334,51 @@ toss, the deal of the first hand and the way to the table.
 ## Game data
 
 `src/data/game.ts` is the seam between the table screens and the game: every
-table screen reads one `GameClient`, and `src/data/scenes.ts` holds the
-scripted scenes that drive the fake client. The real engine client replaces
-the fake client later without screen changes (DESIGN.md section 13).
+table screen reads one `GameClient`. It has two implementations: the fake
+client, driven by the scripted scenes of `src/data/scenes.ts`, behind
+`#/table` and `#/result`, and the server client of `src/data/serverGame.ts`,
+behind `#/game/<id>`.
 
 ### GameClient
 
 The one interface every table screen reads:
 
-| Method                | What it does                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `view()`              | the current `TableView`, the same object until the next change                                                                                    |
-| `subscribe(listener)` | registers a listener for the next change and returns the removal                                                                                  |
-| `draw(source)`        | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise. |
-| `discard(cardId)`     | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                    |
-| `layDown(groups)`     | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                         |
-| `arrangement()`       | the scripted arrangement of the scene, or null: the stand-in for the engine's planner that the lay-down sheet's Auto-arrange fills from.          |
-| `result()`            | the `GameResult` end state of the game, or null while the game runs                                                                               |
+| Method                                | What it does                                                                                                                                                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view()`                              | the current `TableView`, the same object until the next change                                                                                                                                        |
+| `subscribe(listener)`                 | registers a listener for the next change and returns the removal                                                                                                                                      |
+| `draw(source)`                        | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                     |
+| `discard(cardId)`                     | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                        |
+| `layDown(groups)`                     | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                             |
+| `hit(cardId, owner, meldIndex, end?)` | adds a hand card to a laid-down meld, yours (`owner` 0) or the opponent's (1), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
+| `resign()`                            | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                  |
+| `arrangement()`                       | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                               |
+| `result()`                            | the `GameResult` end state of the game, or null while the game runs                                                                                                                                   |
 
 `createFakeGameClient(sceneId)` builds the fake client for a scene; an
 unknown scene id throws.
 
-The rules of the seam:
+### createServerGameClient
+
+`createServerGameClient(gameId, name, socketFactory?)` builds the client of one
+game on the server. It opens a WebSocket to `/api/games/<gameId>` and speaks
+the messages of `@milestones/protocol` (see [server.md](server.md)). A test
+passes a fake socket as `socketFactory`. The server is authoritative:
+
+- `draw`, `discard`, `layDown`, `hit` and `resign` send a message. The view
+  changes when the server sends the new state.
+- `layDown` and `hit` first check the move with the engine and return the error
+  without sending. When the message cannot be sent, they answer `wrong-step`.
+- `arrangement()` comes from the engine's hand planner (`planMilestone`), not
+  from a script.
+- `lastEvent` describes the last event, or holds the text of the last error.
+- `result()` is set by `gameOver`. It has no rating and no KPI tiles.
+
+`ServerGameClient` adds what only a real game has: `dealt()`, true once the
+first state arrived, `rematch()` and `close()`, which closes the socket for
+good.
+
+The rules of the seam, for both clients:
 
 - Never mutate a view: every change produces a new `TableView` object and
   notifies the subscribers.
@@ -295,7 +387,9 @@ The rules of the seam:
   that names the failed group — the index of the group, or `-1` when the
   whole call was refused before any group was checked — and its `MeldError`
   or refusal code (`wrong-step`, `already-laid-down`, `unknown-card`,
-  `unknown-milestone`, `wrong-group-count`, `too-many-groups`).
+  `unknown-milestone`, `wrong-group-count`, `too-many-groups`). `hit` answers a
+  refusal too, with the engine's `HitError`, `wrong-step`,
+  `must-lay-down-first` or `unknown-card`.
 
 ### TableView, GameContext and useGameView
 
@@ -309,7 +403,10 @@ Down, and the `progress` of the milestone), the opponent as `OpponentView`
 `drawTopOtherSide` — the other side of the draw pile's top card, as a face
 only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
 — the discard top and count, the card drawn this turn (`drawnCardId`) and the
-`lastEvent` text.
+`lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
+null), `paused` and `connection`: whether you and the opponent are connected,
+and `opponentGraceEndsAt`, the end of the opponent's reconnect time. The fake
+client reports both connected.
 
 `YouView.progress` is a `MilestoneProgress`: the milestone number and the
 number of milestones the profile holds, the milestone label, one group per
@@ -357,28 +454,19 @@ cards into the milestone's requirement groups, one list of card ids per
 requirement in order; ids of cards not in the hand, a scripted draw for
 example, are skipped when the sheet applies it.
 
-### What the real engine client replaces
-
-The fake client stands in for the server and the engine until the Matchmaker
-and the game server exist (DESIGN.md section 13). The real client implements
-the same `GameClient` interface and reads the real game; the screens keep
-calling `useGameView()`, so the swap needs no screen change. The
-`arrangement` is the one field with no server counterpart yet: it is the
-stand-in for the engine's planner that Auto-arrange fills from. The
-`progress` on the view already comes from the engine's planner, so the real
-client only has to report the plan the server sends.
-
 ## Table
 
-The two screens of a running game: the table (`#/table`) and the result
-(`#/result`). `TableScreen` builds one fake client per scene and puts it in
-a `GameContext.Provider`; every part reads the view with `useGameView()`.
-The table route draws `AppFrame` without the tab bar.
+The two screens of a running game: the table and the result. On `#/table` and
+`#/result`, `TableScreen` and `ResultScreen` build one fake client per scene;
+on `#/game/<id>`, `GameScreen` uses the server client. Either way the client
+sits in a `GameContext.Provider` for the table, and every part reads the view
+with `useGameView()`. Both table routes draw `AppFrame` without the tab bar.
 
 ### TableScreen
 
 `src/screens/table/TableScreen.tsx`: the `Board` at the top and the hand
-slot at the bottom. The hand slot holds the milestone panel, the meld area,
+slot at the bottom, both drawn by `TableBody`, which the game route uses too.
+The hand slot holds the milestone panel, the meld area,
 the hand and the action bar, and owns the selection the hand and the action
 bar share; the `key` of the scene resets it when the scene changes, and a
 selection that left the hand, by a discard or a lay down, is gone. The meld
@@ -408,7 +496,9 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
 `Board.tsx`, the middle of the table of `docs/design/Main.dc.html`:
 
 - The header: the mode name and hand number, the points line ("You 20 pts ·
-  Mira 35 pts") and the `FlipStatus` banner (see _Flip_).
+  Mira 35 pts"), the `FlipStatus` banner (see _Flip_) and the game menu (see
+  _Resign_).
+- Under the header, the connection banner (see _Connection banner_).
 - The opponent strip: the avatar with the initials, in the avatar colour of
   the view, the name and rating — or the card count in Flip, as
   docs/design/Flip.dc.html draws it — the
@@ -422,8 +512,10 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   the other side of its top card (`drawTopOtherSide`) face up instead of the
   card back, with the "other side shown" label under it (DESIGN.md 5).
   The discard pile draws its top card and names it with `cardLabel`. The
-  `TimerRing` shows the seconds left as a gold ring; it is static in a scene,
-  no countdown runs here. Under the piles, the `lastEvent` text.
+  `TimerRing` shows the time left as a gold ring. `TurnTimer` feeds it: it
+  counts down to the view's `deadline`, holds while `paused`, and without a
+  deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
+  `lastEvent` text.
 
 ### Hand
 
@@ -441,6 +533,34 @@ names the card with `cardLabel`. The emphasis follows the mode's design:
 docs/design/Flip.dc.html makes **Lay down** the gold primary button of the
 Flip table, docs/design/Main.dc.html and the other modes make **Discard**
 the primary one.
+
+### Hit
+
+After your lay down, in the play step, select a hand card: every meld it can
+join, yours or the opponent's, becomes a button ("Hit your meld 1", "Hit Mira's
+meld 2"). Where the two ends of a run give different runs, **Low** and **High**
+buttons pick the end. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
+melds take the card, and a tap calls `client.hit`. A refused hit shows its
+reason above the hand until you select a card. A hit that empties your hand
+goes out, with no discard.
+
+### Resign
+
+`TableMenu.tsx`, the **Game menu** button of the header, has one entry,
+**Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
+playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
+calls `client.resign()`; the result follows.
+
+### Connection banner
+
+`ConnectionBanner.tsx` shows under the header while a player is not connected,
+and nothing otherwise:
+
+- "Reconnecting…" while your own client is not connected. It stays after the
+  client gave up.
+- "<opponent> disconnected — 0:42" while the opponent reconnects, with the
+  time left. The server sends no end time, so the client counts 60 s from the
+  moment it learns of the drop.
 
 ### Lay-down sheet
 
@@ -502,7 +622,11 @@ game ("1602 → 1616") with the change and its sign ("+14"), the six KPI tiles
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
-The KPI tiles, the rating before and after, the player avatars and the fair
+On the game route the result is unrated: no rating and no KPI tiles.
+**Rematch** sends the request to the server and is disabled while you are not
+connected.
+
+On the fake scenes, the KPI tiles, the rating before and after, the player avatars and the fair
 shuffle proof are fake sample values in the seam, in the shape the real data
 will have: the KPIs and the rating history belong to the Accounts and stats
 goal (DESIGN.md sections 9 and 13), and the fair shuffle with the revealed
@@ -725,3 +849,18 @@ npx playwright install chromium
 
 When the binary is missing, the script prints `run: npx playwright install
 chromium` and exits instead of failing with a stack trace.
+
+## End-to-end test
+
+`e2e/two-tabs.spec.ts` plays a game in Chromium with two players, each in a
+browser context of their own: create a game, join by its link, draw and
+discard, check that the other player sees it, and reload. Run it from the
+repository root:
+
+```sh
+npm run e2e
+```
+
+`playwright.config.ts` starts `npm run dev` itself, so ports 5173 and 8787 must
+be free. Install the browser once with `npx playwright install chromium`. The
+test is not part of `npm test` or CI.
