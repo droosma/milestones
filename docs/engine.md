@@ -569,10 +569,11 @@ drives the bot only on the bot's own turn, while the hand is still in play.
 The heuristics behind the action, each decided by one module:
 
 - **The draw** (`chooseDraw`, `bot/draw.ts`): the top of the discard pile is
-  taken only when it beats the draw pile. A wild face on top is always taken;
-  a Block never is; before the milestone is down, the discard is taken when it
-  lowers the number of cards the best plan still misses; once the milestone is
-  down, when it can hit a meld on the table, yours or the opponent's.
+  taken only when it beats the draw pile. A Block never is. Before the milestone
+  is down, a wild face is always taken, and another card when it lowers the
+  number of cards the best plan still misses. Once the milestone is down, any
+  card, a wild too, is taken only when it can hit a meld on the table, yours or
+  the opponent's: two bots that swap useless wilds would never end the hand.
 - **The plan** (`planMilestone`, `bot/plan.ts`): the analysis both the draw and
   the play build on. It finds the combination of one meld shape per milestone
   requirement that leaves the fewest cards missing, breaking ties by the lower

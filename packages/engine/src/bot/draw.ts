@@ -13,14 +13,16 @@ import { currentMilestoneForView, planMilestone } from './plan.js';
 /** Chooses where the bot draws from: the top of the discard pile or the draw
  *  pile. The discard is taken only when it beats the pile:
  *
- *  - a wild face on top is always taken: it fills a slot of the best plan, or
- *    hits a meld once the milestone is down;
+ *  - before the milestone is down, a wild face on top is always taken: it
+ *    fills a slot of the best plan;
  *  - a block is never taken (DESIGN.md 4), and neither is anything when the
  *    discard pile is empty;
  *  - before the milestone is down, the discard is taken when it lowers the
  *    number of cards the best plan still misses;
  *  - once the milestone is down, the discard is taken when it can hit a meld
- *    on the table, yours or your opponent's. */
+ *    on the table, yours or your opponent's. This holds for a wild too: two
+ *    bots that pick up each other's useless wilds would never touch the draw
+ *    pile, and the hand would never end. */
 export function chooseDraw(view: PlayerView): Extract<Action, { type: 'draw' }> {
   const discardTop = view.discardTop;
   if (discardTop === null) {
@@ -28,14 +30,14 @@ export function chooseDraw(view: PlayerView): Extract<Action, { type: 'draw' }> 
   }
 
   const face = discardTop.face;
-  if (face.kind === 'wild') {
-    return { type: 'draw', source: 'discard' };
-  }
   if (face.kind === 'block') {
     return { type: 'draw', source: 'pile' };
   }
 
   if (!view.players[view.you]!.laidDown) {
+    if (face.kind === 'wild') {
+      return { type: 'draw', source: 'discard' };
+    }
     const milestone = currentMilestoneForView(view);
     const missing = planMilestone(view.hand, milestone).missing;
     const missingWithDiscard = planMilestone([...view.hand, discardTop], milestone).missing;
