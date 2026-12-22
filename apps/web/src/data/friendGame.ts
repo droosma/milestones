@@ -2,7 +2,7 @@
 // creates a game on the server.
 
 import type { ProfileId } from '@milestones/engine';
-import { Join } from '@milestones/protocol';
+import { PlayerName } from '@milestones/protocol';
 
 import { apiUrl } from './api';
 
@@ -11,7 +11,7 @@ export const TOO_MANY_GAMES = 'You already have 5 open games. Finish one first.'
 
 /** The name as the server takes it (1 to 20 characters, trimmed), or null. */
 export function validName(name: string): string | null {
-  const parsed = Join.shape.name.safeParse(name);
+  const parsed = PlayerName.safeParse(name);
   return parsed.success ? parsed.data : null;
 }
 

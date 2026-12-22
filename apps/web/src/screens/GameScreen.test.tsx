@@ -76,7 +76,7 @@ function join(): void {
   act(() => {
     socket().open();
   });
-  server({ type: 'joined', seat: 0, token: 'tok-1', gameId: 'g1' });
+  server({ type: 'joined', seat: 0, gameId: 'g1' });
 }
 
 beforeEach(() => {
@@ -115,7 +115,7 @@ describe('Play a friend', () => {
       if (typeof status !== 'number') {
         throw new TypeError('Failed to fetch');
       }
-      return Response.json({ gameId: 'g1', token: 'tok-1' }, { status });
+      return Response.json({ gameId: 'g1' }, { status });
     });
     vi.stubGlobal('fetch', fetch);
     vi.stubGlobal('WebSocket', FakeSocket);
@@ -153,7 +153,7 @@ describe('GameScreen', () => {
     });
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(socket().sent).toEqual([{ type: 'join', token: null, name: 'Ben' }]);
+    expect(socket().sent).toEqual([{ type: 'join' }]);
   });
 
   it('shows the link while waiting and Copy writes it to the clipboard', async () => {
@@ -217,7 +217,7 @@ describe('GameScreen', () => {
     // Back must not reopen the old game, which would redirect forward again.
     expect(history.length).toBe(entries);
     expect(window.location.hash).toBe('#/game/g2');
-    // The sign-in cookie takes the seat: no token is kept.
+    // The sign-in cookie takes the seat: no seat key is kept.
     expect(Object.keys(sessionStorage)).toEqual(['milestones.progress.g1']);
   });
 

@@ -34,35 +34,37 @@ Answers `200` with `{ "ok": true }`.
 
 Creates a game room with the caller in seat 0. The request body is JSON:
 
-| Field  | Type   | Rule                                  |
-| ------ | ------ | ------------------------------------- |
-| `mode` | string | `standard`, `express` or `flip`       |
-| `name` | string | trimmed, then 1 to 20 characters long |
+| Field  | Type   | Rule                            |
+| ------ | ------ | ------------------------------- |
+| `mode` | string | `standard`, `express` or `flip` |
 
-Signing in is optional. A [signed-in](#get-apime) caller, the
-[dev player](#dev-player) included, sends only `mode`: seat 0 belongs to that
-player under the account name, and a `name` in the body is ignored. Such a
-request must follow the [origin rule](#origin-rule).
+The caller must be [signed in](#get-apime), as the
+[dev player](#dev-player) too. Seat 0 belongs to that player under the account
+name; other fields of the body are ignored. The request must follow the
+[origin rule](#origin-rule).
 
 Answers:
 
-- `201` with `{ "gameId": string, "token": string }`. `gameId` is the id of the
-  `GameRoom` Durable Object. `token` is a random UUID that proves seat 0.
+- `201` with `{ "gameId": string }`, the id of the `GameRoom` Durable Object.
 - `400` when the body is not JSON or breaks a rule above.
+- `401` when nobody is signed in.
 - `403` when a signed-in caller breaks the [origin rule](#origin-rule).
-- `409` with `{ "error": "too-many-games" }` when a signed-in caller has reached
-  the [limit of open games](#open-games).
+- `409` with `{ "error": "too-many-games" }` when the caller has reached the
+  [limit of open games](#open-games).
 - `500` when the room could not be set up.
 
 ```sh
-curl -X POST http://localhost:8787/api/games \
-  -d '{"mode":"express","name":"Ana"}'
+curl -X POST 'http://localhost:8787/api/games?dev=Ana' \
+  -H 'Origin: http://localhost:8787' \
+  -d '{"mode":"express"}'
 ```
 
 ### `GET /api/games/:id`
 
 Opens the WebSocket of a game; see [Joining](#joining). Without
-`Upgrade: websocket`, or with a malformed id, the answer is `404`.
+`Upgrade: websocket`, or with a malformed id, the answer is `404`. Without a
+signed-in player it is `401`, and with a missing or other `Origin` it is `403`
+(see the [origin rule](#origin-rule)).
 
 ### `GET /api/auth/google/start?returnTo=<hash route>`
 
@@ -112,7 +114,7 @@ The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
 request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
-`PATCH /api/me`, `POST /api/auth/signout` and a signed-in `POST /api/games`
+`PATCH /api/me`, `POST /api/auth/signout` and `POST /api/games`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
 this rule:
@@ -125,7 +127,7 @@ curl -X PATCH 'http://localhost:8787/api/me?dev=Ana' \
 ## Dev player
 
 A developer can act as a test player without Google. `?dev=<name>` on
-`/api/me` or `POST /api/games` picks that player, when both conditions hold:
+`/api/me`, `POST /api/games` or the upgrade picks that player, when both conditions hold:
 
 1. The variable `DEV_SIGN_IN` is `true`. The `dev` script of `apps/server` sets
    it; `wrangler.toml` must not.
@@ -208,7 +210,7 @@ At the limit, `POST /api/games` answers `409`. A WebSocket upgrade for a game
 that is not one of the five carries `X-Player-Full: 1` to the room, which then
 refuses a new seat with `too-many-games`. A player who has a seat is let in.
 
-A rematch is not refused. Players who are not signed in have no limit. The
+A rematch is not refused. The
 count is read before the row is added, so requests sent at the same moment can
 pass it together.
 
@@ -236,7 +238,7 @@ A `Seat`:
 
 | Field           | Type           | Meaning                           |
 | --------------- | -------------- | --------------------------------- |
-| `token`         | string or null | null while the seat is empty      |
+| `playerId`      | string or null | null while the seat is empty      |
 | `name`          | string or null | the player's name                 |
 | `connected`     | boolean        | false for a new seat              |
 | `graceUsed`     | boolean        | the once-per-game reconnect grace |
@@ -305,7 +307,7 @@ window.
 - When the other player drops, the turn timer keeps running. A turn that then
   passes to the disconnected player starts paused, with the full time.
 
-A player reconnects with a `join` that carries the seat's token. The window
+A player reconnects with a `join` from a socket of the same player. The window
 closes, a paused turn of that seat runs on with the time that was left, and both
 seats get the new `state`.
 
@@ -356,18 +358,16 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 ### Client messages
 
-| `type`    | Fields                                  | Meaning                         |
-| --------- | --------------------------------------- | ------------------------------- |
-| `join`    | `token`: string or null, `name`: string | join a game, or reconnect to it |
-| `draw`    | `source`: `pile` or `discard`           | take the top card of that pile  |
-| `layDown` | `groups`: list of meld groups           | lay down the milestone          |
-| `hit`     | `cardId`, `owner`, `meldIndex`, `end`?  | add a hand card to a laid meld  |
-| `discard` | `cardId`: number                        | end the turn                    |
-| `resign`  | none                                    | concede the game                |
-| `rematch` | none                                    | ask for a rematch               |
+| `type`    | Fields                                 | Meaning                         |
+| --------- | -------------------------------------- | ------------------------------- |
+| `join`    | none                                   | join a game, or reconnect to it |
+| `draw`    | `source`: `pile` or `discard`          | take the top card of that pile  |
+| `layDown` | `groups`: list of meld groups          | lay down the milestone          |
+| `hit`     | `cardId`, `owner`, `meldIndex`, `end`? | add a hand card to a laid meld  |
+| `discard` | `cardId`: number                       | end the turn                    |
+| `resign`  | none                                   | concede the game                |
+| `rematch` | none                                   | ask for a rematch               |
 
-- `join`: `token` is null on the first join. `name` is trimmed and must then
-  hold 1 to 20 characters.
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
   `end` is `low` or `high`, for a hit at one end of a run.
@@ -381,7 +381,6 @@ Sent once after a join.
 | Field    | Type         |
 | -------- | ------------ |
 | `seat`   | player index |
-| `token`  | string       |
 | `gameId` | string       |
 
 #### `state`
@@ -484,7 +483,7 @@ The error codes:
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
 - From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
-  `unknown-token`, `not-started`, `expired`.
+  `not-started`, `expired`.
 
 #### `gameOver`
 
@@ -500,28 +499,24 @@ The end of the game.
 ## Joining
 
 The first message on a socket must be `join`. Until then every other frame gets
-`not-joined`, a `join` with an invalid name too, and the socket stays open.
+`not-joined`, and the socket stays open. The
+[upgrade](#get-apigamesid) needs a signed-in player, so every socket has one.
 
-| `join` with                               | Result                      |
-| ----------------------------------------- | --------------------------- |
-| the token of a seat                       | the socket takes that seat  |
-| `token` null, seat 1 empty                | a new token for seat 1      |
-| `token` null, seat 1 taken                | `room-full`, then close     |
-| a new seat, [at the limit](#open-games)   | `too-many-games`, close     |
-| a token of no seat                        | `unknown-token`, then close |
-| any token, for a room that does not exist | `expired`, then close       |
+| `join` from                             | Result                     |
+| --------------------------------------- | -------------------------- |
+| the player of a seat                    | the socket takes that seat |
+| another player, seat 1 empty            | the player takes seat 1    |
+| another player, seat 1 taken            | `room-full`, then close    |
+| a new seat, [at the limit](#open-games) | `too-many-games`, close    |
+| anyone, for a room that does not exist  | `expired`, then close      |
 
 A refused socket is closed with code `1008`, and the error code is the close
 reason. A room answers `expired` when it was never created or its storage was
 deleted.
 
-The token is the only proof of a seat. `apps/server/src/session.ts` makes and
-checks it, which is the place to swap in the sign-in cookie.
-
-The creator gets its token from `POST /api/games`. The second player learns its
-token from `joined`. A join with a token keeps the stored name; the `name` of
-the message is not used. A joined socket cannot join again: a second `join`
-gets `bad-message`.
+A seat is taken when it has a player id. A player who comes back keeps the
+stored name. A joined socket cannot join again: a second `join` gets
+`bad-message`.
 
 The server answers `joined`. The room deals when both seats are taken, and each
 connected seat then gets its first `state`. In a new game the creator does not
@@ -597,11 +592,11 @@ gets `joined`, the final `state` and `gameOver`.
 `rematch` is a vote, and it counts once per seat. A single vote sends nothing
 to either player. When both seats have voted, the room creates a new game room:
 
-- the same mode, and the same names and tokens in the same seats,
+- the same mode, and the same players and names in the same seats,
 - `rematchOf` set to the id of the finished game.
 
 Both connected seats then get `gameOver` again, now with `rematchGameId`. Each
-client opens that game and sends `join` with its token. The new room deals when
+client opens that game and sends `join`. The new room deals when
 both have joined.
 
 - If the new room cannot be created, the votes are kept. The finished room

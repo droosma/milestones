@@ -1,6 +1,6 @@
 // The signed-in player: `/api/me` and signing out.
 
-import { Join } from '@milestones/protocol';
+import { PlayerName } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
@@ -8,7 +8,7 @@ import { type Player, renamePlayer } from './players.js';
 import { endSession } from './sessions.js';
 
 /** The body of `PATCH /api/me`. */
-const Rename = z.object({ name: Join.shape.name });
+const Rename = z.object({ name: PlayerName });
 
 /** The answer of `GET /api/me` and of `PATCH /api/me`, which no cache may keep. */
 export function getMe({ id, name, nameChosen, createdAt }: Player): Response {

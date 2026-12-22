@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Env } from '../src/env.js';
 import { hashSeed } from '../src/shuffle.js';
-import { getRoom, putRoom } from '../src/storage.js';
-import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+import { connectAs, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
@@ -58,10 +57,10 @@ describe('the end of a game', () => {
   });
 
   it('sends the final state and the result to a seat that joins after the end', async () => {
-    const { gameId, joined, results } = await finishedRoom();
-    const again = await connect(gameId);
+    const { gameId, players, results } = await finishedRoom();
+    const again = await connectAs(gameId, players[1]);
 
-    again.join(joined.token);
+    again.join();
 
     await nextOf(again, 'joined');
     expect((await nextOf(again, 'state')).view.status).toBe('finished');
@@ -80,8 +79,8 @@ describe('rematch', () => {
     const next = await readStorage(stubOf(rematchGameId));
     expect(next.room).toMatchObject({ mode: 'express', rematchOf: room.gameId });
     expect(next.room.seats).toMatchObject([
-      { token: room.token, name: 'Ana', connected: false },
-      { token: room.joined.token, name: 'Bo', connected: false },
+      { playerId: room.players[0].id, name: 'Ana', connected: false },
+      { playerId: room.players[1].id, name: 'Bo', connected: false },
     ]);
     expect(next.game).toBeUndefined();
 
@@ -90,21 +89,6 @@ describe('rematch', () => {
     room.guest.send(JSON.stringify({ type: 'resign' }));
     expect(await room.guest.next()).toMatchObject({ type: 'error', code: 'game-over' });
     expect((await readStorage(room.stub)).room.rematchGameId).toBe(rematchGameId);
-  });
-
-  it('carries the player ids into the rematch', async () => {
-    const room = await finishedRoom();
-    await runInDurableObject(room.stub, async (_room, state) => {
-      const stored = (await getRoom(state.storage))!;
-      stored.seats[0].playerId = 'player-ana';
-      stored.seats[1].playerId = 'player-bo';
-      await putRoom(state.storage, stored);
-    });
-
-    const rematchGameId = await agreeRematch(room);
-
-    const next = await readStorage(stubOf(rematchGameId));
-    expect(next.room.seats.map((seat) => seat.playerId)).toEqual(['player-ana', 'player-bo']);
   });
 
   it('opens one new game when the second voter asks twice while it is created', async () => {
@@ -145,16 +129,15 @@ describe('rematch', () => {
   it.each([0, 1] as const)('deals once both joined, seat %i first', async (firstSeat) => {
     const room = await finishedRoom();
     const rematchGameId = await agreeRematch(room);
-    const tokens = [room.token, room.joined.token] as const;
     const order = [firstSeat, firstSeat === 0 ? 1 : 0] as const;
 
-    const first = await connect(rematchGameId);
-    first.join(tokens[order[0]]);
+    const first = await connectAs(rematchGameId, room.players[order[0]]);
+    first.join();
     expect(await nextOf(first, 'joined')).toMatchObject({ seat: order[0] });
     expect((await readStorage(stubOf(rematchGameId))).game).toBeUndefined();
 
-    const second = await connect(rematchGameId);
-    second.join(tokens[order[1]]);
+    const second = await connectAs(rematchGameId, room.players[order[1]]);
+    second.join();
     expect(await nextOf(second, 'joined')).toMatchObject({ seat: order[1] });
     const states = [await nextOf(first, 'state'), await nextOf(second, 'state')];
 
@@ -182,8 +165,8 @@ describe('rematch', () => {
       rematchVotes: [true, false],
       rematchGameId: null,
     });
-    const again = await connect(room.gameId);
-    again.join(room.joined.token);
+    const again = await connectAs(room.gameId, room.players[1]);
+    again.join();
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
     expect((await nextOf(again, 'gameOver')).rematchVotes).toEqual([true, false]);
@@ -192,8 +175,8 @@ describe('rematch', () => {
   it('expires a rematch game that only one player joined', async () => {
     const room = await finishedRoom();
     const rematchGameId = await agreeRematch(room);
-    const client = await connect(rematchGameId);
-    client.join(room.token);
+    const client = await connectAs(rematchGameId, room.players[0]);
+    client.join();
     await nextOf(client, 'joined');
 
     expect(await runDurableObjectAlarm(stubOf(rematchGameId))).toBe(true);
@@ -201,8 +184,8 @@ describe('rematch', () => {
     // The player who waits is told, not left waiting.
     expect(await client.next()).toMatchObject({ type: 'error', code: 'expired' });
     expect(await client.closed).toBe(1008);
-    const late = await connect(rematchGameId);
-    late.join(room.joined.token);
+    const late = await connectAs(rematchGameId, room.players[1]);
+    late.join();
     expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });
   });
 
@@ -278,9 +261,9 @@ describe('rematch', () => {
       };
       Object.defineProperty(instance, 'env', { value: { GAME_ROOM: slow } });
     });
-    const again = await connect(room.gameId);
+    const again = await connectAs(room.gameId, room.players[1]);
 
-    again.join(room.joined.token);
+    again.join();
     // The state is sent before the check, the result after it.
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
@@ -310,9 +293,9 @@ describe('rematch', () => {
     const room = await finishedRoom();
     const expiredId = await agreeRematch(room);
     expect(await runDurableObjectAlarm(stubOf(expiredId))).toBe(true);
-    const again = await connect(room.gameId);
+    const again = await connectAs(room.gameId, room.players[0]);
 
-    again.join(room.token);
+    again.join();
 
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
@@ -329,9 +312,9 @@ describe('rematch', () => {
   });
 
   it('answers not-started before the deal', async () => {
-    const { gameId, token } = await createRoom();
-    const creator = await connect(gameId);
-    creator.join(token, 'Ana');
+    const { gameId, host } = await createRoom();
+    const creator = await connectAs(gameId, host);
+    creator.join();
     await nextOf(creator, 'joined');
 
     creator.send(rematch);

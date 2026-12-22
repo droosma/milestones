@@ -37,7 +37,7 @@ const stateMessage = (view: PlayerView) => ({
 
 const view = viewFor(newGame('flip', 'seed', 0), 0);
 
-const joined = { type: 'joined', seat: 1, token: 'session-token', gameId: 'game-1' };
+const joined = { type: 'joined', seat: 1, gameId: 'game-1' };
 
 const gameOver = {
   type: 'gameOver',
@@ -132,7 +132,7 @@ describe('parseServerMessage', () => {
       [],
       { type: 'fly' },
       { ...joined, seat: 2 },
-      { ...joined, token: undefined },
+      { ...joined, gameId: undefined },
       { ...state, view: { ...view, hand: undefined } },
       { ...state, seats: [seats[0]] },
       { ...state, deadline: 'soon' },
@@ -174,13 +174,7 @@ describe('ServerMessage types', () => {
     // engine drops does not stay behind.
     expectTypeOf<Extract<ErrorCode, ActionError>>().toEqualTypeOf<ActionError>();
     expectTypeOf<Exclude<ErrorCode, ActionError>>().toEqualTypeOf<
-      | 'bad-message'
-      | 'not-joined'
-      | 'room-full'
-      | 'too-many-games'
-      | 'unknown-token'
-      | 'not-started'
-      | 'expired'
+      'bad-message' | 'not-joined' | 'room-full' | 'too-many-games' | 'not-started' | 'expired'
     >();
     expectTypeOf<Message<'gameOver'>['endReason']>().toEqualTypeOf<
       NonNullable<GameState['endReason']>

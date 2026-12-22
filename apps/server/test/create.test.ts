@@ -3,8 +3,6 @@ import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
-import { findOrCreatePlayer } from '../src/players.js';
-import { createSession } from '../src/sessions.js';
 import {
   type StoredGame,
   appendEvent,
@@ -14,10 +12,10 @@ import {
   putGame,
   putRoom,
 } from '../src/storage.js';
-import { createRoom } from './helpers.js';
+import { ORIGIN, createRoom, signIn as signInAs } from './helpers.js';
 
-const createGame = (body: string) =>
-  SELF.fetch('https://example.com/api/games', { method: 'POST', body });
+const createGame = (body: string, headers: Record<string, string> = {}) =>
+  SELF.fetch(`${ORIGIN}/api/games`, { method: 'POST', headers, body });
 
 const readRoom = (stub: DurableObjectStub) =>
   runInDurableObject(stub, (_room, state) => getRoom(state.storage));
@@ -25,17 +23,16 @@ const readRoom = (stub: DurableObjectStub) =>
 describe('POST /api/games', () => {
   it('creates a room that holds the caller in seat 0', async () => {
     const before = Date.now();
-    const { gameId, token, stub } = await createRoom();
+    const { gameId, host, stub } = await createRoom();
 
-    expect(token).toMatch(/^[0-9a-f-]{36}$/);
     const room = await readRoom(stub);
     expect(room).toEqual({
       gameId,
       mode: 'express',
       createdAt: expect.any(Number),
       seats: [
-        { playerId: null, token, name: 'Ana', connected: false, graceUsed: false },
-        { playerId: null, token: null, name: null, connected: false, graceUsed: false },
+        { playerId: host.id, name: 'Ana', connected: false, graceUsed: false },
+        { playerId: null, name: null, connected: false, graceUsed: false },
       ],
       rematchOf: null,
       rematchVotes: [false, false],
@@ -48,45 +45,42 @@ describe('POST /api/games', () => {
     });
   });
 
-  it('trims the name', async () => {
-    const { stub } = await createRoom('  Ana  ');
-
-    expect((await readRoom(stub))?.seats[0].name).toBe('Ana');
-  });
-
-  it('gives every game its own id and token', async () => {
+  it('gives every game its own id', async () => {
     const first = await createRoom();
     const second = await createRoom();
 
     expect(second.gameId).not.toBe(first.gameId);
-    expect(second.token).not.toBe(first.token);
+  });
+
+  it('answers 401 without a session', async () => {
+    const response = await createGame(JSON.stringify({ mode: 'express', name: 'Ana' }), {
+      origin: ORIGIN,
+    });
+
+    expect(response.status).toBe(401);
   });
 
   it.each([
-    ['an unknown mode', JSON.stringify({ mode: 'turbo', name: 'Ana' })],
-    ['a missing mode', JSON.stringify({ name: 'Ana' })],
-    ['a missing name', JSON.stringify({ mode: 'express' })],
-    ['a blank name', JSON.stringify({ mode: 'express', name: '   ' })],
-    ['a name of 21 characters', JSON.stringify({ mode: 'express', name: 'a'.repeat(21) })],
+    ['an unknown mode', JSON.stringify({ mode: 'turbo' })],
+    ['a missing mode', JSON.stringify({})],
     ['a body that is not an object', 'null'],
     ['a body that is not JSON', 'express'],
     ['an empty body', ''],
   ])('answers 400 for %s', async (_case, body) => {
-    const response = await createGame(body);
+    const { cookie } = await signInAs();
+
+    const response = await createGame(body, { cookie, origin: ORIGIN });
 
     expect(response.status).toBe(400);
   });
 });
 
 describe('POST /api/games as a signed-in player', () => {
-  const ORIGIN = 'https://example.com';
   const DAY = 24 * 60 * 60 * 1000;
 
   async function signIn(seenAt = Date.now()) {
-    const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
-    const player = await findOrCreatePlayer(env.DB, identity, 'Mira');
-    const { setCookie } = await createSession(env.DB, player.id, seenAt);
-    return { player, cookie: setCookie.split(';')[0]! };
+    const player = await signInAs('Mira', seenAt);
+    return { player, cookie: player.cookie };
   }
 
   const create = (cookie: string, body: object, origin = ORIGIN) =>
@@ -114,7 +108,6 @@ describe('POST /api/games as a signed-in player', () => {
     expect(response.headers.get('Set-Cookie')).toBeNull();
     expect(await seatZero(response)).toEqual({
       playerId: player.id,
-      token: expect.any(String),
       name: 'Mira',
       connected: false,
       graceUsed: false,
@@ -128,12 +121,6 @@ describe('POST /api/games as a signed-in player', () => {
 
     expect(response.status).toBe(201);
     expect(response.headers.get('Set-Cookie')).toContain(`${cookie}; HttpOnly`);
-  });
-
-  it('answers 400 without a mode', async () => {
-    const { cookie } = await signIn();
-
-    expect((await create(cookie, {})).status).toBe(400);
   });
 
   it('answers 403 from a foreign origin', async () => {
@@ -161,8 +148,7 @@ describe('GameRoom expiry alarm', () => {
     await runInDurableObject(stub, async (_room, state) => {
       const room = (await getRoom(state.storage))!;
       room.seats[1] = {
-        playerId: null,
-        token: 'guest',
+        playerId: 'guest',
         name: 'Bo',
         connected: true,
         graceUsed: false,

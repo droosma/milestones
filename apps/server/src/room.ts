@@ -10,7 +10,6 @@ import {
   viewFor,
 } from '@milestones/engine';
 import {
-  type ClientMessage,
   type ErrorCode,
   type Intent,
   type ServerMessage,
@@ -22,7 +21,6 @@ import type { Env } from './env.js';
 import { addOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
-import { newSeatToken, seatOfToken } from './session.js';
 import { createSeed } from './shuffle.js';
 import {
   type Room,
@@ -45,7 +43,7 @@ export const REMATCH_RETRY_MS = 5000;
 const REPLACED_CLOSE_CODE = 4000;
 
 /** A seat that is taken when the room is created. */
-type SeatInit = { playerId?: string; token: string; name: string };
+type SeatInit = { playerId: string; name: string };
 
 /** The body of the internal `POST /init`, sent by the Worker for a new game
  *  and by a finished room for its rematch. */
@@ -59,18 +57,15 @@ export type InitBody = {
  *  it has a seat. */
 type Attachment = {
   // `full`: the player is at the limit of open games, and this is none of them.
-  player: { id: string; name: string; full: boolean } | null;
+  player: { id: string; name: string; full: boolean };
   seat: PlayerIndex | null;
 };
-
-type JoinMessage = Extract<ClientMessage, { type: 'join' }>;
 
 const ERROR_TEXT = {
   'bad-message': 'This message is not supported',
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
   'too-many-games': 'You already have the most open games allowed',
-  'unknown-token': 'This token does not belong to a seat of this game',
   expired: 'This game no longer exists',
   'not-started': 'The game has not started yet',
   'game-over': 'The game is over',
@@ -104,10 +99,7 @@ const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment
 
 /** The signed-in player of an upgrade, as the Worker names them. */
 function playerFrom({ headers }: Request): Attachment['player'] {
-  const id = headers.get('X-Player-Id');
-  if (id === null) {
-    return null;
-  }
+  const id = headers.get('X-Player-Id')!;
   const name = decodeURIComponent(headers.get('X-Player-Name')!);
   return { id, name, full: headers.get('X-Player-Full') === '1' };
 }
@@ -118,10 +110,7 @@ const sendError = (ws: WebSocket, code: ErrorCode) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
 /** Turns a socket away: the error, then the close. */
-function refuse(
-  ws: WebSocket,
-  code: 'room-full' | 'too-many-games' | 'unknown-token' | 'expired',
-): void {
+function refuse(ws: WebSocket, code: 'room-full' | 'too-many-games' | 'expired'): void {
   sendError(ws, code);
   ws.close(1008, code);
 }
@@ -147,7 +136,6 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
 
 const emptySeat = (): Seat => ({
   playerId: null,
-  token: null,
   name: null,
   connected: false,
   graceUsed: false,
@@ -206,7 +194,7 @@ const endsTurn = (events: GameEvent[]) =>
 /** A normal room deals once both seats are taken. The seats of a rematch room
  *  are taken from the start, so it also waits for both players to join. */
 const readyToDeal = (room: Room) =>
-  room.seats.every((seat) => seat.token !== null && (room.rematchOf === null || seat.connected));
+  room.seats.every((seat) => seat.playerId && (room.rematchOf === null || seat.connected));
 
 export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -275,10 +263,9 @@ export class GameRoom extends DurableObject<Env> {
       sendError(ws, 'not-joined');
       return;
     }
-    const join = parsed.value;
     // One join at a time: the deal awaits the seed hash, and a second join
     // must not run in between and deal again.
-    await this.ctx.blockConcurrencyWhile(() => this.join(ws, player, join));
+    await this.ctx.blockConcurrencyWhile(() => this.join(ws, player));
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
@@ -386,53 +373,29 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** The seat that the socket takes, which changes `room`: that of its player,
-   *  else the one without a player that its token proves, which becomes the
-   *  player's, else the empty second one. A socket without a player proves its
-   *  seat with the token instead, or takes the empty one under the name it
-   *  sends. */
+   *  else the empty second one. */
   private claimSeat(
     room: Room,
     player: Attachment['player'],
-    { token, name }: JoinMessage,
-  ): PlayerIndex | 'room-full' | 'too-many-games' | 'unknown-token' {
-    if (player) {
-      const own = room.seats.findIndex((seat) => seat.playerId === player.id);
-      if (own !== -1) {
-        return own as PlayerIndex;
-      }
-      // Taken before the player signed in.
-      const proven = token === null ? null : seatOfToken(room, token);
-      if (proven !== null && room.seats[proven].playerId === null) {
-        room.seats[proven] = { ...room.seats[proven], playerId: player.id, name: player.name };
-        return proven;
-      }
-    } else if (token !== null) {
-      return seatOfToken(room, token) ?? 'unknown-token';
+  ): PlayerIndex | 'room-full' | 'too-many-games' {
+    const own = room.seats.findIndex((seat) => seat.playerId === player.id);
+    if (own !== -1) {
+      return own as PlayerIndex;
     }
-    if (room.seats[1].token !== null) {
+    if (room.seats[1].playerId) {
       return 'room-full';
     }
-    if (player?.full) {
+    if (player.full) {
       return 'too-many-games';
     }
-    room.seats[1] = {
-      ...emptySeat(),
-      playerId: player?.id ?? null,
-      token: newSeatToken(),
-      name: player?.name ?? name,
-      connected: true,
-    };
+    room.seats[1] = { ...emptySeat(), playerId: player.id, name: player.name, connected: true };
     return 1;
   }
 
   /** Seats the socket, then deals or sends the current state. A seat that comes
    *  back to a running game resumes it for both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
-  private async join(
-    ws: WebSocket,
-    player: Attachment['player'],
-    message: JoinMessage,
-  ): Promise<void> {
+  private async join(ws: WebSocket, player: Attachment['player']): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       refuse(ws, 'expired');
@@ -445,7 +408,7 @@ export class GameRoom extends DurableObject<Env> {
       await this.abandonExpired(room, running);
     }
     const playersBefore = room.seats.map((taken) => taken.playerId);
-    const seat = this.claimSeat(room, player, message);
+    const seat = this.claimSeat(room, player);
     if (typeof seat === 'string') {
       refuse(ws, seat);
       return;
@@ -462,7 +425,7 @@ export class GameRoom extends DurableObject<Env> {
     ]);
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
-    send(ws, { type: 'joined', seat, token: room.seats[seat].token!, gameId: room.gameId });
+    send(ws, { type: 'joined', seat, gameId: room.gameId });
 
     if (resumed) {
       this.broadcast(room, resumed);
@@ -477,7 +440,7 @@ export class GameRoom extends DurableObject<Env> {
       await this.deal(room);
     }
 
-    // A new seat, or one that just got its player.
+    // A new seat.
     const taken = room.seats[seat].playerId !== playersBefore[seat];
     if (taken && game?.state.status !== 'finished') {
       await this.recordOpenGame(room);
@@ -534,9 +497,8 @@ export class GameRoom extends DurableObject<Env> {
    *  votes are kept, both seats are told of them and the alarm tries again. */
   private async openRematch(room: Room, game: StoredGame): Promise<void> {
     const id = this.env.GAME_ROOM.newUniqueId();
-    const seatInit = ({ playerId, token, name }: Seat): SeatInit => ({
-      ...(playerId ? { playerId } : {}),
-      token: token!,
+    const seatInit = ({ playerId, name }: Seat): SeatInit => ({
+      playerId: playerId!,
       name: name!,
     });
     const init: InitBody = {
@@ -705,7 +667,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (!game) {
-      if (room.seats[1].token === null || room.rematchOf !== null) {
+      if (!room.seats[1].playerId || room.rematchOf !== null) {
         await this.ctx.storage.deleteAll();
         for (const { socket } of this.joinedSockets()) {
           refuse(socket, 'expired');

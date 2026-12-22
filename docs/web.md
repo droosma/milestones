@@ -81,7 +81,7 @@ also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only
 | `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only                                              |
 | `milestones.progress.<gameId>` | `sessionStorage` | the start and end time, the points of each hand and the seed hash of the deal, for the result |
 
-The app keeps no name and no seat token. The sign-in cookie names the player,
+The app keeps no name. The sign-in cookie names the player,
 so every tab and browser of the same player takes the same seat.
 
 ### Reconnects
@@ -95,7 +95,7 @@ second drop abandons the game (see [server.md](server.md)).
   it gives up with "Connection lost".
 - When another socket takes the same seat, the server closes the old one. That
   client does not reconnect and says "This game is open somewhere else".
-- The errors `unknown-token`, `room-full`, `too-many-games` and `expired` end
+- The errors `room-full`, `too-many-games` and `expired` end
   the retries at once.
 
 How long the server waits for a dropped player is in _Disconnects and

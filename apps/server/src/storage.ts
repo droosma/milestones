@@ -5,9 +5,8 @@
 import type { GameState, ProfileId } from '@milestones/engine';
 
 export type Seat = {
-  // Null for a seat without a signed-in player; rooms written before lack it.
+  // Null while the seat is empty; rooms written before sign-in lack it.
   playerId: string | null;
-  token: string | null; // null while the seat is empty
   name: string | null;
   connected: boolean;
   graceUsed: boolean; // the once-per-game reconnect grace

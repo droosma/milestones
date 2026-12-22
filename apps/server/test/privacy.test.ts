@@ -16,7 +16,7 @@ import type { Intent, ServerMessage, ViewerEvent } from '@milestones/protocol';
 
 import { eventsFor } from '../src/privacy.js';
 import { putGame } from '../src/storage.js';
-import { connect, createRoom, nextOf, readStorage } from './helpers.js';
+import { connectAs, createRoom, nextOf, readStorage, signIn } from './helpers.js';
 
 const SEATS = [0, 1] as const;
 
@@ -107,7 +107,7 @@ function leaks(
 
 describe('privacy over a full hand', () => {
   it('never sends a client a hidden card id', async () => {
-    const { gameId, token, stub } = await createRoom();
+    const { gameId, host, stub } = await createRoom();
     // The scripted deal: with a stored game, a join deals nothing.
     await runInDurableObject(stub, (_room, ctx) =>
       putGame(ctx.storage, {
@@ -119,12 +119,15 @@ describe('privacy over a full hand', () => {
         graceDeadline: null,
       }),
     );
-    const clients = [await connect(gameId), await connect(gameId)] as const;
+    const clients = [
+      await connectAs(gameId, host),
+      await connectAs(gameId, await signIn('Bo')),
+    ] as const;
     const views: ReturnType<typeof viewFor>[] = [];
     let state = (await readStorage(stub)).game!.state;
     const seen = new Set<CardId>(ids(state.discardPile));
     for (const seat of SEATS) {
-      clients[seat].join(seat === 0 ? token : null);
+      clients[seat].join();
       await nextOf(clients[seat], 'joined');
       views[seat] = (await nextOf(clients[seat], 'state')).view;
       for (const frame of clients[seat].frames) {

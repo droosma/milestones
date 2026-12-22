@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { type PlayerIndex, faceOf, other, viewFor } from '@milestones/engine';
 
 import { listEvents } from '../src/storage.js';
-import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+import { connectAs, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
@@ -93,9 +93,9 @@ describe('game intents', () => {
     { type: 'discard', cardId: 0 },
     { type: 'resign' },
   ])('answers not-started for $type before the deal', async (intent) => {
-    const { gameId, token, stub } = await createRoom();
-    const creator = await connect(gameId);
-    creator.join(token, 'Ana');
+    const { gameId, host, stub } = await createRoom();
+    const creator = await connectAs(gameId, host);
+    creator.join();
     await nextOf(creator, 'joined');
 
     creator.send(JSON.stringify(intent));

@@ -1,7 +1,7 @@
 // The player store on D1: a player, and the sign-in identities that lead to
 // it (migrations/0001_players.sql).
 
-import { Join } from '@milestones/protocol';
+import { PlayerName } from '@milestones/protocol';
 
 export type Player = { id: string; name: string; nameChosen: boolean; createdAt: number };
 export type Identity = { provider: 'google' | 'dev'; subject: string };
@@ -93,7 +93,7 @@ export async function renamePlayer(
 ): Promise<Player | null> {
   const row = await db
     .prepare(`UPDATE players SET name = ?, name_chosen = 1 WHERE id = ? RETURNING ${COLUMNS}`)
-    .bind(Join.shape.name.parse(name), id)
+    .bind(PlayerName.parse(name), id)
     .first<PlayerRow>();
   return row && toPlayer(row);
 }

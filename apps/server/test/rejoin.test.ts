@@ -6,7 +6,7 @@ import type { PlayerIndex } from '@milestones/engine';
 import {
   START,
   TURN_MS,
-  connect,
+  connectAs,
   nextOf,
   readStorage,
   rejoin,
@@ -27,9 +27,9 @@ describe('a rejoin in time', () => {
 
     const back = START + TURN_MS - 12_000 + 5_000;
     setClock(back);
-    const again = await rejoin(gameId, onTurn.token);
+    const again = await rejoin(gameId, onTurn.player);
 
-    expect(again.joined).toMatchObject({ seat: onTurn.seat, token: onTurn.token });
+    expect(again.joined).toMatchObject({ seat: onTurn.seat });
     expect(again.state.view.hand).toEqual(onTurn.state.view.hand);
     expect(again.state).toMatchObject({ paused: false, deadline: back + 12_000 });
     const seen = await nextOf(waiting.client, 'state');
@@ -42,7 +42,7 @@ describe('a second socket for a connected seat', () => {
   it('replaces the first one without using the grace', async () => {
     const { gameId, stub, onTurn } = await running();
 
-    const again = await rejoin(gameId, onTurn.token);
+    const again = await rejoin(gameId, onTurn.player);
 
     expect(await onTurn.client.closed).toBe(4000);
     expect(again.state.view.hand).toEqual(onTurn.state.view.hand);
@@ -58,8 +58,8 @@ describe('a second socket for a connected seat', () => {
       const [first] = state
         .getWebSockets()
         .filter((ws) => (ws.deserializeAttachment() as { seat: PlayerIndex }).seat === onTurn.seat);
-      const client = await connect(gameId);
-      client.join(onTurn.token);
+      const client = await connectAs(gameId, onTurn.player);
+      client.join();
       await nextOf(client, 'joined');
 
       await room.webSocketClose!(first!);
@@ -71,7 +71,7 @@ describe('a second socket for a connected seat', () => {
 
   it('gets the reconnect window when it drops itself', async () => {
     const { gameId, onTurn, waiting } = await running();
-    const again = await rejoin(gameId, onTurn.token);
+    const again = await rejoin(gameId, onTurn.player);
     again.close();
 
     const state = await nextOf(waiting.client, 'state');
