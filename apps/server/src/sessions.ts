@@ -19,6 +19,21 @@ function cookieValue(request: Request): string | null {
   return value !== null && VALUE.test(value) ? value : null;
 }
 
+/**
+ * Deletes every expired session, also those whose cookie never comes back. A
+ * failure is only logged: it must not fail the sign-in that runs it.
+ */
+async function deleteExpiredSessions(db: D1Database, now: number): Promise<void> {
+  try {
+    await db
+      .prepare('DELETE FROM sessions WHERE seen_at < ?')
+      .bind(now - LIFETIME_DAYS * DAY_MS)
+      .run();
+  } catch (error) {
+    console.error('could not delete the expired sessions', error);
+  }
+}
+
 /** Starts a session for the player. `now` is in epoch milliseconds. */
 export async function createSession(
   db: D1Database,
@@ -32,6 +47,7 @@ export async function createSession(
     )
     .bind(await sha256Hex(value), playerId, now, now)
     .run();
+  await deleteExpiredSessions(db, now);
   return { setCookie: sessionCookie(value) };
 }
 
