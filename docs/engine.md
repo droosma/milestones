@@ -150,24 +150,27 @@ runGapValues({ kind: 'set', size: 4 }, [deck[0]!], 'color'); // null: no run
 From `hits.ts`. Once a milestone is down, players add cards to melds on the
 table.
 
-| Function                                                                                | What it does                                                                                                                                                                                                                      |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hit(meld: LaidMeld, card: Card, side: Side, end?: RunEnd): Result<LaidMeld, HitError>` | Returns a new meld with the card (seen from `side`) added. Never mutates `meld`. For the sequence kinds, `end` (`'low'` or `'high'`) picks the side a wild face joins; number faces fit on exactly one side and `end` is ignored. |
-| `canHit(meld: LaidMeld, card: Card, side: Side): boolean`                               | `true` when `hit()` succeeds. `hit()` without `end` already picks the side with room (high first, then low), so one call is enough.                                                                                               |
+| Function                                                                                | What it does                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hit(meld: LaidMeld, card: Card, side: Side, end?: RunEnd): Result<LaidMeld, HitError>` | Returns a new meld with the card (seen from `side`) added. Never mutates `meld`. For the run kinds, `end` (`'low'` or `'high'`) picks the side a wild face joins; number faces fit on exactly one side and `end` is ignored. A `pairRun` always ignores `end`. |
+| `canHit(meld: LaidMeld, card: Card, side: Side): boolean`                               | `true` when `hit()` succeeds. `hit()` without `end` already picks the side with room (high first, then low), so one call is enough.                                                                                                                            |
 
 What fits:
 
 - **Sets** take a wild or the same number; **odd/even groups** take a wild or
   the right parity; **color groups** take a wild or the same color (or any
   color while the group's color is undecided).
-- **Runs** (`run`, `colorRun`, `oddRun`, `evenRun`, `pairRun`) take a number
-  one step below `start` or one step above `end`, within 1..12; the step is 2
-  for `oddRun` and `evenRun`, 1 for the others. A wild joins the given `end`,
-  else the high end when there is room, else the low end.
-- A `pairRun` hit does not re-check the pair structure: one card extends the
-  span by one value, so a hit can leave a single card at an end (`6, 6, 7, 7`
-  plus an 8 becomes `6, 6, 7, 7, 8`). A second card of that value can never
-  join afterwards, because the value is then inside `start`..`end`.
+- **Runs** (`run`, `colorRun`, `oddRun`, `evenRun`) take a number one step
+  below `start` or one step above `end`, within 1..12; the step is 2 for
+  `oddRun` and `evenRun`, 1 for the others. A wild joins the given `end`, else
+  the high end when there is room, else the low end.
+- A **`pairRun`** takes a number with `start <= value <= end`, any number of
+  times, placed next to the cards of its number; any other number is
+  `card-does-not-fit`. A wild always fits and goes last; `end` is ignored and
+  `run-is-full` never happens. `start` and `end` never change: the next number
+  below or above joins only as a pair, two cards at once (adding a pair follows
+  in the next issue). A meld from a running game may hold a single card at an
+  end; it stays valid and that value counts as in the run.
 - **Color runs** keep one color: the added face's color must be `null` or
   equal to the meld's color. A color group or color run whose color is still
   undecided takes the added face's color.

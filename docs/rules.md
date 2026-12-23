@@ -134,11 +134,12 @@ table — yours or your opponent's — if the card fits that meld.
   next number above the highest number of the run — two apart for an odd or
   even run, one apart otherwise. A Wild fits on either end. The run never
   grows past 12 or below 1.
-- **Run of pairs**: takes a hit like a run: one card below the lowest number
-  or one above the highest number extends the span. Pairs are not re-checked
-  on a hit, so a single card may sit at an end — 6, 6, 7, 7 plus an 8 becomes
-  6, 6, 7, 7, 8 — and a second card of that number can never join later,
-  because the number is then inside the span.
+- **Run of pairs**: takes a card of a number that is already in it, any number
+  of times — a third 10 joins 9, 9, 10, 10. A Wild always fits, as a card of
+  one of those numbers. A single card of the next number below or above does
+  not fit: that number joins only as a pair, two cards at once. Adding a pair
+  follows in the next issue. A run that already holds a single card at an end,
+  from the earlier rule, stays valid and that number counts as in the run.
 - A color run keeps one color: the added card's color must be free (a Wild) or
   equal to the run's color. A color group or color run that has no color yet
   takes the color of the first card added to it.

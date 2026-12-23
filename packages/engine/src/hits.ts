@@ -14,8 +14,9 @@ export type RunEnd = 'low' | 'high';
 type PlayableFace = NumberFace | WildFace;
 
 /** Returns a new meld with the card (seen from `side`) added. Never mutates
- *  `meld`. For the sequence kinds, `end` picks the side a wild face joins;
- *  number faces fit on exactly one side and `end` is ignored. */
+ *  `meld`. For the run kinds, `end` picks the side a wild face joins; number
+ *  faces fit on exactly one side and `end` is ignored. A run of pairs also
+ *  ignores `end`: it only takes cards of numbers it already has. */
 export function hit(
   meld: LaidMeld,
   card: Card,
@@ -88,7 +89,8 @@ function groupFits(meld: LaidMeld, face: PlayableFace): boolean {
   }
 }
 
-/** The sequence kinds (run, colorRun, oddRun, evenRun, pairRun). */
+/** The sequence kinds (run, colorRun, oddRun, evenRun, pairRun). A pairRun
+ *  answers in hitPairRun and never grows. */
 function hitSequence(
   meld: LaidMeld,
   card: Card,
@@ -109,6 +111,9 @@ function hitSequence(
   // meld so the arithmetic below never sees null.
   if (meld.start === null || meld.end === null) {
     return err('invalid-meld');
+  }
+  if (meld.kind === 'pairRun') {
+    return hitPairRun(meld, card, face, meld.start, meld.end);
   }
   const front = meld.start - step; // the value one step below the run
   const back = meld.end + step; // the value one step above the run
@@ -138,6 +143,38 @@ function hitSequence(
     return ok(append(meld, card, face, back));
   }
   return err('card-does-not-fit');
+}
+
+/** A run of pairs takes another card of a number it already has, so `start`
+ *  and `end` never change; the next number joins only as a pair. A number card
+ *  goes after the last card of its number or a lower one, else before the
+ *  first number card, so the numbers stay in ascending order. A wild goes
+ *  last. */
+function hitPairRun(
+  meld: LaidMeld,
+  card: Card,
+  face: PlayableFace,
+  start: number,
+  end: number,
+): Result<LaidMeld, HitError> {
+  let position = meld.cards.length;
+  if (face.kind === 'number') {
+    if (face.value < start || face.value > end) {
+      return err('card-does-not-fit');
+    }
+    const lastNotHigher = meld.faces.findLastIndex(
+      (laid) => laid.kind === 'number' && laid.value <= face.value,
+    );
+    position =
+      lastNotHigher >= 0
+        ? lastNotHigher + 1
+        : meld.faces.findIndex((laid) => laid.kind === 'number');
+  }
+  return ok({
+    ...meld,
+    cards: meld.cards.toSpliced(position, 0, card),
+    faces: meld.faces.toSpliced(position, 0, face),
+  });
 }
 
 /** A new meld with the card added at the high end. */

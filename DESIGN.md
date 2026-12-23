@@ -188,8 +188,9 @@ profile, plus code only for a new special rule.
   9. 1 even run of 4
   10. 4 of one color
 - Scoring: as Standard.
-- **Proposed**: once laid down, a run of pairs takes hits like a run: a card one
-  below its lowest number or one above its highest.
+- **Decided** (owner, 2026-12-23): once laid down, a run of pairs takes a card of
+  a number already in it. The next number below or above joins only as a pair,
+  two cards at once.
 - Live turn timer: 60 seconds. Expected length: 10 to 15 minutes.
 
 ### Flip

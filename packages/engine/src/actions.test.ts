@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { applyAction } from './actions.js';
 import { faceOf } from './cards.js';
+import { formMeld } from './melds.js';
 import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
-import { PROFILE_IDS, deckIds, sorted, unwrap, withEmptyPile } from './test-helpers.js';
+import { PROFILE_IDS, deckIds, n, sorted, unwrap, withEmptyPile } from './test-helpers.js';
 
 describe('applyAction draw', () => {
   it('takes the top card of the draw pile into the hand', () => {
@@ -229,6 +230,32 @@ describe('applyAction common rules', () => {
       ok: false,
       error: 'not-your-turn',
     });
+  });
+
+  it('ends the hand when a third card on a run of pairs is the last card', () => {
+    const state = newGame('express', 'pair-run-out', 0);
+    const run = unwrap(
+      formMeld(
+        { kind: 'pairRun', size: 4 },
+        [n('amber', 9), n('teal', 9), n('amber', 10), n('teal', 10)],
+        state.side,
+      ),
+    );
+    const last = n('violet', 10);
+    const edited: GameState = {
+      ...state,
+      step: 'play',
+      current: 0,
+      players: [
+        { ...state.players[0]!, hand: [last], melds: [run], laidDown: true },
+        state.players[1]!,
+      ],
+    };
+
+    const result = unwrap(
+      applyAction(edited, 0, { type: 'hit', cardId: last.id, owner: 0, meldIndex: 0 }),
+    );
+    expect(result.events).toContainEqual({ type: 'wentOut', player: 0 });
   });
 
   it('refuses every action once the game is over', () => {

@@ -326,29 +326,96 @@ describe('hit colorRun', () => {
 });
 
 describe('hit pairRun', () => {
-  const meld = laid('pairRun', [n('amber', 6), n('teal', 6), n('amber', 7), n('teal', 7)]);
+  const nines = [n('amber', 9), n('teal', 9), n('amber', 10), n('teal', 10)];
+  const meld = laid('pairRun', nines);
 
-  it('takes hits as a run at the high end', () => {
-    const res = hit(meld, n('amber', 8), 'color');
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.end).toBe(8);
-      expect(res.value.start).toBe(6);
-      expect(res.value.cards).toHaveLength(5);
-    }
+  /** Hits the cards one after the other; test setup only. */
+  const hitAll = (start: LaidMeld, cards: readonly Card[], end?: RunEnd): LaidMeld =>
+    cards.reduce((current, card) => {
+      const res = hit(current, card, 'color', end);
+      if (!res.ok) {
+        throw new Error(`hit failed: ${res.error}`);
+      }
+      return res.value;
+    }, start);
+
+  it('takes a third and fourth card of a number it has, in order', () => {
+    const snapshot = structuredClone(meld);
+    const result = hitAll(meld, [n('violet', 10), n('coral', 10), n('violet', 9)]);
+    expect(faceLabels(result.faces)).toEqual([
+      'amber-9',
+      'teal-9',
+      'violet-9',
+      'amber-10',
+      'teal-10',
+      'violet-10',
+      'coral-10',
+    ]);
+    expect(result.cards.map((card) => card.front)).toEqual(result.faces);
+    expect([result.start, result.end]).toEqual([9, 10]);
+    expect(meld).toEqual(snapshot);
   });
 
-  it('takes hits as a run at the low end', () => {
-    const res = hit(meld, n('amber', 5), 'color');
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.start).toBe(5);
-      expect(res.value.end).toBe(7);
-    }
+  it.each([7, 8, 11, 12])('refuses a single %i', (value) => {
+    expect(hit(meld, n('violet', value), 'color')).toEqual({
+      ok: false,
+      error: 'card-does-not-fit',
+    });
   });
 
-  it('rejects a number inside the span', () => {
-    expect(hit(meld, n('amber', 7), 'color')).toEqual({ ok: false, error: 'card-does-not-fit' });
+  it.each([undefined, 'low', 'high'] as const)('takes a wild with end %s', (end) => {
+    const result = hitAll(meld, [wild()], end);
+    expect(faceLabels(result.faces).slice(0, 4)).toEqual(faceLabels(meld.faces));
+    expect(result.faces[4]?.kind).toBe('wild');
+    expect([result.start, result.end]).toEqual([9, 10]);
+  });
+
+  it('takes a wild when the run already covers 1 to 12', () => {
+    const full = laid(
+      'pairRun',
+      Array.from({ length: 24 }, (_, i) => n('amber', Math.floor(i / 2) + 1)),
+    );
+    expect(hit(full, wild(), 'color').ok).toBe(true);
+  });
+
+  it('keeps the numbers in order in a run with wild cards', () => {
+    const formed = formMeld(
+      { kind: 'pairRun', size: 4 },
+      [n('amber', 9), n('teal', 9), wild(), wild()],
+      'color',
+      { runStart: 9 },
+    );
+    if (!formed.ok) {
+      throw new Error(`test setup failed: ${formed.error}`);
+    }
+    const highWilds = formed.value;
+    expect(faceLabels(hitAll(highWilds, [n('violet', 9)]).faces)[2]).toBe('violet-9');
+    expect(faceLabels(hitAll(highWilds, [n('violet', 10)]).faces)[2]).toBe('violet-10');
+
+    const lowWilds = laid('pairRun', [wild(), wild(), n('amber', 10), n('teal', 10)]);
+    const low = hitAll(lowWilds, [n('violet', 9)]);
+    expect(faceLabels(low.faces).indexOf('violet-9')).toBe(2);
+  });
+
+  it('still takes a number that is a single card at an end', () => {
+    const old: LaidMeld = {
+      ...meld,
+      end: 11,
+      cards: [...meld.cards, n('amber', 11)],
+      faces: [...meld.faces, n('amber', 11).front],
+    };
+    const result = hitAll(old, [n('teal', 11)]);
+    expect(faceLabels(result.faces).slice(4)).toEqual(['amber-11', 'teal-11']);
+    expect([result.start, result.end]).toEqual([9, 11]);
+  });
+
+  it('still refuses to lay down three of a number', () => {
+    const res = formMeld(
+      { kind: 'pairRun', size: 4 },
+      [n('amber', 10), n('teal', 10), n('violet', 10), n('coral', 9)],
+      'color',
+    );
+    expect(res).toEqual({ ok: false, error: 'not-pairs' });
   });
 });
 
@@ -450,13 +517,13 @@ describe('canHit agrees with hit', () => {
     },
     {
       meld: laid('pairRun', [n('amber', 6), n('teal', 6), n('amber', 7), n('teal', 7)]),
-      card: n('amber', 8),
+      card: n('violet', 7),
       ok: true,
     },
     {
       meld: laid('pairRun', [n('amber', 6), n('teal', 6), n('amber', 7), n('teal', 7)]),
-      card: n('amber', 5),
-      ok: true,
+      card: n('amber', 8),
+      ok: false,
     },
     { meld: laid('set', [n('coral', 7), n('amber', 7)]), card: block(), ok: false },
   ];
