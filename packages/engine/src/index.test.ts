@@ -45,6 +45,7 @@ describe('the package entry point', () => {
       'endHand',
       'applyAbandon',
       'applyTimeout',
+      'applyTimeoutForfeit',
       'TIMEOUTS_TO_FORFEIT',
       'viewFor',
       'chooseAction',

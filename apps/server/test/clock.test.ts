@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { PROFILES } from '@milestones/engine';
 
 import {
+  CLAIM_QUIET_MS,
+  IDLE_GAME_MS,
   JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
   REMATCH_TTL_MS,
+  deadlineAfterMove,
   nextAlarm,
   saveDelay,
   turnSeconds,
@@ -14,8 +17,7 @@ import {
 import type { Room, StoredGame } from '../src/storage.js';
 
 const room = { createdAt: 1_000 } as Room;
-const game = (deadline: number | null, graceDeadline: number | null) =>
-  ({ deadline, graceDeadline }) as StoredGame;
+const game = (movedAt: number) => ({ movedAt }) as StoredGame;
 
 describe('turnSeconds', () => {
   it.each(['standard', 'express', 'flip'] as const)('is the live timer of %s', (mode) => {
@@ -33,15 +35,22 @@ describe('nextAlarm', () => {
     expect(nextAlarm(joined, null, 2_000)).toBe(1_500 + JOIN_TIMEOUT_MS);
   });
 
+  it('waits a day without a move in a running game, whatever the turn time', () => {
+    expect(nextAlarm(room, game(1_500), 2_000)).toBe(1_500 + IDLE_GAME_MS);
+  });
+
+  it('is never before now', () => {
+    expect(nextAlarm(room, game(1_500), 2_000 + IDLE_GAME_MS)).toBe(2_000 + IDLE_GAME_MS);
+  });
+});
+
+describe('deadlineAfterMove', () => {
   it.each([
-    ['only the turn deadline', 5_000, null, 5_000],
-    ['only the grace deadline', null, 6_000, 6_000],
-    ['the turn deadline first', 5_000, 6_000, 5_000],
-    ['the grace deadline first', 7_000, 6_000, 6_000],
-    ['a time that has passed', 1_500, null, 2_000],
-    ['neither deadline', null, null, null],
-  ])('handles %s', (_case, deadline, grace, expected) => {
-    expect(nextAlarm(room, game(deadline, grace), 2_000)).toBe(expected);
+    ['keeps the time of the turn', 10_000, 60_000],
+    ['leaves a claim some seconds after a move at the end', 55_000, 55_000 + CLAIM_QUIET_MS],
+    ['gives the full time again after it is over', 60_000, 120_000],
+  ])('%s', (_case, now, expected) => {
+    expect(deadlineAfterMove('express', 60_000, now)).toBe(expected);
   });
 });
 
@@ -56,7 +65,7 @@ describe('nextAlarm after the end', () => {
     ['the rematch retry first', 7_000, 6_000, 6_000],
     ['nothing left', null, null, null],
   ])('handles %s', (_case, save, retry, expected) => {
-    expect(nextAlarm(ended(save, retry), game(null, null), 2_000)).toBe(expected);
+    expect(nextAlarm(ended(save, retry), game(1_500), 2_000)).toBe(expected);
   });
 });
 
@@ -71,7 +80,7 @@ describe('nextAlarm of a saved room', () => {
     ['the rematch retry first', 6_000, 2_000, 6_000],
     ['a deletion that is overdue', null, 2_000 + KEEP_FINISHED_MS, 2_000 + KEEP_FINISHED_MS],
   ])('handles %s', (_case, retry, now, expected) => {
-    expect(nextAlarm(saved(retry), game(null, null), now)).toBe(expected);
+    expect(nextAlarm(saved(retry), game(1_500), now)).toBe(expected);
   });
 });
 

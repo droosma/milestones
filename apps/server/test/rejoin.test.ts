@@ -18,8 +18,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('a rejoin in time', () => {
-  it('gives the hand back and resumes the turn with the time left', async () => {
+describe('a rejoin', () => {
+  it('gives the hand back while the time of the turn runs on', async () => {
     const { gameId, onTurn, waiting } = await running();
     setClock(START + TURN_MS - 12_000);
     onTurn.client.close();
@@ -31,25 +31,25 @@ describe('a rejoin in time', () => {
 
     expect(again.joined).toMatchObject({ seat: onTurn.seat });
     expect(again.state.view.hand).toEqual(onTurn.state.view.hand);
-    expect(again.state).toMatchObject({ paused: false, deadline: back + 12_000 });
+    expect(again.state).toMatchObject({ deadline: START + TURN_MS });
     const seen = await nextOf(waiting.client, 'state');
-    expect(seen).toMatchObject({ paused: false, deadline: back + 12_000 });
+    expect(seen).toMatchObject({ deadline: START + TURN_MS });
     expect(seen.seats[onTurn.seat].connected).toBe(true);
   });
 });
 
 describe('a second socket for a connected seat', () => {
-  it('replaces the first one without using the grace', async () => {
+  it('replaces the first one', async () => {
     const { gameId, stub, onTurn } = await running();
 
     const again = await rejoin(gameId, onTurn.player);
 
     expect(await onTurn.client.closed).toBe(4000);
     expect(again.state.view.hand).toEqual(onTurn.state.view.hand);
-    expect(again.state).toMatchObject({ paused: false, deadline: START + TURN_MS });
+    expect(again.state).toMatchObject({ deadline: START + TURN_MS });
     const stored = await readStorage(stub);
-    expect(stored.room.seats[onTurn.seat]).toMatchObject({ connected: true, graceUsed: false });
-    expect(stored.game).toMatchObject({ deadline: START + TURN_MS, graceDeadline: null });
+    expect(stored.room.seats[onTurn.seat]).toMatchObject({ connected: true });
+    expect(stored.game).toMatchObject({ deadline: START + TURN_MS });
   });
 
   it('is no drop when the close of the replaced socket arrives', async () => {
@@ -66,17 +66,17 @@ describe('a second socket for a connected seat', () => {
     });
 
     const { room } = await readStorage(stub);
-    expect(room.seats[onTurn.seat]).toMatchObject({ connected: true, graceUsed: false });
+    expect(room.seats[onTurn.seat]).toMatchObject({ connected: true });
   });
 
-  it('gets the reconnect window when it drops itself', async () => {
+  it('counts as a drop when it closes itself', async () => {
     const { gameId, onTurn, waiting } = await running();
     const again = await rejoin(gameId, onTurn.player);
     again.close();
 
     const state = await nextOf(waiting.client, 'state');
 
-    expect(state).toMatchObject({ view: { status: 'playing' }, paused: true });
-    expect(state.seats[onTurn.seat]).toMatchObject({ connected: false, graceUsed: true });
+    expect(state).toMatchObject({ view: { status: 'playing' } });
+    expect(state.seats[onTurn.seat]).toMatchObject({ connected: false });
   });
 });

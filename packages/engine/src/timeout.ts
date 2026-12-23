@@ -1,15 +1,15 @@
-// Turn timeouts (DESIGN.md section 6): the server calls `applyTimeout` when a
-// live turn timer or an async deadline runs out, so a game never stalls. The
-// timed-out player draws from the draw pile and discards the card it drew;
-// three timeouts in a row forfeit the game. All functions are pure: they
-// return a new state and never mutate their input.
+// Turn timeouts (DESIGN.md section 6). When a live turn is over, nothing
+// happens by itself: the other player may end the game with
+// `applyTimeoutForfeit`. `applyTimeout`, the older rule that played the turn
+// for the player, only replays the logs of games saved before. All functions
+// are pure: they return a new state and never mutate their input.
 
 import { type ActionError, type GameEvent, applyAction } from './actions.js';
 import { type CardId } from './cards.js';
 import { type Result, err, ok } from './result.js';
 import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
 
-/** Timeouts in a row that forfeit the game (DESIGN.md section 6). */
+/** Timeouts in a row that forfeited a game under the older rule. */
 export const TIMEOUTS_TO_FORFEIT = 3;
 
 /** Why `applyTimeout` failed: `game-over` when there is no turn to time out;
@@ -18,7 +18,30 @@ export const TIMEOUTS_TO_FORFEIT = 3;
  *  advance for a finished game. */
 export type TimeoutError = 'game-over' | { type: 'move-failed'; cause: ActionError };
 
-/** The current player ran out of time: they draw from the pile and discard
+/** Ends a running game because the current player did not respond in time:
+ *  the other player wins with end reason `timeout-forfeit`. No card moves. The
+ *  caller decides when the time is over and who may ask. */
+export function applyTimeoutForfeit(
+  state: GameState,
+): Result<{ state: GameState; events: GameEvent[] }, 'game-over'> {
+  if (state.status === 'finished') {
+    return err('game-over');
+  }
+
+  const winner = other(state.current);
+  return ok({
+    state: {
+      ...state,
+      status: 'finished',
+      winner,
+      endReason: 'timeout-forfeit',
+      step: 'hand-over',
+    },
+    events: [{ type: 'gameEnded', winner }],
+  });
+}
+
+/** Only for replaying old logs. The current player ran out of time: they draw from the pile and discard
  *  the card they drew, reusing `applyAction` so every rule (Block, Flip,
  *  going out) applies. When a rule rejects the preferred card, the timeout
  *  falls back to another legal card in hand and still counts. Their streak of

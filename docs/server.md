@@ -320,7 +320,7 @@ Players, sessions, open games and finished games live in the D1 database `milest
 | `players`         | `id`, `name`, `name_chosen`, `created_at`                                                                       | one row per player                                                                |
 | `identities`      | `provider`, `subject`, `player_id`                                                                              | who signs in as a player; `provider` is `google` or `dev`                         |
 | `sessions`        | `token_hash`, `player_id`, `created_at`, `seen_at`                                                              | one row per [session](#sessions)                                                  |
-| `open_games`      | `game_id`, `player_id`, `mode`, `opened_at`                                                                     | one row per seated player of an [open game](#open-games)                          |
+| `open_games`      | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`                                                         | one row per seated player of an [open game](#open-games)                          |
 | `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
 | `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
 | `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                           | one row per open [rematch request](#rematch-requests)                             |
@@ -385,7 +385,7 @@ from the event log alone. They are stored in `game_players.summary`.
 | `hits`           | `hit` events of the seat                                                   |
 | `blocksPlayed`   | `blocked` events of the other seat                                         |
 | `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
-| `timeouts`       | `timeout` entries of the seat                                              |
+| `timeouts`       | `timeout` entries of the seat, which only old logs have                    |
 | `drops`          | `drop` entries of the seat, and returns that have no such entry            |
 | `reconnects`     | `rejoin` entries of the seat, without those after a deploy                 |
 | `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
@@ -401,12 +401,12 @@ A hand that is cut short by a resignation, a forfeit or an abandon is not
 scored. It does not count in `hands`, `milestones` or `penalty`, although
 `games.hands` includes it.
 
-A turn starts at the deal, after a `timeout` entry, and after a move that
+A turn starts at the deal, after a `timeout` entry of an old log, and after a move that
 discards, goes out or deals a new hand. A turn counts in `turnMs` when a move of
 its player ends it with a discard or by going out. Its duration is the time from
 the start of the turn to that move. These turns are not counted:
 
-- a turn that the timeout move ended,
+- a turn that the timeout move of an old log ended,
 - a turn in which the player dropped or came back, also when the drop was in an
   earlier turn or before the deal.
 
@@ -422,7 +422,7 @@ end:
 | `winRate`                             | wins divided by games                                              |
 | `streak`                              | `{ won, length }`: the latest run of equal results                 |
 | `longestWinStreak`                    | the longest run of wins                                            |
-| `abandoned`, `timeoutLosses`          | games lost with the end reason `abandon` or `timeout-forfeit`      |
+| `strikes`                             | games lost with the end reason `timeout-forfeit` or `abandon`      |
 | `drops`, `reconnects`                 | the sums over all games                                            |
 | `blocksPlayed`, `blocksReceived`      | the sums over all games                                            |
 | `medianTurnMs`                        | the median of all `turnMs` of the last 20 games                    |
@@ -449,8 +449,11 @@ its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
 - The room removes the rows when it
   [saves the finished game](#saving-and-deleting-a-finished-game) and when the
   room is deleted.
-- A row older than 24 hours does not count, so a missed removal cannot lock a
-  player out.
+- A move that comes an hour or more after the room last did so (or after the
+  room was created) sets `moved_at` on the rows of the game. A row whose
+  `moved_at`, or else `opened_at`, is older than 25 hours does not count, so a
+  missed removal cannot lock a player out. A [room](#turn-timer) ends 24 hours
+  after its last move, so a row counts as long as its room lives.
 - When D1 fails, no game is created and no seat is given. A failed removal is
   logged and never stops a game.
 
@@ -499,29 +502,31 @@ tries to open a rematch; it then gets one with `saved: true`.
 
 A `Seat`:
 
-| Field           | Type           | Meaning                            |
-| --------------- | -------------- | ---------------------------------- |
-| `playerId`      | string or null | null while the seat is empty       |
-| `name`          | string or null | the player's name                  |
-| `connected`     | boolean        | false for a new seat               |
-| `graceUsed`     | boolean        | the once-per-game reconnect grace  |
-| `graceDeadline` | number, absent | end of this seat's open window     |
-| `version`       | string, absent | `CF_VERSION.id` at the last `join` |
-| `lostToDeploy`  | true, absent   | a deploy caused the last drop      |
+| Field          | Type           | Meaning                            |
+| -------------- | -------------- | ---------------------------------- |
+| `playerId`     | string or null | null while the seat is empty       |
+| `name`         | string or null | the player's name                  |
+| `connected`    | boolean        | false for a new seat               |
+| `version`      | string, absent | `CF_VERSION.id` at the last `join` |
+| `lostToDeploy` | true, absent   | a deploy caused the last drop      |
 
 ### KV key `game`
 
-Absent before the deal. The deal writes it, and each accepted move updates its
-`state`.
+Absent before the deal. The deal writes it, and each accepted move updates it.
 
-| Field             | Type               | Meaning                     |
-| ----------------- | ------------------ | --------------------------- |
-| `state`           | engine `GameState` | the whole game              |
-| `seed`            | string             | the shuffle seed            |
-| `seedHash`        | string             | the hash of the seed        |
-| `deadline`        | number or null     | end of the current turn     |
-| `pausedRemaining` | number or null     | time left on a paused turn  |
-| `graceDeadline`   | number or null     | first open reconnect window |
+| Field           | Type               | Meaning                                                            |
+| --------------- | ------------------ | ------------------------------------------------------------------ |
+| `state`         | engine `GameState` | the whole game                                                     |
+| `seed`          | string             | the shuffle seed                                                   |
+| `seedHash`      | string             | the hash of the seed                                               |
+| `deadline`      | number or null     | when the time of the turn is over; null once ended                 |
+| `movedAt`       | number             | the time of the deal or of the last move                           |
+| `openRenewedAt` | number, absent     | when a move last renewed the rows of the [open games](#open-games) |
+
+A running game that an earlier version wrote has no `movedAt`, and may have
+`pausedRemaining` and `graceDeadline`. The room replaces them when it next reads
+the game: the turn gets 60 new seconds and `movedAt` is that moment. Its seats
+may still hold `graceUsed` and `graceDeadline`, which nothing reads.
 
 ### SQL table `events`
 
@@ -536,31 +541,32 @@ The event log, with enough to replay the game and to derive its
 
 The log entries:
 
-| `type`    | Fields                     | Written when                                                                                                           |
-| --------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                                                                  |
-| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                                                                    |
-| `timeout` | `seat`, `events`           | the timeout move is played for the seat on turn                                                                        |
-| `abandon` | `seat`, `events`           | the game is abandoned for the seat                                                                                     |
-| `drop`    | `seat`                     | a drop, but not one by a deploy, opens the seat's [reconnect window](#disconnects-and-reconnects) or abandons the game |
-| `rejoin`  | `seat`, `afterDeploy`?     | a `join` closes an open window of the seat; `afterDeploy` is true when a deploy opened it                              |
+| `type`    | Fields                     | Written when                                                                                 |
+| --------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                                        |
+| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                                          |
+| `forfeit` | `seat`, `events`           | the other player [ends the game](#turn-timer); `seat` did not respond                        |
+| `timeout` | `seat`, `events`           | only in old logs: the timeout move was played for the seat                                   |
+| `abandon` | `seat`, `events`           | only in old logs: the game was abandoned for the seat                                        |
+| `drop`    | `seat`                     | a [drop](#disconnects-and-reconnects) in a running game, but not one by a deploy             |
+| `rejoin`  | `seat`, `afterDeploy`?     | the seat comes back to a running game; `afterDeploy` is true when a deploy closed its socket |
 
 `intent` is the client message, and `events` are the engine's events,
-unfiltered. A second drop writes `drop` and then `abandon`. A refused intent, a
-replaced socket and a disconnect before the deal or after the end write nothing.
-A room dealt by an earlier version could open a window at the deal: its log has
-a `rejoin` for it and no `drop`.
+unfiltered. A refused intent or claim, a replaced socket and a disconnect before
+the deal or after the end write nothing. A room dealt by an earlier version can
+have a `rejoin` without a `drop`.
 
 ### Replay
 
 `replay(mode, seed, log)` in `apps/server/src/replay.ts` rebuilds a game. It
 takes the entries without their times, deals from the seed and the `starter` of
-the `deal` entry, and applies every `move`, `timeout` and `abandon` entry with
-the engine. `drop` and `rejoin` do not change the game and are skipped.
+the `deal` entry, and applies every `move`, `forfeit`, `timeout` and `abandon`
+entry with the engine. `drop` and `rejoin` do not change the game and are skipped.
 
 It returns the final `GameState`, or `{ index, error }` for the first entry that
 does not fit: `no-deal` when the log does not start with a deal, `second-deal`,
-`not-your-turn` for a timeout of the seat that is not on turn, or the engine's
+`not-your-turn` for a forfeit or a timeout of the seat that is not on turn, or
+the engine's
 error. No route calls it.
 
 ## Saving and deleting a finished game
@@ -582,65 +588,55 @@ is not deleted.
 
 ## Turn timer
 
-A live turn lasts as long as the `turnSeconds` of the mode's profile:
+A live turn has the `turnSeconds` of the mode's profile: 60 seconds in
+`standard`, `express` and `flip`. The timer starts at the deal. A `discard` and
+the deal of a new hand start the next turn with the full time, also when a Block
+gives the same player that turn.
 
-| Mode       | Turn       |
-| ---------- | ---------- |
-| `standard` | 30 seconds |
-| `express`  | 20 seconds |
-| `flip`     | 30 seconds |
+When the time is over, nothing happens by itself: no move, no change of turn and
+no loss. The player can still play. A draw, a lay-down or a hit does not add
+time, with two exceptions: a move made after the time is over gives 60 new
+seconds, and a move leaves at least 10 seconds before the other player can claim
+the game.
 
-The timer starts at the deal. A `discard` and the deal of a new hand start the
-next turn with the full time, also when a Block gives the same player that
-turn. A draw, a lay-down or a hit does not add time.
+The waiting player ends the game with `claimTimeout`. The room checks, after it
+noticed any deploy:
 
-When the deadline passes, the room plays the engine's **timeout move** (see
-_Timeout and resigning_ in [engine.md](engine.md)) and stores and broadcasts it
-like a move. Three timeouts in a row by one seat forfeit the game: the other
-player wins with the end reason `timeout-forfeit`.
+| Refused when                 | `code`            |
+| ---------------------------- | ----------------- |
+| the game is not dealt        | `not-started`     |
+| the game has ended           | `game-over`       |
+| it is the claimer's own turn | `claim-own-turn`  |
+| `deadline` has not passed    | `claim-too-early` |
 
-The end of the game clears the deadline, and each connected seat gets
-`gameOver` after its final `state`.
+A refusal changes nothing. Otherwise the claimer wins with the end reason
+`timeout-forfeit`, which is one strike for the other player, and each connected
+seat gets `gameOver` after its final `state`.
+
+A running game without a move for 24 hours ends without a result: the room
+deletes all of its storage and its [open games](#open-games), turns each socket
+away with `expired`, and saves nothing. A message that arrives after those 24
+hours gets the same answer, also before the alarm fired.
 
 ## Disconnects and reconnects
 
-A seat is disconnected when its socket closes or fails. Before the deal and
-after the end of the game the room only marks the seat.
-
-In a running game, the first drop of a seat opens its **reconnect window** of
-60 seconds. A seat has that window once per game (`graceUsed`). Both seats get
-a new `state` when a drop opens the window. Nobody is away at the deal, so no
-window opens there.
-
-- When the player on turn drops, their turn is **paused**: `paused` is true,
-  `deadline` is null and the room keeps the time that was left.
-- When the other player drops, the turn timer keeps running. A turn that then
-  passes to the disconnected player starts paused, with the full time.
-
-A player reconnects with a `join` from a socket of the same player. The window
-closes, a paused turn of that seat runs on with the time that was left, and both
-seats get the new `state`.
-
-The room **abandons** the game for a seat when its window runs out, or at once
-when the seat drops a second time. The other player wins with the end reason
-`abandon`. When both seats are away, the window that runs out first decides.
-A `join` that arrives after a window ran out, but before the alarm fired,
-abandons the game first and then gets the result.
+A seat is disconnected when its socket closes or fails. This ends no game and
+does not change the time of a turn. In a running game the room logs the drop and
+sends both seats a new `state`. The player reconnects with a `join` from a
+socket of the same player, at any time while the room exists; the room logs the
+`rejoin` and sends both seats the new `state`.
 
 A `join` for a seat that is still connected replaces its socket: the room closes
 the old one with code `4000`, and the client does not reconnect after it. This
-is not a drop and does not use the window.
+is not a drop.
 
-A socket lost to a deploy (the seat last joined an older `CF_VERSION.id`) opens
-the same window but does not use up `graceUsed`. The room records that cause
-when it marks the seat disconnected. A turn that such a
-drop pauses keeps at least 5 seconds, because a deploy can be noticed only
-after the turn ran out.
+A socket lost to a deploy (the seat last joined an older `CF_VERSION.id`) is not
+logged as a drop, and gives the player on turn 60 new seconds.
 
 ## Alarms
 
-A Durable Object has one alarm. The room sets it to the earliest deadline that
-is due, and sets it again after a change to the deadlines:
+A Durable Object has one alarm. The room sets it to the earliest time that is
+due, and sets it again after a change to these times:
 
 - **Before the deal:** 10 minutes after the room was created, and again 10
   minutes after the second player took the seat (`waitingSince`). When it fires
@@ -648,10 +644,8 @@ is due, and sets it again after a change to the deadlines:
   [open games](#open-games), also when both seats are taken. A player who is
   connected to a deleted room gets `expired`, and the socket is closed with code
   `1008`.
-- **In a running game:** the earlier of the turn deadline and the end of the
-  first reconnect window. A paused turn has no deadline. When the alarm fires,
-  a window that ran out abandons the game; otherwise a passed turn deadline
-  plays the timeout move.
+- **In a running game:** 24 hours after the last move, when the room is deleted
+  (see [Turn timer](#turn-timer)). The end of a turn sets no alarm.
 - **After the end:** the earliest of these. A time that has passed fires at
   once, and when nothing is due the alarm is cleared.
   - the next [save attempt](#saving-and-deleting-a-finished-game), while the
@@ -682,15 +676,16 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 ### Client messages
 
-| `type`    | Fields                                 | Meaning                         |
-| --------- | -------------------------------------- | ------------------------------- |
-| `join`    | none                                   | join a game, or reconnect to it |
-| `draw`    | `source`: `pile` or `discard`          | take the top card of that pile  |
-| `layDown` | `groups`: list of meld groups          | lay down the milestone          |
-| `hit`     | `cardId`, `owner`, `meldIndex`, `end`? | add a hand card to a laid meld  |
-| `discard` | `cardId`: number                       | end the turn                    |
-| `resign`  | none                                   | concede the game                |
-| `rematch` | none                                   | ask for a rematch               |
+| `type`         | Fields                                 | Meaning                                            |
+| -------------- | -------------------------------------- | -------------------------------------------------- |
+| `join`         | none                                   | join a game, or reconnect to it                    |
+| `draw`         | `source`: `pile` or `discard`          | take the top card of that pile                     |
+| `layDown`      | `groups`: list of meld groups          | lay down the milestone                             |
+| `hit`          | `cardId`, `owner`, `meldIndex`, `end`? | add a hand card to a laid meld                     |
+| `discard`      | `cardId`: number                       | end the turn                                       |
+| `resign`       | none                                   | concede the game                                   |
+| `claimTimeout` | none                                   | end the game after the time of the opponent's turn |
+| `rematch`      | none                                   | ask for a rematch                                  |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
@@ -714,17 +709,16 @@ Sent once after a join.
 
 The game as the receiving player sees it now.
 
-| Field             | Type            | Meaning                                               |
-| ----------------- | --------------- | ----------------------------------------------------- |
-| `view`            | `PlayerView`    | see below                                             |
-| `seats`           | two seat infos  | `{ name, connected, graceUsed, graceEndsAt }` each    |
-| `deadline`        | integer or null | end of the turn, epoch ms; null when none runs        |
-| `paused`          | boolean         | whether the turn timer is paused                      |
-| `pausedRemaining` | integer or null | ms left of a paused turn; null unless `paused`        |
-| `seedHash`        | string or null  | hex SHA-256 of the shuffle seed; null before the deal |
+| Field      | Type            | Meaning                                               |
+| ---------- | --------------- | ----------------------------------------------------- |
+| `view`     | `PlayerView`    | see below                                             |
+| `seats`    | two seat infos  | `{ name, connected }` each                            |
+| `deadline` | integer or null | when the time of the turn is over, epoch ms           |
+| `seedHash` | string or null  | hex SHA-256 of the shuffle seed; null before the deal |
 
-In a seat info, `name` is a string or null. `graceEndsAt` is the end of the
-seat's open reconnect window in epoch ms, and null when no window is open.
+In a seat info, `name` is a string or null. `deadline` stays after it passed,
+also for a player who joins later, and is null before the deal and after the
+end.
 
 The fields of `PlayerView`:
 
@@ -810,7 +804,7 @@ The error codes:
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
 - From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
-  `not-started`, `expired`, `unavailable`.
+  `not-started`, `claim-too-early`, `claim-own-turn`, `expired`, `unavailable`.
 
 #### `gameOver`
 
@@ -927,7 +921,7 @@ rematch gets a new seed.
 
 ## Game over and rematch
 
-A game ends when a player wins, resigns, forfeits or abandons. Each connected seat
+A game ends when a player wins or resigns, or the waiting player claims it. Each connected seat
 then gets the final `state` and `gameOver`, with the winner, the end reason,
 the revealed seed and `rematchGameId: null`. A seat that joins after the end
 gets `joined`, the final `state` and `gameOver`.

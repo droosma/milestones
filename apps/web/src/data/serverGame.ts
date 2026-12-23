@@ -156,7 +156,6 @@ export function createServerGameClient(
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
   let secondsLeft = 0;
-  let graceEndsAt: number | null = null;
   let result: GameResult | null = null;
   let connection: ConnectionState['you'] = 'connected';
   let view = render();
@@ -173,7 +172,8 @@ export function createServerGameClient(
       connection: {
         you: connection,
         opponent: 'connected' as ConnectionState['opponent'],
-        opponentGraceEndsAt: graceEndsAt,
+        // The server has no reconnect window: a player may come back any time.
+        opponentGraceEndsAt: null,
       },
     };
     if (latest === null) {
@@ -243,7 +243,7 @@ export function createServerGameClient(
       secondsLeft,
       secondsTotal: getProfile(game.profileId).turnSeconds,
       deadline: latest.deadline,
-      paused: latest.paused,
+      paused: false,
       side: game.side,
       you: {
         name: seats[me].name ?? name,
@@ -315,8 +315,6 @@ export function createServerGameClient(
         const wholeSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / 1000));
         if (message.deadline !== null) {
           secondsLeft = wholeSeconds(message.deadline - Date.now());
-        } else if (message.pausedRemaining !== null) {
-          secondsLeft = wholeSeconds(message.pausedRemaining);
         } else {
           secondsLeft = turnSeconds;
         }
@@ -324,8 +322,6 @@ export function createServerGameClient(
         errorText = null;
         progress.seedHash ??= message.seedHash;
         sessionStorage.setItem(progressKey, JSON.stringify(progress));
-        const opponent = message.seats[other(message.view.you)];
-        graceEndsAt = message.view.status === 'finished' ? null : opponent.graceEndsAt;
         break;
       }
       case 'events':
@@ -363,7 +359,6 @@ export function createServerGameClient(
             points: game.players[seat].penalty,
           };
         };
-        graceEndsAt = null;
         result = {
           winner: message.winner === game.you ? 'you' : 'opponent',
           endReason: message.endReason,

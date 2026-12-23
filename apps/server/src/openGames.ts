@@ -4,10 +4,16 @@
 import type { ProfileId } from '@milestones/engine';
 import type { OpenGameItem } from '@milestones/protocol';
 
+import { IDLE_GAME_MS } from './clock.js';
+
 export const MAX_OPEN_GAMES = 5;
 
-/** No live game lasts this long, so an older row is a missed removal. */
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** A room renews the rows of its game with a move when this long has passed. */
+export const RENEW_AFTER_MS = 60 * 60 * 1000;
+
+/** A room ends 24 hours after its last move, and a row is at most
+ *  `RENEW_AFTER_MS` older than that move, so an older row is a missed removal. */
+const MAX_AGE_MS = IDLE_GAME_MS + RENEW_AFTER_MS;
 
 export type OpenGame = { gameId: string; playerId: string; mode: ProfileId; openedAt: number };
 
@@ -25,7 +31,7 @@ export async function claimOpenGame(
       `INSERT OR IGNORE INTO open_games (game_id, player_id, mode, opened_at)
        SELECT ?1, ?2, ?3, ?4
        WHERE (SELECT COUNT(*) FROM open_games
-              WHERE player_id = ?2 AND opened_at >= ?5 AND game_id IS NOT ?6) < ?7`,
+              WHERE player_id = ?2 AND COALESCE(moved_at, opened_at) >= ?5 AND game_id IS NOT ?6) < ?7`,
     )
     .bind(gameId, playerId, mode, openedAt, openedAt - MAX_AGE_MS, replaces, MAX_OPEN_GAMES)
     .run();
@@ -37,6 +43,18 @@ export async function claimOpenGame(
     .bind(gameId, playerId)
     .first();
   return there !== null;
+}
+
+/** Keeps the rows of a game with a move at `movedAt` from getting too old. */
+export async function renewOpenGame(
+  db: D1Database,
+  gameId: string,
+  movedAt: number,
+): Promise<void> {
+  await db
+    .prepare('UPDATE open_games SET moved_at = ? WHERE game_id = ?')
+    .bind(movedAt, gameId)
+    .run();
 }
 
 /** Removes the game for all its players. */
@@ -53,7 +71,7 @@ export async function listOpenGames(
   const { results } = await db
     .prepare(
       `SELECT game_id AS gameId, player_id AS playerId, mode, opened_at AS openedAt
-       FROM open_games WHERE player_id = ? AND opened_at >= ?`,
+       FROM open_games WHERE player_id = ? AND COALESCE(moved_at, opened_at) >= ?`,
     )
     .bind(playerId, now - MAX_AGE_MS)
     .all<OpenGame>();
@@ -74,7 +92,7 @@ export async function listOpenGameItems(
        LEFT JOIN open_games theirs
          ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
        LEFT JOIN players ON players.id = theirs.player_id
-       WHERE mine.player_id = ? AND mine.opened_at >= ?
+       WHERE mine.player_id = ? AND COALESCE(mine.moved_at, mine.opened_at) >= ?
        ORDER BY mine.opened_at DESC, mine.game_id`,
     )
     .bind(playerId, now - MAX_AGE_MS)

@@ -141,19 +141,18 @@ export const ErrorCode = z.enum([
   'room-full',
   'too-many-games',
   'not-started',
+  'claim-too-early',
+  'claim-own-turn',
   'expired',
   'unavailable',
 ]);
 
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
-/** What a player may know about a seat of the room. `graceEndsAt` is the end of
- *  its running reconnect window in epoch milliseconds, else null. */
+/** What a player may know about a seat of the room. */
 export const SeatInfo = z.object({
   name: z.string().nullable(),
   connected: z.boolean(),
-  graceUsed: z.boolean(),
-  graceEndsAt: z.number().int().nullable(),
 });
 
 export type SeatInfo = z.infer<typeof SeatInfo>;
@@ -167,18 +166,14 @@ export const Joined = z.object({
   opponentName: z.string().nullable(),
 });
 
-/** The game as the viewer sees it now. `deadline` is the end of the current
- *  turn in epoch milliseconds, null before the deal, after the end and while
- *  paused; `pausedRemaining` is the time left of a paused turn in milliseconds,
- *  null unless `paused`;
- *  `seedHash` is the hex SHA-256 of the shuffle seed, null before the deal. */
+/** The game as the viewer sees it now. `deadline` is when the time of the
+ *  current turn is over, in epoch milliseconds, and lies in the past after
+ *  that; null before the deal and after the end. `seedHash` is the hex SHA-256 of the shuffle seed, null before the deal. */
 export const State = z.object({
   type: z.literal('state'),
   view: PlayerView,
   seats: z.tuple([SeatInfo, SeatInfo]),
   deadline: z.number().int().nullable(),
-  paused: z.boolean(),
-  pausedRemaining: z.number().int().nonnegative().nullable(),
   seedHash: z
     .string()
     .regex(/^[0-9a-f]{64}$/)

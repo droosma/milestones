@@ -63,21 +63,21 @@ describe('PROFILES', () => {
       deck: 'classic',
       handSize: 10,
       scoring: { low: 5, high: 10, wild: 25, block: 15 },
-      turnSeconds: 30,
+      turnSeconds: 60,
     });
     expect(PROFILES.express).toMatchObject({
       id: 'express',
       deck: 'express',
       handSize: 5,
       scoring: { low: 5, high: 10, wild: 25, block: 15 },
-      turnSeconds: 20,
+      turnSeconds: 60,
     });
     expect(PROFILES.flip).toMatchObject({
       id: 'flip',
       deck: 'flip',
       handSize: 10,
       scoring: { low: 5, high: 10, wild: 20, block: 0 },
-      turnSeconds: 30,
+      turnSeconds: 60,
     });
   });
 

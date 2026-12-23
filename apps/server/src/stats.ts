@@ -54,8 +54,9 @@ export function computeStats(rows: readonly StatsRow[]): PlayerStats {
   const sum = (of: (summary: SeatSummary) => number) =>
     rows.reduce((total, row) => total + of(row.summary), 0);
   const hands = sum((summary) => summary.hands);
-  const lostBy = (reason: EndReason) =>
-    rows.filter((row) => !row.won && row.endReason === reason).length;
+  const strikes = rows.filter(
+    (row) => !row.won && (row.endReason === 'timeout-forfeit' || row.endReason === 'abandon'),
+  ).length;
 
   return {
     total: record(rows),
@@ -63,8 +64,7 @@ export function computeStats(rows: readonly StatsRow[]): PlayerStats {
     winRate: winRate(rows),
     streak,
     longestWinStreak,
-    abandoned: lostBy('abandon'),
-    timeoutLosses: lostBy('timeout-forfeit'),
+    strikes,
     drops: sum((summary) => summary.drops),
     reconnects: sum((summary) => summary.reconnects),
     medianTurnMs: median(rows.slice(-PACE_GAMES).flatMap((row) => row.summary.turnMs)),

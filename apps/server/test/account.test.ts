@@ -103,7 +103,7 @@ describe('a join by a signed-in player', () => {
     expect((await nextOf(again, 'joined')).seat).toBe(seat);
     const state = await nextOf(again, 'state');
     expect(state.view.hand).toEqual(states[seat].view.hand);
-    expect(state).toMatchObject({ paused: false, deadline: back + 12_000 });
+    expect(state.deadline).toBe(states[seat].deadline);
   });
 
   it('renews the cookie of a session last seen two days ago', async () => {

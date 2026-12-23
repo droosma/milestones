@@ -64,12 +64,8 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
         <h2 className={styles.finishingLabel}>Finishing games</h2>
         <div className={styles.finishingStats}>
           <div>
-            <div className={styles.finishingStatLabel}>Abandoned</div>
-            <div className={styles.finishingStatValue}>{stats.abandoned}</div>
-          </div>
-          <div>
-            <div className={styles.finishingStatLabel}>Timeout losses</div>
-            <div className={styles.finishingStatValue}>{stats.timeoutLosses}</div>
+            <div className={styles.finishingStatLabel}>Strikes</div>
+            <div className={styles.finishingStatValue}>{stats.strikes}</div>
           </div>
           <div>
             <div className={styles.finishingStatLabel}>Reconnects</div>

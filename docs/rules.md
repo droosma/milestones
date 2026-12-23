@@ -303,30 +303,20 @@ other side of the top card of the draw pile. A player never sees the other
 side of their own hand: their hand is read through the side in play only, and
 the other side of a laid meld card stays face down.
 
-## Turn timer and async deadlines
+## Turn timer
 
-Every mode has a turn timer — 30 seconds in Standard and Flip, 20 seconds in
-Express. When the timer runs out, the server plays the turn for the player:
+In a live game a turn has 60 seconds, in every mode. When they are over,
+nothing happens by itself: no card moves, the turn does not pass and nobody
+loses. The player can still play, and the game goes on without a penalty.
 
-- If the player has not drawn yet, they draw from the draw pile and discard
-  the card they drew. When the draw ends the hand, there is nothing to
-  discard.
-- If the player has already drawn, they discard the card they drew when it is
-  still in hand, and their last card otherwise. When a rule rejects that
-  card, the turn discards another legal card in hand instead.
+From that moment, and only while it is still that turn, the other player may
+end the game. That player wins. The player who did not respond loses by a
+timeout forfeit, which counts as one strike. A move made after the 60 seconds
+gives the player 60 new seconds.
 
-The move is recorded as a timeout.
-
-Async games work the same way: each turn has a deadline, chosen when the game
-is created, and the deadline length is a server setting, not part of the game
-rules. A missed deadline plays the same timeout move.
-
-Three timeouts in a row forfeit the game: the other player wins. Any valid
-move clears that player's streak of timeouts: the lay-down, the hit or the
-discard clears it, and a move that goes out and ends the hand clears it too.
-Only a timeout grows the streak. The draw that opens every turn is no
-streak-breaking move: it never clears the streak, so a turn that ends in a
-timeout still counts. The streak carries over to the next hand.
+A disconnected player is treated the same way: their turn keeps its 60
+seconds, and they can come back at any time while the game exists. A game
+without any move for 24 hours ends without a result for anyone.
 
 ## Resigning
 

@@ -33,8 +33,8 @@ export const PlayerStats = z.object({
   /** The current run of equal results. */
   streak: z.object({ won: z.boolean(), length: z.number() }).nullable(),
   longestWinStreak: z.number(),
-  abandoned: z.number(),
-  timeoutLosses: z.number(),
+  /** Games lost by not responding: `timeout-forfeit` or `abandon`. */
+  strikes: z.number(),
   drops: z.number(),
   reconnects: z.number(),
   /** Over all turns of the last 20 games (DESIGN.md section 8). */

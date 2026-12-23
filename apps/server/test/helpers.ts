@@ -10,7 +10,7 @@ import { createSession } from '../src/sessions.js';
 import { getGame, getRoom, listEvents } from '../src/storage.js';
 
 /** The length of an express turn, the mode of these rooms. */
-export const TURN_MS = 20_000;
+export const TURN_MS = 60_000;
 export const START = 1_900_000_000_000;
 
 /** Sets the clock of the room and of the test. */

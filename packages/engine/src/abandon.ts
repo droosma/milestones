@@ -1,9 +1,7 @@
-// Abandon (DESIGN.md section 6): the server calls `applyAbandon` when a
-// player leaves for good, so a game can end instead of stalling. An abandon
-// hurts the leaving player's reliability, unlike a resign, so the result
-// tells it apart from a resign (`endReason: 'abandon'`) and from a timeout
-// forfeit. The function is pure: it returns a new state and never mutates
-// its input.
+// Abandon (DESIGN.md section 6): the older rule that ended a game when a
+// player stayed disconnected. No live game ends this way any more;
+// `applyAbandon` replays the logs of games saved before. The function is pure:
+// it returns a new state and never mutates its input.
 
 import { type GameEvent } from './actions.js';
 import { type Result, err, ok } from './result.js';

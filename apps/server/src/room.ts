@@ -4,8 +4,7 @@ import {
   type GameEvent,
   type PlayerIndex,
   type ProfileId,
-  applyAbandon,
-  applyTimeout,
+  applyTimeoutForfeit,
   newGame,
   other,
   viewFor,
@@ -18,12 +17,10 @@ import {
 } from '@milestones/protocol';
 
 import {
-  DEPLOY_MIN_TURN_MS,
-  GRACE_MS,
+  IDLE_GAME_MS,
   JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
-  graceDeadline,
-  inGrace,
+  deadlineAfterMove,
   nextAlarm,
   saveDelay,
   turnSeconds,
@@ -32,7 +29,7 @@ import {
 import type { Env } from './env.js';
 import { type FinishedGame, saveGame } from './games.js';
 import type { LogEntry } from './log.js';
-import { claimOpenGame, removeOpenGame } from './openGames.js';
+import { RENEW_AFTER_MS, claimOpenGame, removeOpenGame, renewOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
@@ -90,6 +87,8 @@ const ERROR_TEXT = {
   unavailable: 'The server could not add the game. Try again in a moment',
   expired: 'This game no longer exists',
   'not-started': 'The game has not started yet',
+  'claim-too-early': 'Your opponent still has time',
+  'claim-own-turn': 'You cannot claim the game on your own turn',
   'game-over': 'The game is over',
   'hand-over': 'This hand is over',
   'not-your-turn': 'It is not your turn',
@@ -143,19 +142,12 @@ function refuse(ws: WebSocket, code: 'room-full' | 'too-many-games' | 'expired')
 
 /** The `state` message for one seat: only what that seat may see. */
 function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
-  const seatInfo = (info: Seat) => ({
-    name: info.name,
-    connected: info.connected,
-    graceUsed: info.graceUsed,
-    graceEndsAt: inGrace(info) ? info.graceDeadline! : null,
-  });
+  const seatInfo = ({ name, connected }: Seat) => ({ name, connected });
   return {
     type: 'state',
     view: viewFor(game.state, seat),
     seats: [seatInfo(room.seats[0]), seatInfo(room.seats[1])],
     deadline: game.deadline,
-    paused: game.pausedRemaining !== null,
-    pausedRemaining: game.pausedRemaining,
     seedHash: game.seedHash,
   };
 }
@@ -169,7 +161,6 @@ const emptySeat = (): Seat => ({
   playerId: null,
   name: null,
   connected: false,
-  graceUsed: false,
 });
 
 /** The ending of a finished room that has none yet: nothing to do. A room that
@@ -207,38 +198,18 @@ function finishedGame(
   };
 }
 
-type Timers = Pick<StoredGame, 'deadline' | 'pausedRemaining' | 'graceDeadline'>;
+/** When the time of a turn that starts now is over. */
+const turnEnd = (mode: ProfileId) => Date.now() + turnSeconds(mode) * 1000;
 
-/** The timers after a change: none once the game ended, the running ones
- *  within a turn. A new turn gets its full time, held back while its player
- *  is away. */
-function timersAfter(room: Room, game: StoredGame, newTurn: boolean): Timers {
-  const { status, current } = game.state;
-  if (status === 'finished') {
-    return { deadline: null, pausedRemaining: null, graceDeadline: null };
+/** The deadline after a move: none once the game ended, the full time for a
+ *  new turn. */
+function deadlineFor(room: Room, game: StoredGame, newTurn: boolean): number | null {
+  if (game.state.status === 'finished') {
+    return null;
   }
-  if (!newTurn) {
-    return game;
-  }
-  const turn = turnSeconds(room.mode) * 1000;
-  const away = inGrace(room.seats[current]);
-  return {
-    deadline: away ? null : Date.now() + turn,
-    pausedRemaining: away ? turn : null,
-    graceDeadline: game.graceDeadline,
-  };
-}
-
-/** Takes a seat that came back out of its reconnect window, which changes
- *  `room`. Its own paused turn runs on with the time that was left. */
-function resume(room: Room, game: StoredGame, seat: PlayerIndex): StoredGame {
-  delete room.seats[seat].graceDeadline;
-  delete room.seats[seat].lostToDeploy;
-  const resumed = { ...game, graceDeadline: graceDeadline(room) };
-  if (game.state.current !== seat || game.pausedRemaining === null) {
-    return resumed;
-  }
-  return { ...resumed, deadline: Date.now() + game.pausedRemaining, pausedRemaining: null };
+  return newTurn || game.deadline === null
+    ? turnEnd(room.mode)
+    : deadlineAfterMove(room.mode, game.deadline, Date.now());
 }
 
 /** Whether a move ended a turn: a discard does (also a Block, which gives the
@@ -307,6 +278,10 @@ export class GameRoom extends DurableObject<Env> {
         await this.ctx.blockConcurrencyWhile(() => this.rematch(ws, seat));
         return;
       }
+      if (parsed.value.type === 'claimTimeout') {
+        await this.claimTimeout(ws, seat);
+        return;
+      }
       await this.play(ws, seat, parsed.value);
       return;
     }
@@ -338,10 +313,9 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Marks the seat of a lost socket disconnected. In a running game the first
-   *  drop opens the reconnect window, which uses up the one of the game, and
-   *  pauses the seat's own turn; a second one abandons the game. A drop by a
-   *  deploy only opens the window. */
+  /** Marks the seat of a lost socket disconnected, which ends nothing. In a
+   *  running game a drop is logged and shown; after a deploy the player on turn
+   *  gets the full time again. */
   private async disconnect(seat: PlayerIndex): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     // A close can follow an error of the same socket: the seat is then already
@@ -357,48 +331,52 @@ export class GameRoom extends DurableObject<Env> {
     } else {
       delete dropped.lostToDeploy;
     }
-    const game = await getGame(this.ctx.storage);
+    const game = await this.readGame(room);
     if (!game || game.state.status === 'finished') {
       await putRoom(this.ctx.storage, room);
       return;
     }
-    if (!byDeploy && dropped.graceUsed) {
-      // No await up to the writes of the abandon: they are stored with the drop.
-      appendEvent(this.ctx.storage, Date.now(), { type: 'drop', seat });
-      await this.abandon(room, game, seat);
-      return;
-    }
-    const now = Date.now();
-    if (!byDeploy) {
-      dropped.graceUsed = true;
-    }
-    dropped.graceDeadline = now + GRACE_MS;
-    const changed: StoredGame = { ...game, graceDeadline: graceDeadline(room) };
-    if (game.state.current === seat && game.deadline !== null) {
-      // A deploy can be noticed only after the turn ran out.
-      const least = byDeploy ? DEPLOY_MIN_TURN_MS : 0;
-      changed.pausedRemaining = Math.max(least, game.deadline - now);
-      changed.deadline = null;
-    }
+    const changed: StoredGame = byDeploy ? { ...game, deadline: turnEnd(room.mode) } : game;
     // No await between the writes: they are stored together or not at all.
     if (!byDeploy) {
-      appendEvent(this.ctx.storage, now, { type: 'drop', seat });
+      appendEvent(this.ctx.storage, Date.now(), { type: 'drop', seat });
     }
-    await Promise.all([
-      putRoom(this.ctx.storage, room),
-      putGame(this.ctx.storage, changed),
-      this.schedule(room, changed),
-    ]);
+    await Promise.all([putRoom(this.ctx.storage, room), putGame(this.ctx.storage, changed)]);
     this.broadcast(room, changed);
   }
 
-  /** A restart can close sockets without `webSocketClose`: drops each seat of a
-   *  running game that a deploy left marked connected without a socket. Runs
-   *  only inside `blockConcurrencyWhile`, which the caller holds. */
-  private async dropLostSeats(): Promise<void> {
-    const room = await getRoom(this.ctx.storage);
+  /** The stored game. A running one that an earlier version wrote comes under
+   *  the current rule: its turn, paused or not, gets the full time, and it is
+   *  kept from now. Its reconnect windows are gone. */
+  private async readGame(room: Room): Promise<StoredGame | undefined> {
     const game = await getGame(this.ctx.storage);
-    if (!room || !game || game.state.status === 'finished') {
+    if (!game || game.state.status === 'finished' || game.movedAt !== undefined) {
+      return game;
+    }
+    const { state, seed, seedHash } = game;
+    const now = Date.now();
+    const current = { state, seed, seedHash, deadline: turnEnd(room.mode), movedAt: now };
+    await Promise.all([putGame(this.ctx.storage, current), this.schedule(room, current)]);
+    return current;
+  }
+
+  /** Brings a running game up to date before anything reads it. It ends without
+   *  a result when nobody moved for too long. A restart can close sockets
+   *  without `webSocketClose`: drops each seat that a deploy left marked
+   *  connected without a socket. Runs only inside `blockConcurrencyWhile`,
+   *  which the caller holds. */
+  private async settle(): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    if (!room) {
+      return;
+    }
+    const game = await this.readGame(room);
+    if (!game || game.state.status === 'finished') {
+      return;
+    }
+    // The alarm can be late, so every message checks the age of the game too.
+    if (game.movedAt + IDLE_GAME_MS <= Date.now()) {
+      await this.expire(room.gameId);
       return;
     }
     const open = new Set(this.joinedSockets().map(({ seat }) => seat));
@@ -426,29 +404,43 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Ends the game because `seat` left for good. */
-  private async abandon(room: Room, game: StoredGame, seat: PlayerIndex): Promise<void> {
-    const abandoned = applyAbandon(game.state, seat);
-    if (!abandoned.ok) {
-      throw new Error(`abandon failed: ${abandoned.error}`);
-    }
-    const { state, events } = abandoned.value;
-    // The game is over, so `commit` stores the room too.
-    await this.commit(room, { ...game, state }, { type: 'abandon', seat, events }, false);
-  }
-
-  /** Abandons the game for the seat whose reconnect window ran out. Returns
-   *  whether there was one. */
-  private async abandonExpired(room: Room, game: StoredGame): Promise<boolean> {
-    if (game.graceDeadline === null || game.graceDeadline > Date.now()) {
-      return false;
-    }
-    // A rejoin recomputes `graceDeadline`, so the seat that owns it is gone.
-    const gone = room.seats.findIndex(
-      (seat) => inGrace(seat) && seat.graceDeadline === game.graceDeadline,
-    );
-    await this.abandon(room, game, gone as PlayerIndex);
-    return true;
+  /** Ends the game for the waiting player `seat` once the time of the other is
+   *  over. A refused claim changes nothing and is answered to the sender only. */
+  private async claimTimeout(ws: WebSocket, seat: PlayerIndex): Promise<void> {
+    // Nothing may run between the check of the clock and the writes.
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.settle();
+      const room = await getRoom(this.ctx.storage);
+      // `settle` expired the room and closed this socket.
+      if (!room) {
+        return;
+      }
+      const game = await getGame(this.ctx.storage);
+      if (!game) {
+        sendError(ws, 'not-started');
+        return;
+      }
+      if (game.state.status === 'finished') {
+        sendError(ws, 'game-over');
+        return;
+      }
+      if (game.state.current === seat) {
+        sendError(ws, 'claim-own-turn');
+        return;
+      }
+      if (Date.now() < game.deadline!) {
+        sendError(ws, 'claim-too-early');
+        return;
+      }
+      const forfeited = applyTimeoutForfeit(game.state);
+      if (!forfeited.ok) {
+        throw new Error(`forfeit failed: ${forfeited.error}`);
+      }
+      const { state, events } = forfeited.value;
+      const entry = { type: 'forfeit', seat: game.state.current, events } as const;
+      await this.commit(room, { ...game, state }, entry, false);
+    });
+    await this.saveFinished();
   }
 
   /** The seat that the socket takes, which changes `room`: that of its player,
@@ -472,21 +464,17 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Seats the socket, then deals or sends the current state. A seat that comes
-   *  back to a running game resumes it for both players. Runs only inside
+   *  back to a running game is shown to both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
   private async join(ws: WebSocket, player: Attachment['player']): Promise<void> {
-    await this.dropLostSeats();
-    let room = await getRoom(this.ctx.storage);
+    await this.settle();
+    const room = await getRoom(this.ctx.storage);
     if (!room) {
-      refuse(ws, 'expired');
+      // `settle` turns every socket away when it expires the room.
+      if (ws.readyState === WebSocket.READY_STATE_OPEN) {
+        refuse(ws, 'expired');
+      }
       return;
-    }
-    // The alarm can be late: a window that ran out ends the game before anyone
-    // is seated again.
-    const running = await getGame(this.ctx.storage);
-    if (running && (await this.abandonExpired(room, running))) {
-      // The save changed the stored room.
-      room = (await getRoom(this.ctx.storage))!;
     }
     const playersBefore = room.seats.map((taken) => taken.playerId);
     const seat = this.claimSeat(room, player);
@@ -508,13 +496,11 @@ export class GameRoom extends DurableObject<Env> {
     if (restartsWait) {
       room.waitingSince = Date.now();
     }
-    // Read before `resume`, which removes the window.
-    const closesWindow = room.seats[seat].graceDeadline !== undefined;
-    const afterDeploy = room.seats[seat].lostToDeploy;
-    const resumed =
-      returning && game && game.state.status !== 'finished' ? resume(room, game, seat) : null;
+    const returned = returning && game !== undefined && game.state.status !== 'finished';
     // No await between the writes: they are stored together or not at all.
-    if (resumed && closesWindow) {
+    if (returned) {
+      const { lostToDeploy: afterDeploy } = room.seats[seat];
+      delete room.seats[seat].lostToDeploy;
       appendEvent(this.ctx.storage, Date.now(), {
         type: 'rejoin',
         seat,
@@ -523,7 +509,6 @@ export class GameRoom extends DurableObject<Env> {
     }
     await Promise.all([
       putRoom(this.ctx.storage, room),
-      ...(resumed ? [putGame(this.ctx.storage, resumed), this.schedule(room, resumed)] : []),
       ...(restartsWait ? [this.schedule(room, null)] : []),
     ]);
     this.replaceSockets(seat);
@@ -531,8 +516,8 @@ export class GameRoom extends DurableObject<Env> {
     const opponentName = room.seats[other(seat)].name;
     send(ws, { type: 'joined', seat, gameId: room.gameId, opponentName });
 
-    if (resumed) {
-      this.broadcast(room, resumed);
+    if (returned) {
+      this.broadcast(room, game);
     } else if (game) {
       send(ws, stateFor(room, game, seat));
       if (game.state.status === 'finished') {
@@ -824,25 +809,39 @@ export class GameRoom extends DurableObject<Env> {
   /** Applies a move of `seat`. A refused move changes nothing and is answered
    *  to the sender only. */
   private async play(ws: WebSocket, seat: PlayerIndex, intent: Intent): Promise<void> {
-    await this.ctx.blockConcurrencyWhile(() => this.dropLostSeats());
+    await this.ctx.blockConcurrencyWhile(() => this.settle());
+    const room = await getRoom(this.ctx.storage);
+    // `settle` expired the room and closed this socket.
+    if (!room) {
+      return;
+    }
     const game = await getGame(this.ctx.storage);
     if (!game) {
       sendError(ws, 'not-started');
       return;
     }
-    const room = (await getRoom(this.ctx.storage))!;
     const applied = applyIntent(game, seat, intent);
     if (!applied.ok) {
       sendError(ws, applied.error);
       return;
     }
     const { events } = applied.value;
+    const now = Date.now();
+    const renew = now - (game.openRenewedAt ?? room.createdAt) >= RENEW_AFTER_MS;
+    const moved = { ...applied.value.game, movedAt: now, ...(renew && { openRenewedAt: now }) };
     const entry = { type: 'move', seat, intent, events } as const;
-    await this.commit(room, applied.value.game, entry, endsTurn(events));
+    await this.commit(room, moved, entry, endsTurn(events));
     await this.saveFinished();
+    if (renew && moved.state.status !== 'finished') {
+      try {
+        await renewOpenGame(this.env.DB, room.gameId, now);
+      } catch (error) {
+        console.error('could not renew the open game', error);
+      }
+    }
   }
 
-  /** Stores a changed game with its log entry and the next timers, sets the
+  /** Stores a changed game with its log entry and the next deadline, sets the
    *  alarm and broadcasts the events of the change. A change that finishes the
    *  game leaves it for `saveFinished`. */
   private async commit(
@@ -851,7 +850,7 @@ export class GameRoom extends DurableObject<Env> {
     entry: Extract<LogEntry, { events: GameEvent[] }>,
     newTurn: boolean,
   ): Promise<void> {
-    const game = { ...changed, ...timersAfter(room, changed, newTurn) };
+    const game = { ...changed, deadline: deadlineFor(room, changed, newTurn) };
     const now = Date.now();
     const finished = game.state.status === 'finished';
     if (finished) {
@@ -1007,15 +1006,13 @@ export class GameRoom extends DurableObject<Env> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random bit picks the starter.
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
-    const dealt: StoredGame = {
+    const game: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,
       seedHash,
-      deadline: null,
-      pausedRemaining: null,
-      graceDeadline: null,
+      deadline: turnEnd(room.mode),
+      movedAt: Date.now(),
     };
-    const game = { ...dealt, ...timersAfter(room, dealt, true) };
     // No await between the writes: they are stored together or not at all.
     appendEvent(this.ctx.storage, Date.now(), { type: 'deal', starter });
     await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
@@ -1038,14 +1035,14 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Before the deal: expires a room that was not dealt in time: deletes all of
-   *  its storage and turns away whoever waits. In a running game:
-   *  abandons it when a reconnect window ran out, and plays the timeout move
-   *  when the turn deadline has passed. After the end: deletes a saved room
-   *  that was kept long enough, else does what is due of trying again to open
-   *  an agreed rematch, while a player still waits, of clearing an unanswered
-   *  rematch vote and of saving the game. */
+   *  its storage and turns away whoever waits. In a running game: ends it
+   *  without a result when nobody moved for too long. The end of a turn does
+   *  nothing. After the end: deletes a saved room that was kept long enough,
+   *  else does what is due of trying again to open an agreed rematch, while a
+   *  player still waits, of clearing an unanswered rematch vote and of saving
+   *  the game. */
   override async alarm(): Promise<void> {
-    await this.ctx.blockConcurrencyWhile(() => this.dropLostSeats());
+    await this.ctx.blockConcurrencyWhile(() => this.settle());
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       return;
@@ -1059,23 +1056,6 @@ export class GameRoom extends DurableObject<Env> {
       await this.ctx.blockConcurrencyWhile(() => this.expireUndealt());
       return;
     }
-    if (await this.abandonExpired(room, game)) {
-      await this.saveFinished();
-      return;
-    }
-    if (game.deadline === null || game.deadline > Date.now()) {
-      await this.schedule(room, game);
-      return;
-    }
-    const timedOut = applyTimeout(game.state);
-    if (!timedOut.ok) {
-      // A running game has a deadline, so this is a turn that cannot advance.
-      throw new Error(`timeout move failed: ${JSON.stringify(timedOut.error)}`);
-    }
-    const { state, events } = timedOut.value;
-    const seat = game.state.current;
-    // A timeout always ends the turn.
-    await this.commit(room, { ...game, state }, { type: 'timeout', seat, events }, true);
-    await this.saveFinished();
+    await this.schedule(room, game);
   }
 }

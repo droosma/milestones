@@ -7,6 +7,7 @@ import {
   applyAbandon,
   applyAction,
   applyTimeout,
+  applyTimeoutForfeit,
   err,
   newGame,
   ok,
@@ -15,7 +16,7 @@ import {
 import type { LogEntry } from './log.js';
 
 /** The entries after the deal that change the game. */
-type PlayedEntry = Extract<LogEntry, { type: 'move' | 'timeout' | 'abandon' }>;
+type PlayedEntry = Extract<LogEntry, { type: 'move' | 'forfeit' | 'timeout' | 'abandon' }>;
 
 /** Plays one entry on `state`, or says why it does not fit. */
 function applyEntry(state: GameState, entry: PlayedEntry): Result<{ state: GameState }, string> {
@@ -24,6 +25,9 @@ function applyEntry(state: GameState, entry: PlayedEntry): Result<{ state: GameS
       return applyAction(state, entry.seat, entry.intent);
     case 'abandon':
       return applyAbandon(state, entry.seat);
+    case 'forfeit':
+      // Only the player on turn can fail to respond.
+      return entry.seat === state.current ? applyTimeoutForfeit(state) : err('not-your-turn');
     case 'timeout': {
       // `applyTimeout` takes no seat: it always times out the current player.
       if (entry.seat !== state.current) {

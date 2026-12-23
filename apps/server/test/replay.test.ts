@@ -1,29 +1,23 @@
-import { runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { PROFILES, type PlayerIndex, type ProfileId, other } from '@milestones/engine';
+import {
+  PROFILES,
+  type PlayerIndex,
+  type ProfileId,
+  applyAbandon,
+  applyTimeout,
+  newGame,
+  other,
+} from '@milestones/engine';
 
 import { readLog as readSavedLog } from '../src/games.js';
 import type { LogEntry } from '../src/log.js';
 import { replay } from '../src/replay.js';
+import { summarize } from '../src/summary.js';
 
 import { GAME_TIMEOUT_MS, playBotGame } from './botClient.js';
-import {
-  START,
-  TURN_MS,
-  dealtRoom,
-  nextOf,
-  readLog,
-  readStorage,
-  rejoin,
-  runningRoom,
-  setClock,
-} from './helpers.js';
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+import { START, readLog, readStorage } from './helpers.js';
 
 type Stub = Parameters<typeof readStorage>[0];
 
@@ -66,43 +60,40 @@ describe('replay of a stored log', () => {
     GAME_TIMEOUT_MS,
   );
 
-  it('rebuilds a game with a timeout', async () => {
-    setClock(START);
-    const { stub, creator } = await dealtRoom();
-    setClock(START + TURN_MS);
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
-    await nextOf(creator, 'events');
+  it('rebuilds an old game that three timeouts in a row ended, with its numbers', () => {
+    let state = newGame('express', 'seed', 0);
+    const log: LogEntry[] = [{ type: 'deal', starter: 0 }];
+    while (state.status === 'playing') {
+      const seat = state.current;
+      const timedOut = applyTimeout(state);
+      if (!timedOut.ok) {
+        throw new Error('timeout failed');
+      }
+      state = timedOut.value.state;
+      log.push({ type: 'timeout', seat, events: timedOut.value.events });
+    }
 
-    const log = await expectReplay(stub);
-
-    expect(log.map((entry) => entry.type)).toEqual(['deal', 'timeout']);
+    expect(state.endReason).toBe('timeout-forfeit');
+    expect(replay('express', 'seed', log)).toEqual({ ok: true, value: state });
+    const summaries = summarize(log.map((entry) => ({ at: START, entry })));
+    expect(summaries[other(state.winner!)].timeouts).toBe(3);
   });
 
-  it('rebuilds an abandoned game', async () => {
-    const { stub, onTurn, waiting } = await runningRoom();
-    onTurn.client.close();
-    await nextOf(waiting.client, 'state');
-    setClock(START + 60_000);
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
-    await nextOf(waiting.client, 'events');
+  it('rebuilds an old abandoned game, with its numbers', () => {
+    const dealt = newGame('express', 'seed', 0);
+    const abandoned = applyAbandon(dealt, 0);
+    if (!abandoned.ok) {
+      throw new Error(abandoned.error);
+    }
+    const log: LogEntry[] = [
+      { type: 'deal', starter: 0 },
+      { type: 'drop', seat: 0 },
+      { type: 'abandon', seat: 0, events: abandoned.value.events },
+    ];
 
-    const log = await expectReplay(stub);
-
-    expect(log.map((entry) => entry.type)).toEqual(['deal', 'drop', 'abandon']);
-  });
-
-  it('rebuilds a game that a second drop abandoned', async () => {
-    const { gameId, stub, onTurn, waiting } = await runningRoom();
-    onTurn.client.close();
-    await nextOf(waiting.client, 'state');
-    const again = await rejoin(gameId, onTurn.player);
-    await nextOf(waiting.client, 'state');
-    again.close();
-    await nextOf(waiting.client, 'events');
-
-    const log = await expectReplay(stub);
-
-    expect(log.map((entry) => entry.type)).toEqual(['deal', 'drop', 'rejoin', 'drop', 'abandon']);
+    expect(replay('express', 'seed', log)).toEqual({ ok: true, value: abandoned.value.state });
+    expect(abandoned.value.state).toMatchObject({ winner: 1, endReason: 'abandon' });
+    expect(summarize(log.map((entry) => ({ at: START, entry })))[0]).toMatchObject({ drops: 1 });
   });
 
   it(
