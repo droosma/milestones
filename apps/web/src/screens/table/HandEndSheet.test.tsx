@@ -250,7 +250,7 @@ describe('the sheet after a hand', () => {
     ['standard-hand-lost', 'Mira went out'],
   ])('is part of the fake scene %s', async (scene, title) => {
     render(<TableScreen scene={scene} sheet={null} />);
-    expect(screen.getByRole('dialog').textContent).toContain(title.replace('Ben', 'Mira'));
+    expect(screen.getByRole('dialog').textContent).toContain(title);
 
     await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
 
