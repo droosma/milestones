@@ -1133,7 +1133,26 @@ screen.
 
 Lay down, the end of a hand, Resign, Change name, Delete account and Challenge
 are centered dialogs, 480 px wide and Lay down 760 px. Their buttons stay in
-sight while the rest scrolls. The other screens keep the phone column.
+sight while the rest scrolls.
+
+The screens around the game use the window too, with text and buttons about 15
+percent larger than on a phone. The sizes are in the style sheet of each screen.
+
+| Screen                  | Wide layout                                                 |
+| ----------------------- | ----------------------------------------------------------- |
+| Tab bar                 | at the top, each icon beside its text                       |
+| Home, 1000 px           | the name and rematch requests over two columns: the player, |
+|                         | open games and the buttons, then the modes                  |
+| Stats, 960 px           | two columns: the player, the modes and the finishing        |
+|                         | numbers, then the stats list                                |
+| Games, Buddies, 760 px  | one column                                                  |
+| Result, 640 px          | one centered column, the buttons right below the numbers    |
+| Sign in, loading,       | one centered group                                          |
+| unreachable, waiting    |                                                             |
+| Cards, Searching, Match | the phone column                                            |
+
+`AppFrame`, `HomeScreen` and `ProfileScreen` also change the order of the page,
+so that the order of the keyboard focus is the order on the screen.
 
 ## Cards
 
@@ -1204,10 +1223,11 @@ readers announce it:
 
 `scripts/screenshots.ts` captures one PNG per route at the reference size of
 390 x 844 px with a device scale of 1, so every PNG matches `docs/design/`.
+`--size` captures another window size, for example the wide layout.
 Run it from the repository root:
 
 ```sh
-npm run screenshots -w apps/web -- --out <dir> [--only <name,name>]
+npm run screenshots -w apps/web -- --out <dir> [--only <name,name>] [--size <width>x<height>]
 ```
 
 - `--out <dir>` — required. The directory the PNGs land in. It must resolve
@@ -1216,6 +1236,9 @@ npm run screenshots -w apps/web -- --out <dir> [--only <name,name>]
 - `--only <name,name>` — a comma-separated list of route names from `ROUTES`,
   for example `--only home,cards`. Without it, every route is captured. An
   unknown name fails the run.
+- `--size <width>x<height>` — the window size in px, for example `1440x900`;
+  each number has three or four digits. Without it, 390 x 844. Any other value
+  fails the run.
 
 A run starts the Vite dev server on a free port, opens Chromium and gives
 every route a fresh page. It waits for the app to mark the route on

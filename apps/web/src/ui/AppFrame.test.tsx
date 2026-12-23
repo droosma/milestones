@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,19 @@ import { AppFrame } from './AppFrame';
 import styles from './TabBar.module.css';
 import { TabBar } from './TabBar';
 
-afterEach(cleanup);
+/** Sets the size of the window of jsdom, and tells the app. */
+function resize(width: number, height: number): void {
+  act(() => {
+    window.innerWidth = width;
+    window.innerHeight = height;
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  resize(1024, 768);
+});
 
 describe('AppFrame', () => {
   it('renders its children', () => {
@@ -64,6 +76,30 @@ describe('AppFrame', () => {
     );
     expect(screen.getByRole('button', { name: 'Games' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('button', { name: 'Play' }).getAttribute('aria-current')).toBeNull();
+  });
+});
+
+describe.each([
+  { layout: 'phone', width: 390, height: 844, barFirst: false },
+  { layout: 'wide', width: 1440, height: 900, barFirst: true },
+])('the tabs in the $layout layout', ({ width, height, barFirst }) => {
+  it('work, mark the current one and stand in the page where they show', async () => {
+    resize(width, height);
+    const onTabChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AppFrame tabs activeTab="games" onTabChange={onTabChange}>
+        <button type="button">In the screen</button>
+      </AppFrame>,
+    );
+
+    const games = screen.getByRole('button', { name: 'Games' });
+    expect(games.getAttribute('aria-current')).toBe('page');
+    await user.click(screen.getByRole('button', { name: 'Stats' }));
+    expect(onTabChange).toHaveBeenCalledWith('stats');
+
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(buttons.indexOf('In the screen')).toBe(barFirst ? buttons.length - 1 : 0);
   });
 });
 

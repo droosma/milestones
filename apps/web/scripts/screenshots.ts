@@ -8,11 +8,13 @@ import { createServer } from 'vite';
 
 import { type Route, ROUTES, formatRoute } from '../src/router';
 
-export type Options = { out: string; only: string[] | null };
+export type Size = { width: number; height: number };
 
-/** The reference phone size every screenshot uses, so the PNGs match the
- *  reference designs in `docs/design/`. The scale factor stays at 1, so every
- *  PNG is exactly VIEWPORT pixels wide and tall. */
+export type Options = { out: string; only: string[] | null; size: Size };
+
+/** The reference phone size a screenshot has without `--size`, so the PNGs
+ *  match the reference designs in `docs/design/`. The scale factor stays at 1,
+ *  so every PNG is exactly as many pixels wide and tall as the window. */
 const VIEWPORT = { width: 390, height: 844 };
 const DEVICE_SCALE_FACTOR = 1;
 
@@ -22,7 +24,8 @@ const DEVICE_SCALE_FACTOR = 1;
  *  commits. */
 const SETTLE_MS: Record<string, number> = { match: 1500 };
 
-const USAGE = 'Usage: tsx scripts/screenshots.ts --out <dir> [--only <name,name>]';
+const USAGE =
+  'Usage: tsx scripts/screenshots.ts --out <dir> [--only <name,name>] [--size <width>x<height>]';
 
 /** The physical form of a path: the real path of the nearest existing
  *  ancestor, joined with the parts below it. A part that does not exist yet
@@ -46,6 +49,15 @@ function physicalPath(path: string): string {
   }
 }
 
+/** Parses a window size such as `1440x900`. */
+function parseSize(value: string): Size {
+  const match = /^([1-9]\d{2,3})x([1-9]\d{2,3})$/.exec(value);
+  if (match === null) {
+    throw new Error(`--size needs <width>x<height> in px, such as 1440x900: ${value}. ${USAGE}`);
+  }
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
 /** Parses the script arguments. `--out` is resolved against the directory the
  *  command was started from: npm exports `INIT_CWD` for the directory the
  *  user ran `npm run` in, so a relative `--out` lands where the user expects
@@ -53,7 +65,8 @@ function physicalPath(path: string): string {
  *  outside `repoRoot`, compared by physical path, so proof files never become
  *  commits and a symlink or letter case cannot point into the repository.
  *  Throws on a missing `--out`, an `--only` without route names, an `--out`
- *  inside the repository or an unknown argument. */
+ *  inside the repository, a `--size` that is not a size or an unknown
+ *  argument. */
 export function parseArgs(
   argv: string[],
   repoRoot: string,
@@ -61,15 +74,18 @@ export function parseArgs(
 ): Options {
   let out: string | null = null;
   let only: string[] | null = null;
+  let size: Size = VIEWPORT;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--out' || arg === '--only') {
+    if (arg === '--out' || arg === '--only' || arg === '--size') {
       const value = argv[index + 1];
       if (value === undefined) {
         throw new Error(`${arg} needs a value. ${USAGE}`);
       }
       if (arg === '--out') {
         out = resolve(startDir, value);
+      } else if (arg === '--size') {
+        size = parseSize(value);
       } else {
         only = value
           .split(',')
@@ -92,7 +108,7 @@ export function parseArgs(
   if (realOut === root || realOut.startsWith(`${root}${sep}`)) {
     throw new Error(`--out must be outside the repository: ${out}`);
   }
-  return { out, only };
+  return { out, only, size };
 }
 
 /** Builds the absolute URL of one route on the dev server. `formatRoute`
@@ -111,7 +127,7 @@ export function routeUrl(baseUrl: string, route: Route): string {
 async function main(): Promise<void> {
   const webRoot = fileURLToPath(new URL('..', import.meta.url));
   const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
-  const { out, only } = parseArgs(process.argv.slice(2), repoRoot);
+  const { out, only, size } = parseArgs(process.argv.slice(2), repoRoot);
 
   const knownNames = new Set(ROUTES.map((entry) => entry.name));
   for (const name of only ?? []) {
@@ -142,7 +158,7 @@ async function main(): Promise<void> {
     const browser = await launchChromium();
     try {
       const context = await browser.newContext({
-        viewport: VIEWPORT,
+        viewport: size,
         deviceScaleFactor: DEVICE_SCALE_FACTOR,
       });
       const entries: { name: string; after: string }[] = [];

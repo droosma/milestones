@@ -8,7 +8,11 @@ import { parseArgs, routeUrl } from './screenshots';
 
 describe('parseArgs', () => {
   it('accepts an --out directory outside the repository', () => {
-    expect(parseArgs(['--out', '/tmp/x'], '/repo')).toEqual({ out: '/tmp/x', only: null });
+    expect(parseArgs(['--out', '/tmp/x'], '/repo')).toEqual({
+      out: '/tmp/x',
+      only: null,
+      size: { width: 390, height: 844 },
+    });
   });
 
   it('throws when --out is missing', () => {
@@ -29,6 +33,31 @@ describe('parseArgs', () => {
   it('throws when --only holds no route names', () => {
     expect(() => parseArgs(['--out', '/tmp/x', '--only', ','], '/repo')).toThrow('--only');
     expect(() => parseArgs(['--out', '/tmp/x', '--only', ' '], '/repo')).toThrow('--only');
+  });
+
+  it('takes the window size of --size', () => {
+    expect(parseArgs(['--out', '/tmp/x', '--size', '1440x900'], '/repo').size).toEqual({
+      width: 1440,
+      height: 900,
+    });
+  });
+
+  it.each([
+    '1440',
+    '1440x',
+    'x900',
+    '1440X900',
+    '1440x900x1',
+    '0x900',
+    '-1440x900',
+    '14.5x900',
+    '',
+  ])('refuses the --size "%s"', (size) => {
+    expect(() => parseArgs(['--out', '/tmp/x', '--size', size], '/repo')).toThrow('--size');
+  });
+
+  it('throws when --size has no value', () => {
+    expect(() => parseArgs(['--out', '/tmp/x', '--size'], '/repo')).toThrow('--size needs a value');
   });
 
   it('resolves a relative --out against the directory the command started from', () => {

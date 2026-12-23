@@ -16,6 +16,7 @@ import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
+import { useSizes } from '../ui/useSizes';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { MODES } from './modes';
 import { NameSheet } from './NameSheet';
@@ -43,7 +44,7 @@ const statRows = (stats: PlayerStats): [string, string][] => [
   ['Longest win streak', String(stats.longestWinStreak)],
 ];
 
-/** The mode cards, the finishing card and the stats list of a player with games. */
+/** The mode cards and the finishing card of a player with games. */
 function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
   return (
     <>
@@ -79,18 +80,23 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
           </div>
         </div>
       </section>
-
-      <section className={styles.stats} aria-label="Stats">
-        <ul className={styles.statsList}>
-          {statRows(stats).map(([label, value]) => (
-            <li className={styles.statRow} key={label}>
-              <span className={styles.statLabel}>{label}</span>
-              <span className={styles.statValue}>{value}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
     </>
+  );
+}
+
+/** The stats list of a player with games. */
+function StatList({ stats }: { stats: PlayerStats }): JSX.Element {
+  return (
+    <section className={styles.stats} aria-label="Stats">
+      <ul className={styles.statsList}>
+        {statRows(stats).map(([label, value]) => (
+          <li className={styles.statRow} key={label}>
+            <span className={styles.statLabel}>{label}</span>
+            <span className={styles.statValue}>{value}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -121,86 +127,99 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
   // Signed out shows the sign-in screen in place of this one.
   const player = state.status === 'signed-in' ? state.player : null;
   const name = player?.name ?? '';
+  const { wide } = useSizes();
+  const statList =
+    stats.status === 'ready' && stats.data.total.games > 0 ? <StatList stats={stats.data} /> : null;
 
   return (
     <div className={styles.screen}>
       <RematchRequests games={games} />
 
-      <header className={styles.header}>
-        <Avatar initials={initials(name)} color={avatarColor} size={56} />
-        <div className={styles.identity}>
-          <h1 className={styles.name}>{name}</h1>
-          {stats.status === 'ready' && player !== null && (
-            <p className={styles.meta}>
-              {gameCount(stats.data.total.games)} · since {joinMonth.format(player.createdAt)}
+      {/* A wide window has the stats list in a column of its own, after the
+          column with the rest. */}
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <header className={styles.header}>
+            <Avatar initials={initials(name)} color={avatarColor} size={56} />
+            <div className={styles.identity}>
+              <h1 className={styles.name}>{name}</h1>
+              {stats.status === 'ready' && player !== null && (
+                <p className={styles.meta}>
+                  {gameCount(stats.data.total.games)} · since {joinMonth.format(player.createdAt)}
+                </p>
+              )}
+            </div>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.action}
+                onClick={() => {
+                  setRenaming(true);
+                }}
+              >
+                Change name
+              </button>
+              <button
+                type="button"
+                className={styles.action}
+                onClick={() => {
+                  setSignOutFailed(false);
+                  signOut().catch(() => {
+                    setSignOutFailed(true);
+                  });
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+            {signOutFailed && (
+              <p className={styles.error} role="alert">
+                Sign-out did not work. Try again.
+              </p>
+            )}
+          </header>
+
+          {stats.status === 'loading' && (
+            <p className={styles.notice} role="status">
+              Loading your stats…
             </p>
           )}
-        </div>
-        <div className={styles.actions}>
+          {stats.status === 'failed' && (
+            <div className={styles.failed}>
+              <p className={styles.notice} role="alert">
+                Your stats did not load.
+              </p>
+              <button type="button" className={styles.action} onClick={onRetry}>
+                Try again
+              </button>
+            </div>
+          )}
+          {stats.status === 'ready' &&
+            (stats.data.total.games === 0 ? (
+              <p className={styles.notice}>Play your first game to see your stats.</p>
+            ) : (
+              <Numbers stats={stats.data} />
+            ))}
+
+          {!wide && statList}
+
           <button
             type="button"
-            className={styles.action}
+            className={styles.delete}
             onClick={() => {
-              setRenaming(true);
+              setDeleting(true);
             }}
           >
-            Change name
+            Delete account
           </button>
-          <button
-            type="button"
-            className={styles.action}
-            onClick={() => {
-              setSignOutFailed(false);
-              signOut().catch(() => {
-                setSignOutFailed(true);
-              });
-            }}
-          >
-            Sign out
-          </button>
+
+          <a className={styles.privacy} href="/privacy.html">
+            Privacy
+          </a>
         </div>
-        {signOutFailed && (
-          <p className={styles.error} role="alert">
-            Sign-out did not work. Try again.
-          </p>
-        )}
-      </header>
 
-      {stats.status === 'loading' && (
-        <p className={styles.notice} role="status">
-          Loading your stats…
-        </p>
-      )}
-      {stats.status === 'failed' && (
-        <div className={styles.failed}>
-          <p className={styles.notice} role="alert">
-            Your stats did not load.
-          </p>
-          <button type="button" className={styles.action} onClick={onRetry}>
-            Try again
-          </button>
-        </div>
-      )}
-      {stats.status === 'ready' &&
-        (stats.data.total.games === 0 ? (
-          <p className={styles.notice}>Play your first game to see your stats.</p>
-        ) : (
-          <Numbers stats={stats.data} />
-        ))}
-
-      <button
-        type="button"
-        className={styles.delete}
-        onClick={() => {
-          setDeleting(true);
-        }}
-      >
-        Delete account
-      </button>
-
-      <a className={styles.privacy} href="/privacy.html">
-        Privacy
-      </a>
+        {wide && statList}
+      </div>
 
       {deleting && (
         <DeleteAccountSheet

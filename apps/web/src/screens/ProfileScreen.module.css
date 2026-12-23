@@ -7,6 +7,12 @@
   padding: 16px 20px 12px;
 }
 
+/* The two columns of a wide window. No boxes on a phone. */
+.columns,
+.column {
+  display: contents;
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -195,4 +201,112 @@
 .finishingStatHint {
   color: var(--color-text-muted);
   font-size: 11px;
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    gap: 20px;
+    padding: 32px 24px;
+  }
+
+  .columns {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 32px;
+  }
+
+  .column {
+    display: flex;
+    flex: 5 1 0;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 440px;
+    min-width: 0;
+  }
+
+  .stats {
+    flex: 6 1 0;
+    min-width: 0;
+    padding: 8px 18px;
+  }
+
+  .identity {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .name {
+    font-size: 25px;
+  }
+
+  .meta {
+    font-size: 15px;
+  }
+
+  .action {
+    height: 46px;
+    font-size: 16px;
+  }
+
+  .error {
+    font-size: 15px;
+  }
+
+  .notice {
+    font-size: 16px;
+  }
+
+  .delete {
+    min-height: 51px;
+    font-size: 16px;
+  }
+
+  .privacy {
+    font-size: 16px;
+  }
+
+  .modeCard {
+    padding: 14px 12px;
+  }
+
+  .modeName {
+    font-size: 14px;
+  }
+
+  .modeRecord {
+    font-size: 18px;
+  }
+
+  .modeGames {
+    font-size: 13px;
+  }
+
+  .finishing {
+    padding: 18px;
+  }
+
+  .finishingLabel,
+  .finishingStats {
+    font-size: 14px;
+  }
+
+  .finishingStatValue {
+    font-size: 16px;
+  }
+
+  .finishingStatHint {
+    font-size: 13px;
+  }
+
+  .statRow {
+    gap: 12px;
+    padding: 14px 0;
+    font-size: 16px;
+  }
 }

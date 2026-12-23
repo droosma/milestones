@@ -56,3 +56,33 @@
   background: var(--color-card);
   color: var(--color-text);
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  .title {
+    font-size: 28px;
+    overflow-wrap: anywhere;
+  }
+
+  .hint {
+    font-size: 15px;
+  }
+
+  .link {
+    font-size: 16px;
+  }
+
+  .copyButton,
+  .homeButton {
+    flex-shrink: 0;
+    height: 58px;
+    font-size: 18px;
+  }
+}

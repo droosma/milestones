@@ -32,3 +32,14 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .boot-name {
+    font-size: 39px;
+  }
+
+  .boot-status {
+    font-size: 18px;
+  }
+}
