@@ -666,7 +666,9 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   milestone trail.
 - The piles around the turn timer: the draw pile and the discard pile as
   buttons, enabled only in the draw step, calling `draw('pile')` and
-  `draw('discard')`. The draw pile names the cards left; in Flip it draws
+  `draw('discard')`. The discard pile is also disabled when it is empty or the
+  engine says its top card cannot be taken (`canTakeDiscard`). A pile that can
+  be tapped has a gold edge. The draw pile names the cards left; in Flip it draws
   the other side of its top card (`drawTopOtherSide`) face up instead of the
   card back, with the "other side shown" label under it (DESIGN.md 5).
   The discard pile draws its top card and names it with `cardLabel`. The
@@ -676,6 +678,25 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   counts down to the view's `deadline`, holds while `paused`, and without a
   deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
   `lastEvent` text.
+
+### Step line
+
+`StepLine.tsx`, below the piles, says what to do now (`role="status"`, so a
+screen reader reads each new text). It derives the text from the view and the
+engine's answers:
+
+| When                                     | Text                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| Draw step                                | Draw a card: tap the draw pile or the discard pile                                  |
+| Draw step, discard pile cannot be taken  | Draw a card: tap the draw pile                                                      |
+| Play step                                | Tap a card, then Discard to end your turn                                           |
+| Play step, milestone ready               | Your milestone is ready: tap Lay down, or tap a card, then Discard to end your turn |
+| Play step, laid down, a card fits a meld | Add cards to the melds on the table, or tap a card, then Discard to end your turn   |
+| Not your turn                            | <opponent> is playing                                                               |
+
+A tap on a hand card in the draw step selects it and frames the line in gold,
+with a short flash. Outside your turn the hand cards are disabled and none
+shows as selected.
 
 ### Hand
 
@@ -688,8 +709,9 @@ twelve fits the 390 px reference screen. The card drawn this turn
 `ActionBar.tsx`, the bottom of the hand slot: **Lay down** opens the
 lay-down sheet (the table route with `sheet=laydown`), enabled in the play
 step before the milestone is laid down; **Discard <card>** discards the
-selected card, enabled in the play step with a selection, and the label
-names the card with `cardLabel`. The emphasis follows the mode's design:
+selected card, enabled in the play step with a selection, and only then does
+the label name the card with `cardLabel`. A disabled button has no fill and a
+dashed edge in every mode. The emphasis follows the mode's design:
 docs/design/Flip.dc.html makes **Lay down** the gold primary button of the
 Flip table, docs/design/Main.dc.html and the other modes make **Discard**
 the primary one.

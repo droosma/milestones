@@ -3,7 +3,7 @@
 // All functions are pure: they return a new state and never mutate their
 // input.
 
-import { type Card, type CardId, type Side, faceOf } from './cards.js';
+import { type Card, type CardId, type Side, faceOf, type Face } from './cards.js';
 import { type HitError, type RunEnd, hit } from './hits.js';
 import { type LaidMeld, type MeldError, formMeld } from './melds.js';
 import { type Milestone, getProfile } from './profiles.js';
@@ -154,6 +154,11 @@ export function currentMilestone(state: GameState, player: PlayerIndex): Milesto
   return milestones[state.players[player]!.milestone]!;
 }
 
+/** True when the face on top of the discard pile may be drawn (DESIGN.md 4). */
+export function canTakeDiscard(top: Face): boolean {
+  return top.kind !== 'block';
+}
+
 function applyDraw(
   state: GameState,
   player: PlayerIndex,
@@ -195,7 +200,7 @@ function applyDraw(
     if (top === undefined) {
       return err('discard-pile-empty');
     }
-    if (faceOf(top, state.side).kind === 'block') {
+    if (!canTakeDiscard(faceOf(top, state.side))) {
       return err('cannot-take-block');
     }
     drawn = top;

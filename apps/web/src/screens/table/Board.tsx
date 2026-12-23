@@ -10,6 +10,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
+import { StepLine, discardTakable } from './StepLine';
 import styles from './Table.module.css';
 import { TableMenu } from './TableMenu';
 import { TurnTimer } from './TurnTimer';
@@ -24,8 +25,9 @@ function flippedSide(side: Side): Side {
 /** The middle of the table of docs/design/Main.dc.html: the opponent strip,
  *  both piles around the turn timer and the milestone trail. Reads the view
  *  from the game client and draws the piles as buttons, enabled only in the
- *  draw step. `hitting` makes the opponent's melds targets of a hit. */
-export function Board(props: { hitting?: Hitting }): JSX.Element {
+ *  draw step, and the line that says what to do. `hitting` makes the opponent's
+ *  melds targets of a hit; `nudge` draws attention to the line. */
+export function Board(props: { hitting?: Hitting; nudge?: number }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
   const canDraw = view.step === 'draw';
@@ -154,7 +156,7 @@ export function Board(props: { hitting?: Hitting }): JSX.Element {
           <button
             type="button"
             className={styles.pileButton}
-            disabled={!canDraw}
+            disabled={!canDraw || !discardTakable(view)}
             aria-label={
               discardFace === null
                 ? 'Discard pile, empty'
@@ -170,6 +172,8 @@ export function Board(props: { hitting?: Hitting }): JSX.Element {
           {view.lastEvent !== null && <span className={styles.pileLabel}>{view.lastEvent}</span>}
         </div>
       </section>
+
+      <StepLine nudge={props.nudge} />
     </div>
   );
 }

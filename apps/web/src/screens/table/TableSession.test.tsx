@@ -74,7 +74,7 @@ describe('Resign', () => {
 describe('Connection banner', () => {
   it('shows nothing while both players are connected', () => {
     renderBoard(createFakeGameClient('standard-hand3'));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(/disconnected|Reconnecting/)).toBeNull();
   });
 
   it('counts down the grace period of a disconnected opponent', () => {
@@ -85,11 +85,11 @@ describe('Connection banner', () => {
         connection: { you: 'connected', opponent: 'reconnecting', opponentGraceEndsAt: 42_000 },
       }),
     );
-    expect(screen.getByRole('status').textContent).toBe('Mira K. disconnected — 0:42');
+    expect(screen.getByText('Mira K. disconnected — 0:42').getAttribute('role')).toBe('status');
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(screen.getByRole('status').textContent).toBe('Mira K. disconnected — 0:40');
+    expect(screen.getByText('Mira K. disconnected — 0:40')).toBeDefined();
   });
 
   it('shows that you are reconnecting', () => {
@@ -98,7 +98,7 @@ describe('Connection banner', () => {
         connection: { you: 'reconnecting', opponent: 'connected', opponentGraceEndsAt: null },
       }),
     );
-    expect(screen.getByRole('status').textContent).toBe('Reconnecting…');
+    expect(screen.getByText('Reconnecting…').getAttribute('role')).toBe('status');
   });
 });
 

@@ -37,12 +37,18 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
   const client = useContext(GameContext);
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
   const [hitError, setHitError] = useState<HitErrorName | null>(null);
+  // Taps on a hand card before the draw, counted for the step line.
+  const [nudge, setNudge] = useState(0);
+  if (nudge > 0 && view.step !== 'draw') {
+    setNudge(0);
+  }
   // The Flip table follows docs/design/Flip.dc.html: its milestone panel
   // carries no group chips and no trail, unlike the other modes.
   const flip = getProfile(view.mode).deck === 'flip';
   // A selection that left the hand, by a discard, a lay down or a hit, is gone.
   const selectedCard = view.you.hand.find((card) => card.id === selectedId) ?? null;
-  const selected = selectedCard?.id ?? null;
+  // Outside your turn no card shows as selected: nothing looks tappable.
+  const selected = view.step === 'done' ? null : (selectedCard?.id ?? null);
 
   // Melds are targets only in the play step, once your milestone is down
   // (DESIGN.md 4). Which melds take the card is the engine's answer.
@@ -59,7 +65,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
 
   return (
     <>
-      <Board hitting={hitting(1)} />
+      <Board hitting={hitting(1)} nudge={nudge} />
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
           <MilestonePanel
@@ -95,7 +101,11 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
             side={view.side}
             selectedId={selected}
             raisedId={view.drawnCardId}
+            disabled={view.step === 'done'}
             onSelect={(id) => {
+              if (view.step === 'draw') {
+                setNudge((count) => count + 1);
+              }
               setSelectedId(id);
               setHitError(null);
             }}

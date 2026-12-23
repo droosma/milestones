@@ -17,6 +17,10 @@
   appearance: none;
 }
 
+.button:not(:disabled) {
+  cursor: pointer;
+}
+
 .corner {
   position: absolute;
   display: flex;

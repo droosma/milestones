@@ -292,6 +292,7 @@ return a new state and never mutate their input.
 | Function                                                                                                                             | What it does                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `applyAction(state: GameState, player: PlayerIndex, action: Action): Result<{ state: GameState; events: GameEvent[] }, ActionError>` | Applies `action` for `player` to `state`: the new state and the events of what happened, or the first rule the action breaks. |
+| `canTakeDiscard(top: Face): boolean`                                                                                                 | `true` when the face on top of the discard pile may be drawn: every face but a block.                                         |
 | `currentMilestone(state: GameState, player: PlayerIndex): Milestone`                                                                 | The milestone the player must lay down this hand: `profile.milestones[players[player].milestone]`.                            |
 
 The contract:
