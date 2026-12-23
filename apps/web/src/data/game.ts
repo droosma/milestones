@@ -173,6 +173,36 @@ export type ConnectionState = {
   opponent: 'connected' | 'reconnecting' | 'gone';
 };
 
+/** What one player takes from a hand that ended. */
+export type HandScore = {
+  /** The penalty points of this hand. */
+  points: number;
+  /** The penalty points so far, this hand included. */
+  total: number;
+  /** The 1-based number of the milestone of the next hand. */
+  milestone: number;
+  /** Laid down in the hand that ended. In sudden death the milestone of such a
+   *  player stays the last one. */
+  advanced: boolean;
+};
+
+/** A hand that ended while the game goes on, as the server reports it. */
+export type HandSummary = {
+  /** The number of the hand that ended. */
+  handNumber: number;
+  /** Who went out; null when the draw pile ran out. */
+  wentOut: 'you' | 'opponent' | null;
+  /** True when the discard went out; false after a lay down or a hit, which
+   *  need no discard, and when nobody went out. */
+  byDiscard: boolean;
+  you: HandScore;
+  opponent: HandScore;
+  /** Who starts the next hand. */
+  starter: 'you' | 'opponent';
+  /** The next hand is a sudden-death hand on the last milestone. */
+  suddenDeath: boolean;
+};
+
 /** Everything one table screen renders. Never mutated: every change to the
  *  game produces a new object of this shape. */
 export type TableView = {
@@ -202,6 +232,8 @@ export type TableView = {
   discardCount: number;
   drawnCardId: CardId | null; // the card drawn this turn
   lastEvent: string | null; // e.g. "Mira flipped it"
+  /** The hand that just ended, until `closeHandSummary`; else null. */
+  handSummary: HandSummary | null;
 };
 
 /** One scripted scene: everything the fake client needs to start a table.
@@ -239,6 +271,8 @@ export type SceneData = {
    *  scripted draw for example, are skipped when the sheet applies it. Null
    *  when the scene has no arrangement. */
   arrangement: CardId[][] | null;
+  /** The hand that ended just before the scene, for the sheet that shows it. */
+  handSummary?: HandSummary;
 };
 
 /** Why a lay down failed. `group` is the index of the group that failed, or
@@ -293,6 +327,8 @@ export type GameClient = {
   /** Asks for a rematch of a finished game, which the result then shows in
    *  `rematchAsked`. Ignored while the game runs. */
   rematch(): void;
+  /** Drops `handSummary` from the view, on this device only. */
+  closeHandSummary(): void;
   /** The scripted arrangement of the scene, or null: the stand-in for the
    *  engine's planner that the lay-down sheet's Auto-arrange fills from. */
   arrangement(): CardId[][] | null;
@@ -330,6 +366,7 @@ type FakeState = {
   lastEvent: string | null;
   result: GameResult | null;
   arrangement: CardId[][] | null;
+  handSummary: HandSummary | null;
 };
 
 function fakeClient(scene: SceneData): GameClient {
@@ -356,6 +393,7 @@ function fakeClient(scene: SceneData): GameClient {
     lastEvent: scene.lastEvent,
     result: scene.result,
     arrangement: scene.arrangement,
+    handSummary: scene.handSummary ?? null,
   };
 
   let view = render(state);
@@ -520,6 +558,11 @@ function fakeClient(scene: SceneData): GameClient {
         ...state.result,
         rematchAsked: { ...state.result.rematchAsked, you: true },
       };
+      notify();
+    },
+
+    closeHandSummary() {
+      state.handSummary = null;
       notify();
     },
 
@@ -713,6 +756,7 @@ function render(state: FakeState): TableView {
     discardCount: state.discardPile.length,
     drawnCardId: state.drawnCardId,
     lastEvent: state.lastEvent,
+    handSummary: state.handSummary,
   };
 }
 

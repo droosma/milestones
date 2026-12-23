@@ -91,6 +91,8 @@ describe('createFakeGameClient', () => {
   it('knows the scenes', () => {
     expect(Object.keys(SCENES).sort()).toEqual([
       'flip-wild',
+      'standard-hand-lost',
+      'standard-hand-won',
       'standard-hand3',
       'standard-late',
       'standard-waiting',

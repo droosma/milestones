@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import type { JSX, KeyboardEvent } from 'react';
+import { useContext, useState } from 'react';
+import type { JSX } from 'react';
 
 import {
   type Card as EngineCard,
@@ -17,6 +17,7 @@ import {
 import { Card } from '../../cards/Card';
 import { GameContext, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
+import { useSheetFocus } from '../../ui/useSheetFocus';
 import { missingLabel, requirementLabel } from './MilestonePanel';
 import styles from './LayDownSheet.module.css';
 
@@ -154,7 +155,6 @@ export function LayDownSheet(props: {
   const route = useRoute();
   const milestone = getProfile(view.mode).milestones[view.you.milestone - 1];
   const requirements = milestone?.requirements ?? [];
-  const sheetRef = useRef<HTMLElement>(null);
 
   // The groups open with the scene's arrangement applied, so the sheet shows
   // the cards that can go into the milestone as soon as it opens.
@@ -182,28 +182,9 @@ export function LayDownSheet(props: {
       sheet: null,
     });
   };
-
-  // Focus moves into the sheet when it opens, so keyboard and screen-reader
-  // users start inside the dialog instead of on the dimmed table behind it.
-  useEffect(() => {
-    sheetRef.current?.focus();
-  }, []);
-
-  // Escape closes the sheet wherever the focus is: the listener sits on the
-  // document, so a click on the dimmed overlay cannot strand the player.
-  useEffect(() => {
-    function onKeyDown(event: globalThis.KeyboardEvent): void {
-      if (event.key === 'Escape') {
-        backToTable();
-      }
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-    // The scene does not change while the sheet is open, so the mount-time
-    // backToTable is the one Escape closes with.
-  }, []);
+  // The scene does not change while the sheet is open, so the mount-time
+  // backToTable is the one Escape closes with.
+  const sheet = useSheetFocus(backToTable);
 
   const cardById = new Map(view.you.hand.map((card) => [card.id, card]));
   const placed = new Set(groups.flat());
@@ -284,45 +265,16 @@ export function LayDownSheet(props: {
     }
   };
 
-  // Keep the focus inside the sheet: Tab from the last control wraps to the
-  // first one, Shift+Tab from the first one (or the sheet itself) wraps to
-  // the last, so the dimmed table behind the sheet stays out of reach.
-  function onSheetKeyDown(event: KeyboardEvent<HTMLElement>): void {
-    if (event.key !== 'Tab' || sheetRef.current === null) {
-      return;
-    }
-    const controls = Array.from(
-      sheetRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    );
-    const first = controls.at(0);
-    const last = controls.at(-1);
-    if (first === undefined || last === undefined) {
-      return;
-    }
-    const active = document.activeElement;
-    if (event.shiftKey) {
-      if (active === first || active === sheetRef.current) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else if (active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   return (
     <div className={styles.overlay}>
       <section
-        ref={sheetRef}
+        ref={sheet.ref}
         role="dialog"
         aria-modal="true"
         aria-label={`Lay down milestone ${view.you.milestone}`}
         tabIndex={-1}
         className={styles.sheet}
-        onKeyDown={onSheetKeyDown}
+        onKeyDown={sheet.onKeyDown}
       >
         <div className={styles.handle} aria-hidden="true" />
         <header className={styles.header}>

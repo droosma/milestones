@@ -90,6 +90,27 @@ describe('StepLine', () => {
     expect(line()).toBe(`Your milestone is down. ${PLAY}`);
   });
 
+  it.each([
+    [
+      'a meld takes it',
+      true,
+      'Last card: add it to a highlighted meld or Discard it. Either one ends the hand',
+    ],
+    ['no meld takes it', false, 'Last card: tap it, then Discard to end the hand'],
+  ])('says that the last card ends the hand when %s', (_, fits, text) => {
+    renderTable((view) => ({
+      step: 'play',
+      you: {
+        ...view.you,
+        laidDown: true,
+        // The wild of the hand fits Mira's run.
+        hand: view.you.hand.filter((card) => faceOf(card, view.side).kind === 'wild'),
+      },
+      opponent: fits ? view.opponent : { ...view.opponent, melds: [] },
+    }));
+    expect(line()).toBe(text);
+  });
+
   it('names the opponent on their turn and offers nothing to tap', () => {
     renderTable(() => ({ step: 'done' }));
     expect(line()).toBe('Mira is playing');

@@ -30,6 +30,11 @@ function stepText(view: TableView, timeIsUp: boolean): string {
   }
   const melds = [...view.you.melds, ...view.opponent.melds];
   const canAdd = view.you.hand.some((card) => melds.some((meld) => canHit(meld, card, view.side)));
+  if (view.you.hand.length === 1) {
+    return canAdd
+      ? 'Last card: add it to a highlighted meld or Discard it. Either one ends the hand'
+      : 'Last card: tap it, then Discard to end the hand';
+  }
   return canAdd
     ? 'Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn'
     : 'Your milestone is down. Tap a card, then Discard to end your turn';

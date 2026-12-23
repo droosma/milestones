@@ -549,6 +549,7 @@ The one interface every table screen reads:
 | `resign()`                            | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                  |
 | `arrangement()`                       | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                               |
 | `result()`                            | the `GameResult` end state of the game, or null while the game runs                                                                                                                                   |
+| `closeHandSummary()`                  | drops `handSummary` from the view, on this device only                                                                                                                                                |
 
 `createFakeGameClient(sceneId)` builds the fake client for a scene; an
 unknown scene id throws.
@@ -567,6 +568,11 @@ passes a fake socket as `socketFactory`. The server is authoritative:
 - `arrangement()` comes from the engine's hand planner (`planMilestone`), not
   from a script.
 - `lastEvent` describes the last event, or holds the text of the last error.
+- `handSummary` is set when the events of a change hold `handEnded` and
+  `handStarted`, once the state of the next hand is here (see _Hand-end
+  sheet_). The points and who advances come from the event, the totals and
+  milestones from that state; the app counts nothing. It is kept in memory
+  only, so a reload does not bring it back.
 - `result()` is set by `gameOver`. It has no rating. Its four KPI tiles come
   from the `summary` of the message: **Avg turn** (the mean of `turnMs`, shown
   by `formatTurnTime`), **Milestones**, **Hits** and **Blocks played**.
@@ -602,6 +608,7 @@ only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
 — the discard top and count, the card drawn this turn (`drawnCardId`) and the
 `lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
 null), `paused` and `connection`: whether you and the opponent are connected.
+`handSummary` is the hand that just ended, or null.
 The fake client reports both connected. The server has no pause, so the server
 client reports `paused: false`.
 
@@ -625,7 +632,7 @@ every change; it throws outside a provider with a client.
 
 `SCENES` in `src/data/scenes.ts` maps every scene id to a factory that
 returns a `SceneData`: everything the fake client needs to start a table.
-Five scenes exist:
+Seven scenes exist:
 
 - `standard-hand3` — the standard table of `docs/design/Main.dc.html`:
   Standard, hand 3, step draw, with a scripted draw order whose first card
@@ -639,6 +646,9 @@ Five scenes exist:
 - `standard-late` and `standard-waiting` — the waiting state of
   `standard-hand3` (see _Waiting_): your time is over, or that of the
   opponent. In `standard-waiting`, **End game** ends the fake game.
+- `standard-hand-won` and `standard-hand-lost` — `standard-hand3` with the
+  _Hand-end sheet_ open: you went out, or the opponent did. The table behind
+  it is that of `standard-hand3`.
 
 Scenes are built from real engine cards (`createDeck`, `faceOf`,
 `formMeld`), so a scene whose cards do not form the melds it claims fails to
@@ -756,6 +766,8 @@ engine's answers:
 | Play step, milestone ready               | Your milestone is ready: tap Lay down, or tap a card, then Discard to end your turn                |
 | Play step, laid down, a card fits a meld | Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn |
 | Play step, laid down, no card fits       | Your milestone is down. Tap a card, then Discard to end your turn                                  |
+| Last card, it fits a meld                | Last card: add it to a highlighted meld or Discard it. Either one ends the hand                    |
+| Last card, no card fits                  | Last card: tap it, then Discard to end the hand                                                    |
 | Not your turn                            | <opponent> is playing                                                                              |
 
 Once the time of the turn is over, the line says more; see _Waiting_.
@@ -808,6 +820,27 @@ and nothing otherwise:
   client gave up.
 - "<opponent> disconnected" while the opponent is away. A disconnect ends
   nothing, so there is no countdown.
+
+### Hand-end sheet
+
+`HandEndSheet.tsx`, a bottom sheet over the table while the view has a
+`handSummary`, that is after each hand but the last. After the last hand the
+result screen comes instead.
+
+- The title says how the hand ended: "You went out", "<opponent> went out" or
+  "The draw pile ran out". A line explains it; after a lay down or a hit it
+  says that no discard is needed.
+- One row per player: the penalty points of the hand, the total, and
+  "Milestone N next" or "Milestone N again". In a sudden-death hand both read
+  "again".
+- Who starts the next hand, and "It is your turn." once it is.
+- **Next hand**, Escape and a tap beside the sheet close it, on this device
+  only. It never closes by itself, and the other player can play while it is
+  open.
+
+Focus moves into the sheet and stays there, as in the _Lay-down sheet_; both
+use `src/ui/useSheetFocus.ts`. The fake client shows it with
+`#/table?scene=standard-hand-won` and `#/table?scene=standard-hand-lost`.
 
 ### Lay-down sheet
 
