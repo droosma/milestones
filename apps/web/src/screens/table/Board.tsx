@@ -44,6 +44,9 @@ export function Board(props: {
   const discardFace = view.discardTop === null ? null : faceOf(view.discardTop, view.side);
   const flip = getProfile(view.mode).deck === 'flip';
   const opponentOtherSide = view.opponent.otherSide;
+  const otherFaces = opponentOtherSide.map((card) => faceOf(card, flippedSide(view.side)));
+  // The ids of this row only count places, so motion follows a card by its face.
+  const otherKeys = otherFaces.map((face) => JSON.stringify(face));
 
   return (
     <div className={styles.board}>
@@ -119,10 +122,12 @@ export function Board(props: {
                 {opponentOtherSide.map((card, index) => (
                   <Card
                     key={card.id}
-                    face={faceOf(card, flippedSide(view.side))}
+                    face={otherFaces[index]!}
                     side={flippedSide(view.side)}
                     width={sizes.otherSide}
-                    motion={`theirs-${index}`}
+                    motion={`theirs-${otherKeys[index]}-${
+                      otherKeys.slice(0, index).filter((key) => key === otherKeys[index]).length
+                    }`}
                   />
                 ))}
               </div>

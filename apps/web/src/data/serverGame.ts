@@ -124,6 +124,8 @@ type EndedHand = {
   event: Extract<GameEvent, { type: 'handEnded' }>;
   starter: PlayerIndex;
   byDiscard: boolean;
+  /** Whose melds the hit of this change joined. */
+  hitOwner: PlayerIndex | undefined;
 };
 
 /** The hand end in `events`, or null. The hand that ends the game starts no
@@ -137,6 +139,7 @@ function endedHandOf(events: GameEvent[]): EndedHand | null {
   return {
     event,
     starter: next.starter,
+    hitOwner: events.find((candidate) => candidate.type === 'hit')?.owner,
     byDiscard: events.some(
       (candidate) => candidate.type === 'discarded' && candidate.player === event.wentOut,
     ),
@@ -148,7 +151,7 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
   if (ended === null || game.handNumber !== ended.event.handNumber + 1) {
     return null;
   }
-  const { event, starter, byDiscard } = ended;
+  const { event, starter, byDiscard, hitOwner } = ended;
   const who = (seat: PlayerIndex): 'you' | 'opponent' => (seat === game.you ? 'you' : 'opponent');
   const score = (seat: PlayerIndex): HandSummary['you'] => ({
     points: event.penalties[seat],
@@ -160,6 +163,7 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
     handNumber: event.handNumber,
     wentOut: event.wentOut === null ? null : who(event.wentOut),
     byDiscard,
+    ...(hitOwner !== undefined && { meldOwner: who(hitOwner) }),
     you: score(game.you),
     opponent: score(other(game.you)),
     starter: who(starter),

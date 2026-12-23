@@ -1016,6 +1016,13 @@ The rules of all motion:
 - A copy flies in a layer above the table and below the sheets. The real card is
   in its place, transparent until the copy lands, so a tap works at once. The
   layer is `aria-hidden` and `inert`, and takes no tap.
+- The move that ends a hand has no place in the new hand. The cards of the
+  player who went out leave the old table for the discard pile or the melds
+  (`finalMove`), above the sheet of that hand. `meldOwner` of the hand summary
+  says whose melds a hit joined. The move that ends a game still lands when the
+  result has taken the place of the table.
+- The cards of the opponent's other side are followed by their face, because
+  their ids only count places.
 - A change that moves a card drops what still runs; nothing is queued.
 - A first load, a hidden browser tab and `prefers-reduced-motion` show the table
   without motion.
