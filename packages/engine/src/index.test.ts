@@ -40,6 +40,7 @@ describe('the package entry point', () => {
       'other',
       'allCardIds',
       'applyAction',
+      'canTakeDiscard',
       'currentMilestone',
       'endHand',
       'applyAbandon',

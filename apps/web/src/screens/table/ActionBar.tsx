@@ -28,8 +28,8 @@ export function ActionBar(props: {
       : (view.you.hand.find((card) => card.id === props.selectedId) ?? null);
   const canDiscard = view.step === 'play' && selected !== null;
   const canLayDown = view.step === 'play' && !view.you.laidDown;
-  const discardLabel =
-    selected === null ? 'Discard' : `Discard ${cardLabel(faceOf(selected, view.side))}`;
+  // The label names the card only when a tap would discard it.
+  const discardLabel = canDiscard ? `Discard ${cardLabel(faceOf(selected, view.side))}` : 'Discard';
   const flip = getProfile(view.mode).deck === 'flip';
 
   return (

@@ -18,6 +18,8 @@ export function Hand(props: {
   selectedId: CardId | null;
   raisedId: CardId | null;
   onSelect: (id: CardId) => void;
+  /** True when no card can be tapped. */
+  disabled?: boolean;
 }): JSX.Element {
   return (
     <div className={styles.hand} role="group" aria-label="Your hand">
@@ -31,6 +33,7 @@ export function Hand(props: {
               width={CARD_WIDTH}
               raised={card.id === props.raisedId || selected}
               selected={selected}
+              disabled={props.disabled}
               onClick={() => {
                 props.onSelect(card.id);
               }}

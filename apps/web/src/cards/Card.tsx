@@ -42,6 +42,8 @@ export type CardProps = {
   raised?: boolean;
   selected?: boolean;
   onClick?: () => void;
+  /** A tappable card that cannot be tapped now. */
+  disabled?: boolean;
 };
 
 /** The accessible name of a face: "teal 7", "wild", "block", "card back",
@@ -249,6 +251,7 @@ export function Card(props: CardProps): JSX.Element {
         style={rootStyle}
         aria-label={name}
         aria-pressed={selected}
+        disabled={props.disabled}
         onClick={onClick}
       >
         {content}
