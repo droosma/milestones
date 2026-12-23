@@ -298,7 +298,12 @@ Players, sessions, open games and finished games live in the D1 database `milest
 | `game_players` | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
-order of their numbers. A schema change is a new file there. `npm run dev`
+order of their numbers. Cloudflare can restore
+deleted data for up to 30 days, in D1 by
+[Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) and in a
+`GameRoom` by
+[point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
+A schema change is a new file there. `npm run dev`
 applies the new ones to the local database, and the server tests apply all of
 them to their own database. To apply them by hand, run this in `apps/server`:
 
