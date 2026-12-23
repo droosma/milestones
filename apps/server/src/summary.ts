@@ -2,7 +2,7 @@
 // (DESIGN.md section 9). Pure: no I/O.
 
 import { type PlayerIndex, other } from '@milestones/engine';
-import type { SeatSummary } from '@milestones/protocol';
+import type { SeatSummary, ServerMessage } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
 
@@ -89,4 +89,24 @@ export function summarize(
     }
   }
   return seats;
+}
+
+/** The times of a finished game and the penalties of its hands, for `gameOver`. */
+export type GameRecord = Pick<
+  Extract<ServerMessage, { type: 'gameOver' }>,
+  'startedAt' | 'endedAt' | 'handPenalties'
+>;
+
+/** Reads the record of a finished game from its log, which starts with the deal
+ *  and ends with the change that ended the game. */
+export function recordOf(log: readonly { at: number; entry: LogEntry }[]): GameRecord {
+  return {
+    startedAt: log[0]!.at,
+    endedAt: log.findLast(({ entry }) => 'events' in entry)!.at,
+    handPenalties: log.flatMap(({ entry }) =>
+      'events' in entry
+        ? entry.events.flatMap((event) => (event.type === 'handEnded' ? [event.penalties] : []))
+        : [],
+    ),
+  };
 }

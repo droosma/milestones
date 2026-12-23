@@ -53,33 +53,10 @@ const OPEN = 1;
 const YOUR_COLOR = '#1F4A47';
 const OPPONENT_COLOR = '#5B3A6E';
 
-/** What the result needs of the game so far. No message carries it, so it is
- *  kept in `sessionStorage` and survives a reload. */
-type Progress = {
-  startedAt: number | null;
-  /** When the result first arrived; absent while the game runs. */
-  endedAt?: number;
-  /** The penalty points of each ended hand, by seat. */
-  hands: [number, number][];
-  /** The seed hash of the deal. The first one received stays: a later,
-   *  different one must not replace what the reveal is checked against. */
-  seedHash?: string | null;
-};
-
-/** Adds the hands that ended since the last recorded one, from the change in
- *  the penalty totals. Hands missed together cannot be told apart: their
- *  points all go to the last of them. */
-function recordHands(hands: Progress['hands'], game: PlayerView): void {
-  // The hand that completes the game gets no next hand number.
-  const ended = game.handNumber - (game.endReason === 'completed' ? 0 : 1);
-  while (hands.length < ended) {
-    const points = (seat: PlayerIndex): number =>
-      hands.length === ended - 1
-        ? game.players[seat].penalty - hands.reduce((sum, hand) => sum + hand[seat], 0)
-        : 0;
-    hands.push([points(0), points(1)]);
-  }
-}
+/** What the result needs of this browser: the seed hash of the deal, kept in
+ *  `sessionStorage` so it survives a reload. The first one received stays: a
+ *  later, different one must not replace what the reveal is checked against. */
+type Progress = { seedHash?: string | null };
 
 /** The tiles of the result, from the numbers of your seat. */
 function kpisOf(summary: Extract<ServerMessage, { type: 'gameOver' }>['summary']): KpiTile[] {
@@ -151,9 +128,7 @@ export function createServerGameClient(
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
 ): ServerGameClient {
   const progressKey = `milestones.progress.${gameId}`;
-  const progress: Progress = JSON.parse(
-    sessionStorage.getItem(progressKey) ?? '{"startedAt":null,"hands":[]}',
-  ) as Progress;
+  const progress = JSON.parse(sessionStorage.getItem(progressKey) ?? '{}') as Progress;
   const listeners = new Set<() => void>();
 
   let socket: WebSocket;
@@ -331,9 +306,7 @@ export function createServerGameClient(
         }
         latest = message;
         errorText = null;
-        progress.startedAt ??= Date.now();
         progress.seedHash ??= message.seedHash;
-        recordHands(progress.hands, message.view);
         sessionStorage.setItem(progressKey, JSON.stringify(progress));
         const opponent = message.seats[other(message.view.you)];
         graceEndsAt = message.view.status === 'finished' ? null : opponent.graceEndsAt;
@@ -375,9 +348,6 @@ export function createServerGameClient(
           };
         };
         graceEndsAt = null;
-        // A rematch or a reload brings `gameOver` again: the end stays the first.
-        progress.endedAt ??= Date.now();
-        sessionStorage.setItem(progressKey, JSON.stringify(progress));
         result = {
           winner: message.winner === game.you ? 'you' : 'opponent',
           endReason: message.endReason,
@@ -392,13 +362,11 @@ export function createServerGameClient(
               player: message.rematchRefused.seat === game.you ? 'you' : 'opponent',
             },
           }),
-          hands: progress.hands.map((hand) => ({
+          hands: message.handPenalties.map((hand) => ({
             you: hand[game.you],
             opponent: hand[other(game.you)],
           })),
-          minutes: Math.round(
-            (progress.endedAt - (progress.startedAt ?? progress.endedAt)) / 60_000,
-          ),
+          minutes: Math.round((message.endedAt - message.startedAt) / 60_000),
           players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
           rating: null, // ratings come with matchmaking
           kpis: kpisOf(message.summary),

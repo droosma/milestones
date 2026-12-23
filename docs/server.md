@@ -448,6 +448,7 @@ Written when the game is created.
 | `rematchGameId` | string or null | null for a new game                                                   |
 | `ending`        | `Ending`       | absent until the game ends                                            |
 | `summaries`     | two summaries  | absent until the game ends; the [summary](#game-summary) of each seat |
+| `record`        | object         | absent until the game ends; the times and penalties of `gameOver`     |
 
 An `Ending` is what a finished room still has to do. Times are in epoch
 milliseconds. A room that finished before games were saved has none until it
@@ -782,9 +783,15 @@ The end of the game.
 | `rematchGameId`  | string or null                                            |
 | `rematchRefused` | absent, or `{ reason, seat }`: a rematch was just refused |
 | `summary`        | the [summary](#game-summary) of the receiving seat        |
+| `startedAt`      | the time of the deal, epoch milliseconds                  |
+| `endedAt`        | the time of the change that ended the game, epoch ms      |
+| `handPenalties`  | per scored hand, in play order, the penalties by seat     |
 
-`summary` never holds the numbers of the opponent. A room that finished without
-stored summaries derives them from its event log.
+`summary` never holds the numbers of the opponent. `startedAt`, `endedAt` and
+`handPenalties` are the same for both seats: `recordOf` in
+`apps/server/src/summary.ts` reads them from the event log. A hand that is cut
+short is not in `handPenalties`. A room that finished without stored summaries
+or record derives them from its event log.
 
 ## Joining
 
