@@ -24,11 +24,13 @@ You will handle four values: a Cloudflare API token, a Cloudflare account id, a
 Google client id and a Google client secret. Put them only in the GitHub
 environment of [step 4](#4-give-github-the-four-secrets). Never send one to
 anyone: not by mail or chat, not in an issue or a pull request, not to a helper
-or an AI assistant. Nobody needs them to help you. The repository is public, so
-never put one in a file of it.
+or an AI assistant. Nobody needs them to help you. Never put one in a file of
+the repository: if the repository is public, anyone can read it.
 
-If one of them leaks, make a new one (step 2 or 3), replace it in GitHub, deploy
-again and delete the old one.
+If the API token or the client secret leaks, make a new one (step 2 or 3.3),
+replace it in GitHub, deploy again and delete the old one. The account id and the
+client id are not passwords: one of them alone gives no access, and you need to
+do nothing.
 
 ## 1. Create the Cloudflare account and choose the address
 
@@ -68,27 +70,31 @@ The token lets GitHub deploy to your account. It needs two rights and no more:
 4. Set **Workers Scripts** to **Edit** and **D1** to **Edit**. Add nothing else.
 5. Press **Continue to summary**. The summary lists the two rights and your one
    account. Press **Create token**.
-6. The token is shown once. Keep this page open until you have pasted the token
-   in [step 4](#4-give-github-the-four-secrets). If you lose it, create another.
+6. The token is shown once. Keep this browser tab open, and do not leave its
+   page, until you have pasted the token in
+   [step 4](#4-give-github-the-four-secrets). Until then, do everything else in
+   new tabs. If you lose the token, create another.
 
 See
 [Create an API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
 and the
 [list of rights](https://developers.cloudflare.com/fundamentals/api/reference/permissions/).
 
-For the account id, open **Workers & Pages**. Under **Account Details**, press
-the copy button next to **Account ID**. See
+For the account id, open **Workers & Pages** in a new tab. Under
+**Account Details**, press the copy button next to **Account ID**. See
 [Find account IDs](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/).
 
-**Check:** the token is in the list of account API tokens, with two rights. The
-account id is 32 letters and digits. The first deploy proves that the token
-works.
+**Check:** open
+[Account API tokens](https://dash.cloudflare.com/?to=/:account/settings/api-tokens)
+in a new tab: the token is in the list, with two rights. The account id is 32
+letters and digits. The first deploy proves that the token works.
 
 ## 3. Set up Google sign-in
 
 ### 3.1 Create the project
 
-1. Open <https://console.cloud.google.com/projectcreate> and sign in with your
+1. In a new tab, so that the page with the token stays open, open
+   <https://console.cloud.google.com/projectcreate> and sign in with your
    Google account.
 2. Enter a **Project Name**, for example `Milestones`, and press **Create**. You
    need no billing account. See
@@ -156,20 +162,21 @@ scope.
    letter by letter. Leave **Authorized JavaScript origins** empty.
 
 4. Press **Create**. Google shows the **Client ID** and the **Client secret**.
-   The secret is shown only now, so keep this window open until you have pasted
-   both in [step 4](#4-give-github-the-four-secrets). If you lose the secret, add
-   a new one on the page of the client.
+   The secret is shown only now, so keep this window and its tab open until you
+   have pasted both in [step 4](#4-give-github-the-four-secrets). If you lose the
+   secret, add a new one on the page of the client.
 
 A change to a client can take from 5 minutes to some hours to work. See
 [Manage OAuth clients](https://support.google.com/cloud/answer/15549257).
 
-**Check:** the client is in the list, and its page shows your redirect URI.
+**Check:** open [Clients](https://console.cloud.google.com/auth/clients) in a
+new tab: the client is in the list, and its page shows your redirect URI.
 
 ## 4. Give GitHub the four secrets
 
-1. In the repository on GitHub, open **Settings** > **Environments** and press
-   **New environment**. Name it `production` and press
-   **Configure environment**.
+1. In a new tab, open the repository on GitHub, then **Settings** >
+   **Environments** and press **New environment**. Name it `production` and
+   press **Configure environment**.
 2. At **Deployment branches and tags**, choose **Selected branches and tags**.
    Press **Add deployment branch or tag rule**, keep **Branch** as the ref type,
    enter `main` and press **Add rule**. Only `main` can then read the secrets.
@@ -271,9 +278,9 @@ Where the old version stays:
 - A failure in **Check the site** means that the new version **is** online. If it
   is broken, [go back](#go-back-to-an-older-version).
 
-The logs of the run are public. They hold no secret, so you can link to a run in
-an issue. The server's own log is in the Cloudflare dashboard: **Workers &
-Pages** > `milestones` >
+The logs of the run hold no secret. If the repository is public, anyone can read
+them, and you can link to a run in an issue. The server's own log is in the
+Cloudflare dashboard: **Workers & Pages** > `milestones` >
 [**Observability**](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
 The configuration of this repository does not set `observability`, so
 Cloudflare's default decides what is stored there.
@@ -287,7 +294,10 @@ made to work with the version before them.
   press **Revert**, merge the new pull request and
   [deploy](#5-press-run-workflow). See
   [Reverting a pull request](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/reverting-a-pull-request).
-  Do not revert a file in `apps/server/migrations/`.
+  First look at the **Files changed** tab of the old pull request. If it adds a
+  file in `apps/server/migrations/`, do not press **Revert**: the revert would
+  delete that file. Use the Cloudflare rollback, report the fault in an issue and
+  do not run **Deploy** until a fix is merged.
 - **Cloudflare rollback (fastest).** In **Workers & Pages** > `milestones` >
   **Deployments**, open the three dots of the good version and press
   **Rollback**. It is not possible across a change of the Durable Object classes.
