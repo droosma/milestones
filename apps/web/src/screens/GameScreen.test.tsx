@@ -6,6 +6,7 @@ import { newGame, viewFor } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
@@ -78,6 +79,14 @@ const gameOver = (
   endedAt: 0,
   handPenalties: [[0, 20]],
 });
+
+function renderInPlayer(element: ReactElement) {
+  return render(element, {
+    wrapper: ({ children }) => (
+      <PlayerProvider client={createFakePlayerClient()}>{children}</PlayerProvider>
+    ),
+  });
+}
 
 /** Delivers messages of the server, inside `act`. */
 function server(...messages: ServerMessage[]): void {
@@ -165,7 +174,7 @@ describe('Play a friend', () => {
 
 describe('GameScreen', () => {
   it('joins with the name of the account and asks for none', () => {
-    render(<GameScreen gameId="g1" name="Ben" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ben" socketFactory={factory} />);
     act(() => {
       socket().open();
     });
@@ -177,7 +186,7 @@ describe('GameScreen', () => {
   it('shows the link while waiting and Copy writes it to the clipboard', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
 
     const link = `${location.origin}${location.pathname}#/game/g1`;
@@ -189,7 +198,7 @@ describe('GameScreen', () => {
   });
 
   it('shows why a game cannot be joined', () => {
-    render(<GameScreen gameId="g1" name="Cai" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Cai" socketFactory={factory} />);
     act(() => {
       socket().open();
     });
@@ -201,7 +210,7 @@ describe('GameScreen', () => {
 
   it('renders the table after the deal, with the lay-down sheet on the same route', async () => {
     const user = userEvent.setup();
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state);
 
@@ -219,7 +228,7 @@ describe('GameScreen', () => {
 
   it('shows the result, sends rematch and follows the rematch game', async () => {
     const user = userEvent.setup();
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null));
 
@@ -243,7 +252,7 @@ describe('GameScreen', () => {
   });
 
   it('says that the opponent asked for a rematch, also after a rejoin', () => {
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null, [false, true]));
 
@@ -253,7 +262,7 @@ describe('GameScreen', () => {
   });
 
   it('shows after a rejoin that the opponent has not answered', () => {
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null, [true, false]));
 
@@ -263,7 +272,7 @@ describe('GameScreen', () => {
   });
 
   it('lets a player retry when both asked and no rematch opened', () => {
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null, [true, true]));
 
@@ -273,7 +282,7 @@ describe('GameScreen', () => {
 
   it('shows both rows of two friends with the same name, after one hand', () => {
     const error = vi.spyOn(console, 'error');
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server({ ...state, seats: [seat, seat], view: { ...dealt, handNumber: 2 } }, gameOver(null));
 
@@ -285,7 +294,7 @@ describe('GameScreen', () => {
 
   it('disables Rematch on the result screen while the connection is down', () => {
     vi.useFakeTimers();
-    render(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
     join();
     server(state, gameOver(null));
     const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
