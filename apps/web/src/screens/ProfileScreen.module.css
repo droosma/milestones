@@ -55,7 +55,25 @@
   font-size: 13px;
 }
 
-.ratings {
+.notice {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A column direction would collapse the `flex: 1` of the button. */
+.failed .action {
+  flex: none;
+}
+
+.modes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
@@ -64,30 +82,30 @@
   list-style: none;
 }
 
-.ratingCard {
-  padding: 10px;
+.modeCard {
+  padding: 10px 8px;
   border: 1px solid var(--color-border-strong);
   border-radius: 14px;
   background: var(--color-card);
 }
 
-.ratingMode {
+.modeName {
   color: var(--color-text-muted);
   font-size: 12px;
 }
 
-.ratingValue {
+.modeRecord {
   font-family: var(--font-heading);
   font-weight: 700;
-  font-size: 20px;
+  font-size: 16px;
 }
 
-.ratingRecord {
+.modeGames {
   color: var(--color-text-muted);
   font-size: 11px;
 }
 
-.reliability {
+.finishing {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -97,13 +115,8 @@
   background: var(--color-card);
 }
 
-.reliabilityHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.reliabilityLabel {
+.finishingLabel {
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 600;
@@ -111,37 +124,18 @@
   text-transform: uppercase;
 }
 
-.reliabilityScore {
-  color: var(--color-reliable);
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 20px;
-}
-
-.reliabilityTrack {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--color-surface);
-  overflow: hidden;
-}
-
-.reliabilityFill {
-  height: 100%;
-  background: var(--color-reliable);
-}
-
-.reliabilityStats {
+.finishingStats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   font-size: 12px;
 }
 
-.reliabilityStatLabel {
+.finishingStatLabel {
   color: var(--color-text-muted);
 }
 
-.reliabilityStatValue {
+.finishingStatValue {
   font-weight: 600;
   font-size: 14px;
 }
