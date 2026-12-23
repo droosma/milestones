@@ -16,6 +16,7 @@ import {
   nextOf,
   readLog,
   readStorage,
+  rejoin,
   runningRoom,
   setClock,
 } from './helpers.js';
@@ -88,6 +89,20 @@ describe('replay of a stored log', () => {
     const log = await expectReplay(stub);
 
     expect(log.map((entry) => entry.type)).toEqual(['deal', 'drop', 'abandon']);
+  });
+
+  it('rebuilds a game that a second drop abandoned', async () => {
+    const { gameId, stub, onTurn, waiting } = await runningRoom();
+    onTurn.client.close();
+    await nextOf(waiting.client, 'state');
+    const again = await rejoin(gameId, onTurn.player);
+    await nextOf(waiting.client, 'state');
+    again.close();
+    await nextOf(waiting.client, 'events');
+
+    const log = await expectReplay(stub);
+
+    expect(log.map((entry) => entry.type)).toEqual(['deal', 'drop', 'rejoin', 'drop', 'abandon']);
   });
 
   it(

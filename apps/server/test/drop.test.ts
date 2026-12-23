@@ -5,6 +5,7 @@ import { type PlayerIndex, faceOf } from '@milestones/engine';
 
 import { KEEP_FINISHED_MS } from '../src/clock.js';
 import { listEvents } from '../src/storage.js';
+import { summarize } from '../src/summary.js';
 import {
   START,
   TURN_MS,
@@ -48,7 +49,7 @@ async function expectAbandon(client: Client, winner: PlayerIndex) {
 }
 
 describe('a dropped connection', () => {
-  it('logs the drop, the rejoin and the abandon with the seat and the time', async () => {
+  it('logs both drops, the rejoin and the abandon with the seat and the time', async () => {
     const { gameId, stub, onTurn, waiting } = await running();
     setClock(START + 1_000);
     onTurn.client.close();
@@ -68,11 +69,13 @@ describe('a dropped connection', () => {
       { at: START, entry: { type: 'deal', starter } },
       { at: START + 1_000, entry: { type: 'drop', seat } },
       { at: START + 2_000, entry: { type: 'rejoin', seat } },
+      { at: START + 3_000, entry: { type: 'drop', seat } },
       {
         at: START + 3_000,
         entry: { type: 'abandon', seat, events: [{ type: 'gameEnded', winner: waiting.seat }] },
       },
     ]);
+    expect(summarize(rows)[seat]).toMatchObject({ drops: 2, reconnects: 1 });
   });
 
   it('pauses the turn of the player on turn and opens the window', async () => {
