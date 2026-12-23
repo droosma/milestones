@@ -8,6 +8,7 @@ import type { Env } from './env.js';
 import { listFinishedGames, listStatsRows } from './games.js';
 import { listOpenGameItems, listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
+import { listRematchItems } from './rematchInvites.js';
 import { endSession } from './sessions.js';
 import { computeStats } from './stats.js';
 
@@ -28,13 +29,15 @@ export async function getMyStats(env: Env, player: Player): Promise<Response> {
   return uncached(computeStats(await listStatsRows(env.DB, player.id)));
 }
 
-/** `GET /api/me/games`: the open games and the last finished ones. */
+/** `GET /api/me/games`: the open games, the last finished ones and the rematch
+ *  requests that wait for this player. */
 export async function getMyGames(env: Env, player: Player): Promise<Response> {
-  const [open, finished] = await Promise.all([
+  const [open, finished, rematches] = await Promise.all([
     listOpenGameItems(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
+    listRematchItems(env.DB, player.id, Date.now()),
   ]);
-  return uncached({ open, finished } satisfies MyGames);
+  return uncached({ open, finished, rematches } satisfies MyGames);
 }
 
 /** `PATCH /api/me`: the player chooses a name. */

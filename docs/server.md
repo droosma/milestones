@@ -126,6 +126,26 @@ curl -X POST 'http://localhost:8787/api/games?dev=Ana' \
   -d '{"mode":"express"}'
 ```
 
+### `POST /api/games/:id/rematch`
+
+Accepts the [rematch request](#rematch-requests) of the finished game `:id`. It
+takes no body and follows the [origin rule](#origin-rule). Answers:
+
+- `200` with `{ "gameId": string }`, the new game. A repeat gets the same one.
+- `401` or `403` as `POST /api/games` does.
+- `404` with `{ "error": "no-rematch" }` when the other player has no request
+  that waits for the caller. A malformed id gets a plain `404`.
+- `409` with `{ "error": "too-many-games" | "player-gone", "player": "you" | "opponent" }`
+  when `player` cannot start the rematch.
+- `503` with `{ "error": "unavailable" }` when D1 or the new room fails. The
+  caller can send the request again.
+
+### `DELETE /api/games/:id/rematch`
+
+Declines the request. Answers `204`, or `401`, `403` and `404` as the `POST`
+does. It clears both votes, and a connected player gets `gameOver` with the
+refusal reason `declined`.
+
 ### `GET /api/games/:id`
 
 Opens the WebSocket of a game; see [Joining](#joining). Without
@@ -179,7 +199,7 @@ The numbers of the signed-in player, computed from their saved games. Answers:
 
 The games of the signed-in player. Answers:
 
-- `200` with `{ "open": [...], "finished": [...] }` and
+- `200` with `{ "open": [...], "finished": [...], "rematches": [...] }` and
   `Cache-Control: no-store`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent" }` for each
     [open game](#open-games), newest first. `opponent` is null while nobody
@@ -187,6 +207,10 @@ The games of the signed-in player. Answers:
   - `finished`:
     `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent" }` for the
     last 50 finished games, newest first.
+  - `rematches`: `{ "gameId", "mode", "opponent", "endsAt" }` for each
+    [rematch request](#rematch-requests) that waits for this player, newest
+    first. `gameId` is the finished game, `opponent` the player who asks and
+    `endsAt` the time the request is over.
   - `opponent` is the name the other player has now, and null when their account
     is gone. Times are in epoch milliseconds.
 - `401` when nobody is signed in.
@@ -213,8 +237,8 @@ Deletes the account of the signed-in player. It takes no body. Answers:
 - `409` with `{ "error": "open-games" }` while the player has an
   [open game](#open-games). Nothing is deleted.
 
-In one transaction it removes the player, their identities, sessions and open
-games. The finished games stay for the opponents: the player's `player_id` in
+In one transaction it removes the player, their identities, sessions, open
+games and the rematch requests from or to them. The finished games stay for the opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
 
@@ -224,7 +248,8 @@ The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
 request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
-`PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout` and `POST /api/games`
+`PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`
+and `POST` and `DELETE /api/games/:id/rematch`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
 this rule:
@@ -288,14 +313,15 @@ expired one, so a session whose cookie never comes back does not stay.
 Players, sessions, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table          | Columns                                                                                                         | Holds                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `players`      | `id`, `name`, `name_chosen`, `created_at`                                                                       | one row per player                                                                |
-| `identities`   | `provider`, `subject`, `player_id`                                                                              | who signs in as a player; `provider` is `google` or `dev`                         |
-| `sessions`     | `token_hash`, `player_id`, `created_at`, `seen_at`                                                              | one row per [session](#sessions)                                                  |
-| `open_games`   | `game_id`, `player_id`, `mode`, `opened_at`                                                                     | one row per seated player of an [open game](#open-games)                          |
-| `games`        | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
-| `game_players` | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
+| Table             | Columns                                                                                                         | Holds                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `players`         | `id`, `name`, `name_chosen`, `created_at`                                                                       | one row per player                                                                |
+| `identities`      | `provider`, `subject`, `player_id`                                                                              | who signs in as a player; `provider` is `google` or `dev`                         |
+| `sessions`        | `token_hash`, `player_id`, `created_at`, `seen_at`                                                              | one row per [session](#sessions)                                                  |
+| `open_games`      | `game_id`, `player_id`, `mode`, `opened_at`                                                                     | one row per seated player of an [open game](#open-games)                          |
+| `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
+| `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
+| `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                           | one row per open [rematch request](#rematch-requests)                             |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore
@@ -442,19 +468,20 @@ are already written readable.
 
 Written when the game is created.
 
-| Field           | Type           | Meaning                                                               |
-| --------------- | -------------- | --------------------------------------------------------------------- |
-| `gameId`        | string         | the id of the Durable Object                                          |
-| `mode`          | profile id     | `standard`, `express` or `flip`                                       |
-| `createdAt`     | number         | creation time, epoch milliseconds                                     |
-| `waitingSince`  | number, absent | when the second player took the seat                                  |
-| `seats`         | two `Seat`s    | seat 0 is the creator                                                 |
-| `rematchOf`     | string or null | null for a new game                                                   |
-| `rematchVotes`  | two booleans   | `[false, false]` for a new game                                       |
-| `rematchGameId` | string or null | null for a new game                                                   |
-| `ending`        | `Ending`       | absent until the game ends                                            |
-| `summaries`     | two summaries  | absent until the game ends; the [summary](#game-summary) of each seat |
-| `record`        | object         | absent until the game ends; the times and penalties of `gameOver`     |
+| Field            | Type           | Meaning                                                               |
+| ---------------- | -------------- | --------------------------------------------------------------------- |
+| `gameId`         | string         | the id of the Durable Object                                          |
+| `mode`           | profile id     | `standard`, `express` or `flip`                                       |
+| `createdAt`      | number         | creation time, epoch milliseconds                                     |
+| `waitingSince`   | number, absent | when the second player took the seat                                  |
+| `seats`          | two `Seat`s    | seat 0 is the creator                                                 |
+| `rematchOf`      | string or null | null for a new game                                                   |
+| `rematchVotes`   | two booleans   | `[false, false]` for a new game                                       |
+| `rematchGameId`  | string or null | null for a new game                                                   |
+| `rematchAskedAt` | number, absent | when the first rematch vote came                                      |
+| `ending`         | `Ending`       | absent until the game ends                                            |
+| `summaries`      | two summaries  | absent until the game ends; the [summary](#game-summary) of each seat |
+| `record`         | object         | absent until the game ends; the times and penalties of `gameOver`     |
 
 An `Ending` is what a finished room still has to do. Times are in epoch
 milliseconds. A room that finished before games were saved has none until it
@@ -627,6 +654,8 @@ is due, and sets it again after a change to the deadlines:
   once, and when nothing is due the alarm is cleared.
   - the next [save attempt](#saving-and-deleting-a-finished-game), while the
     game is not saved;
+  - the end of a rematch vote that got no answer (see
+    [Rematch requests](#rematch-requests));
   - the next try to create a rematch room that could not be created (see
     [Game over and rematch](#game-over-and-rematch));
   - the deletion of the room, 24 hours after the end, once the game is saved.
@@ -924,3 +953,25 @@ again.
 - A new room that is not dealt within 10 minutes is deleted. The finished room
   notices this at the next `rematch` or join, and clears the link and the
   votes, so the players can ask again.
+
+### Rematch requests
+
+A rematch request also reaches a player who left the finished game. The first
+vote writes a row to the D1 table `rematch_invites`
+(`apps/server/src/rematchInvites.ts`), and
+[`GET /api/me/games`](#get-apimegames) shows it to the player who is asked. That
+player can vote with `rematch` on a socket of the finished game, or
+[accept](#post-apigamesidrematch) or [decline](#delete-apigamesidrematch) it
+without one. An accept counts as the second vote. The room alone decides: a row
+opens no game.
+
+- The row is removed when the rematch room is created, when a seated player
+  cannot start it, when it is declined, with the account of either player and
+  with the room. While D1 or the new room fails after the second vote, the row
+  stays.
+- A request is over after 10 minutes. The room then clears the vote and sends
+  the connected players `gameOver`, so the player can ask again, which makes a
+  new request. A late accept gets `no-rematch`. Old rows are not listed, and the
+  next new request removes them.
+- A D1 failure is logged and changes nothing in the room: two connected players
+  can still agree.

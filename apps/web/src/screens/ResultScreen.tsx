@@ -102,6 +102,9 @@ function refusalText(
   if (reason === 'player-gone') {
     return player === 'you' ? 'Your account no longer exists' : 'Your opponent deleted the account';
   }
+  if (reason === 'declined') {
+    return player === 'you' ? 'You declined the rematch' : `${opponentName} declined the rematch`;
+  }
   return player === 'you' ? TOO_MANY_GAMES : `${opponentName} already has 5 open games`;
 }
 

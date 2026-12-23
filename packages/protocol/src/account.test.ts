@@ -21,6 +21,6 @@ describe('the account replies', () => {
 
   it('allow an opponent who is gone', () => {
     const game = { gameId: 'g', mode: 'flip', openedAt: 1, opponent: null };
-    expect(MyGames.safeParse({ open: [game], finished: [] }).success).toBe(true);
+    expect(MyGames.safeParse({ open: [game], finished: [], rematches: [] }).success).toBe(true);
   });
 });

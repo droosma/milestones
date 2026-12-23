@@ -140,8 +140,11 @@ export type GameResult = {
   endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon';
   /** Who asked for a rematch so far. */
   rematchAsked: { you: boolean; opponent: boolean };
-  /** Set when the server just refused a rematch: why, and who cannot start it. */
-  rematchRefused?: { reason: 'too-many-games' | 'player-gone'; player: 'you' | 'opponent' };
+  /** Set when the server just refused a rematch: why, and who cannot start or declined it. */
+  rematchRefused?: {
+    reason: 'too-many-games' | 'player-gone' | 'declined';
+    player: 'you' | 'opponent';
+  };
   /** The game a rematch plays in, once both players asked for it; else null. */
   rematchGameId: string | null;
   /** One record per hand, in play order: the penalty points you and your

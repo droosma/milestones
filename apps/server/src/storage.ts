@@ -33,6 +33,9 @@ export type Room = {
   rematchOf: string | null;
   rematchVotes: [boolean, boolean];
   rematchGameId: string | null;
+  // The time of the first rematch vote; absent before it and in rooms with a
+  // vote written before this field.
+  rematchAskedAt?: number;
   // Set by the change that finishes the game; rooms finished before this field
   // lack it.
   ending?: Ending;

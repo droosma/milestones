@@ -14,7 +14,11 @@ const FAKE = createFakeStatsClient();
 
 /** A server where the player has no open game, unless `client` says otherwise. */
 function statsClient(client: Partial<StatsClient> = {}): StatsClient {
-  return { stats: FAKE.stats, games: async () => ({ open: [], finished: [] }), ...client };
+  return {
+    stats: FAKE.stats,
+    games: async () => ({ open: [], finished: [], rematches: [] }),
+    ...client,
+  };
 }
 
 /** Home is only shown to a signed-in player. */
@@ -47,6 +51,7 @@ function openGames(...opponents: (string | null)[]): () => Promise<MyGames> {
       opponent,
     })),
     finished: [],
+    rematches: [],
   });
 }
 

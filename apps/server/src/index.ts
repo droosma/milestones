@@ -8,7 +8,7 @@ import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
-import type { InitBody } from './room.js';
+import type { AnswerBody, InitBody } from './room.js';
 
 export { GameRoom } from './room.js';
 
@@ -55,6 +55,28 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
     console.error('could not remove the open game', error);
   }
   return new Response('Could not create the game', { status: 500 });
+}
+
+/** Hands the answer of the player to a rematch request to the finished room. */
+async function answerRematch(
+  env: Env,
+  gameId: string,
+  player: Player,
+  accept: boolean,
+): Promise<Response> {
+  let id: DurableObjectId;
+  try {
+    id = env.GAME_ROOM.idFromString(gameId);
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+  const body: AnswerBody = { playerId: player.id, accept };
+  const response = await env.GAME_ROOM.get(id).fetch('https://room/rematch', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  // A copy: the headers of a fetched response cannot change.
+  return new Response(response.body, response);
 }
 
 /** Hands the WebSocket upgrade of a signed-in player to the room with that id,
@@ -156,6 +178,13 @@ export default {
     }
     if (request.method === 'POST' && pathname === '/api/auth/signout') {
       return sameOrigin(request, env) ? signOut(request, env) : forbidden();
+    }
+    const rematchOf = /^\/api\/games\/([^/]+)\/rematch$/.exec(pathname)?.[1];
+    if (rematchOf !== undefined && (request.method === 'POST' || request.method === 'DELETE')) {
+      const accept = request.method === 'POST';
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? answerRematch(env, rematchOf, player, accept) : forbidden(),
+      );
     }
     const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
     if (

@@ -18,6 +18,19 @@ export const DEPLOY_MIN_TURN_MS = 5000;
 /** How long a finished room is kept after the end, once its game is saved. */
 export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
 
+/** How long a rematch request waits for an answer. */
+export const REMATCH_TTL_MS = 10 * 60 * 1000;
+
+/** When the single rematch vote of a room is over; null when none waits for an
+ *  answer. */
+export function voteEndsAt(room: Room): number | null {
+  const { rematchAskedAt, rematchVotes, rematchGameId } = room;
+  if (rematchAskedAt === undefined || rematchGameId !== null) {
+    return null;
+  }
+  return rematchVotes[0] === rematchVotes[1] ? null : rematchAskedAt + REMATCH_TTL_MS;
+}
+
 /** The length of a live turn in `mode`, in seconds. */
 export function turnSeconds(mode: ProfileId): number {
   return getProfile(mode).turnSeconds;
@@ -46,7 +59,8 @@ export function saveDelay(attempts: number): number {
 
 /** When the alarm of the room must fire: the expiry before the deal,
  *  then the earlier of the turn and the grace deadline, and after the end the
- *  earliest of the save, the rematch retry and, once saved, the deletion.
+ *  earliest of the save, the rematch retry, the end of an unanswered rematch
+ *  vote and, once saved, the deletion.
  *  Never before `now`; null when nothing is due. */
 export function nextAlarm(room: Room, game: StoredGame | null, now: number): number | null {
   const { ending } = room;
@@ -54,6 +68,7 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
     ? [
         ending.nextSaveAt,
         ending.rematchRetryAt,
+        voteEndsAt(room),
         ending.saved ? ending.endedAt + KEEP_FINISHED_MS : null,
       ]
     : game
