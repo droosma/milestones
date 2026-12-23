@@ -679,6 +679,13 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
   `lastEvent` text.
 
+### End game
+
+`ClaimTimeout.tsx`, below the board, shows while the opponent is on turn and
+the view's `deadline` has passed. Its "End game" button asks once ("Keep
+waiting" goes back) and then calls `claimTimeout`; the server decides. The
+offer and the question are gone as soon as the opponent moves.
+
 ### Step line
 
 `StepLine.tsx`, below the piles, says what to do now (`role="status"`, so a

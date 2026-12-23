@@ -191,6 +191,13 @@ describe('intents', () => {
     expect(socket().sent.slice(1)).toEqual([{ type: 'draw', source: 'pile' }, { type: 'resign' }]);
   });
 
+  it('sends claimTimeout only while the opponent is on turn', () => {
+    seated().claimTimeout();
+    expect(socket().sent.slice(1)).toEqual([]);
+    seated(state(dealt(1), { deadline: NOW - 1 })).claimTimeout();
+    expect(socket().sent.slice(1)).toEqual([{ type: 'claimTimeout' }]);
+  });
+
   it('sends discard', () => {
     const view = dealt();
     const client = seated(state({ ...view, step: 'play' }));

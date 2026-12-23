@@ -10,6 +10,7 @@ import {
   createFakeGameClient,
 } from '../../data/game';
 import { Board } from './Board';
+import { ClaimTimeout } from './ClaimTimeout';
 
 afterEach(() => {
   cleanup();
@@ -128,5 +129,38 @@ describe('Turn ring', () => {
       vi.advanceTimersByTime(5000);
     });
     expect(screen.getByText('25s')).toBeDefined();
+  });
+});
+
+describe('End game after the time of the opponent', () => {
+  function renderClaim(patch: Partial<TableView>): ReturnType<typeof vi.fn> {
+    const claimTimeout = vi.fn();
+    render(
+      <GameContext.Provider value={{ ...patchedClient(patch), claimTimeout }}>
+        <ClaimTimeout />
+      </GameContext.Provider>,
+    );
+    return claimTimeout;
+  }
+
+  it.each([
+    ['your own turn', { step: 'draw', deadline: 0 }],
+    ['the time of the opponent', { step: 'done', deadline: Date.now() + 60_000 }],
+    ['no deadline', { step: 'done', deadline: null }],
+  ] as const)('is not offered during %s', (_name, patch) => {
+    renderClaim(patch);
+    expect(screen.queryByRole('button', { name: 'End game' })).toBeNull();
+  });
+
+  it('asks once before it ends the game', async () => {
+    const claimTimeout = renderClaim({ step: 'done', deadline: 0 });
+    await userEvent.click(screen.getByRole('button', { name: 'End game' }));
+    expect(screen.getByText(/You win, and Mira gets a strike/)).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep waiting' }));
+    expect(claimTimeout).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'End game' }));
+    await userEvent.click(screen.getByRole('button', { name: 'End game' }));
+    expect(claimTimeout).toHaveBeenCalledOnce();
   });
 });

@@ -518,6 +518,12 @@ export function createServerGameClient(
       }
     },
 
+    claimTimeout() {
+      if (latest !== null && result === null && view.step === 'done') {
+        send({ type: 'claimTimeout' });
+      }
+    },
+
     // The engine's planner stands where the fake's scripted arrangement does.
     arrangement() {
       const milestone = getProfile(view.mode).milestones[view.you.milestone - 1];

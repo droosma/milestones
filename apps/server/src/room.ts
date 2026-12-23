@@ -837,8 +837,20 @@ export class GameRoom extends DurableObject<Env> {
         await renewOpenGame(this.env.DB, room.gameId, now);
       } catch (error) {
         console.error('could not renew the open game', error);
+        await this.undoRenewal(now, game.openRenewedAt);
       }
     }
+  }
+
+  /** Takes back the renewal noted at `renewedAt`, which failed, so that the
+   *  next move tries again. A later renewal stays. */
+  private async undoRenewal(renewedAt: number, before: number | undefined): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const game = await getGame(this.ctx.storage);
+      if (game?.openRenewedAt === renewedAt) {
+        await putGame(this.ctx.storage, { ...game, openRenewedAt: before });
+      }
+    });
   }
 
   /** Stores a changed game with its log entry and the next deadline, sets the
