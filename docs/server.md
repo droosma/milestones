@@ -412,7 +412,8 @@ At the limit, `POST /api/games` answers `409`. A WebSocket upgrade for a game
 that is not one of the five carries `X-Player-Full: 1` to the room, which then
 refuses a new seat with `too-many-games`. A player who has a seat is let in.
 
-A rematch is not refused. The
+A [rematch](#game-over-and-rematch) is refused when a seated player is at the
+limit. The finished game does not count, also while its row is still there. The
 count is read before the row is added, so requests sent at the same moment can
 pass it together.
 
@@ -760,14 +761,15 @@ The error codes:
 
 The end of the game.
 
-| Field           | Type                                                  |
-| --------------- | ----------------------------------------------------- |
-| `winner`        | player index                                          |
-| `endReason`     | `completed`, `resign`, `timeout-forfeit` or `abandon` |
-| `seed`          | string, the revealed shuffle seed                     |
-| `rematchVotes`  | two booleans: who asked for a rematch, by seat        |
-| `rematchGameId` | string or null                                        |
-| `summary`       | the [summary](#game-summary) of the receiving seat    |
+| Field            | Type                                                      |
+| ---------------- | --------------------------------------------------------- |
+| `winner`         | player index                                              |
+| `endReason`      | `completed`, `resign`, `timeout-forfeit` or `abandon`     |
+| `seed`           | string, the revealed shuffle seed                         |
+| `rematchVotes`   | two booleans: who asked for a rematch, by seat            |
+| `rematchGameId`  | string or null                                            |
+| `rematchRefused` | absent, or `{ reason, seat }`: a rematch was just refused |
+| `summary`        | the [summary](#game-summary) of the receiving seat        |
 
 `summary` never holds the numbers of the opponent. A room that finished without
 stored summaries derives them from its event log.
@@ -880,7 +882,14 @@ Both connected seats then get `gameOver` again, now with `rematchGameId`. Each
 client opens that game and sends `join`. The new room deals when
 both have joined.
 
-- If the new room cannot be created, the votes are kept. The finished room
+Before it creates the room, the finished room reads both players from D1. It
+creates no room when a player no longer exists (`player-gone`) or has 5
+[open games](#open-games) (`too-many-games`). It then clears the votes, does not
+try again by itself, and sends both connected seats `gameOver` with
+`rematchRefused`. The result screen shows the reason. The players can vote
+again.
+
+- If D1 cannot be read or the new room cannot be created, the votes are kept. The finished room
   tries again after 5 seconds, as long as a player is connected to it.
 - A new room that is not dealt within 10 minutes is deleted. The finished room
   notices this at the next `rematch` or join, and clears the link and the

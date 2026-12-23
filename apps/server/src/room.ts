@@ -29,8 +29,9 @@ import {
 import type { Env } from './env.js';
 import { type FinishedGame, saveGame } from './games.js';
 import type { LogEntry } from './log.js';
-import { addOpenGame, removeOpenGame } from './openGames.js';
+import { MAX_OPEN_GAMES, addOpenGame, listOpenGames, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
+import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
 import { createSeed } from './shuffle.js';
 import { summarize } from './summary.js';
@@ -107,6 +108,8 @@ const ERROR_TEXT = {
   'run-is-full': 'That run is full',
   'invalid-meld': 'That meld cannot be extended',
 } satisfies Record<ErrorCode, string>;
+
+type RematchRefusal = Extract<ServerMessage, { type: 'gameOver' }>['rematchRefused'];
 
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
 
@@ -578,8 +581,27 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Creates the rematch room and tells both seats its id. When that fails, the
-   *  votes are kept, both seats are told of them and the alarm tries again. */
+  /** Why a seat cannot start a rematch of this room, or undefined when both
+   *  can. Throws when D1 cannot be read. */
+  private async rematchRefusal({ gameId, seats }: Room): Promise<RematchRefusal> {
+    for (const seat of [0, 1] as const) {
+      const playerId = seats[seat].playerId!;
+      if (!(await getPlayer(this.env.DB, playerId))) {
+        return { reason: 'player-gone', seat };
+      }
+      const open = await listOpenGames(this.env.DB, playerId, Date.now());
+      // The finished game still has its row while its save is not done.
+      if (open.filter((game) => game.gameId !== gameId).length >= MAX_OPEN_GAMES) {
+        return { reason: 'too-many-games', seat };
+      }
+    }
+    return undefined;
+  }
+
+  /** Creates the rematch room and tells both seats its id. When a seat cannot
+   *  start a game, clears the votes and tells both seats why. When D1 or the
+   *  new room fails, the votes are kept, both seats are told of them and the
+   *  alarm tries again. */
   private async openRematch(room: Room, game: StoredGame): Promise<void> {
     const id = this.env.GAME_ROOM.newUniqueId();
     const seatInit = ({ playerId, name }: Seat): SeatInit => ({
@@ -591,33 +613,48 @@ export class GameRoom extends DurableObject<Env> {
       seats: [seatInit(room.seats[0]), seatInit(room.seats[1])],
       rematchOf: room.gameId,
     };
+    let created = false;
+    let refused: RematchRefusal;
     // A rejection that escapes `blockConcurrencyWhile` resets this room.
-    const created = await this.env.GAME_ROOM.get(id)
-      .fetch('https://room/init', { method: 'POST', body: JSON.stringify(init) })
-      .then(
-        (response) => response.ok,
-        () => false,
-      );
+    try {
+      refused = await this.rematchRefusal(room);
+      if (!refused) {
+        const response = await this.env.GAME_ROOM.get(id).fetch('https://room/init', {
+          method: 'POST',
+          body: JSON.stringify(init),
+        });
+        created = response.ok;
+      }
+    } catch (error) {
+      console.error('could not open the rematch', error);
+    }
     if (created) {
       room.rematchGameId = id.toString();
     }
+    if (refused) {
+      room.rematchVotes = [false, false];
+    }
     room.ending ??= settled(Date.now());
-    room.ending.rematchRetryAt = created ? null : Date.now() + REMATCH_RETRY_MS;
+    room.ending.rematchRetryAt = created || refused ? null : Date.now() + REMATCH_RETRY_MS;
     await Promise.all([putRoom(this.ctx.storage, room), this.schedule(room, game)]);
-    this.sendResult(room, game);
+    this.sendResult(room, game, refused);
   }
 
   /** Sends every joined socket the result with the state of the rematch. */
-  private sendResult(room: Room, game: StoredGame): void {
+  private sendResult(room: Room, game: StoredGame, refused?: RematchRefusal): void {
     for (const { socket, seat } of this.joinedSockets()) {
-      send(socket, this.gameOverFor(room, game, seat));
+      send(socket, { ...this.gameOverFor(room, game, seat), rematchRefused: refused });
     }
   }
 
   /** The `gameOver` message of a finished game for one seat; it reveals the
    *  seed. A room that finished without stored summaries reads them from its
    *  log. */
-  private gameOverFor(room: Room, { state, seed }: StoredGame, seat: PlayerIndex): ServerMessage {
+  private gameOverFor(
+    room: Room,
+    { state, seed }: StoredGame,
+    seat: PlayerIndex,
+  ): Extract<ServerMessage, { type: 'gameOver' }> {
     room.summaries ??= summarize(listEvents(this.ctx.storage));
     return {
       type: 'gameOver',
