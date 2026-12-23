@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -57,8 +57,18 @@ function openGames(...opponents: (string | null)[]): () => Promise<MyGames> {
   });
 }
 
+/** Sets the size of the window of jsdom, and tells the app. */
+function resize(width: number, height: number): void {
+  act(() => {
+    window.innerWidth = width;
+    window.innerHeight = height;
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
 afterEach(() => {
   cleanup();
+  resize(1024, 768);
   history.replaceState(null, '', '/');
 });
 
@@ -173,5 +183,22 @@ describe('HomeScreen', () => {
     await renderHome();
     await user.click(screen.getByRole('button', { name: 'Challenge a buddy' }));
     expect(window.location.hash).toBe('#/buddies');
+  });
+});
+
+describe.each([
+  { layout: 'phone', width: 390, height: 844, modesFirst: true },
+  { layout: 'wide', width: 1440, height: 900, modesFirst: false },
+])('Home in the $layout layout', ({ width, height, modesFirst }) => {
+  it('puts the modes in the page where they show', async () => {
+    resize(width, height);
+    await renderHome();
+
+    const buttons = screen.getAllByRole('button');
+    const friend = buttons.indexOf(screen.getByRole('button', { name: 'Play a friend' }));
+    for (const name of [/^Express/, /^Flip/, /^Standard/]) {
+      const mode = buttons.indexOf(screen.getByRole('button', { name }));
+      expect(mode < friend).toBe(modesFirst);
+    }
   });
 });
