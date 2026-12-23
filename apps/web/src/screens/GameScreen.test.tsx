@@ -62,6 +62,18 @@ const gameOver = (
   seed: 'seed',
   rematchVotes,
   rematchGameId,
+  summary: {
+    hands: 1,
+    milestones: 0,
+    penalty: 0,
+    hits: 0,
+    blocksPlayed: 0,
+    blocksReceived: 0,
+    timeouts: 0,
+    drops: 0,
+    reconnects: 0,
+    turnMs: [],
+  },
 });
 
 /** Delivers messages of the server, inside `act`. */

@@ -33,6 +33,7 @@ import { addOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { eventsFor } from './privacy.js';
 import { createSeed } from './shuffle.js';
+import { summarize } from './summary.js';
 import {
   type Ending,
   type Room,
@@ -190,18 +191,6 @@ function finishedGame(
     rematchOf: room.rematchOf,
     playerIds: [first.playerId ?? null, second.playerId ?? null],
     log,
-  };
-}
-
-/** The `gameOver` message of a finished game; it reveals the seed. */
-function gameOverFor(room: Room, { state, seed }: StoredGame): ServerMessage {
-  return {
-    type: 'gameOver',
-    winner: state.winner!,
-    endReason: state.endReason!,
-    seed,
-    rematchVotes: room.rematchVotes,
-    rematchGameId: room.rematchGameId,
   };
 }
 
@@ -530,7 +519,7 @@ export class GameRoom extends DurableObject<Env> {
       if (game.state.status === 'finished') {
         // The client follows a linked rematch, so do not send it to a gone one.
         await this.forgetExpiredRematch(room);
-        send(ws, gameOverFor(room, game));
+        send(ws, this.gameOverFor(room, game, seat));
       }
     } else if (readyToDeal(room)) {
       await this.deal(room);
@@ -620,9 +609,25 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Sends every joined socket the result with the state of the rematch. */
   private sendResult(room: Room, game: StoredGame): void {
-    for (const { socket } of this.joinedSockets()) {
-      send(socket, gameOverFor(room, game));
+    for (const { socket, seat } of this.joinedSockets()) {
+      send(socket, this.gameOverFor(room, game, seat));
     }
+  }
+
+  /** The `gameOver` message of a finished game for one seat; it reveals the
+   *  seed. A room that finished without stored summaries reads them from its
+   *  log. */
+  private gameOverFor(room: Room, { state, seed }: StoredGame, seat: PlayerIndex): ServerMessage {
+    room.summaries ??= summarize(listEvents(this.ctx.storage));
+    return {
+      type: 'gameOver',
+      winner: state.winner!,
+      endReason: state.endReason!,
+      seed,
+      rematchVotes: room.rematchVotes,
+      rematchGameId: room.rematchGameId,
+      summary: room.summaries[seat],
+    };
   }
 
   /** Unlinks a rematch room that expired, so the players can ask again. Writes
@@ -691,6 +696,10 @@ export class GameRoom extends DurableObject<Env> {
     }
     // No await between the writes: they are stored together or not at all.
     appendEvent(this.ctx.storage, now, entry);
+    if (finished) {
+      // Once, with the last entry: a rejoin does not read the log again.
+      room.summaries = summarize(listEvents(this.ctx.storage));
+    }
     await Promise.all([
       putGame(this.ctx.storage, game),
       ...(finished ? [putRoom(this.ctx.storage, room)] : []),
@@ -814,7 +823,7 @@ export class GameRoom extends DurableObject<Env> {
       }
       send(socket, stateFor(room, game, seat));
       if (game.state.status === 'finished') {
-        send(socket, gameOverFor(room, game));
+        send(socket, this.gameOverFor(room, game, seat));
       }
     }
   }

@@ -1,5 +1,5 @@
-// The replies of `/api/me/stats` and `/api/me/games`: the one definition of
-// their shape, shared by the server and the web app. The type-level tests in
+// The replies of `/api/me/stats` and `/api/me/games` and the numbers of one
+// seat in a game: the one definition of their shape, shared by the server and the web app. The type-level tests in
 // account.test.ts keep the mode and the end reason in step with the engine.
 
 import { z } from 'zod';
@@ -7,6 +7,22 @@ import { z } from 'zod';
 const Mode = z.enum(['standard', 'express', 'flip']);
 
 const Record3 = z.object({ games: z.number(), wins: z.number(), losses: z.number() });
+
+/** The numbers of one seat in one game, as saved with the game and sent with
+ *  `gameOver`. */
+export const SeatSummary = z.object({
+  hands: z.number(),
+  milestones: z.number(),
+  penalty: z.number(),
+  hits: z.number(),
+  blocksPlayed: z.number(),
+  blocksReceived: z.number(),
+  timeouts: z.number(),
+  drops: z.number(),
+  reconnects: z.number(),
+  turnMs: z.array(z.number()),
+});
+export type SeatSummary = z.infer<typeof SeatSummary>;
 
 /** The body of `GET /api/me/stats`. Rates are fractions from 0 to 1. A number
  *  with nothing to divide by is null. */

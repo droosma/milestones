@@ -2,9 +2,7 @@
 // section 9). Pure: no I/O.
 
 import { type GameState, PROFILES, type ProfileId } from '@milestones/engine';
-import type { PlayerStats } from '@milestones/protocol';
-
-import type { SeatSummary } from './summary.js';
+import type { PlayerStats, SeatSummary } from '@milestones/protocol';
 
 type EndReason = NonNullable<GameState['endReason']>;
 
