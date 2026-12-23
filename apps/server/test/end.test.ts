@@ -2,9 +2,21 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { faceOf } from '@milestones/engine';
+
 import type { Env } from '../src/env.js';
 import { hashSeed } from '../src/shuffle.js';
-import { connectAs, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+import { getRoom, putRoom } from '../src/storage.js';
+import {
+  START,
+  connectAs,
+  createRoom,
+  dealtRoom,
+  nextOf,
+  readStorage,
+  runningRoom,
+  setClock,
+} from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];
@@ -73,6 +85,97 @@ describe('the end of a game', () => {
     await nextOf(again, 'joined');
     expect((await nextOf(again, 'state')).view.status).toBe('finished');
     expect(await nextOf(again, 'gameOver')).toEqual(results[1]);
+  });
+});
+
+describe('the numbers of the game that ended', () => {
+  /** A game with one timed turn, so that the two seats have different numbers,
+   *  which the player on turn then loses by resigning. */
+  async function playedRoom() {
+    const room = await runningRoom();
+    const { onTurn, waiting } = room;
+    setClock(START + 3_000);
+    onTurn.client.send(JSON.stringify({ type: 'draw', source: 'pile' }));
+    for (const client of [onTurn.client, waiting.client]) {
+      await nextOf(client, 'events');
+      await nextOf(client, 'state');
+    }
+    const { hand } = (await readStorage(room.stub)).game!.state.players[onTurn.seat];
+    const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
+    onTurn.client.send(JSON.stringify({ type: 'discard', cardId: card.id }));
+    for (const client of [onTurn.client, waiting.client]) {
+      await nextOf(client, 'events');
+      await nextOf(client, 'state');
+    }
+    waiting.client.send(JSON.stringify({ type: 'resign' }));
+    const results = [];
+    for (const client of [room.creator, room.guest]) {
+      await nextOf(client, 'events');
+      await nextOf(client, 'state');
+      results.push(await nextOf(client, 'gameOver'));
+    }
+    await vi.waitFor(async () =>
+      expect((await readStorage(room.stub)).room.ending!.saved).toBe(true),
+    );
+    return { ...room, results };
+  }
+
+  const savedSummaries = async (gameId: string) =>
+    (
+      await env.DB.prepare('SELECT summary FROM game_players WHERE game_id = ? ORDER BY seat')
+        .bind(gameId)
+        .all<{ summary: string }>()
+    ).results.map((row) => JSON.parse(row.summary) as unknown);
+
+  it('sends each seat its own saved numbers and not those of the opponent', async () => {
+    const { gameId, onTurn, results } = await playedRoom();
+
+    const sent = results.map((result) => result.summary);
+    expect(sent).toEqual(await savedSummaries(gameId));
+    expect(sent[onTurn.seat]!.turnMs).toEqual([3_000]);
+    expect(sent[onTurn.seat === 0 ? 1 : 0]!.turnMs).toEqual([]);
+  });
+
+  it('holds nothing of the other summary in the message', async () => {
+    const { creator, guest, results } = await playedRoom();
+
+    for (const [seat, client] of [creator, guest].entries()) {
+      const frame = client.frames.find((raw) => raw.includes('"gameOver"'))!;
+      // As sent, before the parse strips unknown fields.
+      expect(JSON.parse(frame)).toEqual(results[seat]);
+      expect(frame.match(/"turnMs"/g)).toHaveLength(1);
+    }
+  });
+
+  it.each([0, 1] as const)('sends seat %i the same numbers on a rejoin', async (seat) => {
+    const { gameId, players, results, stub } = await playedRoom();
+    // The log is not read again: without it the numbers are still there.
+    await runInDurableObject(stub, (_room, state) => {
+      state.storage.sql.exec('DELETE FROM events');
+    });
+    const again = await connectAs(gameId, players[seat]);
+
+    again.join();
+
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+    expect(await nextOf(again, 'gameOver')).toEqual(results[seat]);
+  });
+
+  it('reads the log of a room that finished without stored numbers', async () => {
+    const { gameId, players, results, stub } = await playedRoom();
+    await runInDurableObject(stub, async (_room, state) => {
+      const old = (await getRoom(state.storage))!;
+      delete old.summaries;
+      await putRoom(state.storage, old);
+    });
+    const again = await connectAs(gameId, players[0]);
+
+    again.join();
+
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+    expect(await nextOf(again, 'gameOver')).toEqual(results[0]);
   });
 });
 

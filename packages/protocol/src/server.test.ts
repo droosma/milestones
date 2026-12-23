@@ -46,6 +46,18 @@ const gameOver = {
   seed: 'seed',
   rematchVotes: [false, true],
   rematchGameId: null,
+  summary: {
+    hands: 2,
+    milestones: 1,
+    penalty: 25,
+    hits: 3,
+    blocksPlayed: 1,
+    blocksReceived: 0,
+    timeouts: 0,
+    drops: 1,
+    reconnects: 1,
+    turnMs: [1200, 800],
+  },
 };
 
 const events: GameEvent[] = [
@@ -143,6 +155,7 @@ describe('parseServerMessage', () => {
       { type: 'error', code: 'oops', message: 'Refused.' },
       { ...gameOver, winner: null },
       { ...gameOver, endReason: 'draw' },
+      { ...gameOver, summary: undefined },
     ];
     for (const message of malformed) {
       expect(parseJson(message)).toEqual(bad);

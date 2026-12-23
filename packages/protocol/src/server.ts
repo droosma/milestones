@@ -7,6 +7,8 @@
 import { COLORS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
+import { SeatSummary } from './account.js';
+
 const PlayerIndex = z.union([z.literal(0), z.literal(1)]);
 const Side = z.enum(['color', 'wild']);
 const Color = z.enum(COLORS);
@@ -193,7 +195,8 @@ export const ErrorMessage = z.object({
 });
 
 /** The end of the game. `seed` is the revealed shuffle seed. `rematchVotes`
- *  says per seat who asked for a rematch. */
+ *  says per seat who asked for a rematch. `summary` holds the numbers of the
+ *  seat that receives the message, never those of the opponent. */
 export const GameOver = z.object({
   type: z.literal('gameOver'),
   winner: PlayerIndex,
@@ -201,6 +204,7 @@ export const GameOver = z.object({
   seed: z.string(),
   rematchVotes: z.tuple([z.boolean(), z.boolean()]),
   rematchGameId: z.string().nullable(),
+  summary: SeatSummary,
 });
 
 export const ServerMessage = z.discriminatedUnion('type', [

@@ -319,13 +319,25 @@ function after(handNumber: number, [first, second]: [number, number]): PlayerVie
   };
 }
 
-const gameOver: ServerMessage = {
+const gameOver: Extract<ServerMessage, { type: 'gameOver' }> = {
   type: 'gameOver',
   winner: 0,
   endReason: 'completed',
   seed: 'abc123',
   rematchVotes: [false, false],
   rematchGameId: null,
+  summary: {
+    hands: 1,
+    milestones: 0,
+    penalty: 0,
+    hits: 0,
+    blocksPlayed: 0,
+    blocksReceived: 0,
+    timeouts: 0,
+    drops: 0,
+    reconnects: 0,
+    turnMs: [],
+  },
 };
 
 describe('game over', () => {
@@ -379,6 +391,7 @@ describe('game over', () => {
       seed: 'abc123',
       rematchVotes: [false, false] as [boolean, boolean],
       rematchGameId: null,
+      summary: gameOver.summary,
     };
     socket().receive(over);
     expect(client.result()).toMatchObject({

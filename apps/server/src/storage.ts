@@ -3,6 +3,7 @@
 // written readable.
 
 import type { GameState, ProfileId } from '@milestones/engine';
+import type { SeatSummary } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
 
@@ -30,6 +31,9 @@ export type Room = {
   // Set by the change that finishes the game; rooms finished before this field
   // lack it.
   ending?: Ending;
+  // The numbers of each seat, set by the change that finishes the game; rooms
+  // finished before this field lack it.
+  summaries?: [SeatSummary, SeatSummary];
 };
 
 /** What a finished room still has to do, each with the time it is due. */

@@ -2,11 +2,11 @@
 // with its compressed event log, and one for each player.
 
 import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
-import type { FinishedGameItem } from '@milestones/protocol';
+import type { FinishedGameItem, SeatSummary } from '@milestones/protocol';
 
 import type { StatsRow } from './stats.js';
 import type { LoggedEntry } from './storage.js';
-import { type SeatSummary, summarize } from './summary.js';
+import { summarize } from './summary.js';
 
 export type FinishedGame = {
   gameId: string;

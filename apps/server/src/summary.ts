@@ -2,21 +2,9 @@
 // (DESIGN.md section 9). Pure: no I/O.
 
 import { type PlayerIndex, other } from '@milestones/engine';
+import type { SeatSummary } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
-
-export type SeatSummary = {
-  hands: number;
-  milestones: number;
-  penalty: number;
-  hits: number;
-  blocksPlayed: number;
-  blocksReceived: number;
-  timeouts: number;
-  drops: number;
-  reconnects: number;
-  turnMs: number[];
-};
 
 const emptySummary = (): SeatSummary => ({
   hands: 0,
