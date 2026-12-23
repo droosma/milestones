@@ -3,9 +3,17 @@
 
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MyGames, PlayerStats } from '@milestones/protocol';
+import { MyFriends, MyGames, PlayerStats } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
+import {
+  type AcceptFriendResult,
+  type AskResult,
+  type RemoveResult,
+  acceptFriend,
+  askFriend,
+  removeFriend,
+} from './friends';
 import { usePlayer } from './player';
 import { type AcceptResult, type DeclineResult, acceptRematch, declineRematch } from './rematch';
 
@@ -14,6 +22,11 @@ export interface StatsClient {
   games(): Promise<MyGames | null>; // the same
   acceptRematch(gameId: string): Promise<AcceptResult>;
   declineRematch(gameId: string): Promise<DeclineResult>;
+  friends(): Promise<MyFriends | null>; // as `games()`
+  askFriend(gameId: string): Promise<AskResult>;
+  acceptFriend(id: string): Promise<AcceptFriendResult>;
+  /** Also declines a request. */
+  removeFriend(id: string): Promise<RemoveResult>;
 }
 
 export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: T };
@@ -33,6 +46,10 @@ export function createStatsClient(): StatsClient {
     games: () => load('/api/me/games', MyGames),
     acceptRematch,
     declineRematch,
+    friends: () => load('/api/me/friends', MyFriends),
+    askFriend,
+    acceptFriend,
+    removeFriend,
   };
 }
 
@@ -62,6 +79,13 @@ const SAMPLE_STATS: PlayerStats = {
 };
 
 const HOUR_MS = 60 * 60 * 1000;
+
+const SAMPLE_REQUESTS = [{ id: 'request-1', name: 'Ben' }];
+
+const SAMPLE_FRIENDS = [
+  { id: 'friend-1', name: 'Jonas V.' },
+  { id: 'friend-2', name: 'Noor A.' },
+];
 
 /** The people of docs/design/Games.dc.html, with times counted back from `now`. */
 function sampleGames(now: number): MyGames {
@@ -106,8 +130,7 @@ function sampleGames(now: number): MyGames {
         endsAt: now + 9 * 60 * 1000,
       },
     ],
-    // The friend screens follow in #468.
-    friendRequests: [],
+    friendRequests: SAMPLE_REQUESTS,
     invites: [],
   };
 }
@@ -119,6 +142,10 @@ export function createFakeStatsClient(): StatsClient {
     games: async () => sampleGames(Date.now()),
     acceptRematch: async () => ({ ok: true, gameId: 'open-1' }),
     declineRematch: async () => 'declined',
+    friends: async () => ({ friends: SAMPLE_FRIENDS, requests: SAMPLE_REQUESTS }),
+    askFriend: async () => ({ ok: true, friend: 'asked' }),
+    acceptFriend: async () => ({ ok: true }),
+    removeFriend: async () => 'removed',
   };
 }
 
@@ -131,7 +158,9 @@ export function StatsProvider({ client, children }: { client: StatsClient; child
 export function useStatsClient(): StatsClient {
   const client = useContext(StatsContext);
   if (!client) {
-    throw new Error('useStats() and useMyGames() must be used within a StatsProvider');
+    throw new Error(
+      'useStats(), useMyGames() and useFriends() must be used within a StatsProvider',
+    );
   }
   return client;
 }
@@ -167,6 +196,10 @@ function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<
 const loadStats = (client: StatsClient) => client.stats();
 
 export const useStats = (): Loaded<PlayerStats> => useLoaded(loadStats);
+
+const loadFriends = (client: StatsClient) => client.friends();
+
+export const useFriends = (): Loaded<MyFriends> => useLoaded(loadFriends);
 
 /** How often a visible screen loads the games again. */
 export const GAMES_REFRESH_MS = 10_000;

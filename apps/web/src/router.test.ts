@@ -101,6 +101,7 @@ describe('ROUTES', () => {
       'buddies',
       'challenge',
       'games',
+      'friends',
       'signin',
     ]);
     // The challenge entry shares the buddies screen: it captures the sheet.
@@ -117,6 +118,7 @@ describe('ROUTES', () => {
         'profile',
         'buddies',
         'games',
+        'friends',
         'signin',
       ]),
     );

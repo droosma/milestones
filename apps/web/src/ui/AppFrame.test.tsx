@@ -30,13 +30,13 @@ describe('AppFrame', () => {
     expect(screen.getByText('Hello frame')).toBeDefined();
   });
 
-  it('renders four tab buttons with the labels Play, Games, Buddies, Stats when tabs is set', () => {
+  it('renders four tab buttons with the labels Play, Games, Friends, Stats when tabs is set', () => {
     render(
       <AppFrame tabs>
         <p>Hello frame</p>
       </AppFrame>,
     );
-    for (const label of ['Play', 'Games', 'Buddies', 'Stats']) {
+    for (const label of ['Play', 'Games', 'Friends', 'Stats']) {
       expect(screen.getByRole('button', { name: label })).toBeDefined();
     }
   });
@@ -107,21 +107,21 @@ describe('TabBar', () => {
   it('marks the active tab with aria-current="page"', () => {
     render(<TabBar active="play" onSelect={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Play' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('button', { name: 'Buddies' }).getAttribute('aria-current')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Friends' }).getAttribute('aria-current')).toBeNull();
   });
 
   it('calls onSelect with the clicked tab', async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();
     render(<TabBar active="play" onSelect={onSelect} />);
-    await user.click(screen.getByRole('button', { name: 'Buddies' }));
-    expect(onSelect).toHaveBeenCalledWith('buddies');
+    await user.click(screen.getByRole('button', { name: 'Friends' }));
+    expect(onSelect).toHaveBeenCalledWith('friends');
   });
 
   it('applies the active class to the selected tab and the tab class to the others', () => {
     render(<TabBar active="play" onSelect={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Play' }).className).toBe(styles.active);
-    for (const label of ['Games', 'Buddies', 'Stats']) {
+    for (const label of ['Games', 'Friends', 'Stats']) {
       expect(screen.getByRole('button', { name: label }).className).toBe(styles.tab);
     }
   });

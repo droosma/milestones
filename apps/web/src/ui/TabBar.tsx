@@ -1,9 +1,8 @@
 import type { JSX } from 'react';
 
-import { previewsEnabled } from '../previews';
 import styles from './TabBar.module.css';
 
-export type TabId = 'play' | 'games' | 'buddies' | 'stats';
+export type TabId = 'play' | 'games' | 'friends' | 'stats';
 
 const TABS: ReadonlyArray<{ id: TabId; label: string; icon: JSX.Element }> = [
   {
@@ -47,8 +46,8 @@ const TABS: ReadonlyArray<{ id: TabId; label: string; icon: JSX.Element }> = [
     ),
   },
   {
-    id: 'buddies',
-    label: 'Buddies',
+    id: 'friends',
+    label: 'Friends',
     icon: (
       <svg
         width="22"
@@ -90,10 +89,9 @@ const TABS: ReadonlyArray<{ id: TabId; label: string; icon: JSX.Element }> = [
 ];
 
 export function TabBar(props: { active: TabId; onSelect: (tab: TabId) => void }): JSX.Element {
-  const tabs = previewsEnabled() ? TABS : TABS.filter((tab) => tab.id !== 'buddies');
   return (
     <nav aria-label="Main" className={styles.bar}>
-      {tabs.map((tab) => {
+      {TABS.map((tab) => {
         const active = tab.id === props.active;
         return (
           <button

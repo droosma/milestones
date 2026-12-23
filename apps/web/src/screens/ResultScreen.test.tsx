@@ -7,6 +7,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createFakeGameClient } from '../data/game';
+import { createFakePlayerClient, PlayerProvider } from '../data/player';
+import { createFakeStatsClient, StatsProvider } from '../data/stats';
 import { SAMPLE_SHUFFLE } from '../data/scenes';
 import { ResultScreen, ResultView } from './ResultScreen';
 
@@ -15,9 +17,18 @@ afterEach(() => {
   history.replaceState(null, '', '/');
 });
 
+const renderSample = () =>
+  render(
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={createFakeStatsClient()}>
+        <ResultScreen scene="standard-win" />
+      </StatsProvider>
+    </PlayerProvider>,
+  );
+
 describe('ResultScreen', () => {
   it('shows the winner, the mode line, the player rows and the rating before and after', () => {
-    render(<ResultScreen scene="standard-win" />);
+    renderSample();
 
     expect(screen.getByRole('heading', { level: 1, name: 'You win!' })).toBeDefined();
     expect(screen.getByText('Standard · 9 hands · 31 min')).toBeDefined();
@@ -43,7 +54,7 @@ describe('ResultScreen', () => {
   });
 
   it('shows the six KPI tiles of the design', () => {
-    render(<ResultScreen scene="standard-win" />);
+    renderSample();
 
     const kpis = screen.getByRole('region', { name: 'Key stats' });
     expect(within(kpis).getByText('Avg turn')).toBeDefined();
@@ -58,7 +69,7 @@ describe('ResultScreen', () => {
 
   it('checks the seed against the hash of the deal and shows both in Details', async () => {
     const user = userEvent.setup();
-    render(<ResultScreen scene="standard-win" />);
+    renderSample();
 
     const check = screen.getByRole('region', { name: 'Shuffle check' });
     expect(
@@ -101,7 +112,7 @@ describe('ResultScreen', () => {
   });
 
   it('names no strike for a completed game', () => {
-    render(<ResultScreen scene="standard-win" />);
+    renderSample();
     expect(screen.queryByText(/strike/)).toBeNull();
   });
 
@@ -122,7 +133,7 @@ describe('ResultScreen', () => {
 
   it('shows the waiting text on Rematch and stays on the screen', async () => {
     const user = userEvent.setup();
-    render(<ResultScreen scene="standard-win" />);
+    renderSample();
 
     await user.click(screen.getByRole('button', { name: 'Rematch Mira' }));
 
@@ -135,7 +146,7 @@ describe('ResultScreen', () => {
 
   it('goes home on "Home"', async () => {
     const user = userEvent.setup();
-    render(<ResultScreen scene="standard-win" />);
+    renderSample();
 
     await user.click(screen.getByRole('button', { name: 'Home' }));
 

@@ -6,6 +6,7 @@ import { AccountProvider, createFakeAccountClient } from './data/account';
 import { type SignedInPlayer, usePlayer } from './data/player';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
+import { FriendsScreen } from './screens/FriendsScreen';
 import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -41,6 +42,8 @@ function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
       return <ProfileScreen />;
     case 'buddies':
       return <BuddiesScreen challenge={route.challenge} />;
+    case 'friends':
+      return <FriendsScreen />;
     case 'games':
       return <GamesScreen />;
     case 'signin':
@@ -63,7 +66,7 @@ function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
 export const TAB_ROUTES: Record<TabId, Route> = {
   play: { screen: 'home' },
   games: { screen: 'games' },
-  buddies: { screen: 'buddies', challenge: null },
+  friends: { screen: 'friends' },
   stats: { screen: 'profile' },
 };
 
@@ -71,7 +74,9 @@ export const TAB_ROUTES: Record<TabId, Route> = {
 const SCREEN_TABS: Partial<Record<Route['screen'], TabId>> = {
   home: 'play',
   games: 'games',
-  buddies: 'buddies',
+  friends: 'friends',
+  // The preview of the challenge, under the tab it grew from.
+  buddies: 'friends',
   profile: 'stats',
 };
 

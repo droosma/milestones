@@ -16,6 +16,7 @@ export type Route =
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
+  | { screen: 'friends' }
   | { screen: 'signin'; failed: boolean; returnTo: string }
   | { screen: 'game'; gameId: string };
 
@@ -37,6 +38,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'buddies', route: { screen: 'buddies', challenge: null } },
   { name: 'challenge', route: { screen: 'buddies', challenge: 'mira' } },
   { name: 'games', route: { screen: 'games' } },
+  { name: 'friends', route: { screen: 'friends' } },
   { name: 'signin', route: { screen: 'signin', failed: false, returnTo: '#/' } },
 ];
 
@@ -115,6 +117,8 @@ function parseAnyRoute(hash: string): Route {
       return { screen: 'buddies', challenge: params.get('challenge') };
     case 'games':
       return { screen: 'games' };
+    case 'friends':
+      return { screen: 'friends' };
     case 'signin': {
       // Only a hash route: the value comes from the address bar.
       const returnTo = params.get('returnTo');
@@ -166,6 +170,8 @@ export function formatRoute(route: Route): string {
         : withQuery('/buddies', { challenge: route.challenge });
     case 'games':
       return '#/games';
+    case 'friends':
+      return '#/friends';
     case 'signin': {
       const params: Record<string, string> = {};
       if (route.failed) {

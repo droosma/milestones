@@ -122,6 +122,7 @@
 
 .finishedRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -200,6 +201,17 @@
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
+}
+
+.finishedText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Add friend, on its own line under the result. */
+.finishedFriend {
+  flex-basis: 100%;
 }
 
 .finishedRow .waitTime {

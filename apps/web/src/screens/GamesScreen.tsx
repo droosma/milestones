@@ -12,6 +12,7 @@ import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
+import { AddFriend } from './AddFriend';
 import styles from './GamesScreen.module.css';
 import { MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
@@ -97,12 +98,17 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
           const reason = endText(game);
           return (
             <li className={styles.finishedRow} key={game.gameId}>
-              <span>
+              <span className={styles.finishedText}>
                 {game.won ? 'Won against' : 'Lost against'}{' '}
                 {rowTitle(game.opponent ?? 'Deleted player', game.mode)}
                 {reason !== null && ` · ${reason}`}
               </span>
               <span className={styles.waitTime}>{formatEndedAt(game.endedAt, now)}</span>
+              {game.opponent !== null && (
+                <div className={styles.finishedFriend}>
+                  <AddFriend gameId={game.gameId} status={game.friend} opponent={game.opponent} />
+                </div>
+              )}
             </li>
           );
         })}
