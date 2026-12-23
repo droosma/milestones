@@ -123,8 +123,8 @@ describe('hitting a meld', () => {
   });
 
   it.each([
-    ['amber 10', 1],
-    ['wild', 1],
+    ['amber 10, can be used', 1],
+    ['wild, can be used', 1],
     ['amber 11', 0],
   ])('highlights a run of pairs for %s %i time(s)', async (name, count) => {
     const user = userEvent.setup();
