@@ -144,7 +144,8 @@ takes no body and follows the [origin rule](#origin-rule). Answers:
 
 Declines the request. Answers `204`, or `401`, `403` and `404` as the `POST`
 does. It clears both votes, and a connected player gets `gameOver` with the
-refusal reason `declined`.
+refusal reason `declined`. It also works after an accept that got `503`, as long
+as no new room exists.
 
 ### `GET /api/games/:id`
 
@@ -950,7 +951,8 @@ try again by itself, and sends both connected seats `gameOver` with
 again.
 
 - If D1 fails or the new room cannot be created, the votes are kept. The finished room
-  tries again after 5 seconds, as long as a player is connected to it.
+  tries again after 5 seconds, as long as a player is connected to it, until the
+  [rematch request](#rematch-requests) is over.
 - A new room that is not dealt within 10 minutes is deleted. The finished room
   notices this at the next `rematch` or join, and clears the link and the
   votes, so the players can ask again.
@@ -970,9 +972,10 @@ opens no game.
   cannot start it, when it is declined, with the account of either player and
   with the room. While D1 or the new room fails after the second vote, the row
   stays.
-- A request is over after 10 minutes. The room then clears the vote and sends
-  the connected players `gameOver`, so the player can ask again, which makes a
-  new request. A late accept gets `no-rematch`. Old rows are not listed, and the
+- A request is over after 10 minutes, also when both voted and no new room could
+  be created. The room then clears the votes and sends the connected players
+  `gameOver`, so the player can ask again, which makes a new request. A late
+  accept gets `no-rematch`. Old rows are not listed, and the
   next new request removes them.
 - A D1 failure is logged and changes nothing in the room: two connected players
   can still agree.

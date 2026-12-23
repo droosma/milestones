@@ -82,7 +82,7 @@ describe('voteEndsAt', () => {
   it.each([
     ['one vote', voted([false, true]), 1_000 + REMATCH_TTL_MS],
     ['no vote', voted([false, false]), null],
-    ['both votes', voted([true, true]), null],
+    ['both votes and no room', voted([true, true]), 1_000 + REMATCH_TTL_MS],
     ['an open rematch', voted([true, false], 'next'), null],
   ])('handles %s', (_case, room, expected) => {
     expect(voteEndsAt(room)).toBe(expected);

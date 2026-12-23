@@ -21,14 +21,15 @@ export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
 /** How long a rematch request waits for an answer. */
 export const REMATCH_TTL_MS = 10 * 60 * 1000;
 
-/** When the single rematch vote of a room is over; null when none waits for an
- *  answer. */
+/** When the rematch votes of a room are over; null when there is no vote or the
+ *  rematch is open. Both votes can be set without a room, when D1 or the new
+ *  room failed. */
 export function voteEndsAt(room: Room): number | null {
   const { rematchAskedAt, rematchVotes, rematchGameId } = room;
   if (rematchAskedAt === undefined || rematchGameId !== null) {
     return null;
   }
-  return rematchVotes[0] === rematchVotes[1] ? null : rematchAskedAt + REMATCH_TTL_MS;
+  return rematchVotes.some(Boolean) ? rematchAskedAt + REMATCH_TTL_MS : null;
 }
 
 /** The length of a live turn in `mode`, in seconds. */

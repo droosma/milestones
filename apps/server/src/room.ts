@@ -537,8 +537,12 @@ export class GameRoom extends DurableObject<Env> {
       send(ws, stateFor(room, game, seat));
       if (game.state.status === 'finished') {
         // The client follows a linked rematch, so do not send it to a gone one.
-        await this.forgetExpiredRematch(room);
-        send(ws, this.gameOverFor(room, game, seat));
+        if (await this.forgetExpiredRematch(room)) {
+          // The alarm has nothing left to clear, so tell the other one here.
+          this.sendResult(room, game);
+        } else {
+          send(ws, this.gameOverFor(room, game, seat));
+        }
       }
     } else if (this.readyToDeal()) {
       await this.deal(room);
@@ -618,10 +622,13 @@ export class GameRoom extends DurableObject<Env> {
     if (seat === -1) {
       return noRematch();
     }
-    await this.forgetExpiredRematch(room);
+    if (await this.forgetExpiredRematch(room)) {
+      this.sendResult(room, game);
+    }
     const asked = room.rematchVotes[other(seat)];
     if (!accept) {
-      if (!asked || room.rematchVotes[seat]) {
+      // Both votes without a room: an accept failed, and can still be taken back.
+      if (!asked || room.rematchGameId !== null) {
         return noRematch();
       }
       room.rematchVotes = [false, false];
@@ -790,13 +797,12 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Unlinks a rematch room that expired and clears an unanswered vote, so the
-   *  players can ask again. Writes
+   *  players can ask again. Returns whether it cleared a vote. Writes
    *  `room` back after a fetch, so it runs only inside `blockConcurrencyWhile`,
    *  which the caller holds. */
-  private async forgetExpiredRematch(room: Room): Promise<void> {
+  private async forgetExpiredRematch(room: Room): Promise<boolean> {
     if (room.rematchGameId === null) {
-      await this.forgetUnansweredVote(room);
-      return;
+      return this.forgetUnansweredVote(room);
     }
     const id = this.env.GAME_ROOM.idFromString(room.rematchGameId);
     const expired = await this.env.GAME_ROOM.get(id)
@@ -807,11 +813,12 @@ export class GameRoom extends DurableObject<Env> {
         () => false,
       );
     if (!expired) {
-      return;
+      return false;
     }
     room.rematchGameId = null;
     room.rematchVotes = [false, false];
     await putRoom(this.ctx.storage, room);
+    return false;
   }
 
   /** Applies a move of `seat`. A refused move changes nothing and is answered
