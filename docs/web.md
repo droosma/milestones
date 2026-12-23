@@ -886,7 +886,8 @@ back to the plain list.
 
 `src/screens/GamesScreen.tsx`, the design of `docs/design/Games.dc.html`: the
 title, the open games and the finished games of `useMyGames()`. While they load
-it says "Loading your games…", and on a failure "Your games did not load."
+it says "Loading your games…", and on a failure "Your games did not load." with
+**Try again**, which loads them again.
 
 - **Open** lists the open games with the opponent ("Waiting for a friend"
   without a name) and the mode. A tap opens `#/game/<gameId>`.

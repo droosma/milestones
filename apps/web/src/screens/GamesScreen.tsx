@@ -107,15 +107,33 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
 /** The open and the finished games of the signed-in player, or what stands in
  *  while there are none to show. */
 function RealGames(): JSX.Element {
+  // `useMyGames()` loads on mount, so a new key is how "Try again" loads again.
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <LoadedGames
+      key={attempt}
+      onRetry={() => {
+        setAttempt((count) => count + 1);
+      }}
+    />
+  );
+}
+
+function LoadedGames({ onRetry }: { onRetry: () => void }): JSX.Element {
   const games = useMyGames();
   if (games.status === 'loading') {
     return <p className={styles.note}>Loading your games…</p>;
   }
   if (games.status === 'failed') {
     return (
-      <p className={styles.note} role="alert">
-        Your games did not load.
-      </p>
+      <div className={styles.empty}>
+        <p className={styles.note} role="alert">
+          Your games did not load.
+        </p>
+        <button type="button" className={styles.playButton} onClick={onRetry}>
+          Try again
+        </button>
+      </div>
     );
   }
   return <GameLists {...games.data} />;

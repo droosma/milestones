@@ -254,6 +254,15 @@ describe('GamesScreen', () => {
     expect(screen.queryByText('No games yet')).toBeNull();
   });
 
+  it('loads the games again with "Try again"', async () => {
+    const games = vi.fn(listing({})).mockRejectedValueOnce(new Error('offline'));
+    renderGames(games);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('No games yet')).toBeDefined();
+  });
+
   it('has no invites and no async games without previews', async () => {
     vi.mocked(previewsEnabled).mockReturnValue(false);
     renderGames();
