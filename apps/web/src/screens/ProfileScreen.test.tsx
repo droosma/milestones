@@ -1,5 +1,5 @@
 import type { PlayerStats } from '@milestones/protocol';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -38,8 +38,18 @@ function texts(region: string, selector: string): (string | null)[] {
   return Array.from(found, (element) => element.textContent);
 }
 
+/** Sets the size of the window of jsdom, and tells the app. */
+function resize(width: number, height: number): void {
+  act(() => {
+    window.innerWidth = width;
+    window.innerHeight = height;
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
 afterEach(() => {
   cleanup();
+  resize(1024, 768);
   history.replaceState(null, '', '/');
   sessionStorage.clear();
   localStorage.clear();
@@ -316,5 +326,21 @@ describe('ProfileScreen, delete account', () => {
     await user.click(confirmButton());
 
     expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeDefined();
+  });
+});
+
+describe.each([
+  { layout: 'phone', width: 390, height: 844, statsFirst: true },
+  { layout: 'wide', width: 1440, height: 900, statsFirst: false },
+])('Stats in the $layout layout', ({ width, height, statsFirst }) => {
+  it('puts the list of stats in the page where it shows', async () => {
+    resize(width, height);
+    await renderProfileRoute();
+
+    const stats = await screen.findByRole('region', { name: 'Stats' });
+    const remove = screen.getByRole('button', { name: 'Delete account' });
+    expect(stats.compareDocumentPosition(remove)).toBe(
+      statsFirst ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING,
+    );
   });
 });
