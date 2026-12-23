@@ -91,6 +91,7 @@ function sampleGames(now: number): MyGames {
         opponent: null,
       },
     ],
+    // The screens that show and answer these requests follow in #438.
     rematches: [],
   };
 }
