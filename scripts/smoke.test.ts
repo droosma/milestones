@@ -23,10 +23,15 @@ const site: Record<string, () => Response> = {
 };
 
 /** Runs the checks on a stubbed site, with a clock that only the pauses move. */
-async function run(broken: Record<string, (round: number) => Response> = {}, url = SITE) {
+async function run(
+  broken: Record<string, (round: number) => Response> = {},
+  url = SITE,
+  version?: string,
+) {
   let time = 0;
   let round = 0;
   const results = await smoke(url, {
+    version,
     fetch: async (input) => {
       const path = String(input).slice(SITE.length);
       return (broken[path] ?? site[path]!)(round);
@@ -117,6 +122,34 @@ describe('smoke', () => {
 
     expect(failed).toEqual([]);
     expect(time).toBe(6000);
+  });
+
+  const health = (version: string) => () => Response.json({ ok: true, version });
+
+  it('passes when the old version answers first and then the expected one', async () => {
+    const { failed, time } = await run(
+      { '/api/health': (round) => health(round < 3 ? 'v1' : 'v2')() },
+      SITE,
+      'v2',
+    );
+
+    expect(failed).toEqual([]);
+    expect(time).toBe(6000);
+  });
+
+  it('fails when only the old version answers until the time limit', async () => {
+    const { failed, time } = await run({ '/api/health': health('v1') }, SITE, 'v2');
+
+    expect(failed).toEqual(['FAIL /api/health is ok: version is v1, not v2']);
+    expect(time).toBeGreaterThan(50_000);
+    expect(time).toBeLessThan(60_000);
+  });
+
+  it('accepts any version, at once, when it expects none', async () => {
+    const { failed, time } = await run({ '/api/health': health('old') });
+
+    expect(failed).toEqual([]);
+    expect(time).toBe(0);
   });
 
   it('reports why a request did not get through', async () => {
