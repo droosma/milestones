@@ -91,12 +91,13 @@ export function Board(props: {
           {opponentOtherSide.length === 0 && (
             <div
               className={styles.backs}
+              data-zone="theirs"
               role="img"
               aria-label={`${view.opponent.name} holds ${view.opponent.handCount} cards`}
             >
               {Array.from({ length: view.opponent.handCount }, (_, index) => (
                 <span key={index} className={styles.backCard} aria-hidden="true">
-                  <Card face={null} width={sizes.back} />
+                  <Card face={null} width={sizes.back} motion={`theirs-${index}`} />
                 </span>
               ))}
             </div>
@@ -111,15 +112,17 @@ export function Board(props: {
               </div>
               <div
                 className={styles.otherSideRow}
+                data-zone="theirs"
                 role="group"
                 aria-label={`The other side of ${view.opponent.name}'s hand`}
               >
-                {opponentOtherSide.map((card) => (
+                {opponentOtherSide.map((card, index) => (
                   <Card
                     key={card.id}
                     face={faceOf(card, flippedSide(view.side))}
                     side={flippedSide(view.side)}
                     width={sizes.otherSide}
+                    motion={`theirs-${index}`}
                   />
                 ))}
               </div>
@@ -150,13 +153,19 @@ export function Board(props: {
             <button
               type="button"
               className={styles.pileButton}
+              data-zone="draw"
               disabled={!canDraw}
               aria-label={`Draw pile, ${view.drawCount} cards left`}
               onClick={() => {
                 client?.draw('pile');
               }}
             >
-              <Card face={view.drawTopOtherSide} side={flippedSide(view.side)} width={sizes.pile} />
+              <Card
+                face={view.drawTopOtherSide}
+                side={flippedSide(view.side)}
+                width={sizes.pile}
+                motion="draw"
+              />
             </button>
             <span className={styles.pileLabel}>
               Draw · <span>{view.drawCount}</span>
@@ -170,6 +179,7 @@ export function Board(props: {
             <button
               type="button"
               className={styles.pileButton}
+              data-zone="discard"
               disabled={!canDraw || !discardTakable(view)}
               aria-label={
                 discardFace === null
@@ -180,7 +190,12 @@ export function Board(props: {
                 client?.draw('discard');
               }}
             >
-              <Card face={discardFace} side={view.side} width={sizes.pile} />
+              <Card
+                face={discardFace}
+                side={view.side}
+                width={sizes.pile}
+                motion={view.discardTop === null ? undefined : `card-${view.discardTop.id}`}
+              />
             </button>
             <span className={styles.pileLabel}>Discard</span>
             {view.lastEvent !== null && <span className={styles.pileLabel}>{view.lastEvent}</span>}
