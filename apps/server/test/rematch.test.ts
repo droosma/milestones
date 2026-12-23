@@ -158,7 +158,56 @@ describe('a rematch request for a player who left', () => {
     const response = await answer('POST', room.gameId, room.players[1]);
 
     expect(response.status).toBe(404);
+    expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([false, false]);
     expect((await readStorage(room.stub)).room.rematchVotes).toEqual([false, false]);
+    expect(await openIds(room.players[0])).toEqual([]);
+  });
+
+  it('tells the waiting player when a late join ends the request', async () => {
+    const room = await askedRoom();
+    setClock(START + REMATCH_TTL_MS);
+
+    const again = await connectAs(room.gameId, room.players[1]);
+    again.join();
+    await nextOf(again, 'joined');
+    await nextOf(again, 'state');
+
+    for (const client of [room.creator, again]) {
+      expect((await nextOf(client, 'gameOver')).rematchVotes).toEqual([false, false]);
+    }
+  });
+
+  /** An accept that gets 503 because D1 cannot count the new game. */
+  async function failedAccept() {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const room = await askedRoom();
+    await env.DB.exec('ALTER TABLE open_games RENAME TO open_games_gone');
+    try {
+      expect((await answer('POST', room.gameId, room.players[1])).status).toBe(503);
+    } finally {
+      await env.DB.exec('ALTER TABLE open_games_gone RENAME TO open_games');
+    }
+    expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([true, true]);
+    expect(await rematchesOf(room.players[1])).toHaveLength(1);
+    return room;
+  }
+
+  it('can be declined after an accept that failed', async () => {
+    const room = await failedAccept();
+
+    expect((await answer('DELETE', room.gameId, room.players[1])).status).toBe(204);
+
+    expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([false, false]);
+    expect(await rematchesOf(room.players[1])).toEqual([]);
+  });
+
+  it('ends after 10 minutes also after an accept that failed', async () => {
+    const room = await failedAccept();
+    setClock(START + REMATCH_TTL_MS);
+
+    expect((await answer('POST', room.gameId, room.players[1])).status).toBe(404);
+
+    expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([false, false]);
     expect(await openIds(room.players[0])).toEqual([]);
   });
 
