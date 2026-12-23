@@ -159,9 +159,10 @@ leaving costs nothing. In a running game
 the server counts a reload as a drop too, and a seat may drop only once: the
 second drop abandons the game (see [server.md](server.md)).
 
-- After a drop it retries after 0.5, 1, 2 and 4 s, then every 5 s. In a dealt
-  game it gives up after 60 s with "Connection lost". Before the deal it keeps
-  trying.
+- After a drop it retries after 0.5, 1, 2 and 4 s, then every 5 s. It gives up
+  after 60 s with "Connection lost". It keeps trying only when it knows that the
+  game is not dealt: the server seated it and sent no state. After a reload it
+  does not know that until it joins again.
 - When another socket takes the same seat, the server closes the old one. That
   client does not reconnect and says "This game is open somewhere else".
 - The errors `room-full`, `too-many-games` and `expired` end
