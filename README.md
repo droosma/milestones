@@ -40,4 +40,9 @@ starts itself, so ports 5173 and 8787 must be free. Install the browser once wit
 (`apps/server/wrangler.deploy.toml`, git-ignored) and runs a dry-run deploy. It
 needs no Cloudflare account. One Worker serves the app and the API.
 
+`node scripts/smoke.mjs <url>` checks a running site from the outside: the app,
+the database, that sign-in with Google is set up and that the developer sign-in
+is closed. It tries for up to 60 seconds and exits 1 when a check fails. On a
+local server the two developer sign-in checks fail, as they should.
+
 Development runs on [xms-factory](https://github.com/xebia/xms-factory).

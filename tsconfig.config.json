@@ -6,5 +6,11 @@
     "checkJs": true,
     "types": ["node"]
   },
-  "include": ["vitest.config.ts", "eslint.config.js", "lint-ignores.test.ts", "apps/server/scripts"]
+  "include": [
+    "vitest.config.ts",
+    "eslint.config.js",
+    "lint-ignores.test.ts",
+    "apps/server/scripts",
+    "scripts"
+  ]
 }
