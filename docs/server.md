@@ -135,6 +135,18 @@ is trimmed and then 1 to 20 characters long. Answers:
 - `401` when nobody is signed in.
 - `403` when the request breaks the [origin rule](#origin-rule).
 
+### `DELETE /api/me`
+
+The signed-in player deletes their account. Answers:
+
+- `204` with a `Set-Cookie` that clears the session cookie. The player, their
+  identity and their sessions are deleted. Saved games stay for the opponents,
+  with no player in that seat.
+- `401` when nobody is signed in.
+- `403` when the request breaks the [origin rule](#origin-rule).
+- `409` with `{ "error": "open-games" }` while the player has an
+  [open game](#open-games).
+
 ## Origin rule
 
 The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
