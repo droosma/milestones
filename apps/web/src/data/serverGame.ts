@@ -203,7 +203,8 @@ export function createServerGameClient(
   let latest: StateMessage | null = null;
   let opponentName: string | null = null; // from `joined`
   let events: GameEvent[] = []; // of the last change
-  // Until the player closes it. Not stored: a reload does not bring it back.
+  // Until the player closes it. Not stored: a reload does not bring it back,
+  // and a player who was away when the hand ended does not see it yet (#454).
   let endedHand: EndedHand | null = null;
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
