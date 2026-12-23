@@ -321,6 +321,41 @@ function standardWaiting(): SceneData {
   return { ...standardLate(), step: 'done' };
 }
 
+/** The standard table right after you won hand 2 by adding your last card: the
+ *  sheet over it says how the hand ended. */
+function standardHandWon(): SceneData {
+  return {
+    ...standardHand3(),
+    handSummary: {
+      handNumber: 2,
+      wentOut: 'you',
+      byDiscard: false,
+      you: { points: 0, total: 20, milestone: 3, advanced: true },
+      opponent: { points: 35, total: 35, milestone: 3, advanced: true },
+      starter: 'you',
+      suddenDeath: false,
+    },
+  };
+}
+
+/** The same after the opponent went out by a discard while you had not laid
+ *  down, and now plays the next hand. */
+function standardHandLost(): SceneData {
+  return {
+    ...standardHand3(),
+    step: 'done',
+    handSummary: {
+      handNumber: 2,
+      wentOut: 'opponent',
+      byDiscard: true,
+      you: { points: 45, total: 65, milestone: 3, advanced: false },
+      opponent: { points: 0, total: 35, milestone: 3, advanced: true },
+      starter: 'opponent',
+      suddenDeath: false,
+    },
+  };
+}
+
 /** Every scene the fake client knows, by id. */
 export const SCENES: Record<string, () => SceneData> = {
   'standard-hand3': standardHand3,
@@ -328,4 +363,6 @@ export const SCENES: Record<string, () => SceneData> = {
   'standard-win': standardWin,
   'standard-late': standardLate,
   'standard-waiting': standardWaiting,
+  'standard-hand-won': standardHandWon,
+  'standard-hand-lost': standardHandLost,
 };

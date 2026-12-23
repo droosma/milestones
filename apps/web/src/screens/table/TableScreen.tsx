@@ -9,6 +9,7 @@ import { Board } from './Board';
 import { ClaimTimeout } from './ClaimTimeout';
 import handStyles from './Hand.module.css';
 import { Hand } from './Hand';
+import { HandEndSheet } from './HandEndSheet';
 import { type Hitting, LaidCards } from './LaidCards';
 import { LayDownSheet } from './LayDownSheet';
 import { MilestonePanel } from './MilestonePanel';
@@ -68,6 +69,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
     <>
       <Board hitting={hitting(1)} nudge={nudge} />
       <ClaimTimeout />
+      {view.handSummary !== null && <HandEndSheet summary={view.handSummary} />}
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
           <MilestonePanel

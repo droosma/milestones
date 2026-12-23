@@ -25,6 +25,7 @@ import {
   type ConnectionState,
   type GameClient,
   type GameResult,
+  type HandSummary,
   type KpiTile,
   type Step,
   type TableView,
@@ -116,6 +117,55 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
   }
 }
 
+/** What the events of the change that ended a hand say about it. The totals and
+ *  milestones are those of the state that follows. */
+type EndedHand = {
+  event: Extract<GameEvent, { type: 'handEnded' }>;
+  starter: PlayerIndex;
+  byDiscard: boolean;
+};
+
+/** The hand end in `events`, or null. The hand that ends the game starts no
+ *  next one, so it has none: the result screen shows it. */
+function endedHandOf(events: GameEvent[]): EndedHand | null {
+  const event = events.find((candidate) => candidate.type === 'handEnded');
+  const next = events.find((candidate) => candidate.type === 'handStarted');
+  if (event === undefined || next === undefined) {
+    return null;
+  }
+  return {
+    event,
+    starter: next.starter,
+    byDiscard: events.some(
+      (candidate) => candidate.type === 'discarded' && candidate.player === event.wentOut,
+    ),
+  };
+}
+
+/** The summary of `ended`, once the state of the next hand is here. */
+function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | null {
+  if (ended === null || game.handNumber !== ended.event.handNumber + 1) {
+    return null;
+  }
+  const { event, starter, byDiscard } = ended;
+  const who = (seat: PlayerIndex): 'you' | 'opponent' => (seat === game.you ? 'you' : 'opponent');
+  const score = (seat: PlayerIndex): HandSummary['you'] => ({
+    points: event.penalties[seat],
+    total: game.players[seat].penalty,
+    milestone: game.players[seat].milestone + 1,
+    advanced: event.advanced[seat],
+  });
+  return {
+    handNumber: event.handNumber,
+    wentOut: event.wentOut === null ? null : who(event.wentOut),
+    byDiscard,
+    you: score(game.you),
+    opponent: score(other(game.you)),
+    starter: who(starter),
+    suddenDeath: game.suddenDeath,
+  };
+}
+
 /** A `GameClient` over the server, with what only a real game has. */
 export type ServerGameClient = GameClient & {
   /** True once the server sent the first state of the game. */
@@ -153,6 +203,8 @@ export function createServerGameClient(
   let latest: StateMessage | null = null;
   let opponentName: string | null = null; // from `joined`
   let events: GameEvent[] = []; // of the last change
+  // Until the player closes it. Not stored: a reload does not bring it back.
+  let endedHand: EndedHand | null = null;
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
   let secondsLeft = 0;
@@ -212,6 +264,7 @@ export function createServerGameClient(
         discardCount: 0,
         drawnCardId: null,
         lastEvent: errorText,
+        handSummary: null,
       };
     }
 
@@ -273,6 +326,7 @@ export function createServerGameClient(
         step === 'play' && hand.some((card) => card.id === drawnCardId) ? drawnCardId : null,
       // The table has no other line for text, so an error takes this one.
       lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, opponentName)),
+      handSummary: summaryOf(endedHand, game),
     };
   }
 
@@ -324,6 +378,7 @@ export function createServerGameClient(
       }
       case 'events':
         events = message.events;
+        endedHand = endedHandOf(events) ?? endedHand;
         errorText = null;
         for (const event of events) {
           // The server sends the events before the state they lead to.
@@ -520,6 +575,11 @@ export function createServerGameClient(
       if (latest !== null && result === null && view.step === 'done') {
         send({ type: 'claimTimeout' });
       }
+    },
+
+    closeHandSummary() {
+      endedHand = null;
+      notify();
     },
 
     // The engine's planner stands where the fake's scripted arrangement does.
