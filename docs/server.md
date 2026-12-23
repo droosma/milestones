@@ -278,7 +278,8 @@ The cookie `__Host-milestones` holds 32 random bytes in base64url. The D1 table
 `sessions` stores only the SHA-256 of that value. A session is valid for 30 days
 after `seen_at`. A read more than a day after `seen_at` updates it and returns a
 fresh `Set-Cookie` for the response, so the row is written at most once a day. A
-read of an expired session deletes it.
+read of an expired session deletes it. Creating a session also deletes every
+expired one, so a session whose cookie never comes back does not stay.
 
 ## Database
 
@@ -455,13 +456,15 @@ tries to open a rematch; it then gets one with `saved: true`.
 
 A `Seat`:
 
-| Field           | Type           | Meaning                           |
-| --------------- | -------------- | --------------------------------- |
-| `playerId`      | string or null | null while the seat is empty      |
-| `name`          | string or null | the player's name                 |
-| `connected`     | boolean        | false for a new seat              |
-| `graceUsed`     | boolean        | the once-per-game reconnect grace |
-| `graceDeadline` | number, absent | end of this seat's open window    |
+| Field           | Type           | Meaning                            |
+| --------------- | -------------- | ---------------------------------- |
+| `playerId`      | string or null | null while the seat is empty       |
+| `name`          | string or null | the player's name                  |
+| `connected`     | boolean        | false for a new seat               |
+| `graceUsed`     | boolean        | the once-per-game reconnect grace  |
+| `graceDeadline` | number, absent | end of this seat's open window     |
+| `version`       | string, absent | `CF_VERSION.id` at the last `join` |
+| `lostToDeploy`  | true, absent   | a deploy caused the last drop      |
 
 ### KV key `game`
 

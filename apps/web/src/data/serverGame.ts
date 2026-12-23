@@ -49,7 +49,7 @@ const FATAL_ERRORS: readonly ErrorCode[] = ['room-full', 'too-many-games', 'expi
 /** `WebSocket.OPEN`, also for a fake socket in a test. */
 const OPEN = 1;
 
-/** The avatar colours until the accounts goal serves the players' own. */
+/** No avatar colour is stored for a player: each side has a fixed one. */
 const YOUR_COLOR = '#1F4A47';
 const OPPONENT_COLOR = '#5B3A6E';
 
@@ -269,7 +269,7 @@ export function createServerGameClient(
       opponent: {
         name: opponentName,
         avatarColor: OPPONENT_COLOR,
-        rating: null, // ratings come with the accounts goal
+        rating: null, // ratings come with matchmaking
         points: opponent.penalty,
         milestone: opponent.milestone + 1,
         handCount: opponent.handCount,

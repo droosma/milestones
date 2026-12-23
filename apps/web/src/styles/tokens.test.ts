@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  *  The places that legitimately hold color values are exempt:
  *  - `styles/tokens.css` itself, where the tokens live;
  *  - the `data/` seam, where the fake clients serve the avatar colours of the
- *    design as sample data (the accounts goal serves the real ones later);
+ *    design as sample data, and a game on the server has two fixed ones;
  *  - the test files, which pass color values as component props to check the
  *    prop wiring. */
 

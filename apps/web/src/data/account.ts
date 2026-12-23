@@ -34,14 +34,6 @@ export type Buddy = PlayerCard & {
 
 export type BuddyRequest = { from: PlayerCard };
 
-export type ModeRating = { mode: ProfileId; rating: number; record: string };
-
-export type ProfileStats = {
-  reliability: { abandoned: number; timeoutLosses: number; reconnects: string };
-  stats: [string, string][];
-  ratings: ModeRating[];
-};
-
 export type AsyncGame = {
   id: string;
   opponent: PlayerCard;
@@ -60,17 +52,8 @@ export type Invite = {
   detail: string;
 };
 
-export type FinishedGame = {
-  id: string;
-  opponent: PlayerCard;
-  mode: ProfileId;
-  won: boolean;
-  when: string;
-};
-
 export interface AccountClient {
   me(): Me;
-  profileStats(): ProfileStats;
   /** The buddy list. Synchronous by contract: it returns the current list,
    *  never a promise, so screens can rely on it on their first render. A
    *  real client serves it from its local store. */
@@ -79,7 +62,6 @@ export interface AccountClient {
   inviteCode(): string;
   asyncGames(): AsyncGame[];
   invites(): Invite[];
-  finishedGames(): FinishedGame[];
   /** The fake match for a mode, until real matchmaking exists. */
   opponentFor(mode: ProfileId): PlayerCard;
 }
@@ -187,25 +169,6 @@ const BUDDIES: Buddy[] = [
   },
 ];
 
-/** Profile.dc.html. The design shows an old "Duo" mode; Flip replaces it. */
-const PROFILE_STATS: ProfileStats = {
-  reliability: { abandoned: 1, timeoutLosses: 0, reconnects: '4 of 4' },
-  stats: [
-    ['Median turn time', '6.4 s'],
-    ['Milestones per hand', '0.62'],
-    ['Avg penalty per hand', '18 pts'],
-    ['Hits per game', '9.1'],
-    ['Blocks played / received', '41 / 37'],
-    ['Win rate starting first / second', '61% / 55%'],
-    ['Longest win streak', '7'],
-  ],
-  ratings: [
-    { mode: 'express', rating: 1540, record: '62 W · 44 L' },
-    { mode: 'flip', rating: 1488, record: '29 W · 31 L' },
-    { mode: 'standard', rating: 1616, record: '32 W · 14 L' },
-  ],
-};
-
 /** Games.dc.html: one game on your turn, two waiting for the opponent. */
 const ASYNC_GAMES: AsyncGame[] = [
   {
@@ -246,11 +209,6 @@ const INVITES: Invite[] = [
     pace: 'async',
     detail: '24 h per turn · expires in 6 days',
   },
-];
-
-/** Games.dc.html. */
-const FINISHED_GAMES: FinishedGame[] = [
-  { id: 'finished-1', opponent: MIRA, mode: 'standard', won: true, when: '2 days ago' },
 ];
 
 /** Fictional opponents for the fake match, one per mode. */
@@ -305,19 +263,17 @@ export const MATCHING_CRITERIA_RULES = {
 } as const;
 
 /**
- * The fake account client. It serves the sample data of the account screens in
- * `docs/design/`; the accounts goal replaces it with a real client.
+ * The fake account client. It serves the sample data of what has no server yet:
+ * buddies, invites, async games and matchmaking (DESIGN.md section 13).
  */
 export function createFakeAccountClient(): AccountClient {
   return {
     me: () => ME,
-    profileStats: () => PROFILE_STATS,
     buddies: () => BUDDIES,
     buddyRequests: () => [{ from: SAM }],
     inviteCode: () => 'K7Q2MX',
     asyncGames: () => ASYNC_GAMES,
     invites: () => INVITES,
-    finishedGames: () => FINISHED_GAMES,
     opponentFor: (mode: ProfileId) => OPPONENTS[mode],
   };
 }

@@ -357,9 +357,8 @@ numbers and games of the player come from the _Stats client_.
   in `AccountProvider`.
 - `createFakeAccountClient()` — the fake client. It serves the sample data
   of the account screens in `docs/design/`: one signed-in player, fictional
-  buddies and one opponent per mode. The accounts goal replaces it with a
-  real client that reads the server (DESIGN.md sections 10 and 13); the
-  screens keep calling `useAccount()`, so the swap needs no screen change.
+  buddies and one opponent per mode. Buddies, async play and matchmaking have
+  no server yet (DESIGN.md section 13).
 - `MATCHING_CRITERIA_RULES` — the fake thresholds of the Matching-on panel of
   the searching screen: the skill window and its growth, and the seconds after
   which pace and region are dropped. They sit next to the fake client so real
@@ -370,20 +369,18 @@ numbers and games of the player come from the _Stats client_.
 | Method              | What it returns                                                                                                                         |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `me()`              | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, pace, games, win rate, streak, games played, region |
-| `profileStats()`    | the reliability record, the stat rows and the per-mode ratings as `ProfileStats`                                                        |
 | `buddies()`         | the buddy list as `Buddy[]`: presence, status and the record against you                                                                |
 | `buddyRequests()`   | the incoming buddy requests as `BuddyRequest[]`, one player each                                                                        |
 | `inviteCode()`      | the invite code the player shares, a string                                                                                             |
 | `asyncGames()`      | the async games as `AsyncGame[]`: whose turn it is, the summary and the time left                                                       |
 | `invites()`         | the game invites as `Invite[]`: from, mode, pace and the deadline detail                                                                |
-| `finishedGames()`   | the finished games as `FinishedGame[]`: opponent, mode, won and when                                                                    |
 | `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard` — rating, reliability, pace and games — one per profile id                                 |
 
 The screens read `me()` and `asyncGames()` on Home, `me()` on Searching,
 `me()` and `opponentFor(mode)` on Match found, `me()` on Profile (the avatar
 color only), `buddies()`, `buddyRequests()` and `inviteCode()` on Buddies,
 `buddies()` on the Challenge sheet, and `asyncGames()` and `invites()` on My
-games. No screen reads `profileStats()` or `finishedGames()`.
+games.
 
 ## Find a game
 
