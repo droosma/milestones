@@ -65,7 +65,7 @@ describe('FriendsScreen', () => {
     const removeFriend = vi.fn(async () => 'removed' as const);
     await show({ removeFriend });
 
-    await press('Remove friend');
+    await press('Remove friend Ben');
     expect(screen.getByText('Remove Ben from your friends?')).toBeDefined();
     expect(removeFriend).not.toHaveBeenCalled();
     await press('Remove');
@@ -79,7 +79,7 @@ describe('FriendsScreen', () => {
     const removeFriend = vi.fn(async () => 'removed' as const);
     await show({ removeFriend });
 
-    await press('Remove friend');
+    await press('Remove friend Ben');
     await press('Keep');
 
     expect(removeFriend).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe('FriendsScreen', () => {
   it('says that the friend was not removed', async () => {
     await show({ removeFriend: async () => 'failed' });
 
-    await press('Remove friend');
+    await press('Remove friend Ben');
     await press('Remove');
 
     expect((await screen.findByRole('alert')).textContent).toBe('Could not remove Ben. Try again.');
@@ -102,7 +102,7 @@ describe('FriendsScreen', () => {
   ])('signs out when the session ended %s', async (when, stats) => {
     await show(stats);
     if (when === 'on remove') {
-      await press('Remove friend');
+      await press('Remove friend Ben');
       await press('Remove');
     }
 

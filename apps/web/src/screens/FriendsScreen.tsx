@@ -99,6 +99,7 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
             <button
               type="button"
               className={styles.button}
+              aria-label={`Remove friend ${friend.name}`}
               onClick={() => {
                 setAsking(true);
               }}

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
-import { createFakeStatsClient, StatsProvider } from '../data/stats';
+import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { GameScreen } from './GameScreen';
 
 class FakeSocket extends EventTarget {
@@ -78,11 +78,11 @@ const gameOver = (
   handPenalties: [[0, 20]],
 });
 
-function renderInPlayer(element: ReactElement) {
+function renderInPlayer(element: ReactElement, stats: Partial<StatsClient> = {}) {
   return render(element, {
     wrapper: ({ children }) => (
       <PlayerProvider client={createFakePlayerClient()}>
-        <StatsProvider client={createFakeStatsClient()}>{children}</StatsProvider>
+        <StatsProvider client={{ ...createFakeStatsClient(), ...stats }}>{children}</StatsProvider>
       </PlayerProvider>
     ),
   });
@@ -262,6 +262,24 @@ describe('GameScreen', () => {
     expect(window.location.hash).toBe('#/game/g2');
     // The sign-in cookie takes the seat: no seat key is kept.
     expect(Object.keys(sessionStorage)).toEqual(['milestones.progress.g1']);
+  });
+
+  it.each<[string, Partial<StatsClient>]>([
+    ['the finished games do not list it', {}],
+    ['the games did not load', { games: () => Promise.reject(new Error('offline')) }],
+  ])('offers Add friend after the game when %s', async (_, stats) => {
+    const user = userEvent.setup();
+    const askFriend = vi.fn(async () => ({ ok: true as const, friend: 'asked' as const }));
+    renderInPlayer(<GameScreen gameId="g1" playerId="p1" name="Ana" socketFactory={factory} />, {
+      ...stats,
+      askFriend,
+    });
+    join();
+    server(state, gameOver(null));
+
+    await user.click(await screen.findByRole('button', { name: 'Add friend' }));
+
+    expect(askFriend).toHaveBeenCalledWith('g1');
   });
 
   it('says that the opponent asked for a rematch, also after a rejoin', () => {

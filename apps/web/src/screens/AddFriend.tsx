@@ -58,7 +58,10 @@ export function AddFriend(props: {
       )}
       {status === 'asked' && <p className={styles.state}>Request sent</p>}
       {status === 'friend' && <p className={styles.state}>Friends</p>}
-      {message !== null && <p className={styles.message}>{message}</p>}
+      {/* A later refresh may show that the ask arrived after all. */}
+      {(status === 'none' || status === 'gone') && message !== null && (
+        <p className={styles.message}>{message}</p>
+      )}
     </div>
   );
 }
