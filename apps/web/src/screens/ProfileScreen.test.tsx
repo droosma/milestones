@@ -56,6 +56,19 @@ afterEach(() => {
 });
 
 describe('ProfileScreen', () => {
+  it('offers to install the app when the browser does', async () => {
+    await renderProfileRoute();
+
+    act(() => {
+      window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
+    });
+
+    expect(screen.getByRole('button', { name: 'Install on this phone' })).toBeDefined();
+    act(() => {
+      window.dispatchEvent(new Event('appinstalled'));
+    });
+  });
+
   it('shows the name, the games count and the join month, without a region', async () => {
     await renderProfileRoute();
 
