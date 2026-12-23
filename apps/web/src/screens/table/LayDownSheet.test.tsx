@@ -460,6 +460,19 @@ describe('LayDownSheet', () => {
     expect(pressed(/^Set of 4/)).toBe('false');
   });
 
+  it('keeps a complete group picked by hand when a card leaves an incomplete group', async () => {
+    const user = userEvent.setup();
+    renderSheetWith(completeClient());
+    const run = screen.getByRole('group', { name: 'Run of 4' });
+
+    await user.click(within(run).getByRole('button', { name: 'teal 9' }));
+    await user.click(screen.getByRole('button', { name: /^Set of 4/ }));
+    await user.click(within(run).getByRole('button', { name: 'coral 10' }));
+
+    expect(pressed(/^Set of 4/)).toBe('true');
+    expect(pressed(/^Run of 4/)).toBe('false');
+  });
+
   it.each([
     ['no arrangement', null],
     ['an arrangement that drops a placed card', []],
