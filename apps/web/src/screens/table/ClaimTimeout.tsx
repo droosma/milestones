@@ -51,7 +51,8 @@ function Offer(props: { opponent: string }): JSX.Element {
           className={styles.claimButton}
           onClick={() => {
             client?.claimTimeout();
-            setQuestion('closed');
+            // The server can refuse: the offer then stays, and keeps the focus.
+            setQuestion('dismissed');
           }}
         >
           End game
