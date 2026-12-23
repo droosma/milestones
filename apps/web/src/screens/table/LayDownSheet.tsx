@@ -142,8 +142,8 @@ function onlyAdds(current: CardId[][], next: CardId[][]): boolean {
  *  Auto-arrange and Lay down buttons. The assembly is local state: tapping a
  *  hand card adds it to the highlighted group, tapping a card in a group
  *  returns it to the hand, and Close or a lay down drops it all. The line at
- *  the top says whether the milestone is complete, and a group that a tap
- *  completes passes the highlight to the next open one. */
+ *  the top says whether the milestone is complete, and a group that a tap or
+ *  Auto-arrange completes passes the highlight to the next open one. */
 export function LayDownSheet(props: {
   /** Closes the sheet of a table that is not on the table route. */
   onClose?: () => void;
@@ -228,20 +228,26 @@ export function LayDownSheet(props: {
       ? 'Your cards can complete this milestone. Fill every group, then press Lay down.'
       : `Not complete yet: you still need cards for ${missingLabel(view.you.progress)}. Close this sheet to go back to the table.`;
 
+  // A group that becomes complete passes the highlight to the next open one.
+  // Only the change that completes it does: a group the player picked while it
+  // was complete keeps the highlight for extra cards.
+  const passHighlight = (next: CardId[][]): void => {
+    if (statuses[highlighted]?.ok !== false || !isComplete(highlighted, next[highlighted]!)) {
+      return;
+    }
+    const open = next
+      .map((_, offset) => (highlighted + 1 + offset) % next.length)
+      .find((index) => !isComplete(index, next[index]!));
+    if (open !== undefined) {
+      setHighlighted(open);
+    }
+  };
+
   const addCard = (cardId: CardId): void => {
     const next = groups.map((group, index) => (index === highlighted ? [...group, cardId] : group));
     setGroups(next);
     setFoundNothing(false);
-    // Only the tap that completes the group moves the highlight: a group the
-    // player picked while it was complete keeps it for extra cards.
-    if (statuses[highlighted]?.ok === false && isComplete(highlighted, next[highlighted]!)) {
-      const open = next
-        .map((_, offset) => (highlighted + 1 + offset) % next.length)
-        .find((index) => !isComplete(index, next[index]!));
-      if (open !== undefined) {
-        setHighlighted(open);
-      }
-    }
+    passHighlight(next);
   };
 
   const removeCard = (cardId: CardId): void => {
@@ -255,6 +261,7 @@ export function LayDownSheet(props: {
     // Without a complete arrangement, no placed card leaves its group.
     if (complete || onlyAdds(groups, next)) {
       setGroups(next);
+      passHighlight(next);
     }
     setFoundNothing(!complete);
   };

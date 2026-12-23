@@ -37,6 +37,7 @@ export function requirementLabel(requirement: MeldRequirement): string {
 function countLabel(requirement: MeldRequirement, count: number): string {
   const { kind, size } = requirement;
   const many = count === 1 ? '' : 's';
+  const groupsOf = count === 1 ? '' : `${count} groups of `;
   switch (kind) {
     case 'set':
       return `${count} set${many} of ${size}`;
@@ -51,10 +52,10 @@ function countLabel(requirement: MeldRequirement, count: number): string {
     case 'pairRun':
       return `${count} run${many} of ${size / 2} pairs`;
     case 'color':
-      return `${size} cards of one color`;
+      return `${groupsOf}${size} cards of one color`;
     case 'odd':
     case 'even':
-      return `${size} ${kind} numbers`;
+      return `${groupsOf}${size} ${kind} numbers`;
   }
 }
 
