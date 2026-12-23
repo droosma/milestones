@@ -117,6 +117,8 @@ Answers:
 - `409` with `{ "error": "too-many-games" }` when the caller has reached the
   [limit of open games](#open-games).
 - `500` when the room could not be set up.
+- `503` with `{ "error": "unavailable" }` when D1 fails, so the limit cannot be
+  checked. No room is created.
 
 ```sh
 curl -X POST 'http://localhost:8787/api/games?dev=Ana' \
@@ -403,22 +405,27 @@ A signed-in player has at most 5 open games. The D1 table `open_games` holds
 one row for each seated player of each game. `apps/server/src/openGames.ts` is
 its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
 
-- The room adds the rows when it is created and when a seat gets its player.
-- It removes them when it [saves the finished game](#saving-and-deleting-a-finished-game)
-  and when the room is deleted.
+- A row is added before the player gets the room or the seat: by
+  `POST /api/games` for the creator, by the room for the player of a new seat,
+  and by a finished room for both players of its rematch. One `INSERT` counts
+  the player's rows and adds the new one, so requests sent at the same moment
+  cannot pass the limit together. A repeat for a game the player is in is
+  allowed.
+- The row is removed again when the room of a new game or a rematch cannot be
+  set up.
+- The room removes the rows when it
+  [saves the finished game](#saving-and-deleting-a-finished-game) and when the
+  room is deleted.
 - A row older than 24 hours does not count, so a missed removal cannot lock a
   player out.
-- A failed D1 call is logged and never stops a game. A failed count limits
-  nobody.
+- When D1 fails, no game is created and no seat is given. A failed removal is
+  logged and never stops a game.
 
-At the limit, `POST /api/games` answers `409`. A WebSocket upgrade for a game
-that is not one of the five carries `X-Player-Full: 1` to the room, which then
-refuses a new seat with `too-many-games`. A player who has a seat is let in.
+At the limit, `POST /api/games` answers `409`, and a `join` for a new seat gets
+`too-many-games`. A player who has a seat is let in.
 
 A [rematch](#game-over-and-rematch) is refused when a seated player is at the
-limit. The finished game does not count, also while its row is still there. The
-count is read before the row is added, so requests sent at the same moment can
-pass it together.
+limit. The finished game does not count, also while its row is still there.
 
 ## Storage of `GameRoom`
 
@@ -760,7 +767,7 @@ The error codes:
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
 - From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
-  `not-started`, `expired`.
+  `not-started`, `expired`, `unavailable`.
 
 #### `gameOver`
 
@@ -792,9 +799,10 @@ The first message on a socket must be `join`. Until then every other frame gets
 | another player, seat 1 taken            | `room-full`, then close    |
 | a new seat, [at the limit](#open-games) | `too-many-games`, close    |
 | anyone, for a room that does not exist  | `expired`, then close      |
+| a new seat, while D1 fails              | `unavailable`, then close  |
 
 A refused socket is closed with code `1008`, and the error code is the close
-reason. A room answers `expired` when it was never created or its storage was
+reason. After `unavailable` the code is `1011`, and the client connects again. A room answers `expired` when it was never created or its storage was
 deleted.
 
 A seat is taken when it has a player id. A player who comes back keeps the
@@ -887,14 +895,15 @@ Both connected seats then get `gameOver` again, now with `rematchGameId`. Each
 client opens that game and sends `join`. The new room deals when
 both have joined.
 
-Before it creates the room, the finished room reads both players from D1. It
+Before it creates the room, the finished room reads both players from D1 and
+adds the [open game](#open-games) of each. It
 creates no room when a player no longer exists (`player-gone`) or has 5
 [open games](#open-games) (`too-many-games`). It then clears the votes, does not
 try again by itself, and sends both connected seats `gameOver` with
 `rematchRefused`. The result screen shows the reason. The players can vote
 again.
 
-- If D1 cannot be read or the new room cannot be created, the votes are kept. The finished room
+- If D1 fails or the new room cannot be created, the votes are kept. The finished room
   tries again after 5 seconds, as long as a player is connected to it.
 - A new room that is not dealt within 10 minutes is deleted. The finished room
   notices this at the next `rematch` or join, and clears the link and the

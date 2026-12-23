@@ -6,7 +6,7 @@ import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
-import { MAX_OPEN_GAMES, type OpenGame, listOpenGames } from './openGames.js';
+import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import type { InitBody } from './room.js';
 
@@ -17,38 +17,44 @@ const CreateGame = z.object({
   mode: z.enum(Object.keys(PROFILES) as [ProfileId, ...ProfileId[]]),
 });
 
-/** The open games of the player when they are at the limit, else null. A
- *  failed read is logged and limits nobody. */
-async function gamesAtLimit(env: Env, player: Player): Promise<OpenGame[] | null> {
-  try {
-    const games = await listOpenGames(env.DB, player.id, Date.now());
-    return games.length < MAX_OPEN_GAMES ? null : games;
-  } catch (error) {
-    console.error('could not read the open games', error);
-    return null;
-  }
-}
-
 /** Creates a room with the player in seat 0, under the account name. */
 async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
   const body = CreateGame.safeParse(await request.json().catch(() => undefined));
   if (!body.success) {
     return new Response('Bad request', { status: 400 });
   }
-  if (await gamesAtLimit(env, player)) {
-    return Response.json({ error: 'too-many-games' }, { status: 409 });
-  }
   const id = env.GAME_ROOM.newUniqueId();
-  const seat = { playerId: player.id, name: player.name };
-  const init: InitBody = { mode: body.data.mode, seats: [seat], rematchOf: null };
-  const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
-    method: 'POST',
-    body: JSON.stringify(init),
-  });
-  if (!response.ok) {
-    return new Response('Could not create the game', { status: 500 });
+  const gameId = id.toString();
+  const { mode } = body.data;
+  // The place is taken before the room exists: no row, no room.
+  try {
+    const row = { gameId, playerId: player.id, mode, openedAt: Date.now() };
+    if (!(await claimOpenGame(env.DB, row))) {
+      return Response.json({ error: 'too-many-games' }, { status: 409 });
+    }
+  } catch (error) {
+    console.error('could not add the open game', error);
+    return Response.json({ error: 'unavailable' }, { status: 503 });
   }
-  return Response.json({ gameId: id.toString() }, { status: 201 });
+  const seat = { playerId: player.id, name: player.name };
+  const init: InitBody = { mode, seats: [seat], rematchOf: null };
+  try {
+    const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
+      method: 'POST',
+      body: JSON.stringify(init),
+    });
+    if (response.ok) {
+      return Response.json({ gameId }, { status: 201 });
+    }
+  } catch (error) {
+    console.error('could not set up the room', error);
+  }
+  try {
+    await removeOpenGame(env.DB, gameId);
+  } catch (error) {
+    console.error('could not remove the open game', error);
+  }
+  return new Response('Could not create the game', { status: 500 });
 }
 
 /** Hands the WebSocket upgrade of a signed-in player to the room with that id,
@@ -72,11 +78,6 @@ async function openSocket(request: Request, env: Env, gameId: string): Promise<R
   headers.set('X-Player-Id', auth.player.id);
   // A header holds no text outside Latin-1.
   headers.set('X-Player-Name', encodeURIComponent(auth.player.name));
-  const open = await gamesAtLimit(env, auth.player);
-  // The id as the room writes it, whatever the case of the path.
-  if (open && !open.some((game) => game.gameId === id.toString())) {
-    headers.set('X-Player-Full', '1');
-  }
   const response = await env.GAME_ROOM.get(id).fetch(new Request(request, { headers }));
   if (!auth.setCookie) {
     return response;

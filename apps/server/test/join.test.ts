@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { viewFor } from '@milestones/engine';
 
-import { MAX_OPEN_GAMES, addOpenGame } from '../src/openGames.js';
+import { MAX_OPEN_GAMES, claimOpenGame } from '../src/openGames.js';
 import { hashSeed } from '../src/shuffle.js';
 import {
   type SignedIn,
@@ -22,7 +22,7 @@ async function fullPlayer(): Promise<SignedIn> {
   const player = await signIn('Cy');
   for (let i = 0; i < MAX_OPEN_GAMES; i++) {
     const row = { gameId: `${player.id}-${i}`, playerId: player.id, openedAt: Date.now() };
-    await addOpenGame(env.DB, { ...row, mode: 'express' });
+    await claimOpenGame(env.DB, { ...row, mode: 'express' });
   }
   return player;
 }
