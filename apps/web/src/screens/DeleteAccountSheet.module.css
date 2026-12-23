@@ -1,0 +1,70 @@
+/* The delete-account sheet: a bottom sheet in the style of the name sheet. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-overlay);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 390px;
+  box-sizing: border-box;
+  padding: 20px 18px;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: 24px 24px 0 0;
+  background: var(--color-card);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 21px;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.link {
+  color: var(--color-gold);
+}
+
+.confirm,
+.keep {
+  height: 50px;
+  border-radius: var(--radius-lg);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* Deleting is the quiet choice, so that it is hard to do by accident. */
+.confirm {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-card);
+  color: var(--color-text);
+}
+
+.keep {
+  border: none;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.confirm:disabled,
+.keep:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

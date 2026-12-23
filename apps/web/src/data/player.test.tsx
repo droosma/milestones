@@ -101,6 +101,31 @@ describe('PlayerProvider', () => {
     expect(result.current.state).toEqual({ status: 'signed-in', player: PLAYER });
   });
 
+  it('deletes the account on 204, and keeps the state on 409 or a failure', async () => {
+    const fetch = stubFetch(
+      Response.json(PLAYER),
+      Response.json({ error: 'open-games' }, { status: 409 }),
+      new Response('Oops', { status: 500 }),
+      new TypeError('Failed to fetch'),
+      new Response(null, { status: 204 }),
+    );
+    const { result } = renderPlayer();
+    await waitFor(() => {
+      expect(result.current.state.status).toBe('signed-in');
+    });
+
+    await expect(result.current.deleteAccount()).resolves.toBe('open-games');
+    await expect(result.current.deleteAccount()).rejects.toThrow('500');
+    await expect(result.current.deleteAccount()).rejects.toThrow('Failed to fetch');
+    expect(result.current.state).toEqual({ status: 'signed-in', player: PLAYER });
+
+    await act(async () => {
+      await expect(result.current.deleteAccount()).resolves.toBe('deleted');
+    });
+    expect(result.current.state).toEqual({ status: 'signed-out' });
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me`, { method: 'DELETE' });
+  });
+
   it('signs in the fake account player without a server', async () => {
     const fetch = stubFetch();
     const { result } = renderPlayer(createFakePlayerClient());

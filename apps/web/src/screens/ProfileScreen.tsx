@@ -16,6 +16,7 @@ import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
+import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { MODES } from './modes';
 import { NameSheet } from './NameSheet';
 import styles from './ProfileScreen.module.css';
@@ -95,7 +96,7 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
 
 /** The profile screen of docs/design/Profile.dc.html: the signed-in player
  *  with avatar, games count and join month, one record card per mode, the
- *  finishing games card and the stats list. */
+ *  finishing games card, the stats list and the way to delete the account. */
 export function ProfileScreen(): JSX.Element {
   // `useStats()` loads on mount, so a new key is how "Try again" loads again.
   const [attempt, setAttempt] = useState(0);
@@ -112,7 +113,8 @@ export function ProfileScreen(): JSX.Element {
 function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
   const { avatarColor } = useAccount().me();
   const stats = useStats();
-  const { state, rename, signOut } = usePlayer();
+  const { state, rename, signOut, deleteAccount } = usePlayer();
+  const [deleting, setDeleting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   // Signed out shows the sign-in screen in place of this one.
@@ -182,6 +184,25 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
         ) : (
           <Numbers stats={stats.data} />
         ))}
+
+      <button
+        type="button"
+        className={styles.delete}
+        onClick={() => {
+          setDeleting(true);
+        }}
+      >
+        Delete account
+      </button>
+
+      {deleting && (
+        <DeleteAccountSheet
+          onDelete={deleteAccount}
+          onClose={() => {
+            setDeleting(false);
+          }}
+        />
+      )}
 
       {renaming && (
         <NameSheet

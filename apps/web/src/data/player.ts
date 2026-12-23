@@ -21,6 +21,7 @@ export interface PlayerClient {
   me(): Promise<SignedInPlayer | null>; // null: signed out; throws: unreachable
   rename(name: string): Promise<SignedInPlayer>;
   signOut(): Promise<void>;
+  deleteAccount(): Promise<'deleted' | 'open-games'>; // throws: unreachable
 }
 
 export type PlayerState =
@@ -58,6 +59,16 @@ export function createPlayerClient(): PlayerClient {
       }
       forgetTestPlayer();
     },
+    async deleteAccount() {
+      const response = await fetch(apiUrl('/api/me'), { method: 'DELETE' });
+      if (response.status === 409) {
+        return 'open-games';
+      }
+      if (!response.ok) {
+        throw new Error(`/api/me answered HTTP ${response.status}`);
+      }
+      return 'deleted';
+    },
   };
 }
 
@@ -81,6 +92,10 @@ export function createFakePlayerClient(signedIn = true): PlayerClient {
     async signOut() {
       player = null;
     },
+    async deleteAccount() {
+      player = null;
+      return 'deleted';
+    },
   };
 }
 
@@ -92,11 +107,25 @@ export type Player = {
   rename(name: string): Promise<void>;
   /** Rejects, and keeps the state, when the client fails. */
   signOut(): Promise<void>;
+  /** Once deleted, clears what the app stored and shows signed out. Keeps the
+   *  state with open games, and rejects when the client fails. */
+  deleteAccount(): Promise<'deleted' | 'open-games'>;
   /** The server no longer knows this session: shows signed out, without a call. */
   expire(): void;
 };
 
 const PlayerContext = createContext<Player | null>(null);
+
+/** Removes every key of the app from the storage of this browser. */
+function clearStoredKeys(): void {
+  for (const storage of [sessionStorage, localStorage]) {
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith('milestones.')) {
+        storage.removeItem(key);
+      }
+    }
+  }
+}
 
 export function PlayerProvider({
   client,
@@ -141,6 +170,14 @@ export function PlayerProvider({
       async signOut() {
         await client.signOut();
         setState({ status: 'signed-out' });
+      },
+      async deleteAccount() {
+        const outcome = await client.deleteAccount();
+        if (outcome === 'deleted') {
+          clearStoredKeys();
+          setState({ status: 'signed-out' });
+        }
+        return outcome;
       },
       expire() {
         setState({ status: 'signed-out' });
