@@ -2,6 +2,19 @@ name = "milestones"
 main = "src/index.ts"
 compatibility_date = "2026-12-17"
 
+# Cloudflare stores no log or trace of the Worker: a stored log can keep the IP
+# address of a player, which privacy.html says is not stored. docs/deploy.md
+# says how to read server errors. Keep each key: a default may turn it on.
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false
+
+[observability.traces]
+enabled = false
+
 # Tells a room that a deploy replaced the server since a player joined.
 [version_metadata]
 binding = "CF_VERSION"

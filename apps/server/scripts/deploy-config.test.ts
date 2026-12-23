@@ -24,6 +24,22 @@ describe('deployConfig', () => {
     expect(result).toContain('[[d1_databases]]\ndatabase_id = "the-id"\nbinding = "DB"');
   });
 
+  it('keeps Cloudflare from storing logs and traces, which can hold an IP address', () => {
+    expect(result).toContain(
+      [
+        '[observability]',
+        'enabled = false',
+        '',
+        '[observability.logs]',
+        'enabled = false',
+        'invocation_logs = false',
+        '',
+        '[observability.traces]',
+        'enabled = false',
+      ].join('\n'),
+    );
+  });
+
   it('adds the assets of the web app', () => {
     expect(result).toContain(
       [
