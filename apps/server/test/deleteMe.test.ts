@@ -2,6 +2,7 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { askFriend } from '../src/friends.js';
 import { listStatsRows, readLog, saveGame } from '../src/games.js';
 import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
@@ -80,6 +81,7 @@ async function accountWithData() {
     const row = { gameId: crypto.randomUUID(), askerId, askedId };
     await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
   }
+  await askFriend(env.DB, player.id, opponent.id, Date.now());
   return { identity, player, phone, laptop, opponent, secrets: [player.id, subject, name] };
 }
 
@@ -96,6 +98,7 @@ describe('DELETE /api/me', () => {
     const after = await dump();
     expect(Object.keys(after).sort()).toEqual(
       [
+        'friendships',
         'game_players',
         'games',
         'identities',

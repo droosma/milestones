@@ -147,6 +147,20 @@ does. It clears both votes, and a connected player gets `gameOver` with the
 refusal reason `declined`. It also works after an accept that got `503`, as long
 as no new room exists.
 
+### `POST /api/games/:id/friend`
+
+Asks the other player of the game `:id` to be a [friend](#friends). The caller
+needs a seat in the game, which is dealt; it may be finished. It takes no body
+and follows the [origin rule](#origin-rule). Answers:
+
+- `200` with `{ "friend": "asked" | "friend" }`. It is `friend` when the two are
+  friends already, or when the other one asked first. A repeat changes nothing.
+- `401` or `403` as `POST /api/games` does.
+- `404` when there is no dealt game of that id with a seat for the caller.
+- `409` with `{ "error": "player-gone" }` when the other account is gone.
+- `409` with `{ "error": "too-many-friends" | "too-many-requests", "player": "you" | "opponent" }`
+  at a [limit](#friends).
+
 ### `GET /api/games/:id`
 
 Opens the WebSocket of a game; see [Joining](#joining). Without
@@ -200,23 +214,51 @@ The numbers of the signed-in player, computed from their saved games. Answers:
 
 The games of the signed-in player. Answers:
 
-- `200` with `{ "open": [...], "finished": [...], "rematches": [...] }` and
-  `Cache-Control: no-store`.
+- `200` with `{ "open": [...], "finished": [...], "rematches": [...],
+"friendRequests": [...] }` and `Cache-Control: no-store`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent" }` for each
     [open game](#open-games), newest first. `opponent` is null while nobody
     else has a seat.
   - `finished`:
-    `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent" }` for the
-    last 50 finished games, newest first.
+    `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
+    for the last 50 finished games, newest first. `friend` says what the
+    opponent is: `friend`, `asked` (by this player, also when they declined) or
+    `none`.
   - `rematches`: `{ "gameId", "mode", "opponent", "endsAt" }` for each
     [rematch request](#rematch-requests) that waits for this player, newest
     first. `gameId` is the finished game, `opponent` the player who asks and
     `endsAt` the time the request is over.
+  - `friendRequests`: the `requests` of
+    [`GET /api/me/friends`](#get-apimefriends).
   - `opponent` is the name the other player has now, and null when their account
     is gone. Times are in epoch milliseconds.
 - `401` when nobody is signed in.
 
 Neither route takes a player id: a player reads only their own data.
+
+### `GET /api/me/friends`
+
+- `200` with `{ "friends": [...], "requests": [...] }` and
+  `Cache-Control: no-store`. Both hold `{ "id", "name" }`: the id of the
+  friendship and the name the other player has now. `friends` is sorted by name.
+  `requests` holds the requests that wait for this player, newest first.
+- `401` when nobody is signed in.
+
+### `POST /api/me/friends/:id`
+
+Accepts the request with that id. It follows the [origin rule](#origin-rule).
+Answers:
+
+- `204`, also when the two are friends already.
+- `401` or `403` as `POST /api/games` does.
+- `404` when no such request waits for the caller.
+- `409` with `{ "error": "too-many-friends", "player": "you" | "opponent" }`.
+
+### `DELETE /api/me/friends/:id`
+
+Declines the request that waits for the caller, or ends the friendship for both.
+It follows the [origin rule](#origin-rule). Answers `204`, `401`, `403`, or
+`404` when the caller has no such request or friendship.
 
 ### `PATCH /api/me`
 
@@ -239,7 +281,7 @@ Deletes the account of the signed-in player. It takes no body. Answers:
   [open game](#open-games). Nothing is deleted.
 
 In one transaction it removes the player, their identities, sessions, open
-games and the rematch requests from or to them. The finished games stay for the
+games, and the rematch requests, friend requests and friendships from or to them. The finished games stay for the
 opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
@@ -251,7 +293,8 @@ request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
 `PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`
-and `POST` and `DELETE /api/games/:id/rematch`
+`POST` and `DELETE /api/games/:id/rematch`, `POST /api/games/:id/friend` and
+`POST` and `DELETE /api/me/friends/:id`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
 this rule:
@@ -312,7 +355,7 @@ expired one, so a session whose cookie never comes back does not stay.
 
 ## Database
 
-Players, sessions, open games and finished games live in the D1 database `milestones`, bound as `DB` in
+Players, sessions, friendships, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
 | Table             | Columns                                                                                                         | Holds                                                                             |
@@ -324,6 +367,7 @@ Players, sessions, open games and finished games live in the D1 database `milest
 | `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
 | `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
 | `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                           | one row per open [rematch request](#rematch-requests)                             |
+| `friendships`     | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                               | one row per pair of [friends or request](#friends)                                |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore
@@ -962,6 +1006,22 @@ again.
 - A new room that is not dealt within 10 minutes is deleted. The finished room
   notices this at the next `rematch` or join, and clears the link and the
   votes, so the players can ask again.
+
+### Friends
+
+`apps/server/src/friends.ts` is the only reader and writer of `friendships`,
+apart from the list of finished games and the deletion of an account. A row is
+one pair of players, whoever asked, with the `state` `asked`, `friends` or
+`declined`. A request has no end date.
+
+- A declined row stays. The player who asked cannot ask again and still reads
+  `asked`. When the one who declined asks, both are friends at once, so that no
+  new request tells the other one about the No.
+- Ending a friendship removes the row, so both can ask again.
+- A player has at most 100 friends, at most 100 open requests that they sent and
+  at most 100 that wait for them.
+- The other player comes from the saved game, or from the room of a game that is
+  not saved. No reply holds their player id.
 
 ### Rematch requests
 

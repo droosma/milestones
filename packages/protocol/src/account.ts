@@ -1,5 +1,5 @@
-// The replies of `/api/me/stats` and `/api/me/games` and the numbers of one
-// seat in a game: the one definition of their shape, shared by the server and the web app. The type-level tests in
+// The replies of `/api/me/stats`, `/api/me/games` and `/api/me/friends`, of
+// asking a player to be a friend, and the numbers of one seat in a game: the one definition of their shape, shared by the server and the web app. The type-level tests in
 // account.test.ts keep the mode and the end reason in step with the engine.
 
 import { z } from 'zod';
@@ -59,6 +59,11 @@ export const OpenGameItem = z.object({
 });
 export type OpenGameItem = z.infer<typeof OpenGameItem>;
 
+/** What the player and an opponent are: friends, asked by the player, or
+ *  neither. A declined request still reads as asked. */
+export const FriendStatus = z.enum(['friend', 'asked', 'none']);
+export type FriendStatus = z.infer<typeof FriendStatus>;
+
 /** A finished game as `GET /api/me/games` lists it. */
 export const FinishedGameItem = z.object({
   gameId: z.string(),
@@ -68,6 +73,7 @@ export const FinishedGameItem = z.object({
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']),
   /** The name the opponent has now, or null when their account is gone. */
   opponent: z.string().nullable(),
+  friend: FriendStatus,
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 
@@ -82,10 +88,35 @@ export const RematchItem = z.object({
 });
 export type RematchItem = z.infer<typeof RematchItem>;
 
+/** A friend, or a friend request that waits for this player: the id of the
+ *  friendship and the name the other player has now. */
+export const FriendItem = z.object({ id: z.string(), name: z.string() });
+export type FriendItem = z.infer<typeof FriendItem>;
+
+/** The body of `GET /api/me/friends`. */
+export const MyFriends = z.object({
+  friends: z.array(FriendItem),
+  requests: z.array(FriendItem),
+});
+export type MyFriends = z.infer<typeof MyFriends>;
+
+/** The reply of `POST /api/games/:id/friend`. */
+export const FriendAsked = z.object({ friend: FriendStatus.exclude(['none']) });
+export type FriendAsked = z.infer<typeof FriendAsked>;
+
+/** The reply with status 409 when a limit stops a request or an accept. */
+export const FriendLimit = z.object({
+  error: z.enum(['too-many-friends', 'too-many-requests']),
+  /** Who is at the limit. */
+  player: z.enum(['you', 'opponent']),
+});
+export type FriendLimit = z.infer<typeof FriendLimit>;
+
 /** The body of `GET /api/me/games`. */
 export const MyGames = z.object({
   open: z.array(OpenGameItem),
   finished: z.array(FinishedGameItem),
   rematches: z.array(RematchItem),
+  friendRequests: z.array(FriendItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

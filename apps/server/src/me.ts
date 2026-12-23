@@ -5,6 +5,7 @@ import { type MyGames, PlayerName } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
+import { listFriendRequests } from './friends.js';
 import { listFinishedGames, listStatsRows } from './games.js';
 import { listOpenGameItems, listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
@@ -30,14 +31,15 @@ export async function getMyStats(env: Env, player: Player): Promise<Response> {
 }
 
 /** `GET /api/me/games`: the open games, the last finished ones and the rematch
- *  requests that wait for this player. */
+ *  and friend requests that wait for this player. */
 export async function getMyGames(env: Env, player: Player): Promise<Response> {
-  const [open, finished, rematches] = await Promise.all([
+  const [open, finished, rematches, friendRequests] = await Promise.all([
     listOpenGameItems(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
     listRematchItems(env.DB, player.id, Date.now()),
+    listFriendRequests(env.DB, player.id),
   ]);
-  return uncached({ open, finished, rematches } satisfies MyGames);
+  return uncached({ open, finished, rematches, friendRequests } satisfies MyGames);
 }
 
 /** `PATCH /api/me`: the player chooses a name. */

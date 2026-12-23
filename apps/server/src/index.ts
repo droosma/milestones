@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
+import { answerFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
@@ -184,6 +185,22 @@ export default {
       const accept = request.method === 'POST';
       return forPlayer(request, env, (player) =>
         sameOrigin(request, env) ? answerRematch(env, rematchOf, player, accept) : forbidden(),
+      );
+    }
+    const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
+    if (friendOfGame !== undefined && request.method === 'POST') {
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? postGameFriend(env, friendOfGame, player) : forbidden(),
+      );
+    }
+    if (request.method === 'GET' && pathname === '/api/me/friends') {
+      return forPlayer(request, env, (player) => getMyFriends(env, player));
+    }
+    const friendId = /^\/api\/me\/friends\/([^/]+)$/.exec(pathname)?.[1];
+    if (friendId !== undefined && (request.method === 'POST' || request.method === 'DELETE')) {
+      const accept = request.method === 'POST';
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? answerFriend(env, friendId, player, accept) : forbidden(),
       );
     }
     const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];

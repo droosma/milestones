@@ -72,6 +72,10 @@ export type InitBody = {
  *  rematch request, sent by the Worker. */
 export type AnswerBody = { playerId: string; accept: boolean };
 
+/** The body of the internal `POST /opponent`, by which the Worker asks for the
+ *  other player of a dealt game. The reply stays in the Worker. */
+export type OpponentBody = { playerId: string };
+
 /** Kept on every socket; it survives hibernation. The socket has joined once
  *  it has a seat. */
 type Attachment = {
@@ -268,6 +272,9 @@ export class GameRoom extends DurableObject<Env> {
       const body = await request.json<AnswerBody>();
       return this.ctx.blockConcurrencyWhile(() => this.answerRematch(body));
     }
+    if (request.method === 'POST' && pathname === '/opponent') {
+      return this.opponentOf(await request.json<OpponentBody>());
+    }
     if (request.method !== 'POST' || pathname !== '/init') {
       return new Response('Not found', { status: 404 });
     }
@@ -286,6 +293,18 @@ export class GameRoom extends DurableObject<Env> {
     await putRoom(this.ctx.storage, room);
     await this.schedule(room, null);
     return new Response(null, { status: 204 });
+  }
+
+  /** The id of the other player, for a player with a seat in a dealt game. */
+  private async opponentOf({ playerId }: OpponentBody): Promise<Response> {
+    const room = await getRoom(this.ctx.storage);
+    const seat = room?.seats.findIndex((taken) => taken.playerId === playerId) ?? -1;
+    // Rooms written before sign-in have seats without a player.
+    const opponentId = seat === -1 ? null : room!.seats[other(seat as PlayerIndex)].playerId;
+    if (!opponentId || !(await getGame(this.ctx.storage))) {
+      return new Response('Not found', { status: 404 });
+    }
+    return Response.json({ opponentId });
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {

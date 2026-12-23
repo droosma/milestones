@@ -1,0 +1,73 @@
+// The friend routes: asking the other player of a game, and the friends and
+// requests of the signed-in player. No reply holds the id of another player.
+
+import type { FriendAsked } from '@milestones/protocol';
+
+import type { Env } from './env.js';
+import { acceptFriend, askFriend, listFriends, removeFriend } from './friends.js';
+import { savedOpponent } from './games.js';
+import { type Player, getPlayer } from './players.js';
+import type { OpponentBody } from './room.js';
+
+const notFound = () => new Response('Not found', { status: 404 });
+
+/** The other player of the game: from the saved game, which outlives its room,
+ *  else from the room. Null when their account is gone, undefined when the
+ *  player has no seat in a dealt game of that id. */
+async function opponentOf(
+  env: Env,
+  gameId: string,
+  playerId: string,
+): Promise<string | null | undefined> {
+  const saved = await savedOpponent(env.DB, gameId, playerId);
+  if (saved !== undefined) return saved;
+  let id: DurableObjectId;
+  try {
+    id = env.GAME_ROOM.idFromString(gameId);
+  } catch {
+    return undefined;
+  }
+  const body: OpponentBody = { playerId };
+  const response = await env.GAME_ROOM.get(id).fetch('https://room/opponent', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return response.ok ? (await response.json<{ opponentId: string }>()).opponentId : undefined;
+}
+
+/** `POST /api/games/:id/friend`: asks the other player of the game. */
+export async function postGameFriend(env: Env, gameId: string, player: Player): Promise<Response> {
+  const opponentId = await opponentOf(env, gameId, player.id);
+  if (opponentId === undefined) return notFound();
+  if (opponentId === null || !(await getPlayer(env.DB, opponentId))) {
+    return Response.json({ error: 'player-gone' }, { status: 409 });
+  }
+  const result = await askFriend(env.DB, player.id, opponentId, Date.now());
+  return typeof result === 'string'
+    ? Response.json({ friend: result } satisfies FriendAsked)
+    : Response.json(result, { status: 409 });
+}
+
+/** `GET /api/me/friends`. */
+export async function getMyFriends(env: Env, player: Player): Promise<Response> {
+  return Response.json(await listFriends(env.DB, player.id), {
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
+
+/** `POST /api/me/friends/:id` accepts; `DELETE` declines a request or ends a
+ *  friendship. */
+export async function answerFriend(
+  env: Env,
+  id: string,
+  player: Player,
+  accept: boolean,
+): Promise<Response> {
+  const done = new Response(null, { status: 204 });
+  if (!accept) {
+    return (await removeFriend(env.DB, id, player.id)) ? done : notFound();
+  }
+  const refused = await acceptFriend(env.DB, id, player.id);
+  if (refused === 'not-found') return notFound();
+  return refused ? Response.json(refused, { status: 409 }) : done;
+}
