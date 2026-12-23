@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { MyGames } from '@milestones/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -189,6 +189,71 @@ describe('RematchRequests', () => {
     expect(screen.getByText('Ana wants a rematch')).toBeDefined();
     expect(screen.queryByText('Your games did not load.')).toBeNull();
     expect(screen.queryByText('Loading your games…')).toBeNull();
+  });
+});
+
+describe('friend requests', () => {
+  const befriending: MyGames = { ...NONE, friendRequests: [{ id: 'f1', name: 'Ben' }] };
+  const games = async () => befriending;
+
+  it.each([
+    ['Home', HomeScreen],
+    ['Games', GamesScreen],
+    ['Stats', ProfileScreen],
+  ])('shows below a rematch request on %s', async (_, Screen) => {
+    const both = { ...asking('Ana'), friendRequests: befriending.friendRequests };
+    await renderScreen(client({ games: async () => both }), Screen);
+
+    const region = screen.getByText('Ben wants to be friends').closest('[role="status"]');
+    expect(region?.textContent).toMatch(/Ana wants a rematch.*Ben wants to be friends/);
+    expect(within(region as HTMLElement).getByRole('button', { name: 'Accept' })).toBeDefined();
+    expect(screen.getAllByRole('button', { name: 'No thanks' })).toHaveLength(2);
+  });
+
+  it('accepts and removes the request', async () => {
+    const acceptFriend = vi.fn(async () => ({ ok: true as const }));
+    await renderScreen(client({ games, acceptFriend }));
+
+    await press('Accept');
+
+    expect(acceptFriend).toHaveBeenCalledWith('f1');
+    expect(screen.queryByText('Ben wants to be friends')).toBeNull();
+  });
+
+  it('declines on No thanks and removes the request', async () => {
+    const removeFriend = vi.fn(async () => 'removed' as const);
+    await renderScreen(client({ games, removeFriend }));
+
+    await press('No thanks');
+
+    expect(removeFriend).toHaveBeenCalledWith('f1');
+    expect(screen.queryByText('Ben wants to be friends')).toBeNull();
+  });
+
+  it('keeps the request when the decline was not sent', async () => {
+    await renderScreen(client({ games, removeFriend: async () => 'failed' }));
+
+    await press('No thanks');
+
+    expect(screen.getByText('Ben wants to be friends')).toBeDefined();
+    expect(screen.getByText('Could not send your answer. Try again.')).toBeDefined();
+  });
+
+  it.each([
+    [{ reason: 'failed' }, 'Could not send your answer. Try again.', true],
+    [{ reason: 'over' }, 'This friend request is over', false],
+    [
+      { reason: 'limit', error: 'too-many-friends', player: 'you' },
+      'You already have 100 friends',
+      true,
+    ],
+  ] as const)('says why Accept did not work: %o', async (result, text, stays) => {
+    await renderScreen(client({ games, acceptFriend: async () => ({ ok: false, ...result }) }));
+
+    await press('Accept');
+
+    expect(screen.getByText(text)).toBeDefined();
+    expect(screen.queryByText('Ben wants to be friends') !== null).toBe(stays);
   });
 });
 

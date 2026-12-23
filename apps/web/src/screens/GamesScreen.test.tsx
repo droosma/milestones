@@ -235,7 +235,7 @@ describe('GamesScreen', () => {
     renderGames(listing({ finished: [finishedGame({ won, endReason })] }));
 
     const finished = within(await screen.findByRole('region', { name: 'Finished' }));
-    expect(finished.getByRole('listitem').textContent).toBe(`${text}yesterday`);
+    expect(finished.getByRole('listitem').textContent).toBe(`${text}yesterdayAdd friend`);
     expect(screen.queryByRole('region', { name: 'Open' })).toBeNull();
   });
 

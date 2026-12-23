@@ -55,11 +55,20 @@ describe('without previews', () => {
     expect(parseRoute('#/signin')).toEqual({ screen: 'signin', failed: false, returnTo: '#/' });
   });
 
-  it('has the Play, Games and Stats tabs', async () => {
+  it('has the Play, Games, Friends and Stats tabs', async () => {
     renderApp('#/');
     await startButton();
     const tabs = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Play', 'Games', 'Stats']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Play', 'Games', 'Friends', 'Stats']);
+  });
+
+  it('opens Friends from its tab', async () => {
+    const user = userEvent.setup();
+    renderApp('#/');
+    await user.click(await screen.findByRole('button', { name: 'Friends' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Friends' })).toBeDefined();
+    expect(await screen.findByText('Jonas V.')).toBeDefined();
+    expect(location.hash).toBe('#/friends');
   });
 
   it('has one start button on Home and no banner', async () => {

@@ -13,8 +13,10 @@ import {
   firstName,
 } from '../data/game';
 import { type ShuffleCheck, checkShuffle } from '../data/shuffle';
+import { useMyGames } from '../data/stats';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
+import { AddFriend } from './AddFriend';
 import { MODES } from './modes';
 import styles from './ResultScreen.module.css';
 
@@ -92,7 +94,22 @@ function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
 export function ResultScreen(props: { scene: string }): JSX.Element {
   // One fake client per scene, rebuilt only when the scene changes.
   const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
-  return <ResultView client={client} />;
+  // The sample game of the fake stats client, so that Add friend shows.
+  return <ResultView client={client} gameId="finished-1" />;
+}
+
+/** Add friend for the opponent of the game. The list of finished games says
+ *  what they are; a game it does not list offers to ask. */
+function ResultFriend({ gameId, opponent }: { gameId: string; opponent: string }) {
+  const games = useMyGames();
+  if (games.status === 'loading') return null;
+  const game =
+    games.status === 'ready'
+      ? games.data.finished.find((done) => done.gameId === gameId)
+      : undefined;
+  // Their account is gone.
+  if (game?.opponent === null) return null;
+  return <AddFriend gameId={gameId} status={game?.friend ?? 'none'} opponent={opponent} />;
 }
 
 /** Why no rematch started. A deleted player is not named. */
@@ -120,8 +137,11 @@ function refusalText(
 export function ResultView({
   client,
   offline = false,
+  gameId,
 }: {
   client: GameClient;
+  /** The game on the server, whose opponent can be added as a friend. */
+  gameId?: string;
   /** True while a rematch request cannot be sent. */
   offline?: boolean;
 }): JSX.Element {
@@ -203,6 +223,8 @@ export function ResultView({
           </div>
         ))}
       </section>
+
+      {gameId !== undefined && <ResultFriend gameId={gameId} opponent={view.opponent.name} />}
 
       {result.rating !== null && (
         <section className={styles.rating} aria-label="Rating">

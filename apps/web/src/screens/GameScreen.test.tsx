@@ -81,7 +81,9 @@ const gameOver = (
 function renderInPlayer(element: ReactElement) {
   return render(element, {
     wrapper: ({ children }) => (
-      <PlayerProvider client={createFakePlayerClient()}>{children}</PlayerProvider>
+      <PlayerProvider client={createFakePlayerClient()}>
+        <StatsProvider client={createFakeStatsClient()}>{children}</StatsProvider>
+      </PlayerProvider>
     ),
   });
 }

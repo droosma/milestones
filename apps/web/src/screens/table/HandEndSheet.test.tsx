@@ -6,6 +6,7 @@ import { type PlayerView, newGame, viewFor } from '@milestones/engine';
 import type { ServerMessage, ViewerEvent } from '@milestones/protocol';
 
 import { createFakePlayerClient, PlayerProvider } from '../../data/player';
+import { createFakeStatsClient, StatsProvider } from '../../data/stats';
 import { GameScreen } from '../GameScreen';
 import { TableScreen } from './TableScreen';
 
@@ -62,7 +63,9 @@ function server(...messages: ServerMessage[]): void {
 function seated(playerId = 'p1'): void {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
-      <GameScreen gameId="g1" playerId={playerId} name="Ana" socketFactory={factory} />
+      <StatsProvider client={createFakeStatsClient()}>
+        <GameScreen gameId="g1" playerId={playerId} name="Ana" socketFactory={factory} />
+      </StatsProvider>
     </PlayerProvider>,
   );
   server({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Ben Berg' }, stateOf(dealt));

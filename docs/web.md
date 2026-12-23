@@ -214,7 +214,7 @@ The modules of the app shell:
   sizes. See _Wide window_.
 - `src/ui/Dialog.module.css` — what makes a sheet a centered dialog in a wide
   window. See _Wide window_.
-- `src/ui/TabBar.tsx` — the bottom tab bar: Play, Games, Buddies, Stats.
+- `src/ui/TabBar.tsx` — the bottom tab bar: Play, Games, Friends, Stats.
 - `src/ui/Avatar.tsx` — the avatar circle every screen shares: the initials on
   a player's avatar colour, at one of the design sizes.
 - `src/ui/ListRow.tsx` — the list row the buddy and game rows share: an
@@ -235,6 +235,10 @@ The modules of the app shell:
   player, the record per mode, the finishing games, the stats and account
   deletion. See _Account
   screens_.
+- `src/screens/FriendsScreen.tsx` — the friends screen of `#/friends`. See
+  _Friends_.
+- `src/screens/AddFriend.tsx` — Add friend on the result and on each finished
+  game. See _Friends_.
 - `src/screens/BuddiesScreen.tsx` — the buddies screen of `#/buddies`: the
   invite panel, the buddy requests and the buddy list. See _Account screens_.
 - `src/screens/ChallengeSheet.tsx` — the challenge sheet of
@@ -299,6 +303,7 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `buddies`   | `#/buddies?challenge=<id>`            | `challenge`: optional, the id of the buddy to challenge.                                                                                                                                                                                                                            |
 | `challenge` | `#/buddies?challenge=<id>`            | `challenge`: the id of the buddy to challenge. A screenshot entry that shares the `buddies` route: it captures the Challenge sheet over the list.                                                                                                                                   |
 | `games`     | `#/games`                             | none                                                                                                                                                                                                                                                                                |
+| `friends`   | `#/friends`                           | none                                                                                                                                                                                                                                                                                |
 | `signin`    | `#/signin?error=1`                    | `error`: optional, `1` says that the sign-in did not work. `returnTo`: optional, the hash route to open after the sign-in; a value that does not start with `#/` means Home. In fake mode, a page opened on this route is signed out, so the screenshot script captures the screen. |
 
 `#/game/<id>` opens a game on the server (see _Play a friend_). The id holds
@@ -323,7 +328,6 @@ the screenshots) and false in a production build. Without previews:
 - The hashes of `searching`, `match`, `buddies` (the Challenge sheet too),
   `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
   its table and result, is not affected.
-- The tab bar has Play, Games and Stats; the Buddies tab is gone.
 - Home has no **Find <mode> opponent**, no **Challenge a buddy** and no
   async-games banner. **Play a friend** is the only way to start a game.
 - My games shows only the open and finished games: no async count, no **Your
@@ -333,26 +337,30 @@ the screenshots) and false in a production build. Without previews:
 
 `src/data/stats.ts` is the seam to the numbers and the games of the signed-in
 player. `stats()` and `games()` of a `StatsClient` answer null when signed out
-(HTTP 401) and throw on any other failure. `acceptRematch(gameId)` and
-`declineRematch(gameId)` answer a [rematch request](#rematch-requests):
+(HTTP 401) and throw on any other failure, and so does `friends()`.
+`acceptRematch(gameId)` and `declineRematch(gameId)` answer a
+[rematch request](#rematch-requests); `askFriend(gameId)`, `acceptFriend(id)`
+and `removeFriend(id)` of `src/data/friends.ts` are for [friends](#friends):
 
-| Method    | What it returns                                                |
-| --------- | -------------------------------------------------------------- |
-| `stats()` | `PlayerStats` of `GET /api/me/stats`                           |
-| `games()` | `MyGames` of `GET /api/me/games`: open, finished and rematches |
+| Method      | What it returns                                               |
+| ----------- | ------------------------------------------------------------- |
+| `stats()`   | `PlayerStats` of `GET /api/me/stats`                          |
+| `games()`   | `MyGames` of `GET /api/me/games`: open, finished and requests |
+| `friends()` | `MyFriends` of `GET /api/me/friends`                          |
 
 Both types and their zod schemas are in `@milestones/protocol`;
 `createStatsClient()` parses each reply with them (see [server.md](server.md)).
 `createFakeStatsClient()` serves sample numbers and games, for `dev:fake` and the
 screenshots. `src/main.tsx` picks one and puts it in `StatsProvider`.
 
-`useStats()` and `useMyGames()` give a `Loaded` value: `loading`, `failed` or
+`useStats()`, `useFriends()` and `useMyGames()` give a `Loaded` value: `loading`, `failed` or
 `ready` with `data`. They load on every mount, so opening a screen shows fresh
 data. A null answer calls `expire()`, which shows the sign-in screen.
 
 `useMyGames()` also loads again every 10 seconds (`GAMES_REFRESH_MS`) while the
 page is visible, and at once when it becomes visible again. It does not load
 while the page is hidden, and Home, Games and Stats are not open during a game.
+The result of a game on the server loads them too, for [Add friend](#friends).
 Loading again keeps what is shown, also when it fails.
 
 ### Rematch requests
@@ -377,6 +385,29 @@ after that game ended. Signing out clears this. It works in the browser that
 asked.
 
 `createFakeStatsClient()` serves one request, so `npm run dev:fake` shows it.
+
+### Friends
+
+A player adds the opponent of a game as a friend. `src/screens/AddFriend.tsx`
+is on the result of a game on the server and on each finished game in My games:
+**Add friend**, then "Request sent", or "Friends" when you are friends already.
+What the two are comes from the `friend` of the finished game in
+`useMyGames()`. An opponent without an account has no button. When nothing was
+sent, a line says why: a failure, a limit ("You already have 100 friends",
+"<name> already has 100 open requests") or a deleted account.
+
+A request that waits for you shows on Home, Games and Stats, in the region of
+the [rematch requests](#rematch-requests) and below them: "<name> wants to be
+friends", **Accept** and **No thanks**. At a limit the request stays, and the
+screen says who is at it.
+
+`src/screens/FriendsScreen.tsx`, the Friends tab, lists the friends by name.
+**Remove friend** asks once: **Remove** ends the friendship, **Keep** does not.
+Without friends it says "Add a friend after a game: tap Add friend on the
+result."
+
+A session that ended shows the sign-in screen. `createFakeStatsClient()` serves
+one request and two friends.
 
 ### Formats
 
@@ -457,7 +488,7 @@ previews, some of these are gone (see _Hidden screens_).
   async games where it is your turn (`account.asyncGames()`), which opens
   `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
-- **Challenge a buddy** opens Buddies.
+- **Challenge a buddy** opens Buddies, a preview.
 - **Play a friend** creates a game of the selected mode on the server and opens
   it.
 
@@ -965,7 +996,8 @@ or "<opponent> wins"), the mode line with the hand count and the minutes, one
 row per player — the avatar with the initials, the milestone count ("10 of 10
 milestones") and the total penalty points — the rating before and after the
 game ("1602 → 1616") with the change and its sign ("+14") when the result has a
-rating, the KPI tiles of the result and the shuffle check line. Two ways out: **Home** opens
+rating, the KPI tiles of the result and the shuffle check line. Below the
+player rows, **Add friend** (see _Friends_). Two ways out: **Home** opens
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
@@ -995,8 +1027,8 @@ has. The seed comes with its real hash, so the check passes.
 
 ## Account screens
 
-The screens the tab bar opens around the account: Profile (`#/profile`),
-Buddies (`#/buddies`), the Challenge sheet (`#/buddies?challenge=<id>`) and My
+The screens around the account: Profile (`#/profile`), Friends (`#/friends`,
+see _Friends_), Buddies (`#/buddies`), the Challenge sheet (`#/buddies?challenge=<id>`) and My
 games (`#/games`). They move with `navigate` from `src/router.ts`. Profile and
 My games show the real numbers and games of the _Stats client_. The rest comes
 from the fake account client of `src/data/account.ts`, with the sample data of
@@ -1120,16 +1152,17 @@ async", the ten-game cap of DESIGN.md section 7):
 `src/App.tsx` holds `TAB_ROUTES`, the route each tab of the bottom tab bar
 opens:
 
-| Tab     | Route       | Screen                       |
-| ------- | ----------- | ---------------------------- |
-| Play    | `#/`        | Home                         |
-| Games   | `#/games`   | My games                     |
-| Buddies | `#/buddies` | Buddies, without a challenge |
-| Stats   | `#/profile` | Profile                      |
+| Tab     | Route       | Screen   |
+| ------- | ----------- | -------- |
+| Play    | `#/`        | Home     |
+| Games   | `#/games`   | My games |
+| Friends | `#/friends` | Friends  |
+| Stats   | `#/profile` | Profile  |
 
 `SCREEN_TABS` maps each screen to its tab, so the bar highlights the tab of
 the current screen and a deep link highlights its tab too; every other screen
-highlights Play. The table route shows no tab bar.
+highlights Play. The Buddies preview highlights
+Friends. The table route shows no tab bar.
 
 ## Wide window
 
@@ -1172,7 +1205,7 @@ percent larger than on a phone. The sizes are in the style sheet of each screen.
 |                         | open games and the buttons, then the modes                  |
 | Stats, 960 px           | two columns: the player, the modes and the finishing        |
 |                         | numbers, then the stats list                                |
-| Games, Buddies, 760 px  | one column                                                  |
+| Games, Friends, 760 px  | one column                                                  |
 | Result, 640 px          | one centered column, the buttons right below the numbers    |
 | Sign in, loading,       | one centered group                                          |
 | unreachable, waiting    |                                                             |
