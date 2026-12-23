@@ -53,7 +53,7 @@ describe('ResultScreen', () => {
     expect(within(kpis).getByText('Hits')).toBeDefined();
     expect(within(kpis).getByText('Blocks played')).toBeDefined();
     expect(within(kpis).getByText('Wilds used')).toBeDefined();
-    expect(within(kpis).getByText('Timeouts')).toBeDefined();
+    expect(within(kpis).getByText('Milestones')).toBeDefined();
   });
 
   it('checks the seed against the hash of the deal and shows both in Details', async () => {
@@ -86,6 +86,23 @@ describe('ResultScreen', () => {
 
     expect(await screen.findByText(text)).toBeDefined();
     expect(screen.queryByRole('alert') !== null).toBe(seedHash !== null);
+  });
+
+  it.each([
+    ['timeout-forfeit', 'you', 'Mira did not respond. Mira gets a strike.'],
+    ['timeout-forfeit', 'opponent', 'You did not respond in time. You get a strike.'],
+    ['abandon', 'you', 'Mira did not respond. Mira gets a strike.'],
+  ] as const)('names the strike of a %s that %s won', (endReason, winner, text) => {
+    const fake = createFakeGameClient('standard-win');
+    const result = { ...fake.result()!, endReason, winner };
+    render(<ResultView client={{ ...fake, result: () => result }} />);
+
+    expect(screen.getByText(text)).toBeDefined();
+  });
+
+  it('names no strike for a completed game', () => {
+    render(<ResultScreen scene="standard-win" />);
+    expect(screen.queryByText(/strike/)).toBeNull();
   });
 
   it.each([

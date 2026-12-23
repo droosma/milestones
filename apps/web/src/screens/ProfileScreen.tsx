@@ -67,6 +67,9 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
           <div>
             <div className={styles.finishingStatLabel}>Strikes</div>
             <div className={styles.finishingStatValue}>{stats.strikes}</div>
+            <div className={styles.finishingStatHint}>
+              Games that ended because you did not respond
+            </div>
           </div>
           <div>
             <div className={styles.finishingStatLabel}>Reconnects</div>

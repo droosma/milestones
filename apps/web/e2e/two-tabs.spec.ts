@@ -1,14 +1,13 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type BrowserContext, type Page, expect, test } from '@playwright/test';
 
 const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
 const drawPile = (page: Page) => page.getByRole('button', { name: /^Draw pile/ });
 const discardPile = (page: Page) => page.getByRole('button', { name: /^Discard pile/ });
 
-test('two tabs of one browser sign in, share a game, finish it and play a rematch', async ({
-  context,
-}, testInfo) => {
-  // One context, as when one person plays against himself: the tabs share the
-  // browser storage, and each tab keeps its own test player.
+/** Ana creates an Express game and Ben joins it by its link. One context, as
+ *  when one person plays against himself: the tabs share the browser storage,
+ *  and each tab keeps its own test player. */
+async function startGame(context: BrowserContext) {
   const ana = await context.newPage();
   await ana.goto('/');
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
@@ -27,6 +26,13 @@ test('two tabs of one browser sign in, share a game, finish it and play a rematc
     await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
     await expect(hand(page)).toHaveCount(5);
   }
+  return { ana, ben, link };
+}
+
+test('two tabs of one browser sign in, share a game, finish it and play a rematch', async ({
+  context,
+}, testInfo) => {
+  const { ana, ben, link } = await startGame(context);
 
   // The deal picks who starts: only that player can draw.
   await expect
@@ -84,4 +90,62 @@ test('two tabs of one browser sign in, share a game, finish it and play a rematc
   }
   expect(ana.url()).toBe(ben.url());
   expect(ben.url()).not.toBe(link);
+});
+
+test('a player who waits longer than 60 seconds may play on, or the other ends the game', async ({
+  context,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const { ana, ben } = await startGame(context);
+  await expect
+    .poll(async () => (await drawPile(ana).isEnabled()) !== (await drawPile(ben).isEnabled()))
+    .toBe(true);
+
+  const endTurn = async (page: Page) => {
+    await drawPile(page).click();
+    // Not a block: discarding one could skip the turn that the test waits for.
+    const card = hand(page).and(page.locator(':not([aria-label="block"])')).first();
+    const label = await card.getAttribute('aria-label');
+    await card.click({ position: { x: 8, y: 20 } });
+    await page.getByRole('button', { name: `Discard ${label}`, exact: true }).click();
+  };
+  // Ben is the one who waits long, so it must be his turn.
+  if (await drawPile(ana).isEnabled()) {
+    await endTurn(ana);
+  }
+  await expect(drawPile(ben)).toBeEnabled();
+
+  const late = ben.getByText('Take your time, but Ana may now end the game');
+  const offer = ana.getByRole('button', { name: 'End game' });
+  await expect(late).toBeVisible({ timeout: 75_000 });
+  await expect(ana.getByText('Ben has not played for a while')).toBeVisible();
+  await ben.screenshot({ path: testInfo.outputPath('ben-late.png') });
+  await ana.screenshot({ path: testInfo.outputPath('ana-waiting.png') });
+  await offer.click();
+  await ana.screenshot({ path: testInfo.outputPath('ana-question.png') });
+  // Ben plays on: the question closes and the game goes on.
+  await endTurn(ben);
+  await expect(ana.getByRole('button', { name: 'Keep waiting' })).toBeHidden();
+  await expect(offer).toBeHidden();
+  await expect(drawPile(ana)).toBeEnabled();
+
+  await endTurn(ana);
+  await expect(offer).toBeVisible({ timeout: 75_000 });
+  await offer.click();
+  await offer.click();
+  await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
+  await expect(ana.getByText('Ben did not respond. Ben gets a strike.')).toBeVisible();
+  await expect(ben.getByText('You did not respond in time. You get a strike.')).toBeVisible();
+  await ana.screenshot({ path: testInfo.outputPath('ana-result.png') });
+  await ben.screenshot({ path: testInfo.outputPath('ben-result.png') });
+
+  await ben.getByRole('button', { name: 'Home' }).click();
+  await ben.getByRole('button', { name: 'Stats' }).click();
+  await expect(ben.getByRole('region', { name: 'Finishing games' })).toContainText('Strikes');
+  await ben.screenshot({ path: testInfo.outputPath('ben-stats.png') });
+  await ben.getByRole('button', { name: 'Games' }).click();
+  await expect(ben.getByText(/You did not respond in time/).first()).toBeVisible();
+  await ben
+    .getByRole('region', { name: 'Finished' })
+    .screenshot({ path: testInfo.outputPath('ben-games.png') });
 });

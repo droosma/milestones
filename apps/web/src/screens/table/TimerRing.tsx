@@ -14,7 +14,7 @@ function formatDuration(seconds: number): { short: string; long: string } {
   const [size, symbol, unit] =
     seconds >= 3600
       ? ([3600, 'h', 'hour'] as const)
-      : seconds >= 60
+      : seconds > 60
         ? ([60, 'm', 'minute'] as const)
         : ([1, 's', 'second'] as const);
   const count = Math.floor(seconds / size);
@@ -22,26 +22,34 @@ function formatDuration(seconds: number): { short: string; long: string } {
 }
 
 /** The turn timer: an SVG ring whose gold stroke shows the fraction of the
- *  turn left, with the time left and a label in the middle. Static in a scene:
- *  no countdown runs here. */
+ *  turn left, with the time left and a label in the middle. At zero the game
+ *  waits: a calm full ring, not an error. `urgent` makes the ring stand out.
+ *  Static in a scene: no countdown runs here. */
 export function TimerRing(props: {
   secondsLeft: number;
   turnSeconds: number;
   label: string;
+  urgent?: boolean;
 }): JSX.Element {
-  const { secondsLeft, turnSeconds, label } = props;
+  const { secondsLeft, turnSeconds, label, urgent = false } = props;
+  const waiting = secondsLeft <= 0;
   const fraction = turnSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / turnSeconds)) : 0;
   const elapsed = fraction * CIRCUMFERENCE;
   const left = formatDuration(secondsLeft);
+  const state = waiting ? styles.timerWaiting : urgent ? styles.timerUrgent : '';
   return (
     <div
-      className={styles.timer}
+      className={`${styles.timer} ${state}`}
       role="progressbar"
-      aria-label={`Turn timer: ${left.long} of ${formatDuration(turnSeconds).long} left`}
+      aria-label={
+        waiting
+          ? 'Turn timer: time is up, the game waits'
+          : `Turn timer: ${left.long} of ${formatDuration(turnSeconds).long} left`
+      }
       aria-valuemin={0}
       aria-valuemax={turnSeconds}
       aria-valuenow={secondsLeft}
-      aria-valuetext={`${left.long} left`}
+      aria-valuetext={waiting ? 'Time is up, the game waits' : `${left.long} left`}
     >
       <svg
         className={styles.timerSvg}
@@ -63,14 +71,13 @@ export function TimerRing(props: {
           cy={50}
           r={RADIUS}
           fill="none"
-          stroke="var(--color-gold)"
-          strokeWidth={7}
+          className={styles.timerProgress}
           strokeLinecap="round"
-          strokeDasharray={`${elapsed} ${CIRCUMFERENCE}`}
+          strokeDasharray={`${waiting ? CIRCUMFERENCE : elapsed} ${CIRCUMFERENCE}`}
         />
       </svg>
       <div className={styles.timerCenter}>
-        <div className={styles.timerSeconds}>{left.short}</div>
+        <div className={styles.timerSeconds}>{waiting ? 'Waiting' : left.short}</div>
         <div className={styles.timerLabel}>{label}</div>
       </div>
     </div>

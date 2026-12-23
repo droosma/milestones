@@ -191,3 +191,8 @@
 .statValue {
   font-weight: 600;
 }
+
+.finishingStatHint {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}

@@ -123,7 +123,7 @@ describe('state', () => {
       side: 'color',
       drawCount: view.drawCount,
       discardCount: 1,
-      connection: { you: 'connected', opponent: 'connected', opponentGraceEndsAt: null },
+      connection: { you: 'connected', opponent: 'connected' },
       you: { name: 'Ana', points: 0, milestone: 1, laidDown: false, melds: [] },
       opponent: {
         name: 'Ben',
@@ -158,7 +158,6 @@ describe('state', () => {
     expect(client.view().connection).toEqual({
       you: 'connected',
       opponent: 'reconnecting',
-      opponentGraceEndsAt: null,
     });
     expect(client.view().secondsLeft).toBe(5);
   });
@@ -196,6 +195,18 @@ describe('intents', () => {
     expect(socket().sent.slice(1)).toEqual([]);
     seated(state(dealt(1), { deadline: NOW - 1 })).claimTimeout();
     expect(socket().sent.slice(1)).toEqual([{ type: 'claimTimeout' }]);
+  });
+
+  it('keeps the game open when a claim is refused', () => {
+    const client = seated(state(dealt(1), { deadline: NOW - 1 }));
+    client.claimTimeout();
+    socket().receive({
+      type: 'error',
+      code: 'claim-too-early',
+      message: 'Your opponent still has time',
+    });
+    expect(client.result()).toBeNull();
+    expect(client.view().lastEvent).toBe('Your opponent still has time');
   });
 
   it('sends discard', () => {

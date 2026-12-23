@@ -212,10 +212,22 @@ describe('GamesScreen', () => {
     [false, 'completed', 'Lost against Mira K. · Standard'],
     [true, 'resign', 'Won against Mira K. · Standard · resigned'],
     [false, 'resign', 'Lost against Mira K. · Standard · resigned'],
-    [true, 'timeout-forfeit', 'Won against Mira K. · Standard · ran out of time'],
-    [false, 'timeout-forfeit', 'Lost against Mira K. · Standard · ran out of time'],
-    [true, 'abandon', 'Won against Mira K. · Standard · left'],
-    [false, 'abandon', 'Lost against Mira K. · Standard · left'],
+    [
+      true,
+      'timeout-forfeit',
+      'Won against Mira K. · Standard · Mira did not respond. Mira gets a strike.',
+    ],
+    [
+      false,
+      'timeout-forfeit',
+      'Lost against Mira K. · Standard · You did not respond in time. You get a strike.',
+    ],
+    [true, 'abandon', 'Won against Mira K. · Standard · Mira did not respond. Mira gets a strike.'],
+    [
+      false,
+      'abandon',
+      'Lost against Mira K. · Standard · You did not respond in time. You get a strike.',
+    ],
   ] as const)('shows a finished game (won: %s, %s)', async (won, endReason, text) => {
     renderGames(listing({ finished: [finishedGame({ won, endReason })] }));
 

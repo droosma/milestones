@@ -249,3 +249,11 @@
   color: var(--color-text-muted);
   cursor: default;
 }
+
+/* Why a game ended that no move ended. */
+.strike {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}

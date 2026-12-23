@@ -44,7 +44,7 @@ describe('TableScreen', () => {
     expect(screen.getByText('18s')).toBeDefined();
     expect(screen.getByText('Your turn')).toBeDefined();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('18');
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('30');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('60');
 
     // The milestone trail of both players: one segment per milestone.
     expect(screen.getByRole('img', { name: "Mira K.'s milestones: 3 of 10 done" })).toBeDefined();
@@ -98,9 +98,10 @@ describe('TimerRing', () => {
   });
 
   it.each([
-    [0, '0s', '0 seconds'],
+    [1, '1s', '1 second'],
     [59, '59s', '59 seconds'],
-    [60, '1m', '1 minute'],
+    [60, '60s', '60 seconds'],
+    [61, '1m', '1 minute'],
     [3599, '59m', '59 minutes'],
     [3600, '1h', '1 hour'],
     [86399, '23h', '23 hours'],

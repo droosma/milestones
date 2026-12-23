@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
 
+import { strikeText } from '../data/format';
 import { TOO_MANY_GAMES } from '../data/friendGame';
 import {
   type FairShuffle,
@@ -138,6 +139,10 @@ export function ResultView({
   }
 
   const headline = result.winner === 'you' ? 'You win!' : `${view.opponent.name} wins`;
+  const strike =
+    result.endReason === 'timeout-forfeit' || result.endReason === 'abandon'
+      ? strikeText(result.winner === 'you', firstName(view.opponent.name))
+      : null;
   const milestoneTotal = getProfile(view.mode).milestones.length;
   // Rematch only asks: the game restarts when both players accept, so the
   // screen stays. When both asked and no game opened yet, the button is free
@@ -173,6 +178,7 @@ export function ResultView({
           </svg>
         </div>
         <h1 className={styles.title}>{headline}</h1>
+        {strike !== null && <p className={styles.strike}>{strike}</p>}
         <p className={styles.meta}>
           {MODES[view.mode].name} · {result.hands.length}{' '}
           {result.hands.length === 1 ? 'hand' : 'hands'} · {result.minutes} min
