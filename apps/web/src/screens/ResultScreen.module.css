@@ -127,7 +127,7 @@
   font-size: 15px;
 }
 
-/* The KPI tiles: three per row, six in the design. */
+/* The KPI tiles: three per row. */
 
 .kpis {
   display: grid;

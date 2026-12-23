@@ -150,18 +150,10 @@ export type GameResult = {
   /** One row per player for the summary card, you first. The avatars belong
    *  to the Accounts and stats goal (see `PlayerSummary`). */
   players: PlayerSummary[];
-  /** The rating before the game. Rating history belongs to the Accounts and
-   *  stats goal (DESIGN.md section 9), which serves it with the real games
-   *  later; the fake client serves the sample values of the design for now. */
-  ratingBefore: number;
-  /** The rating after the game, served like `ratingBefore`. */
-  ratingAfter: number;
-  /** The rating points the game added to your rating; negative when it took
-   *  them away. */
-  ratingChange: number;
-  /** The KPI tiles the result shows. They derive from the game record and
-   *  belong to the Accounts and stats goal (DESIGN.md section 9), which
-   *  computes them from the real games later. */
+  /** Your rating before and after the game and the points it added, negative
+   *  when it took them away; null for a game without a rating. */
+  rating: { before: number; after: number; change: number } | null;
+  /** The KPI tiles the result shows, from the numbers of your seat. */
   kpis: KpiTile[];
   /** The revealed seed and the hash of the deal. */
   fairShuffle: FairShuffle;
@@ -613,9 +605,8 @@ export function initials(name: string): string {
 
 /** The end state a resignation produces: the opponent wins (DESIGN.md 6: a
  *  resign is a normal loss). The fake holds no hand history, rating record
- *  or KPI data: it serves the points the players carry and leaves the rest
- *  empty until the server client fills them (Accounts and stats goal,
- *  DESIGN.md section 9). The player rows carry the sample identities of the
+ *  or KPI data: it serves the points the players carry, no rating and no
+ *  tiles. The player rows carry the sample identities of the
  *  fake account client. */
 function resignedResult(state: FakeState): GameResult {
   return {
@@ -641,9 +632,7 @@ function resignedResult(state: FakeState): GameResult {
         points: state.opponent.points,
       },
     ],
-    ratingBefore: 0,
-    ratingAfter: 0,
-    ratingChange: 0,
+    rating: null,
     kpis: [],
     fairShuffle: SAMPLE_SHUFFLE,
   };

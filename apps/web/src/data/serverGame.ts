@@ -19,11 +19,13 @@ import {
 import { type ClientMessage, type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { wsUrl } from './api';
+import { formatTurnTime } from './format';
 import { TOO_MANY_GAMES } from './friendGame';
 import {
   type ConnectionState,
   type GameClient,
   type GameResult,
+  type KpiTile,
   type Step,
   type TableView,
   checkLayDown,
@@ -77,6 +79,19 @@ function recordHands(hands: Progress['hands'], game: PlayerView): void {
         : 0;
     hands.push([points(0), points(1)]);
   }
+}
+
+/** The tiles of the result, from the numbers of your seat. */
+function kpisOf(summary: Extract<ServerMessage, { type: 'gameOver' }>['summary']): KpiTile[] {
+  const { turnMs, milestones, hits, blocksPlayed } = summary;
+  const average =
+    turnMs.length === 0 ? null : turnMs.reduce((sum, ms) => sum + ms, 0) / turnMs.length;
+  return [
+    { label: 'Avg turn', value: formatTurnTime(average) },
+    { label: 'Milestones', value: String(milestones) },
+    { label: 'Hits', value: String(hits) },
+    { label: 'Blocks played', value: String(blocksPlayed) },
+  ];
 }
 
 /** A card built from the one face the server shows. `faceOf` answers that face
@@ -379,10 +394,8 @@ export function createServerGameClient(
             (progress.endedAt - (progress.startedAt ?? progress.endedAt)) / 60_000,
           ),
           players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
-          ratingBefore: 0,
-          ratingAfter: 0,
-          ratingChange: 0,
-          kpis: [],
+          rating: null, // ratings come with matchmaking
+          kpis: kpisOf(message.summary),
           fairShuffle: { seed: message.seed, seedHash: progress.seedHash ?? null },
         };
         break;

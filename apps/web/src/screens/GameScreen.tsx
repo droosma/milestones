@@ -60,7 +60,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     return <Waiting gameId={gameId} error={view.lastEvent} />;
   }
   if (result !== null) {
-    return <ResultView client={client} unrated offline={view.connection.you !== 'connected'} />;
+    return <ResultView client={client} offline={view.connection.you !== 'connected'} />;
   }
   return (
     <GameContext.Provider value={client}>

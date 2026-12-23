@@ -222,6 +222,9 @@ describe('GameScreen', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'You win!' })).toBeDefined();
     expect(screen.queryByRole('region', { name: 'Rating' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Key stats' }).textContent).toBe(
+      'Avg turn–Milestones0Hits0Blocks played0',
+    );
     await user.click(screen.getByRole('button', { name: 'Rematch Ben' }));
     expect(socket().sent).toContainEqual({ type: 'rematch' });
     server(gameOver(null, [true, false]));
