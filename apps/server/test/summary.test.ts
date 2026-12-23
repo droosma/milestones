@@ -184,6 +184,12 @@ describe('summarize', () => {
     expect(starter.turnMs).toEqual([]);
   });
 
+  it('counts the drop before the deal that a rejoin returns from, only once', () => {
+    const [starter] = summarize([deal(0), rejoin(1000, 0), drop(2000, 0), rejoin(3000, 0)]);
+
+    expect(starter).toMatchObject({ drops: 2, reconnects: 2 });
+  });
+
   it('counts no hand in a game resigned in the first hand', () => {
     const seats = summarize([
       deal(0),

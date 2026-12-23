@@ -26,6 +26,8 @@ export function summarize(
   let turnStart = 0;
   // Who was away at some time since `turnStart`.
   const dropped = new Set<PlayerIndex>();
+  // The seats with a drop in the log and no return from it yet.
+  const unreturned = new Set<PlayerIndex>();
   const startTurn = (at: number) => {
     turnStart = at;
     dropped.clear();
@@ -39,10 +41,16 @@ export function summarize(
     if (entry.type === 'drop') {
       seats[entry.seat].drops += 1;
       dropped.add(entry.seat);
+      unreturned.add(entry.seat);
       continue;
     }
     if (entry.type === 'rejoin') {
-      seats[entry.seat].reconnects += entry.afterDeploy ? 0 : 1;
+      if (!entry.afterDeploy) {
+        seats[entry.seat].reconnects += 1;
+        // The log has no drop from before the deal: its return counts it, so
+        // that a seat never has more reconnects than drops.
+        seats[entry.seat].drops += unreturned.delete(entry.seat) ? 0 : 1;
+      }
       // A player who comes back in this turn was away in it, also after a drop
       // in an earlier turn or before the deal, which the log does not have.
       dropped.add(entry.seat);

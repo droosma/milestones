@@ -347,9 +347,13 @@ from the event log alone. They are stored in `game_players.summary`.
 | `blocksPlayed`   | `blocked` events of the other seat                                         |
 | `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
 | `timeouts`       | `timeout` entries of the seat                                              |
-| `drops`          | `drop` entries of the seat                                                 |
+| `drops`          | `drop` entries of the seat, and returns that have no such entry            |
 | `reconnects`     | `rejoin` entries of the seat, without those after a deploy                 |
 | `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
+
+The log has no `drop` entry for a drop before the deal. A `rejoin` entry
+without one, and not after a deploy, counts as that drop too, so a seat never
+has more `reconnects` than `drops`.
 
 A Block that starts the discard pile of a deal gives no `blocked` event, so the
 turn that it costs counts in neither field.
