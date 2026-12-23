@@ -208,7 +208,10 @@ describe('rematch', () => {
         newUniqueId: () => real.GAME_ROOM.newUniqueId(),
         get: () => ({ fetch: fail }),
       };
-      Object.defineProperty(instance, 'env', { value: { GAME_ROOM: failing }, writable: true });
+      Object.defineProperty(instance, 'env', {
+        value: { ...real, GAME_ROOM: failing },
+        writable: true,
+      });
     });
 
     await ask(room.creator, [room.creator, room.guest]);
