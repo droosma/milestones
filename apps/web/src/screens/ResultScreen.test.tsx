@@ -26,6 +26,13 @@ const renderSample = () =>
     </PlayerProvider>,
   );
 
+/** The text of the live regions of the screen; the empty ones add nothing. */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join('');
+
 describe('ResultScreen', () => {
   it('shows the winner, the mode line, the player rows and the rating before and after', () => {
     renderSample();
@@ -126,7 +133,7 @@ describe('ResultScreen', () => {
     const result = { ...fake.result()!, rematchRefused: { reason, player } };
     render(<ResultView client={{ ...fake, result: () => result }} />);
 
-    expect(screen.getByRole('status').textContent).toBe(text);
+    expect(statusText()).toBe(text);
     const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Mira' });
     expect(rematch.disabled).toBe(false);
   });
@@ -138,9 +145,7 @@ describe('ResultScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Rematch Mira' }));
 
     expect(screen.getByText('Waiting for Mira K.…')).toBeDefined();
-    expect(screen.getByRole('status').textContent).toBe(
-      'Mira K. sees your request when they open Milestones',
-    );
+    expect(statusText()).toBe('Mira K. sees your request when they open Milestones');
     expect(window.location.hash).toBe(''); // stayed: both players must accept
   });
 

@@ -23,6 +23,13 @@ async function startGame(context: BrowserContext) {
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play a friend' }).click();
+  // Ana has friends once an earlier run made some: then the app asks whom.
+  const share = ana.getByRole('button', { name: 'Share a link' });
+  const waiting = ana.getByRole('heading', { name: 'Waiting for your friend' });
+  await expect(share.or(waiting)).toBeVisible();
+  if (await share.isVisible()) {
+    await share.click();
+  }
   await expect(ana.getByRole('heading', { name: 'Waiting for your friend' })).toBeVisible();
   const link = await ana.getByText(/#\/game\//).innerText();
 
@@ -162,4 +169,55 @@ test('a player who waits longer than 60 seconds may play on, or the other ends t
   await ben
     .getByRole('region', { name: 'Finished' })
     .screenshot({ path: testInfo.outputPath('ben-games.png') });
+});
+
+test('a friend is invited without a link and plays', async ({ context }, testInfo) => {
+  const { ana, ben } = await startGame(context);
+  await ben.getByRole('button', { name: 'Game menu' }).click();
+  await ben.getByRole('button', { name: 'Resign' }).click();
+  await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
+
+  // Friends already after an earlier run, else Ana asks and Ben accepts.
+  const add = ana.getByRole('button', { name: 'Add friend' });
+  await expect(add.or(ana.getByText('Friends', { exact: true }).first())).toBeVisible();
+  const asks = await add.isVisible();
+  if (asks) {
+    await add.click();
+  }
+  await ana.getByRole('button', { name: 'Home' }).click();
+  await ben.getByRole('button', { name: 'Home' }).click();
+  if (asks) {
+    await ben.getByRole('button', { name: 'Accept' }).click();
+  }
+
+  await ana.getByRole('button', { name: /^Express/ }).click();
+  await ana.getByRole('button', { name: 'Play a friend' }).click();
+  const choice = ana.getByRole('dialog');
+  await expect(choice.getByRole('button', { name: 'Invite Ben' })).toBeVisible();
+  const shots = async (page: Page, name: string) => {
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  await shots(ana, 'choice');
+  await choice.getByRole('button', { name: 'Invite Ben' }).click();
+
+  await expect(ana.getByRole('heading', { name: 'Waiting for Ben.' })).toBeVisible();
+  await shots(ana, 'waiting');
+  await expect(ben.getByText('Ana invites you')).toBeVisible({ timeout: 15_000 });
+  await expect(ben).toHaveTitle(/^\(\d+\) Milestones$/);
+  await shots(ben, 'home-invite');
+  await ben.getByRole('status').getByRole('button', { name: 'Play' }).first().click();
+
+  for (const page of [ana, ben]) {
+    await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+  }
+  expect(ana.url()).toBe(ben.url());
+  // Ends the game, so that runs do not fill the limit of open games.
+  await ben.getByRole('button', { name: 'Game menu' }).click();
+  await ben.getByRole('button', { name: 'Resign' }).click();
+  await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
+  await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
 });

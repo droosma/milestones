@@ -3,16 +3,21 @@ import type { JSX } from 'react';
 
 import { rememberBotGame } from '../data/friendGame';
 import { GameContext } from '../data/game';
+import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
+import { useMyGames, useStatsClient } from '../data/stats';
+import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
+import { MODES } from './modes';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
 import { TableBody } from './table/TableScreen';
 import tableStyles from './table/Table.module.css';
+import { useCountdown } from '../ui/useCountdown';
 
 type SocketFactory = (url: string) => WebSocket;
 
@@ -66,6 +71,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   useEffect(() => {
     if (dealt && playerId !== null) {
       rememberOpened(playerId, gameId);
+      forgetInvite(playerId, gameId);
     }
   }, [dealt, playerId, gameId]);
 
@@ -105,7 +111,15 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         </div>
       );
     }
-    return <Waiting gameId={gameId} waitingFor={client.waitingFor()} error={view.lastEvent} />;
+    return (
+      <Waiting
+        gameId={gameId}
+        playerId={playerId ?? ''}
+        waitingFor={client.waitingFor()}
+        error={view.lastEvent}
+        refusal={client.refusal()}
+      />
+    );
   }
   if (result !== null) {
     return (
@@ -115,6 +129,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   return (
     <GameContext.Provider value={client}>
       <div ref={table} className={tableStyles.screen}>
+        <InviteLine />
         <TableBody
           key={view.handNumber}
           onLayDown={() => {
@@ -133,13 +148,31 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   );
 }
 
-/** The screen before the deal: the link to send to the friend, once the friend
- *  is in the game whom it waits for, or why the game cannot be joined. */
+/** The invite that waits while a game runs: one line in the flow of the table,
+ *  which it does not cover. */
+function InviteLine(): JSX.Element {
+  const games = useMyGames();
+  const invite = games.status === 'ready' ? games.data.invites[0] : undefined;
+  return (
+    <p className={tableStyles.inviteLine} role="status">
+      {invite && `${invite.opponent} invites you · ${MODES[invite.mode].name}`}
+    </p>
+  );
+}
+
+/** The screen before the deal: the friend who is invited, else the link to send
+ *  to the friend, once the friend is in the game whom it waits for, or why the
+ *  game cannot be joined. */
 function Waiting(props: {
   gameId: string;
+  playerId: string;
   waitingFor: string | null;
   error: string | null;
+  refusal: string | null;
 }): JSX.Element {
+  // For the title of the browser tab.
+  useMyGames();
+  const [sent] = useState(() => sentInvite(props.playerId, props.gameId));
   const link =
     location.origin + location.pathname + formatRoute({ screen: 'game', gameId: props.gameId });
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
@@ -153,6 +186,23 @@ function Waiting(props: {
       setCopied('failed');
     }
   };
+
+  if (sent !== null && props.waitingFor === null) {
+    // `expired`: the room was gone when this page came back to it.
+    if (
+      props.refusal === 'invite-declined' ||
+      props.refusal === 'invite-expired' ||
+      props.refusal === 'expired'
+    ) {
+      const declined =
+        props.refusal === 'invite-declined' ||
+        (props.refusal === 'expired' && Date.now() < sent.endsAt);
+      return <InviteOver sent={sent} declined={declined} />;
+    }
+    if (props.error === null) {
+      return <InviteWaiting playerId={props.playerId} sent={sent} />;
+    }
+  }
 
   return (
     <div className={styles.screen}>
@@ -185,15 +235,99 @@ function Waiting(props: {
           </p>
         </>
       )}
+      <HomeButton />
+    </div>
+  );
+}
+
+function HomeButton(): JSX.Element {
+  return (
+    <button
+      type="button"
+      className={styles.homeButton}
+      onClick={() => {
+        navigate({ screen: 'home' });
+      }}
+    >
+      Home
+    </button>
+  );
+}
+
+/** The wait for an invited friend, with the time left and Cancel. */
+function InviteWaiting({ playerId, sent }: { playerId: string; sent: SentInvite }): JSX.Element {
+  const client = useStatsClient();
+  const { expire } = usePlayer();
+  const left = useCountdown(sent.endsAt, false) ?? 0;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function cancel(): Promise<void> {
+    setBusy(true);
+    setFailed(false);
+    const result = await client.endInvite(sent.gameId);
+    if (result === 'signed-out') {
+      expire();
+    } else if (result === 'ended') {
+      forgetInvite(playerId, sent.gameId);
+      navigate({ screen: 'home' });
+    } else {
+      // `gone`: the friend joined or the invite is over, as the socket tells.
+      setBusy(false);
+      setFailed(result === 'failed');
+    }
+  }
+
+  return (
+    <div className={styles.screen}>
+      <h1 className={styles.title}>Waiting for {sent.name}.</h1>
+      <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
+      <p className={styles.timeLeft}>
+        {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} left
+      </p>
+      {failed && (
+        <p className={styles.hint} role="alert">
+          Could not cancel. Try again.
+        </p>
+      )}
       <button
         type="button"
         className={styles.homeButton}
+        disabled={busy}
         onClick={() => {
-          navigate({ screen: 'home' });
+          void cancel();
         }}
       >
-        Home
+        Cancel
       </button>
+    </div>
+  );
+}
+
+/** An invite that did not lead to a game. */
+function InviteOver({ sent, declined }: { sent: SentInvite; declined: boolean }): JSX.Element {
+  const { invite, busy, message } = useInvite();
+  return (
+    <div className={styles.screen}>
+      <h1 className={styles.title} role="alert">
+        {sent.name} {declined ? 'cannot play now' : 'did not answer'}
+      </h1>
+      {message !== null && (
+        <p className={styles.hint} role="alert">
+          {message}
+        </p>
+      )}
+      <button
+        type="button"
+        className={styles.copyButton}
+        disabled={busy}
+        onClick={() => {
+          void invite({ id: sent.friendshipId, name: sent.name }, sent.mode);
+        }}
+      >
+        Invite {sent.name} again
+      </button>
+      <HomeButton />
     </div>
   );
 }

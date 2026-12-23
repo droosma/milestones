@@ -45,6 +45,23 @@
   color: var(--color-text-muted);
 }
 
+/* The invite to another game, above the header: a line of its own, so that it
+   covers nothing. */
+.inviteLine {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Out of the flow while empty, so that the table has no gap for it. */
+.inviteLine:empty {
+  position: absolute;
+}
+
 /* The reconnect banner under the header. */
 .connectionBanner {
   padding: 8px 12px;
@@ -467,6 +484,7 @@
   }
 
   .header,
+  .inviteLine,
   .connectionBanner,
   .stepLine,
   .claim,

@@ -1,4 +1,5 @@
-/* The rematch and friend requests at the top of Home, Games and Stats. */
+/* The invites, rematch and friend requests at the top of Home, Games and
+   Stats; the invites also on Friends and the result. */
 
 .requests {
   display: flex;

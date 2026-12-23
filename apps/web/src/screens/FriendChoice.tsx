@@ -1,0 +1,83 @@
+import type { JSX } from 'react';
+
+import type { ProfileId } from '@milestones/engine';
+import type { FriendItem } from '@milestones/protocol';
+
+import { useInvite } from '../data/useInvite';
+import dialog from '../ui/Dialog.module.css';
+import { useSheetFocus } from '../ui/useSheetFocus';
+import styles from './FriendChoice.module.css';
+import { MODES } from './modes';
+
+const TITLE_ID = 'friend-choice-title';
+
+/** The sheet behind Play a friend: the friends by name, each with Invite to a
+ *  game of `mode`, and the link for everybody else. */
+export function FriendChoice(props: {
+  mode: ProfileId;
+  friends: FriendItem[] | 'failed';
+  /** True while the game for the link is created. */
+  busy: boolean;
+  /** Why no game for the link was created. */
+  error: string | null;
+  onShareLink: () => void;
+  onClose: () => void;
+}): JSX.Element {
+  const { ref, onKeyDown } = useSheetFocus(props.onClose);
+  const { invite, busy: inviting, message } = useInvite();
+  const busy = props.busy || inviting;
+  const error = message ?? props.error;
+
+  return (
+    <div className={`${styles.overlay} ${dialog.overlay}`}>
+      <section
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={TITLE_ID}
+        tabIndex={-1}
+        className={`${styles.sheet} ${dialog.sheet}`}
+        onKeyDown={onKeyDown}
+      >
+        <h2 id={TITLE_ID} className={styles.title}>
+          Play {MODES[props.mode].name} with a friend
+        </h2>
+        {props.friends === 'failed' ? (
+          <p className={styles.note}>Your friends did not load.</p>
+        ) : (
+          <ul className={styles.list}>
+            {props.friends.map((friend) => (
+              <li key={friend.id} className={styles.friend}>
+                <span className={styles.name}>{friend.name}</span>
+                <button
+                  type="button"
+                  className={styles.invite}
+                  aria-label={`Invite ${friend.name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    void invite(friend, props.mode);
+                  }}
+                >
+                  Invite
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error !== null && (
+          <p className={styles.note} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={`${styles.footer} ${dialog.footer}`}>
+          <button type="button" className={styles.link} disabled={busy} onClick={props.onShareLink}>
+            Share a link
+          </button>
+          <button type="button" className={styles.link} onClick={props.onClose}>
+            Cancel
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

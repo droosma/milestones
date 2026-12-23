@@ -78,6 +78,13 @@ const gameOver = (
   handPenalties: [[0, 20]],
 });
 
+/** The text of the live regions of the screen; the empty ones add nothing. */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join('');
+
 function renderInPlayer(element: ReactElement, stats: Partial<StatsClient> = {}) {
   return render(element, {
     wrapper: ({ children }) => (
@@ -146,7 +153,12 @@ describe('Play a friend', () => {
     vi.stubGlobal('WebSocket', FakeSocket);
     render(
       <PlayerProvider client={createFakePlayerClient()}>
-        <StatsProvider client={createFakeStatsClient()}>
+        <StatsProvider
+          client={{
+            ...createFakeStatsClient(),
+            friends: async () => ({ friends: [], requests: [] }),
+          }}
+        >
           <App />
         </StatsProvider>
       </PlayerProvider>,
@@ -194,7 +206,7 @@ describe('GameScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Copy' }));
 
     expect(writeText).toHaveBeenCalledWith(link);
-    expect(screen.getByRole('status').textContent).toBe('Link copied');
+    expect(statusText()).toBe('Link copied');
   });
 
   it('tells the friend whom the game waits for, until the deal', () => {
@@ -287,7 +299,7 @@ describe('GameScreen', () => {
     join();
     server(state, gameOver(null, [false, true]));
 
-    expect(screen.getByRole('status').textContent).toBe('Ben asks for a rematch');
+    expect(statusText()).toBe('Ben asks for a rematch');
     const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
     expect(rematch.disabled).toBe(false);
   });
@@ -299,9 +311,7 @@ describe('GameScreen', () => {
 
     const waiting = screen.getByRole<HTMLButtonElement>('button', { name: 'Waiting for Ben…' });
     expect(waiting.disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(
-      'Ben sees your request when they open Milestones',
-    );
+    expect(statusText()).toBe('Ben sees your request when they open Milestones');
   });
 
   it('frees Rematch when the server ends a request without an answer', () => {
@@ -312,7 +322,7 @@ describe('GameScreen', () => {
 
     const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
     expect(rematch.disabled).toBe(false);
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(statusText()).toBe('');
   });
 
   it('remembers the game it asked a rematch of and the games it saw dealt', async () => {

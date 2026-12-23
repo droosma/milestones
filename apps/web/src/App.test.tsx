@@ -24,7 +24,13 @@ function renderApp(client: PlayerClient = createFakePlayerClient()) {
   return render(
     <StrictMode>
       <PlayerProvider client={client}>
-        <StatsProvider client={createFakeStatsClient()}>
+        {/* Without friends, Play a friend goes on to the link. */}
+        <StatsProvider
+          client={{
+            ...createFakeStatsClient(),
+            friends: async () => ({ friends: [], requests: [] }),
+          }}
+        >
           <App />
         </StatsProvider>
       </PlayerProvider>
