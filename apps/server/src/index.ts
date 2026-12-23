@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
+import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { MAX_OPEN_GAMES, type OpenGame, listOpenGames } from './openGames.js';
 import type { Player } from './players.js';
@@ -118,7 +119,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (request.method === 'GET' && pathname === '/api/health') {
-      return Response.json({ ok: true });
+      return getHealth(env);
     }
     if (request.method === 'GET' && pathname === '/api/auth/google/start') {
       return startGoogle(request, env);
