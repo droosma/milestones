@@ -7,13 +7,14 @@ import type { FinishedGameItem, MyGames, OpenGameItem } from '@milestones/protoc
 import { type AsyncGame, type Invite, useAccount } from '../data/account';
 import { formatEndedAt } from '../data/format';
 import { initials } from '../data/game';
-import { useMyGames } from '../data/stats';
+import { type Loaded, useMyGames } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
 import styles from './GamesScreen.module.css';
 import { MODES } from './modes';
+import { RematchRequests } from './RematchRequests';
 
 /** The table scene a game opens: Flip games show the wild side, every other
  *  mode opens the standard hand three. */
@@ -106,21 +107,13 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
 
 /** The open and the finished games of the signed-in player, or what stands in
  *  while there are none to show. */
-function RealGames(): JSX.Element {
-  // `useMyGames()` loads on mount, so a new key is how "Try again" loads again.
-  const [attempt, setAttempt] = useState(0);
-  return (
-    <LoadedGames
-      key={attempt}
-      onRetry={() => {
-        setAttempt((count) => count + 1);
-      }}
-    />
-  );
-}
-
-function LoadedGames({ onRetry }: { onRetry: () => void }): JSX.Element {
-  const games = useMyGames();
+function RealGames({
+  games,
+  onRetry,
+}: {
+  games: Loaded<MyGames>;
+  onRetry: () => void;
+}): JSX.Element {
   if (games.status === 'loading') {
     return <p className={styles.note}>Loading your games…</p>;
   }
@@ -173,6 +166,8 @@ function GameLists({ open, finished }: MyGames): JSX.Element {
 export function GamesScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
+  const [attempt, setAttempt] = useState(0);
+  const myGames = useMyGames(attempt);
   const asyncGames = account.asyncGames();
   // Accepted async invites live here until the account client serves the games.
   const [accepted, setAccepted] = useState<AsyncGame[]>([]);
@@ -210,6 +205,8 @@ export function GamesScreen(): JSX.Element {
 
   return (
     <div className={styles.screen}>
+      <RematchRequests games={myGames} />
+
       <header className={styles.header}>
         <h1 className={styles.title}>My games</h1>
         {previews && (
@@ -334,7 +331,12 @@ export function GamesScreen(): JSX.Element {
         </>
       )}
 
-      <RealGames />
+      <RealGames
+        games={myGames}
+        onRetry={() => {
+          setAttempt((count) => count + 1);
+        }}
+      />
     </div>
   );
 }

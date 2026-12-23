@@ -316,12 +316,14 @@ the screenshots) and false in a production build. Without previews:
 ## Stats client
 
 `src/data/stats.ts` is the seam to the numbers and the games of the signed-in
-player. A `StatsClient` has two methods. Each answers null when signed out (HTTP 401) and throws on any other failure:
+player. `stats()` and `games()` of a `StatsClient` answer null when signed out
+(HTTP 401) and throw on any other failure. `acceptRematch(gameId)` and
+`declineRematch(gameId)` answer a [rematch request](#rematch-requests):
 
-| Method    | What it returns                                  |
-| --------- | ------------------------------------------------ |
-| `stats()` | `PlayerStats` of `GET /api/me/stats`             |
-| `games()` | `MyGames` of `GET /api/me/games`: open, finished |
+| Method    | What it returns                                                |
+| --------- | -------------------------------------------------------------- |
+| `stats()` | `PlayerStats` of `GET /api/me/stats`                           |
+| `games()` | `MyGames` of `GET /api/me/games`: open, finished and rematches |
 
 Both types and their zod schemas are in `@milestones/protocol`;
 `createStatsClient()` parses each reply with them (see [server.md](server.md)).
@@ -331,6 +333,34 @@ screenshots. `src/main.tsx` picks one and puts it in `StatsProvider`.
 `useStats()` and `useMyGames()` give a `Loaded` value: `loading`, `failed` or
 `ready` with `data`. They load on every mount, so opening a screen shows fresh
 data. A null answer calls `expire()`, which shows the sign-in screen.
+
+`useMyGames()` also loads again every 10 seconds (`GAMES_REFRESH_MS`) while the
+page is visible, and at once when it becomes visible again. It does not load
+while the page is hidden, and Home, Games and Stats are not open during a game.
+Loading again keeps what is shown, also when it fails.
+
+### Rematch requests
+
+A player who left a finished game answers a rematch request on Home, Games or
+Stats. `src/screens/RematchRequests.tsx` shows the requests at the top of each,
+from the `rematches` of that screen's `useMyGames()`, in a `role="status"`
+region:
+
+- "<name> wants a rematch", the mode, **Play** and **No thanks**. **Play**
+  accepts and opens the new game. **No thanks** declines and removes the
+  request. When the server starts no game, the screen says why.
+- "<name> is ready for the rematch", the mode and **Play**, when the other
+  player accepted while you were on another screen. Home then leaves that game
+  out of its banner.
+
+The server does not mark an open game as a rematch, so `src/data/rematch.ts`
+keeps in `localStorage`, per player, the finished games you asked a rematch of
+(for 20 minutes) and the games you saw dealt. An open game is ready when you did
+not see it and it has the mode and opponent of a game you asked for, opened
+after that game ended. Signing out clears this. It works in the browser that
+asked.
+
+`createFakeStatsClient()` serves one request, so `npm run dev:fake` shows it.
 
 ### Formats
 
@@ -825,6 +855,11 @@ rating, the KPI tiles of the result and the shuffle check line. Two ways out: **
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
+While you wait, the screen says "<name> sees your request when they open
+Milestones". After a decline it says "<name> does not want a rematch now". When
+the request ends after 10 minutes, the server clears the vote and **Rematch** is
+free again.
+
 On the game route the result is unrated: no rating, and the four KPI tiles of
 _createServerGameClient_. **Rematch** sends the request to the server and is disabled while you are not
 connected.
@@ -933,7 +968,8 @@ back to the plain list.
 ### My games
 
 `src/screens/GamesScreen.tsx`, the design of `docs/design/Games.dc.html`: the
-title, the open games and the finished games of `useMyGames()`. While they load
+title, the open games and the finished games of `useMyGames()`, under the
+[rematch requests](#rematch-requests). While they load
 it says "Loading your games…", and on a failure "Your games did not load." with
 **Try again**, which loads them again.
 
@@ -1083,7 +1119,8 @@ chromium` and exits instead of failing with a stack trace.
 context, as the test players Ana and Ben. Ana signs in and creates an Express
 game. Ben opens its link signed out, signs in and lands in the game. The starter
 draws and discards, the other tab sees it, Ben reloads and keeps his hand, then
-resigns, and both tabs show the result. Run it from the repository root:
+resigns, and both tabs show the result. Ben goes to Home, Ana asks for a
+rematch, Ben presses **Play**, and both are in the new game. Run it from the repository root:
 
 ```sh
 npm run e2e

@@ -17,6 +17,8 @@ function statsClient(client: Partial<StatsClient> = {}): StatsClient {
   return {
     stats: FAKE.stats,
     games: async () => ({ open: [], finished: [], rematches: [] }),
+    acceptRematch: FAKE.acceptRematch,
+    declineRematch: FAKE.declineRematch,
     ...client,
   };
 }

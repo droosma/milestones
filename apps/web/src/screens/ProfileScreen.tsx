@@ -14,12 +14,13 @@ import {
 } from '../data/format';
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
-import { useStats } from '../data/stats';
+import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { MODES } from './modes';
 import { NameSheet } from './NameSheet';
 import styles from './ProfileScreen.module.css';
+import { RematchRequests } from './RematchRequests';
 
 /** The order of the mode cards, as in docs/design/Profile.dc.html. */
 const MODE_ORDER: ProfileId[] = ['express', 'flip', 'standard'];
@@ -113,6 +114,7 @@ export function ProfileScreen(): JSX.Element {
 function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
   const { avatarColor } = useAccount().me();
   const stats = useStats();
+  const games = useMyGames();
   const { state, rename, signOut, deleteAccount } = usePlayer();
   const [deleting, setDeleting] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -123,6 +125,8 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
 
   return (
     <div className={styles.screen}>
+      <RematchRequests games={games} />
+
       <header className={styles.header}>
         <Avatar initials={initials(name)} color={avatarColor} size={56} />
         <div className={styles.identity}>
