@@ -388,6 +388,37 @@ describe('LayDownSheet', () => {
     expect(pressed(/^Set of 4/)).toBe('false');
   });
 
+  it('moves the highlight on when Auto-arrange completes a group', async () => {
+    const user = userEvent.setup();
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    // The arrangement fills the set and leaves the run one card short.
+    renderSheetWith(client);
+    await user.click(screen.getByRole('button', { name: /^Set of 4/ }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Set of 4' })).getByRole('button', {
+        name: 'teal 7',
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Auto-arrange' }));
+
+    expect(pressed(/^Run of 4/)).toBe('true');
+    expect(pressed(/^Set of 4/)).toBe('false');
+  });
+
+  it('counts two open color groups of one size together', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const view = client.view();
+    const group = { requirement: { kind: 'color', size: 4 } as const, have: 1 };
+    const patched = {
+      ...view,
+      you: { ...view.you, progress: { ...view.you.progress, away: 6, groups: [group, group] } },
+    };
+    renderSheetWith({ ...client, view: () => patched });
+    expect(top()).toContain('you still need cards for 2 groups of 4 cards of one color.');
+  });
+
   it('keeps a complete group highlighted for an extra card', async () => {
     const user = userEvent.setup();
     renderSheetWith(completeClient());
