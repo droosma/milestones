@@ -61,6 +61,8 @@ export type MilestoneProgress = {
   groups: MilestoneGroupProgress[];
   /** The cards still missing across the groups. */
   away: number;
+  /** The cards of the planner's complete lay down; empty while cards miss. */
+  ready: CardId[];
 };
 
 /** The local player as a scene writes it: what the client starts from. */
@@ -709,7 +711,7 @@ export function milestoneProgress(
   const milestone = milestones[number - 1];
   const base = { milestone: number, total: milestones.length };
   if (milestone === undefined) {
-    return { ...base, label: '', groups: [], away: 0 };
+    return { ...base, label: '', groups: [], away: 0, ready: [] };
   }
   const hand = cards.map((card) => ({ id: card.id, face: faceOf(card, side) }));
   const plan = planMilestone(hand, milestone);
@@ -721,6 +723,7 @@ export function milestoneProgress(
       have: plan.placed[index] ?? 0,
     })),
     away: plan.missing,
+    ready: plan.groups?.flatMap((group) => group.cardIds) ?? [],
   };
 }
 

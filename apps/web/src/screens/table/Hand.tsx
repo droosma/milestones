@@ -2,7 +2,7 @@ import { type CSSProperties, type JSX } from 'react';
 
 import { type Card as EngineCard, type CardId, type Side, faceOf } from '@milestones/engine';
 
-import { Card } from '../../cards/Card';
+import { Card, UsablePointer } from '../../cards/Card';
 import { useSizes } from '../../ui/useSizes';
 import styles from './Hand.module.css';
 
@@ -15,6 +15,8 @@ export function Hand(props: {
   selectedId: CardId | null;
   raisedId: CardId | null;
   onSelect: (id: CardId) => void;
+  /** The cards that get the mark of a card you can use now. */
+  usable?: ReadonlySet<CardId>;
   /** True when no card can be tapped. */
   disabled?: boolean;
 }): JSX.Element {
@@ -27,19 +29,23 @@ export function Hand(props: {
     <div className={styles.hand} role="group" aria-label="Your hand" style={width}>
       {props.cards.map((card) => {
         const selected = card.id === props.selectedId;
+        const raised = card.id === props.raisedId || selected;
+        const usable = props.usable?.has(card.id) === true;
         return (
           <span key={card.id} className={styles.handCard}>
             <Card
               face={faceOf(card, props.side)}
               side={props.side}
               width={hand}
-              raised={card.id === props.raisedId || selected}
+              raised={raised}
+              usable={usable}
               selected={selected}
               disabled={props.disabled}
               onClick={() => {
                 props.onSelect(card.id);
               }}
             />
+            {usable && <UsablePointer raised={raised} />}
           </span>
         );
       })}

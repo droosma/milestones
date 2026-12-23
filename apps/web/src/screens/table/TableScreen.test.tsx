@@ -145,7 +145,7 @@ describe('Flip table', () => {
     render(<TableScreen scene="flip-wild" sheet={null} />);
 
     // The hand holds the wild-side faces, named like "wild 9".
-    expect(screen.getAllByRole('button', { name: 'wild 9' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^wild 9\b/ })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'wild 4' })).toBeDefined();
 
     // The draw pile shows that its other side is visible, and the discard
@@ -278,7 +278,7 @@ describe('Turn ring', () => {
     expect(screen.getByText('Your turn')).toBeDefined();
 
     // Discarding a selected card ends the turn.
-    await userEvent.click(screen.getByRole('button', { name: 'amber 7' }));
+    await userEvent.click(screen.getByRole('button', { name: /^amber 7\b/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Discard amber 7' }));
     expect(screen.getByText("Mira's turn")).toBeDefined();
     expect(screen.queryByText('Your turn')).toBeNull();

@@ -180,11 +180,11 @@ describe('TableScreen hand slot', () => {
 
     // The draw raises the new card in the hand.
     await user.click(screen.getByRole('button', { name: /draw pile/i }));
-    expect(screen.getByRole('button', { name: 'teal 7' }).style.marginTop).toBe('-14px');
+    expect(screen.getByRole('button', { name: /^teal 7\b/ }).style.marginTop).toBe('-14px');
 
     // Selecting a card lifts it and names it on the Discard button.
-    await user.click(screen.getByRole('button', { name: 'teal 9' }));
-    expect(screen.getByRole('button', { name: 'teal 9' }).getAttribute('aria-pressed')).toBe(
+    await user.click(screen.getByRole('button', { name: /^teal 9\b/ }));
+    expect(screen.getByRole('button', { name: /^teal 9\b/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     await user.click(screen.getByRole('button', { name: 'Discard teal 9' }));
@@ -193,7 +193,7 @@ describe('TableScreen hand slot', () => {
     expect(screen.getByRole('button', { name: /discard pile/i }).getAttribute('aria-label')).toBe(
       'Discard pile, top card teal 9',
     );
-    expect(screen.queryByRole('button', { name: 'teal 9' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^teal 9\b/ })).toBeNull();
     expect((screen.getByRole('button', { name: 'Lay down' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -207,16 +207,16 @@ describe('TableScreen hand slot', () => {
     renderTable();
 
     await user.click(screen.getByRole('button', { name: /draw pile/i }));
-    await user.click(screen.getByRole('button', { name: 'amber 7' }));
-    expect(screen.getByRole('button', { name: 'amber 7' }).getAttribute('aria-pressed')).toBe(
+    await user.click(screen.getByRole('button', { name: /^amber 7\b/ }));
+    expect(screen.getByRole('button', { name: /^amber 7\b/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
 
-    await user.click(screen.getByRole('button', { name: 'teal 9' }));
-    expect(screen.getByRole('button', { name: 'amber 7' }).getAttribute('aria-pressed')).toBe(
+    await user.click(screen.getByRole('button', { name: /^teal 9\b/ }));
+    expect(screen.getByRole('button', { name: /^amber 7\b/ }).getAttribute('aria-pressed')).toBe(
       'false',
     );
-    expect(screen.getByRole('button', { name: 'teal 9' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('button', { name: /^teal 9\b/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
   });

@@ -15,6 +15,7 @@ import { type Hitting, LaidCards } from './LaidCards';
 import { LayDownSheet } from './LayDownSheet';
 import { MilestonePanel } from './MilestonePanel';
 import styles from './Table.module.css';
+import { usableCards } from './usableCards';
 
 /** A short English text for every error `hit` reports. */
 const HIT_ERROR_TEXT = {
@@ -116,6 +117,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
             cards={view.you.hand}
             side={view.side}
             selectedId={selected}
+            usable={usableCards(view)}
             raisedId={view.drawnCardId}
             disabled={view.step === 'done'}
             onSelect={(id) => {

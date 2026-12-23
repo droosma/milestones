@@ -6,6 +6,7 @@ import { cardLabel } from '../../cards/Card';
 import { GameContext, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
 import styles from './Hand.module.css';
+import sheetStyles from './LayDownSheet.module.css';
 
 /** The action bar at the bottom of docs/design/Main.dc.html: "Lay down"
  *  opens the lay-down sheet of the current scene, "Discard <card>" discards
@@ -35,7 +36,7 @@ export function ActionBar(props: {
     <div className={styles.actionBar}>
       <button
         type="button"
-        className={`${styles.actionButton} ${ready ? styles.primaryAction : styles.secondaryAction}`}
+        className={`${styles.actionButton} ${ready ? `${styles.primaryAction} ${sheetStyles.layDownReady}` : styles.secondaryAction}`}
         disabled={!canLayDown}
         onClick={() => {
           if (props.onLayDown !== undefined) {

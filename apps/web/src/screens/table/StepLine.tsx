@@ -1,10 +1,11 @@
 import { type JSX } from 'react';
 
-import { canHit, canTakeDiscard, faceOf } from '@milestones/engine';
+import { canTakeDiscard, faceOf } from '@milestones/engine';
 
 import { type TableView, firstName, useGameView } from '../../data/game';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
+import { usableCards } from './usableCards';
 
 /** True when the discard pile holds a top card that the engine lets you take. */
 export function discardTakable(view: TableView): boolean {
@@ -17,19 +18,21 @@ function stepText(view: TableView, timeIsUp: boolean): string {
     const opponent = firstName(view.opponent.name);
     return timeIsUp ? `${opponent} has not played for a while` : `${opponent} is playing`;
   }
+  const ready = !view.you.laidDown && view.you.progress.away === 0;
   if (view.step === 'draw') {
+    if (ready) {
+      return 'Draw a card first, then you can lay down your milestone';
+    }
     return discardTakable(view)
       ? 'Draw a card: tap the draw pile or the discard pile'
       : 'Draw a card: tap the draw pile';
   }
-  const end = 'tap a card, then Discard to end your turn';
   if (!view.you.laidDown) {
-    return view.you.progress.away === 0
-      ? `Your milestone is ready: tap Lay down, or ${end}`
+    return ready
+      ? 'Your milestone is ready: tap Lay down'
       : 'Tap a card, then Discard to end your turn';
   }
-  const melds = [...view.you.melds, ...view.opponent.melds];
-  const canAdd = view.you.hand.some((card) => melds.some((meld) => canHit(meld, card, view.side)));
+  const canAdd = usableCards(view).size > 0;
   if (view.you.hand.length === 1) {
     return canAdd
       ? 'Last card: add it to a highlighted meld or Discard it. Either one ends the hand'

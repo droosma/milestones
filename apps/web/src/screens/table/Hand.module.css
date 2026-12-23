@@ -122,6 +122,10 @@
   padding-bottom: 4px;
 }
 
+.handCard {
+  position: relative;
+}
+
 .handCard + .handCard {
   margin-left: -26px;
 }

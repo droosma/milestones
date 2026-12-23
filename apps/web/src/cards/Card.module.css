@@ -69,3 +69,12 @@
   background: var(--color-gold);
   color: var(--color-on-gold);
 }
+
+/* The mark of a card that can be used. It takes no room, so it moves nothing.
+   Over the left part of the card: in the hand the next card covers the rest. */
+.usablePointer {
+  position: absolute;
+  left: 7px;
+  fill: var(--color-gold);
+  pointer-events: none;
+}
