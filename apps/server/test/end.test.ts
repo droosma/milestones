@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { faceOf } from '@milestones/engine';
 
 import type { Env } from '../src/env.js';
-import { MAX_OPEN_GAMES, addOpenGame, listOpenGames } from '../src/openGames.js';
+import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import { deletePlayer } from '../src/players.js';
 import { hashSeed } from '../src/shuffle.js';
 import { getRoom, putRoom } from '../src/storage.js';
@@ -330,6 +330,9 @@ describe('rematch', () => {
     const failed = await readStorage(room.stub);
     expect(failed.room).toMatchObject({ rematchVotes: [true, true], rematchGameId: null });
     expect(failed.alarm).not.toBeNull();
+    for (const { id } of room.players) {
+      expect(await listOpenGames(env.DB, id, Date.now())).toEqual([]);
+    }
 
     await runInDurableObject(room.stub, (instance) => {
       Object.defineProperty(instance, 'env', { value: env });
@@ -346,7 +349,7 @@ describe('rematch', () => {
   async function openGames(playerId: string, count: number) {
     for (let i = 0; i < count; i++) {
       const gameId = `${playerId}-${i}`;
-      await addOpenGame(env.DB, { gameId, playerId, mode: 'express', openedAt: Date.now() });
+      await claimOpenGame(env.DB, { gameId, playerId, mode: 'express', openedAt: Date.now() });
     }
   }
 
@@ -385,7 +388,7 @@ describe('rematch', () => {
     for (const { id } of room.players) {
       await openGames(id, MAX_OPEN_GAMES - 1);
       // The row of the finished game, as while its save is not done.
-      await addOpenGame(env.DB, {
+      await claimOpenGame(env.DB, {
         gameId: room.gameId,
         playerId: id,
         mode: 'express',

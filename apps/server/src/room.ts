@@ -29,7 +29,7 @@ import {
 import type { Env } from './env.js';
 import { type FinishedGame, saveGame } from './games.js';
 import type { LogEntry } from './log.js';
-import { MAX_OPEN_GAMES, addOpenGame, listOpenGames, removeOpenGame } from './openGames.js';
+import { claimOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
@@ -70,8 +70,7 @@ export type InitBody = {
 /** Kept on every socket; it survives hibernation. The socket has joined once
  *  it has a seat. */
 type Attachment = {
-  // `full`: the player is at the limit of open games, and this is none of them.
-  player: { id: string; name: string; full: boolean };
+  player: { id: string; name: string };
   seat: PlayerIndex | null;
 };
 
@@ -80,6 +79,7 @@ const ERROR_TEXT = {
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
   'too-many-games': 'You already have the most open games allowed',
+  unavailable: 'The server could not add the game. Try again in a moment',
   expired: 'This game no longer exists',
   'not-started': 'The game has not started yet',
   'game-over': 'The game is over',
@@ -117,7 +117,7 @@ const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment
 function playerFrom({ headers }: Request): Attachment['player'] {
   const id = headers.get('X-Player-Id')!;
   const name = decodeURIComponent(headers.get('X-Player-Name')!);
-  return { id, name, full: headers.get('X-Player-Full') === '1' };
+  return { id, name };
 }
 
 const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(message));
@@ -275,7 +275,6 @@ export class GameRoom extends DurableObject<Env> {
     };
     await putRoom(this.ctx.storage, room);
     await this.schedule(room, null);
-    await this.recordOpenGame(room);
     return new Response(null, { status: 204 });
   }
 
@@ -451,19 +450,13 @@ export class GameRoom extends DurableObject<Env> {
 
   /** The seat that the socket takes, which changes `room`: that of its player,
    *  else the empty second one. */
-  private claimSeat(
-    room: Room,
-    player: Attachment['player'],
-  ): PlayerIndex | 'room-full' | 'too-many-games' {
+  private claimSeat(room: Room, player: Attachment['player']): PlayerIndex | 'room-full' {
     const own = room.seats.findIndex((seat) => seat.playerId === player.id);
     if (own !== -1) {
       return own as PlayerIndex;
     }
     if (room.seats[1].playerId) {
       return 'room-full';
-    }
-    if (player.full) {
-      return 'too-many-games';
     }
     room.seats[1] = { ...emptySeat(), playerId: player.id, name: player.name, connected: true };
     return 1;
@@ -490,6 +483,13 @@ export class GameRoom extends DurableObject<Env> {
     const seat = this.claimSeat(room, player);
     if (typeof seat === 'string') {
       refuse(ws, seat);
+      return;
+    }
+    // A new seat counts toward the limit before the player gets it.
+    if (
+      room.seats[seat].playerId !== playersBefore[seat] &&
+      !(await this.takePlace(ws, room, player))
+    ) {
       return;
     }
     const returning = !room.seats[seat].connected;
@@ -529,27 +529,28 @@ export class GameRoom extends DurableObject<Env> {
     } else if (readyToDeal(room)) {
       await this.deal(room);
     }
-
-    // A new seat.
-    const taken = room.seats[seat].playerId !== playersBefore[seat];
-    if (taken && game?.state.status !== 'finished') {
-      await this.recordOpenGame(room);
-    }
   }
 
-  /** Counts the game toward the limit of each seated player. A failure is
-   *  logged: it never stops the game. */
-  private async recordOpenGame({ gameId, mode, seats }: Room): Promise<void> {
-    const openedAt = Date.now();
+  /** Counts the game toward the limit of the player. Turns the socket away,
+   *  and returns false, at the limit or when D1 fails. */
+  private async takePlace(
+    ws: WebSocket,
+    { gameId, mode }: Room,
+    { id }: Attachment['player'],
+  ): Promise<boolean> {
     try {
-      for (const { playerId } of seats) {
-        if (playerId) {
-          await addOpenGame(this.env.DB, { gameId, playerId, mode, openedAt });
-        }
+      const row = { gameId, playerId: id, mode, openedAt: Date.now() };
+      if (await claimOpenGame(this.env.DB, row)) {
+        return true;
       }
+      refuse(ws, 'too-many-games');
     } catch (error) {
       console.error('could not add the open game', error);
+      // Not a refusal: the client connects again.
+      sendError(ws, 'unavailable');
+      ws.close(1011, 'unavailable');
     }
+    return false;
   }
 
   /** Frees the place of the game for its players. A failure is logged. */
@@ -583,17 +584,18 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Why a seat cannot start a rematch of this room, or undefined when both
-   *  can. Throws when D1 cannot be read. */
-  private async rematchRefusal({ gameId, seats }: Room): Promise<RematchRefusal> {
+  /** Counts the rematch `id` toward the limit of both seats. Returns why a
+   *  seat cannot start it, or undefined when both can. Throws when D1 fails. */
+  private async claimRematch({ gameId, mode, seats }: Room, id: string): Promise<RematchRefusal> {
+    const openedAt = Date.now();
     for (const seat of [0, 1] as const) {
       const playerId = seats[seat].playerId!;
       if (!(await getPlayer(this.env.DB, playerId))) {
         return { reason: 'player-gone', seat };
       }
-      const open = await listOpenGames(this.env.DB, playerId, Date.now());
       // The finished game still has its row while its save is not done.
-      if (open.filter((game) => game.gameId !== gameId).length >= MAX_OPEN_GAMES) {
+      const row = { gameId: id, playerId, mode, openedAt };
+      if (!(await claimOpenGame(this.env.DB, row, gameId))) {
         return { reason: 'too-many-games', seat };
       }
     }
@@ -619,7 +621,7 @@ export class GameRoom extends DurableObject<Env> {
     let refused: RematchRefusal;
     // A rejection that escapes `blockConcurrencyWhile` resets this room.
     try {
-      refused = await this.rematchRefusal(room);
+      refused = await this.claimRematch(room, id.toString());
       if (!refused) {
         const response = await this.env.GAME_ROOM.get(id).fetch('https://room/init', {
           method: 'POST',
@@ -632,6 +634,8 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (created) {
       room.rematchGameId = id.toString();
+    } else {
+      await this.forgetOpenGame(id.toString());
     }
     if (refused) {
       room.rematchVotes = [false, false];

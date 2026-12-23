@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { saveGame } from '../src/games.js';
-import { addOpenGame } from '../src/openGames.js';
+import { claimOpenGame } from '../src/openGames.js';
 import { renamePlayer } from '../src/players.js';
 import {
   ORIGIN,
@@ -124,7 +124,7 @@ describe('GET /api/me/stats and /api/me/games', () => {
   it('name no opponent in an open game with one seat', async () => {
     const ana = await signIn();
     const row = { gameId: ana.id, playerId: ana.id, mode: 'flip', openedAt: Date.now() } as const;
-    await addOpenGame(env.DB, row);
+    await claimOpenGame(env.DB, row);
 
     expect((await games(ana)).open).toEqual([
       { gameId: ana.id, mode: 'flip', openedAt: row.openedAt, opponent: null },

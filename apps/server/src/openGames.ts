@@ -11,15 +11,32 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export type OpenGame = { gameId: string; playerId: string; mode: ProfileId; openedAt: number };
 
-/** A repeat keeps the row that is there. */
-export async function addOpenGame(db: D1Database, row: OpenGame): Promise<void> {
-  await db
+/** Adds the row unless the player is at the limit. One statement counts and
+ *  inserts, so requests at the same moment cannot pass the limit together.
+ *  True when the row was added or is there already; a repeat keeps the first
+ *  row. `replaces` is a finished game whose row no longer counts. */
+export async function claimOpenGame(
+  db: D1Database,
+  { gameId, playerId, mode, openedAt }: OpenGame,
+  replaces: string | null = null,
+): Promise<boolean> {
+  const { meta } = await db
     .prepare(
       `INSERT OR IGNORE INTO open_games (game_id, player_id, mode, opened_at)
-       VALUES (?, ?, ?, ?)`,
+       SELECT ?1, ?2, ?3, ?4
+       WHERE (SELECT COUNT(*) FROM open_games
+              WHERE player_id = ?2 AND opened_at >= ?5 AND game_id IS NOT ?6) < ?7`,
     )
-    .bind(row.gameId, row.playerId, row.mode, row.openedAt)
+    .bind(gameId, playerId, mode, openedAt, openedAt - MAX_AGE_MS, replaces, MAX_OPEN_GAMES)
     .run();
+  if (meta.changes > 0) {
+    return true;
+  }
+  const there = await db
+    .prepare('SELECT 1 FROM open_games WHERE game_id = ? AND player_id = ?')
+    .bind(gameId, playerId)
+    .first();
+  return there !== null;
 }
 
 /** Removes the game for all its players. */

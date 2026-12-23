@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import { listStatsRows, readLog, saveGame } from '../src/games.js';
-import { addOpenGame } from '../src/openGames.js';
+import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
 import { ORIGIN, START, type SignedIn, signIn } from './helpers.js';
@@ -34,7 +34,7 @@ const save = (gameId: string, player: SignedIn, opponent: SignedIn) =>
   });
 
 const openGame = (gameId: string, { id }: SignedIn, openedAt: number) =>
-  addOpenGame(env.DB, { gameId, playerId: id, mode: 'express', openedAt });
+  claimOpenGame(env.DB, { gameId, playerId: id, mode: 'express', openedAt });
 
 /** Every row of every table of the app, as one text per table. */
 async function dump(): Promise<Record<string, string>> {

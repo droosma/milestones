@@ -142,6 +142,7 @@ export const ErrorCode = z.enum([
   'too-many-games',
   'not-started',
   'expired',
+  'unavailable',
 ]);
 
 export type ErrorCode = z.infer<typeof ErrorCode>;
