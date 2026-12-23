@@ -226,6 +226,8 @@ profile, plus code only for a new special rule.
 
 Live games:
 
+- **Decided**: The cards are dealt when both players are connected. The
+  reconnect rule and the turn timer count from the deal.
 - **Proposed**: When the turn timer runs out, the server draws from the draw pile
   for the player and discards the card it drew. This is recorded as a timeout.
 - **Proposed**: Three timeouts in a row forfeit the game (_timeout forfeit_).

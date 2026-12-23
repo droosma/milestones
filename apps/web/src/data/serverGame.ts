@@ -120,6 +120,9 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
 export type ServerGameClient = GameClient & {
   /** True once the server sent the first state of the game. */
   dealt(): boolean;
+  /** The name of the other player once the seat is taken; before the deal, whom
+   *  the game waits for. */
+  waitingFor(): string | null;
   close(): void;
 };
 
@@ -147,6 +150,7 @@ export function createServerGameClient(
   let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
 
   let latest: StateMessage | null = null;
+  let opponentName: string | null = null; // from `joined`
   let events: GameEvent[] = []; // of the last change
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
@@ -296,6 +300,7 @@ export function createServerGameClient(
     switch (message.type) {
       case 'joined':
         joined = true;
+        opponentName = message.opponentName;
         retries = 0;
         sessionChecked = false;
         clearTimeout(giveUpTimer);
@@ -411,11 +416,14 @@ export function createServerGameClient(
         return;
       }
       connection = 'reconnecting';
-      giveUpTimer ??= setTimeout(() => {
-        errorText = 'Connection lost';
-        stop();
-        notify();
-      }, GIVE_UP_MS);
+      // Before the deal nothing is lost by being away, so keep trying.
+      if (latest !== null) {
+        giveUpTimer ??= setTimeout(() => {
+          errorText = 'Connection lost';
+          stop();
+          notify();
+        }, GIVE_UP_MS);
+      }
       const delay = RETRY_DELAYS_MS[Math.min(retries, RETRY_DELAYS_MS.length - 1)]!;
       retries += 1;
       if (retries >= CLOSES_BEFORE_SESSION_CHECK && !sessionChecked) {
@@ -524,6 +532,8 @@ export function createServerGameClient(
     result: () => result,
 
     dealt: () => latest !== null,
+
+    waitingFor: () => opponentName,
 
     rematch() {
       if (result !== null) {

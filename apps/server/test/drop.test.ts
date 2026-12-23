@@ -1,12 +1,15 @@
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerIndex, faceOf } from '@milestones/engine';
 
-import { KEEP_FINISHED_MS } from '../src/clock.js';
+import { JOIN_TIMEOUT_MS, KEEP_FINISHED_MS } from '../src/clock.js';
+import { listOpenGames } from '../src/openGames.js';
 import { listEvents } from '../src/storage.js';
 import { summarize } from '../src/summary.js';
 import {
+  type SignedIn,
   START,
   TURN_MS,
   connectAs,
@@ -331,35 +334,110 @@ describe('a dropped connection', () => {
     expect(after.alarm).toBe(before.alarm);
     expect(await readLog(stub)).toEqual([]);
   });
+});
 
-  it('opens the window at the deal for a creator who dropped before it', async () => {
+describe('before the deal', () => {
+  /** A room at `START` whose creator joined and left again. */
+  async function creatorLeft() {
     setClock(START);
-    const { gameId, host, stub } = await createRoom();
-    const creator = await connectAs(gameId, host);
+    const room = await createRoom();
+    const creator = await connectAs(room.gameId, room.host);
     creator.join();
     await nextOf(creator, 'joined');
     creator.close();
     await vi.waitFor(async () => {
-      expect((await readStorage(stub)).room.seats[0].connected).toBe(false);
+      expect((await readStorage(room.stub)).room.seats[0].connected).toBe(false);
+    });
+    return room;
+  }
+
+  async function join(gameId: string, player: SignedIn) {
+    const client = await connectAs(gameId, player);
+    client.join();
+    return { ...client, joined: await nextOf(client, 'joined') };
+  }
+
+  it('deals only once the creator is back, with the reconnect unused', async () => {
+    const { gameId, host, stub } = await creatorLeft();
+
+    const guest = await join(gameId, await signIn('Bo'));
+
+    expect(guest.joined).toMatchObject({ seat: 1, opponentName: 'Ana' });
+    expect((await readStorage(stub)).game).toBeUndefined();
+
+    setClock(START + 5 * 60_000);
+    const creator = await join(gameId, host);
+
+    expect(creator.joined).toMatchObject({ seat: 0, opponentName: 'Bo' });
+    const state = await nextOf(creator, 'state');
+    await nextOf(guest, 'state');
+    expect(state.seats).toMatchObject([
+      { connected: true, graceUsed: false, graceEndsAt: null },
+      { connected: true, graceUsed: false, graceEndsAt: null },
+    ]);
+    expect(state.deadline).toBe(START + 5 * 60_000 + TURN_MS);
+    expect(await readLog(stub)).toMatchObject([{ type: 'deal' }]);
+
+    creator.close();
+    expect((await nextOf(guest, 'state')).seats[0]).toMatchObject({
+      graceUsed: true,
+      graceEndsAt: START + 5 * 60_000 + GRACE_MS,
+    });
+  });
+
+  it('lets the friend leave and return while the creator is away', async () => {
+    const { gameId, host, stub } = await creatorLeft();
+    const bo = await signIn('Bo');
+    const guest = await join(gameId, bo);
+    guest.close();
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[1].connected).toBe(false);
     });
 
-    setClock(START + 5_000);
-    const guest = await connectAs(gameId, await signIn('Bo'));
-    guest.join();
-    await nextOf(guest, 'joined');
-    const state = await nextOf(guest, 'state');
+    const creator = await join(gameId, host);
 
-    expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: true });
-    // The drop before the deal is not in the log.
-    expect(await readLog(stub)).toMatchObject([{ type: 'deal' }]);
-    expect(state.paused).toBe(state.view.current === 0);
-    expect((await readStorage(stub)).game!.graceDeadline).toBe(START + 5_000 + GRACE_MS);
+    expect((await readStorage(stub)).game).toBeUndefined();
+    const again = await join(gameId, bo);
+    for (const client of [creator, again]) {
+      const state = await nextOf(client, 'state');
+      expect(state.seats.map((seat) => seat.graceUsed)).toEqual([false, false]);
+    }
+  });
 
-    setClock(START + 5_000 + GRACE_MS);
+  it('gives the creator 10 more minutes when the friend joins late', async () => {
+    const { gameId, stub } = await creatorLeft();
+    const late = START + 9 * 60_000;
+    setClock(late);
+
+    const guest = await join(gameId, await signIn('Bo'));
+
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).alarm).toBe(late + JOIN_TIMEOUT_MS);
+    });
+    // An alarm of the first 10 minutes keeps the room.
+    setClock(START + JOIN_TIMEOUT_MS);
     expect(await runDurableObjectAlarm(stub)).toBe(true);
-    expect((await readStorage(stub)).game!.state).toMatchObject({
-      winner: 1,
-      endReason: 'abandon',
+    expect((await readStorage(stub)).alarm).toBe(late + JOIN_TIMEOUT_MS);
+
+    setClock(late + JOIN_TIMEOUT_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await guest.next()).toMatchObject({ type: 'error', code: 'expired' });
+  });
+
+  it('expires with two players and frees the place of both', async () => {
+    const { gameId, host, stub } = await creatorLeft();
+    const bo = await signIn('Bo');
+    await join(gameId, bo);
+    const openOf = async ({ id }: SignedIn) =>
+      (await listOpenGames(env.DB, id, Date.now())).map((row) => row.gameId);
+    expect([await openOf(host), await openOf(bo)]).toEqual([[gameId], [gameId]]);
+
+    setClock(START + JOIN_TIMEOUT_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    expect([await openOf(host), await openOf(bo)]).toEqual([[], []]);
+    await runInDurableObject(stub, async (_room, state) => {
+      expect((await state.storage.list()).size).toBe(0);
     });
   });
 });

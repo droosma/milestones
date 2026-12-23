@@ -7,6 +7,7 @@ import {
   applyAbandon,
   applyTimeout,
   newGame,
+  other,
   viewFor,
 } from '@milestones/engine';
 import {
@@ -19,6 +20,7 @@ import {
 import {
   DEPLOY_MIN_TURN_MS,
   GRACE_MS,
+  JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
   graceDeadline,
   inGrace,
@@ -236,11 +238,6 @@ function resume(room: Room, game: StoredGame, seat: PlayerIndex): StoredGame {
 const endsTurn = (events: GameEvent[]) =>
   events.some((event) => event.type === 'discarded' || event.type === 'handStarted');
 
-/** A normal room deals once both seats are taken. The seats of a rematch room
- *  are taken from the start, so it also waits for both players to join. */
-const readyToDeal = (room: Room) =>
-  room.seats.every((seat) => seat.playerId && (room.rematchOf === null || seat.connected));
-
 export class GameRoom extends DurableObject<Env> {
   /** The game that the last change finished, until `saveFinished` takes it. */
   private unsaved: { room: Room; game: StoredGame } | null = null;
@@ -329,18 +326,10 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Opens the reconnect window of a disconnected seat. It uses up the one
-   *  window of the game, unless a deploy took the socket. */
-  private openGrace(seat: Seat): void {
-    if (!seat.lostToDeploy) {
-      seat.graceUsed = true;
-    }
-    seat.graceDeadline = Date.now() + GRACE_MS;
-  }
-
   /** Marks the seat of a lost socket disconnected. In a running game the first
-   *  drop opens the reconnect window and pauses the seat's own turn; a second
-   *  one abandons the game. A drop by a deploy only opens the window. */
+   *  drop opens the reconnect window, which uses up the one of the game, and
+   *  pauses the seat's own turn; a second one abandons the game. A drop by a
+   *  deploy only opens the window. */
   private async disconnect(seat: PlayerIndex): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     // A close can follow an error of the same socket: the seat is then already
@@ -350,7 +339,6 @@ export class GameRoom extends DurableObject<Env> {
     }
     const dropped = room.seats[seat];
     dropped.connected = false;
-    // Kept also before the deal, which opens the window of this drop.
     const byDeploy = lostToDeploy(dropped, this.env.CF_VERSION.id);
     if (byDeploy) {
       dropped.lostToDeploy = true;
@@ -369,7 +357,10 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const now = Date.now();
-    this.openGrace(dropped);
+    if (!byDeploy) {
+      dropped.graceUsed = true;
+    }
+    dropped.graceDeadline = now + GRACE_MS;
     const changed: StoredGame = { ...game, graceDeadline: graceDeadline(room) };
     if (game.state.current === seat && game.deadline !== null) {
       // A deploy can be noticed only after the turn ran out.
@@ -462,6 +453,12 @@ export class GameRoom extends DurableObject<Env> {
     return 1;
   }
 
+  /** Whether both seats have a joined, open socket. The stored `connected` flag
+   *  is not enough: a deploy can close a socket without `webSocketClose`. */
+  private readyToDeal(): boolean {
+    return new Set(this.joinedSockets().map(({ seat }) => seat)).size === 2;
+  }
+
   /** Seats the socket, then deals or sends the current state. A seat that comes
    *  back to a running game resumes it for both players. Runs only inside
    *  `blockConcurrencyWhile`, which the caller holds. */
@@ -486,16 +483,19 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     // A new seat counts toward the limit before the player gets it.
-    if (
-      room.seats[seat].playerId !== playersBefore[seat] &&
-      !(await this.takePlace(ws, room, player))
-    ) {
+    const newSeat = room.seats[seat].playerId !== playersBefore[seat];
+    if (newSeat && !(await this.takePlace(ws, room, player))) {
       return;
     }
     const returning = !room.seats[seat].connected;
     room.seats[seat].connected = true;
     room.seats[seat].version = this.env.CF_VERSION.id;
     const game = await getGame(this.ctx.storage);
+    // The one who was there first gets the full time again to come back.
+    const restartsWait = newSeat && !game;
+    if (restartsWait) {
+      room.waitingSince = Date.now();
+    }
     // Read before `resume`, which removes the window.
     const closesWindow = room.seats[seat].graceDeadline !== undefined;
     const afterDeploy = room.seats[seat].lostToDeploy;
@@ -512,10 +512,12 @@ export class GameRoom extends DurableObject<Env> {
     await Promise.all([
       putRoom(this.ctx.storage, room),
       ...(resumed ? [putGame(this.ctx.storage, resumed), this.schedule(room, resumed)] : []),
+      ...(restartsWait ? [this.schedule(room, null)] : []),
     ]);
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
-    send(ws, { type: 'joined', seat, gameId: room.gameId });
+    const opponentName = room.seats[other(seat)].name;
+    send(ws, { type: 'joined', seat, gameId: room.gameId, opponentName });
 
     if (resumed) {
       this.broadcast(room, resumed);
@@ -526,7 +528,7 @@ export class GameRoom extends DurableObject<Env> {
         await this.forgetExpiredRematch(room);
         send(ws, this.gameOverFor(room, game, seat));
       }
-    } else if (readyToDeal(room)) {
+    } else if (this.readyToDeal()) {
       await this.deal(room);
     }
   }
@@ -880,31 +882,38 @@ export class GameRoom extends DurableObject<Env> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random bit picks the starter.
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
-    // A seat that dropped before the deal gets its window now.
-    const away = room.seats.filter((seat) => !seat.connected);
-    away.forEach((seat) => this.openGrace(seat));
     const dealt: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,
       seedHash,
       deadline: null,
       pausedRemaining: null,
-      graceDeadline: graceDeadline(room),
+      graceDeadline: null,
     };
     const game = { ...dealt, ...timersAfter(room, dealt, true) };
     // No await between the writes: they are stored together or not at all.
     appendEvent(this.ctx.storage, Date.now(), { type: 'deal', starter });
-    await Promise.all([
-      putRoom(this.ctx.storage, room),
-      putGame(this.ctx.storage, game),
-      this.schedule(room, game),
-    ]);
+    await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
     this.broadcast(room, game);
   }
 
-  /** Before the deal: expires a room that nobody joined, or a rematch room that
-   *  not both players joined: deletes all of its storage and turns away whoever
-   *  waits. In a running game:
+  /** Expires a room whose wait for the deal is over. Runs only inside
+   *  `blockConcurrencyWhile`, which the caller holds: a join that ran since the
+   *  alarm fired may have dealt or restarted the wait. */
+  private async expireUndealt(): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    if (!room || (await getGame(this.ctx.storage))) {
+      return;
+    }
+    if (room.waitingSince !== undefined && room.waitingSince + JOIN_TIMEOUT_MS > Date.now()) {
+      await this.schedule(room, null);
+      return;
+    }
+    await this.expire(room.gameId);
+  }
+
+  /** Before the deal: expires a room that was not dealt in time: deletes all of
+   *  its storage and turns away whoever waits. In a running game:
    *  abandons it when a reconnect window ran out, and plays the timeout move
    *  when the turn deadline has passed. After the end: deletes a saved room
    *  that was kept long enough, else does what is due of trying again to open
@@ -921,9 +930,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (!game) {
-      if (!room.seats[1].playerId || room.rematchOf !== null) {
-        await this.expire(room.gameId);
-      }
+      await this.ctx.blockConcurrencyWhile(() => this.expireUndealt());
       return;
     }
     if (await this.abandonExpired(room, game)) {

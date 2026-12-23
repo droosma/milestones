@@ -289,7 +289,9 @@ describe('ProfileScreen, delete account', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Finish or resign your open games first');
-    expect(alert.textContent).toContain('A game nobody joined ends by itself after 10 minutes');
+    expect(alert.textContent).toContain(
+      'A game that has not started ends by itself after 10 minutes',
+    );
     expect(screen.getByRole('link', { name: 'Go to Games' }).getAttribute('href')).toBe('#/games');
     expect(sessionStorage.getItem('milestones.progress.g1')).toBe('{}');
   });

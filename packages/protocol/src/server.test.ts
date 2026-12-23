@@ -37,7 +37,7 @@ const stateMessage = (view: PlayerView) => ({
 
 const view = viewFor(newGame('flip', 'seed', 0), 0);
 
-const joined = { type: 'joined', seat: 1, gameId: 'game-1' };
+const joined = { type: 'joined', seat: 1, gameId: 'game-1', opponentName: 'Ada' };
 
 const gameOver = {
   type: 'gameOver',

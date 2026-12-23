@@ -143,7 +143,7 @@ describe('GameRoom expiry alarm', () => {
     });
   });
 
-  it('keeps a room whose seat 1 is filled', async () => {
+  it('deletes a room with two players that was never dealt', async () => {
     const { stub } = await createRoom();
     await runInDurableObject(stub, async (_room, state) => {
       const room = (await getRoom(state.storage))!;
@@ -158,7 +158,7 @@ describe('GameRoom expiry alarm', () => {
 
     expect(await runDurableObjectAlarm(stub)).toBe(true);
 
-    expect((await readRoom(stub))?.seats[1].name).toBe('Bo');
+    expect(await readRoom(stub)).toBeUndefined();
   });
 });
 

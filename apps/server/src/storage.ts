@@ -25,6 +25,10 @@ export type Room = {
   gameId: string;
   mode: ProfileId;
   createdAt: number;
+  // When the second player took the seat; the wait for the deal counts from
+  // then. Absent before that, in rematch rooms and in rooms written before this
+  // field: it counts from `createdAt`.
+  waitingSince?: number;
   seats: [Seat, Seat];
   rematchOf: string | null;
   rematchVotes: [boolean, boolean];
