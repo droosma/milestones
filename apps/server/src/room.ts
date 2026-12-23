@@ -17,6 +17,7 @@ import {
 } from '@milestones/protocol';
 
 import {
+  DEPLOY_MIN_TURN_MS,
   GRACE_MS,
   KEEP_FINISHED_MS,
   graceDeadline,
@@ -334,10 +335,8 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Opens the reconnect window of a disconnected seat. It uses up the one
    *  window of the game, unless a deploy took the socket. */
-  private openGrace(seat: Seat, byDeploy: boolean): void {
-    if (byDeploy) {
-      seat.lostToDeploy = true;
-    } else {
+  private openGrace(seat: Seat): void {
+    if (!seat.lostToDeploy) {
       seat.graceUsed = true;
     }
     seat.graceDeadline = Date.now() + GRACE_MS;
@@ -355,21 +354,29 @@ export class GameRoom extends DurableObject<Env> {
     }
     const dropped = room.seats[seat];
     dropped.connected = false;
+    // Kept also before the deal, which opens the window of this drop.
+    const byDeploy = lostToDeploy(dropped, this.env.CF_VERSION.id);
+    if (byDeploy) {
+      dropped.lostToDeploy = true;
+    } else {
+      delete dropped.lostToDeploy;
+    }
     const game = await getGame(this.ctx.storage);
     if (!game || game.state.status === 'finished') {
       await putRoom(this.ctx.storage, room);
       return;
     }
-    const byDeploy = lostToDeploy(dropped, this.env.CF_VERSION.id);
     if (!byDeploy && dropped.graceUsed) {
       await this.abandon(room, game, seat);
       return;
     }
     const now = Date.now();
-    this.openGrace(dropped, byDeploy);
+    this.openGrace(dropped);
     const changed: StoredGame = { ...game, graceDeadline: graceDeadline(room) };
     if (game.state.current === seat && game.deadline !== null) {
-      changed.pausedRemaining = Math.max(0, game.deadline - now);
+      // A deploy can be noticed only after the turn ran out.
+      const least = byDeploy ? DEPLOY_MIN_TURN_MS : 0;
+      changed.pausedRemaining = Math.max(least, game.deadline - now);
       changed.deadline = null;
     }
     // No await between the writes: they are stored together or not at all.
@@ -803,13 +810,7 @@ export class GameRoom extends DurableObject<Env> {
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
     // A seat that dropped before the deal gets its window now.
     const away = room.seats.filter((seat) => !seat.connected);
-    // A seat without a version never joined, so no deploy took its socket.
-    away.forEach((seat) =>
-      this.openGrace(
-        seat,
-        seat.version !== undefined && lostToDeploy(seat, this.env.CF_VERSION.id),
-      ),
-    );
+    away.forEach((seat) => this.openGrace(seat));
     const dealt: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,

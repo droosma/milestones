@@ -16,7 +16,7 @@ export type Seat = {
   // `CF_VERSION.id` at the last join; absent before the first one and in seats
   // written before this field.
   version?: string;
-  lostToDeploy?: true; // the running window was opened by a deploy
+  lostToDeploy?: true; // a deploy, not the player, caused the last drop
 };
 
 export type Room = {
