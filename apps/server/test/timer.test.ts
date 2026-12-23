@@ -13,6 +13,8 @@ import {
   type SignedIn,
   START,
   TURN_MS,
+  connectAs,
+  createRoom,
   nextOf,
   readLog,
   readStorage,
@@ -165,7 +167,20 @@ describe('claimTimeout', () => {
     await expectRefused(room, room.waiting.client, 'claim-too-early');
   });
 
-  it('is refused before the deal and after the end', async () => {
+  it('is refused before the deal', async () => {
+    const { gameId, host, stub } = await createRoom();
+    const creator = await connectAs(gameId, host);
+    creator.join();
+    await nextOf(creator, 'joined');
+    const before = await readStorage(stub);
+
+    claim(creator);
+
+    expect(await nextOf(creator, 'error')).toMatchObject({ code: 'not-started' });
+    expect(await readStorage(stub)).toEqual(before);
+  });
+
+  it('is refused after the end', async () => {
     const room = await runningRoom();
     room.onTurn.client.send(JSON.stringify({ type: 'resign' }));
     await nextChange(room.waiting.client);
@@ -254,6 +269,27 @@ describe('a game without a move for 24 hours', () => {
 
     expect(await room.waiting.client.next()).toMatchObject({ type: 'error', code: 'expired' });
     await vi.waitFor(() => expectGone(room));
+  });
+
+  it('renews the places again with the next move after a failed renewal', async () => {
+    const room = await runningRoom();
+    const later = START + RENEW_AFTER_MS + 1;
+    setClock(later);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await env.DB.prepare('ALTER TABLE open_games RENAME TO open_games_away').run();
+    await draw(room);
+    await vi.waitFor(async () => {
+      expect(logged).toHaveBeenCalled();
+      expect((await readStorage(room.stub)).game!.openRenewedAt).toBeUndefined();
+    });
+    await env.DB.prepare('ALTER TABLE open_games_away RENAME TO open_games').run();
+
+    await discard(room);
+
+    await vi.waitFor(async () => {
+      setClock(later + IDLE_GAME_MS - 1);
+      expect(await openOf(room.players[0])).toEqual([room.gameId]);
+    });
   });
 
   it('keeps the places of a game with moves for as long as the room', async () => {

@@ -6,6 +6,7 @@ import { type GameClient, GameContext, createFakeGameClient, useGameView } from 
 import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
 import { Board } from './Board';
+import { ClaimTimeout } from './ClaimTimeout';
 import handStyles from './Hand.module.css';
 import { Hand } from './Hand';
 import { type Hitting, LaidCards } from './LaidCards';
@@ -66,6 +67,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
   return (
     <>
       <Board hitting={hitting(1)} nudge={nudge} />
+      <ClaimTimeout />
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
           <MilestonePanel

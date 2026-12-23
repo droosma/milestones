@@ -291,6 +291,9 @@ export type GameClient = {
   /** Resigns the game: it ends with the opponent as winner (DESIGN.md 6: a
    *  resign is a normal loss). Ignored when the game is already over. */
   resign(): void;
+  /** Ends the game as a win once the time of the opponent is over (DESIGN.md
+   *  6). The server decides and may refuse; ignored on your own turn. */
+  claimTimeout(): void;
   /** Asks for a rematch of a finished game, which the result then shows in
    *  `rematchAsked`. Ignored while the game runs. */
   rematch(): void;
@@ -492,6 +495,10 @@ function fakeClient(scene: SceneData): GameClient {
       }
       notify();
       return ok(undefined);
+    },
+
+    claimTimeout() {
+      // Ignored: a scene has no deadline, so no time of an opponent is over.
     },
 
     resign() {
