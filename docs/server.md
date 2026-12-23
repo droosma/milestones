@@ -238,7 +238,8 @@ Deletes the account of the signed-in player. It takes no body. Answers:
   [open game](#open-games). Nothing is deleted.
 
 In one transaction it removes the player, their identities, sessions, open
-games and the rematch requests from or to them. The finished games stay for the opponents: the player's `player_id` in
+games and the rematch requests from or to them. The finished games stay for the
+opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
 
