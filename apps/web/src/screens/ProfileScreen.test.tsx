@@ -1,10 +1,10 @@
 import type { PlayerStats } from '@milestones/protocol';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
-import { createFakePlayerClient, PlayerProvider } from '../data/player';
+import { createFakePlayerClient, PlayerProvider, type PlayerClient } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 
 const FAKE_STATS = createFakeStatsClient();
@@ -41,6 +41,8 @@ function texts(region: string, selector: string): (string | null)[] {
 afterEach(() => {
   cleanup();
   history.replaceState(null, '', '/');
+  sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe('ProfileScreen', () => {
@@ -206,5 +208,100 @@ describe('ProfileScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Games' }));
 
     expect(window.location.hash).toBe('#/games');
+  });
+});
+
+describe('ProfileScreen, delete account', () => {
+  async function openSheet(deleteAccount: PlayerClient['deleteAccount']) {
+    const user = userEvent.setup();
+    await renderProfileRoute({ client: { ...createFakePlayerClient(), deleteAccount } });
+    await user.click(screen.getByRole('button', { name: 'Delete account' }));
+    return user;
+  }
+
+  const confirmButton = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Delete my account' });
+
+  it('says what happens before anything is deleted', async () => {
+    const deleteAccount = vi.fn<PlayerClient['deleteAccount']>();
+    await openSheet(deleteAccount);
+
+    expect(screen.getByRole('dialog', { name: 'Delete account' }).textContent).toContain(
+      'Your name, sign-in and stats are deleted. Your opponents keep their games, ' +
+        'with you as Deleted player. This cannot be undone.',
+    );
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it.each(['Keep my account', 'Escape'])('changes nothing on %s', async (how) => {
+    const deleteAccount = vi.fn<PlayerClient['deleteAccount']>();
+    sessionStorage.setItem('milestones.dev', 'Ana');
+    const user = await openSheet(deleteAccount);
+
+    if (how === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(screen.getByRole('button', { name: how }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Alex R.' })).toBeDefined();
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('milestones.dev')).toBe('Ana');
+  });
+
+  it('deletes once on a double tap, clears its keys and shows the sign-in screen', async () => {
+    let answer: (outcome: 'deleted') => void = () => {};
+    const deleteAccount = vi.fn<PlayerClient['deleteAccount']>(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    sessionStorage.setItem('milestones.dev', 'Ana');
+    sessionStorage.setItem('milestones.progress.g1', '{}');
+    localStorage.setItem('milestones.any', '1');
+    localStorage.setItem('other', '1');
+    const user = await openSheet(deleteAccount);
+
+    await user.dblClick(confirmButton());
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+
+    answer('deleted');
+
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(Object.keys(sessionStorage)).toEqual([]);
+    expect(Object.keys(localStorage)).toEqual(['other']);
+  });
+
+  it('asks to finish the open games first, with a link to Games', async () => {
+    sessionStorage.setItem('milestones.progress.g1', '{}');
+    const user = await openSheet(async () => 'open-games');
+
+    await user.click(confirmButton());
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Finish or resign your open games first',
+    );
+    expect(screen.getByRole('link', { name: 'Go to Games' }).getAttribute('href')).toBe('#/games');
+    expect(sessionStorage.getItem('milestones.progress.g1')).toBe('{}');
+  });
+
+  it('keeps the sheet open with an error on a failure, and can try again', async () => {
+    const deleteAccount = vi
+      .fn<PlayerClient['deleteAccount']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue('deleted');
+    const user = await openSheet(deleteAccount);
+
+    await user.click(confirmButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Your account was not deleted. Try again.',
+    );
+    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(confirmButton().disabled).toBe(false);
+
+    await user.click(confirmButton());
+
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeDefined();
   });
 });

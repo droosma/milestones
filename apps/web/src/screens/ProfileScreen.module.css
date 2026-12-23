@@ -73,6 +73,17 @@
   flex: none;
 }
 
+.delete {
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .modes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
