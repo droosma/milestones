@@ -14,7 +14,7 @@ import {
   runGapValues,
 } from '@milestones/engine';
 
-import { Card } from '../../cards/Card';
+import { Card, UsablePointer } from '../../cards/Card';
 import { GameContext, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
 import { useSheetFocus } from '../../ui/useSheetFocus';
@@ -22,6 +22,7 @@ import { useSizes } from '../../ui/useSizes';
 import { missingLabel, requirementLabel } from './MilestonePanel';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './LayDownSheet.module.css';
+import { groupFor } from './usableCards';
 
 /** A short English text for every MeldError member. The table is typed
  *  against the union, so a new MeldError member fails the type check until it
@@ -206,10 +207,25 @@ export function LayDownSheet(props: {
   const isComplete = (index: number, ids: CardId[]): boolean =>
     formMeld(requirements[index]!, cardsOf(ids), view.side).ok;
 
+  // Once every group is complete, the hand cards that still fit one, each with
+  // the group a tap puts it in. Nothing adds them by itself.
+  const extras = new Map<CardId, number>();
+  if (allOk && view.step !== 'done') {
+    const groupCards = requirements.map((_, index) => cardsOf(groups[index]));
+    for (const card of hand) {
+      const target = groupFor(card, requirements, groupCards, highlighted, view.side);
+      if (target !== undefined) {
+        extras.set(card.id, target);
+      }
+    }
+  }
+
   // What the line at the top says. The planner answers whether the hand can
   // complete the milestone (`progress.away`).
   const summary = allOk
-    ? 'Your milestone is complete. Press Lay down.'
+    ? extras.size > 0
+      ? 'Your milestone is complete. You can add the marked cards too, or press Lay down.'
+      : 'Your milestone is complete. Press Lay down.'
     : view.you.progress.away === 0
       ? 'Your cards can complete this milestone. Fill every group, then press Lay down.'
       : `Not complete yet: you still need cards for ${missingLabel(view.you.progress)}. Close this sheet to go back to the table.`;
@@ -237,7 +253,8 @@ export function LayDownSheet(props: {
   };
 
   const addCard = (cardId: CardId): void => {
-    const next = groups.map((group, index) => (index === highlighted ? [...group, cardId] : group));
+    const target = extras.get(cardId) ?? highlighted;
+    const next = groups.map((group, index) => (index === target ? [...group, cardId] : group));
     setGroups(next);
     setFoundNothing(false);
     passHighlight(next);
@@ -375,15 +392,18 @@ export function LayDownSheet(props: {
           <p className={styles.handHint}>Tap a card to add it to the highlighted group</p>
           <div className={styles.handCards} role="group" aria-label="Your hand">
             {hand.map((card) => (
-              <Card
-                key={card.id}
-                face={faceOf(card, view.side)}
-                side={view.side}
-                width={sizes.sheetHand}
-                onClick={() => {
-                  addCard(card.id);
-                }}
-              />
+              <span key={card.id} className={styles.handCard}>
+                <Card
+                  face={faceOf(card, view.side)}
+                  side={view.side}
+                  width={sizes.sheetHand}
+                  usable={extras.has(card.id)}
+                  onClick={() => {
+                    addCard(card.id);
+                  }}
+                />
+                {extras.has(card.id) && <UsablePointer />}
+              </span>
             ))}
           </div>
         </div>

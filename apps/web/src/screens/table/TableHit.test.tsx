@@ -56,7 +56,7 @@ describe('hitting a meld', () => {
     // amber 2 is the last card of the hand after the lay down and the draw.
     const amber2 = client.view().you.hand.at(-1)!;
 
-    await user.click(screen.getByRole('button', { name: 'amber 2' }));
+    await user.click(screen.getByRole('button', { name: /^amber 2\b/ }));
     expect(targets()).toHaveLength(1);
     const target = screen.getByRole('button', { name: "Hit Mira K.'s meld 1" });
     expect(target.className).toContain('hitTarget');
@@ -111,7 +111,7 @@ describe('hitting a meld', () => {
     renderTable(client);
     const wild = client.view().you.hand[2]!;
 
-    await user.click(screen.getByRole('button', { name: 'wild' }));
+    await user.click(screen.getByRole('button', { name: /^wild\b/ }));
     expect(targets()).toHaveLength(2);
     expect(
       screen.getByRole('button', { name: "Hit the high end of Mira K.'s meld 1" }),
@@ -185,7 +185,7 @@ describe('hitting a meld', () => {
     const hit = vi.spyOn(client, 'hit');
     renderTable(client);
 
-    await user.click(screen.getByRole('button', { name: 'amber 2' }));
+    await user.click(screen.getByRole('button', { name: /^amber 2\b/ }));
     await user.click(screen.getByRole('button', { name: 'Hit your meld 1' }));
 
     expect(hit).toHaveBeenCalledWith(expect.any(Number), 0, 0, undefined);
@@ -198,7 +198,7 @@ describe('hitting a meld', () => {
     vi.spyOn(client, 'hit').mockReturnValue(err('card-does-not-fit'));
     renderTable(client);
 
-    await user.click(screen.getByRole('button', { name: 'amber 2' }));
+    await user.click(screen.getByRole('button', { name: /^amber 2\b/ }));
     await user.click(screen.getByRole('button', { name: "Hit Mira K.'s meld 1" }));
     expect(screen.getByRole('alert').textContent).toBe('That card does not fit this meld');
 

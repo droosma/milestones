@@ -41,6 +41,9 @@ export type CardProps = {
   width?: number;
   raised?: boolean;
   selected?: boolean;
+  /** A hand card that can be used now: its name says so. The wrapper of the
+   *  card draws the `UsablePointer`. */
+  usable?: boolean;
   onClick?: () => void;
   /** A tappable card that cannot be tapped now. */
   disabled?: boolean;
@@ -87,6 +90,24 @@ function kindOf(face: Face | null, side: Side): CardKind {
       return 'block';
     }
   }
+}
+
+/** The small gold pointer above a card that can be used now: a shape of its
+ *  own, apart from the gold edge of a selected card. The parent is positioned
+ *  and holds the card; `raised` matches the card's. */
+export function UsablePointer(props: { raised?: boolean }): JSX.Element {
+  return (
+    <svg
+      className={styles.usablePointer}
+      style={{ top: props.raised === true ? -23 : -9 }}
+      width="12"
+      height="8"
+      viewBox="0 0 12 8"
+      aria-hidden="true"
+    >
+      <path d="M0 0 H12 L6 8 Z" />
+    </svg>
+  );
 }
 
 export function Card(props: CardProps): JSX.Element {
@@ -242,7 +263,7 @@ export function Card(props: CardProps): JSX.Element {
       </div>
     ) : null;
 
-  const name = cardLabel(face);
+  const name = props.usable === true ? `${cardLabel(face)}, can be used` : cardLabel(face);
   if (onClick !== undefined) {
     return (
       <button

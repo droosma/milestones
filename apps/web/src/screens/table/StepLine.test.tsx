@@ -70,9 +70,7 @@ describe('StepLine', () => {
     renderTable();
     // The scripted teal 7 completes the set of 4.
     await userEvent.click(button(/^Draw pile/));
-    expect(line()).toBe(
-      'Your milestone is ready: tap Lay down, or tap a card, then Discard to end your turn',
-    );
+    expect(line()).toBe('Your milestone is ready: tap Lay down');
   });
 
   it('offers the melds after laying down only when a card fits one', () => {

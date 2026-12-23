@@ -776,7 +776,8 @@ engine's answers:
 | Draw step                                | Draw a card: tap the draw pile or the discard pile                                                 |
 | Draw step, discard pile cannot be taken  | Draw a card: tap the draw pile                                                                     |
 | Play step                                | Tap a card, then Discard to end your turn                                                          |
-| Play step, milestone ready               | Your milestone is ready: tap Lay down, or tap a card, then Discard to end your turn                |
+| Draw step, milestone ready               | Draw a card first, then you can lay down your milestone                                            |
+| Play step, milestone ready               | Your milestone is ready: tap Lay down                                                              |
 | Play step, laid down, a card fits a meld | Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn |
 | Play step, laid down, no card fits       | Your milestone is down. Tap a card, then Discard to end your turn                                  |
 | Last card, it fits a meld                | Last card: add it to a highlighted meld or Discard it. Either one ends the hand                    |
@@ -796,11 +797,24 @@ of twelve fits the 390 px reference screen (for the wide window, see _Wide
 window_). The card drawn this turn
 (`drawnCardId`) is raised; tapping a card selects it and lifts it.
 
+A card that can be used now has a small gold pointer above it, and its name
+ends in ", can be used". `usableCards.ts` takes every answer from the engine:
+
+- Before the lay down, when the hand can complete the milestone, in the draw
+  and the play step: the cards of the planner's arrangement
+  (`you.progress.ready`).
+- After the lay down, in your play step: the cards that fit a meld of either
+  player (`canHit`).
+- In the turn of the opponent: none.
+
+The lay-down sheet marks hand cards too, see _Lay-down sheet_.
+
 ### Actions
 
 `ActionBar.tsx`, the bottom of the hand slot: **Lay down** opens the
 lay-down sheet (the table route with `sheet=laydown`), enabled in the play
-step before the milestone is laid down; **Discard <card>** discards the
+step before the milestone is laid down, with the ring of the sheet's button
+while the hand can complete the milestone; **Discard <card>** discards the
 selected card, enabled in the play step with a selection, and only then does
 the label name the card with `cardLabel`. A disabled button has no fill and a
 dashed edge in every mode. In every mode **Lay down** is the gold primary
@@ -879,10 +893,16 @@ the highlight, so it can take extra cards where the rules allow it. When a card
 leaves another complete group and opens it, the highlight moves from the
 complete group to that one; an incomplete group keeps the highlight.
 
+With every group complete, each hand card that still fits a group (`formMeld`)
+is marked as in the _Hand_. A tap on it puts it in the highlighted group when
+it fits there, else in the first group that it fits. No card is added by
+itself, also not by Auto-arrange.
+
 The line at the top (`role="status"`) says where the milestone stands:
 
 | When                                 | Text                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Every group, and a card still fits   | Your milestone is complete. You can add the marked cards too, or press Lay down.                  |
 | Every group forms its meld           | Your milestone is complete. Press Lay down.                                                       |
 | The hand can complete it, groups not | Your cards can complete this milestone. Fill every group, then press Lay down.                    |
 | The hand cannot complete it          | Not complete yet: you still need cards for 2 sets of 3. Close this sheet to go back to the table. |

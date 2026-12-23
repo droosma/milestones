@@ -187,8 +187,15 @@
 
 .handCards {
   display: flex;
-  gap: 6px;
+  gap: 10px 6px;
   flex-wrap: wrap;
+  /* Room for the pointer above a marked card. */
+  padding-top: 4px;
+}
+
+.handCard {
+  display: flex;
+  position: relative;
 }
 
 /* The button row: Auto-arrange beside the wider Lay down button. */
@@ -258,9 +265,12 @@
     font-size: 14px;
   }
 
-  .groupCards,
-  .handCards {
+  .groupCards {
     gap: 8px;
+  }
+
+  .handCards {
+    gap: 10px 8px;
   }
 
   .autoArrangeButton,
