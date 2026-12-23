@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import { createSession, endSession, readSession } from '../src/sessions.js';
 
@@ -122,4 +122,62 @@ it('clears the cookie of a request without a session', async () => {
     setCookie: `__Host-milestones=; ${ATTRIBUTES}; Max-Age=0`,
   });
   expect(await rows()).toHaveLength(1);
+});
+
+/** Signs in another player, `after` milliseconds past the start. */
+async function signInOther(after: number) {
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO players (id, name, created_at) VALUES ('p2', 'Noor', 0)",
+  ).run();
+  return createSession(env.DB, 'p2', START + after);
+}
+
+const players = async () =>
+  (
+    await env.DB.prepare('SELECT player_id FROM sessions ORDER BY player_id').all<{
+      player_id: string;
+    }>()
+  ).results.map((row) => row.player_id);
+
+it('deletes a session seen 31 days ago when another player signs in', async () => {
+  await signIn();
+
+  await signInOther(31 * DAY);
+
+  expect(await players()).toEqual(['p2']);
+});
+
+it.each([
+  ['29 days', 29 * DAY],
+  ['exactly 30 days', 30 * DAY],
+])('keeps a session seen %s ago when another player signs in', async (_age, after) => {
+  const { cookie } = await signIn();
+
+  await signInOther(after);
+
+  expect(await players()).toEqual(['p1', 'p2']);
+  await expect(readSession(env.DB, request(cookie), START + after)).resolves.toMatchObject({
+    playerId: 'p1',
+  });
+});
+
+it('signs in when deleting the expired sessions fails', async () => {
+  await signIn();
+  await env.DB.prepare(
+    "CREATE TRIGGER no_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'no'); END",
+  ).run();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  try {
+    const { setCookie } = await signInOther(31 * DAY);
+
+    const cookie = setCookie.split(';')[0] as string;
+    await expect(readSession(env.DB, request(cookie), START + 31 * DAY)).resolves.toMatchObject({
+      playerId: 'p2',
+    });
+    expect(log).toHaveBeenCalledWith('could not delete the expired sessions', expect.anything());
+  } finally {
+    log.mockRestore();
+    await env.DB.prepare('DROP TRIGGER no_delete').run();
+  }
 });
