@@ -16,7 +16,7 @@ export type Route =
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
-  | { screen: 'signin'; failed: boolean }
+  | { screen: 'signin'; failed: boolean; returnTo: string }
   | { screen: 'game'; gameId: string };
 
 /** One entry per screenshot: the name is the PNG file name. Scene names used
@@ -37,7 +37,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'buddies', route: { screen: 'buddies', challenge: null } },
   { name: 'challenge', route: { screen: 'buddies', challenge: 'mira' } },
   { name: 'games', route: { screen: 'games' } },
-  { name: 'signin', route: { screen: 'signin', failed: false } },
+  { name: 'signin', route: { screen: 'signin', failed: false, returnTo: '#/' } },
 ];
 
 function isProfileId(value: string): value is ProfileId {
@@ -115,8 +115,15 @@ function parseAnyRoute(hash: string): Route {
       return { screen: 'buddies', challenge: params.get('challenge') };
     case 'games':
       return { screen: 'games' };
-    case 'signin':
-      return { screen: 'signin', failed: params.get('error') === '1' };
+    case 'signin': {
+      // Only a hash route: the value comes from the address bar.
+      const returnTo = params.get('returnTo');
+      return {
+        screen: 'signin',
+        failed: params.get('error') === '1',
+        returnTo: returnTo?.startsWith('#/') ? returnTo : '#/',
+      };
+    }
     default:
       return { screen: 'home' };
   }
@@ -159,8 +166,16 @@ export function formatRoute(route: Route): string {
         : withQuery('/buddies', { challenge: route.challenge });
     case 'games':
       return '#/games';
-    case 'signin':
-      return route.failed ? withQuery('/signin', { error: '1' }) : '#/signin';
+    case 'signin': {
+      const params: Record<string, string> = {};
+      if (route.failed) {
+        params.error = '1';
+      }
+      if (route.returnTo !== '#/') {
+        params.returnTo = route.returnTo;
+      }
+      return Object.keys(params).length === 0 ? '#/signin' : withQuery('/signin', params);
+    }
     case 'game':
       return `#/game/${route.gameId}`;
   }

@@ -137,7 +137,8 @@ Starts [Sign in with Google](#sign-in-with-google). Answers `302` to Google, or
 ### `GET /api/auth/google/callback`
 
 Where Google sends the player back. Always answers `302`: to `/` plus `returnTo`
-with a session cookie, or to `/#/signin?error=1`.
+with a session cookie, or to `/#/signin?error=1`. The failure redirect adds
+`returnTo` when the attempt cookie can be read and its route is not `#/`.
 
 ### `GET /api/auth/config`
 

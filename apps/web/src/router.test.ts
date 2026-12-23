@@ -163,9 +163,25 @@ describe('the game route', () => {
 
 describe('the sign-in route', () => {
   it('marks a failed attempt only for error=1', () => {
-    expect(parseRoute('#/signin?error=1')).toEqual({ screen: 'signin', failed: true });
-    expect(parseRoute('#/signin?error=2')).toEqual({ screen: 'signin', failed: false });
-    expect(parseRoute('#/signin')).toEqual({ screen: 'signin', failed: false });
-    expect(formatRoute({ screen: 'signin', failed: true })).toBe('#/signin?error=1');
+    const home = { screen: 'signin', returnTo: '#/' } as const;
+    expect(parseRoute('#/signin?error=1')).toEqual({ ...home, failed: true });
+    expect(parseRoute('#/signin?error=2')).toEqual({ ...home, failed: false });
+    expect(parseRoute('#/signin')).toEqual({ ...home, failed: false });
+    expect(formatRoute({ ...home, failed: true })).toBe('#/signin?error=1');
   });
+
+  it('keeps a hash route to return to', () => {
+    const hash = '#/signin?error=1&returnTo=%23%2Fgame%2Fabc';
+    const route = { screen: 'signin', failed: true, returnTo: '#/game/abc' } as const;
+    expect(parseRoute(hash)).toEqual(route);
+    expect(formatRoute(route)).toBe(hash);
+  });
+
+  it.each(['https://evil.example', '//evil.example', '/api/x', '#game', ''])(
+    'returns to Home for returnTo %j',
+    (returnTo) => {
+      const hash = `#/signin?error=1&returnTo=${encodeURIComponent(returnTo)}`;
+      expect(parseRoute(hash)).toEqual({ screen: 'signin', failed: true, returnTo: '#/' });
+    },
+  );
 });
