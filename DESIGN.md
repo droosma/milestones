@@ -438,8 +438,13 @@ apps/web            React + Vite PWA
 
 ### Privacy
 
-- **Decided**: Stored: the provider and its subject id, a display name that the
-  player chooses, the join date and the games.
+- **Decided**: Stored: the provider and its subject id; a random id for the
+  player; the display name, which starts as the first name from Google until the
+  player changes it, and whether the player confirmed it; the join date; the
+  sign-in sessions (a hash of the token, the time of the sign-in and of a recent
+  visit); the open games of the player; the finished games with their moves,
+  times and numbers.
+- **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.
 - **Decided**: Not stored: email address, picture, country, timezone or IP address.
   Country, timezone and data center wait for matchmaking and quiet hours.
 - **Decided**: Others see only the player's name and initials. Only the player sees
