@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { err } from '@milestones/engine';
+import { type Card, createDeck, err, faceOf, formMeld } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient } from '../../data/game';
 import { SCENES } from '../../data/scenes';
@@ -120,6 +120,54 @@ describe('hitting a meld', () => {
 
     expect(hit).toHaveBeenCalledWith(wild.id, 1, 0, 'low');
     expect(client.view().opponent.melds[0]!.start).toBe(2);
+  });
+
+  it.each([
+    ['amber 10', 1],
+    ['wild', 1],
+    ['amber 11', 0],
+  ])('highlights a run of pairs for %s %i time(s)', async (name, count) => {
+    const user = userEvent.setup();
+    const deck = createDeck('express');
+    const pick = (value: number | null): Card => {
+      const index = deck.findIndex((card) => {
+        const face = faceOf(card, 'color');
+        return value === null
+          ? face.kind === 'wild'
+          : face.kind === 'number' && face.value === value && face.color === 'amber';
+      });
+      return deck.splice(index, 1)[0]!;
+    };
+    const anyColor = (value: number): Card => {
+      const index = deck.findIndex((card) => {
+        const face = faceOf(card, 'color');
+        return face.kind === 'number' && face.value === value && face.color !== 'amber';
+      });
+      return deck.splice(index, 1)[0]!;
+    };
+    const hand = [pick(10), pick(11), pick(null)];
+    const run = formMeld(
+      { kind: 'pairRun', size: 4 },
+      [anyColor(9), anyColor(9), anyColor(10), anyColor(10)],
+      'color',
+    );
+    if (!run.ok) {
+      throw new Error(run.error);
+    }
+    SCENES['two-ends'] = () => {
+      const scene = SCENES['standard-hand3']!();
+      return {
+        ...scene,
+        mode: 'express',
+        step: 'play',
+        you: { ...scene.you, hand, laidDown: true, melds: [] },
+        opponent: { ...scene.opponent, melds: [run.value] },
+      };
+    };
+    renderTable(createFakeGameClient('two-ends'));
+
+    await user.click(screen.getByRole('button', { name }));
+    expect(targets()).toHaveLength(count);
   });
 
   it('hits your own meld', async () => {
