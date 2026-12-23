@@ -1,19 +1,52 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
+import type { MyGames } from '@milestones/protocol';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type AccountClient, AccountProvider, createFakeAccountClient } from '../data/account';
+import { createFakePlayerClient, PlayerProvider } from '../data/player';
+import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
+import { previewsEnabled } from '../previews';
 import { GamesScreen, sceneForMode } from './GamesScreen';
+
+vi.mock('../previews', () => ({ previewsEnabled: vi.fn(() => true) }));
 
 const client = createFakeAccountClient();
 
-function renderGames(): void {
+function renderGames(
+  games: StatsClient['games'] = createFakeStatsClient().games,
+  account: AccountClient = createFakeAccountClient(),
+): void {
   render(
-    <AccountProvider client={createFakeAccountClient()}>
-      <GamesScreen />
-    </AccountProvider>,
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={{ ...createFakeStatsClient(), games }}>
+        <AccountProvider client={account}>
+          <GamesScreen />
+        </AccountProvider>
+      </StatsProvider>
+    </PlayerProvider>,
   );
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const listing = (games: Partial<MyGames>) => async (): Promise<MyGames> => ({
+  open: [],
+  finished: [],
+  ...games,
+});
+
+const finishedGame = (
+  overrides: Partial<MyGames['finished'][number]> = {},
+): MyGames['finished'][number] => ({
+  gameId: 'done',
+  mode: 'standard',
+  endedAt: Date.now() - DAY_MS,
+  won: true,
+  endReason: 'completed',
+  opponent: 'Mira K.',
+  ...overrides,
+});
 
 /** The section of the screen by its accessible label. Throws when it is gone. */
 function section(name: string): HTMLElement {
@@ -24,6 +57,7 @@ function section(name: string): HTMLElement {
 afterEach(() => {
   cleanup();
   history.replaceState(null, '', '/');
+  vi.mocked(previewsEnabled).mockReturnValue(true);
 });
 
 describe('GamesScreen', () => {
@@ -93,11 +127,7 @@ describe('GamesScreen', () => {
       ...createFakeAccountClient(),
       invites: () => [{ ...sample, id: 'invite-live', pace: 'live', detail: 'Right now' }],
     };
-    render(
-      <AccountProvider client={liveClient}>
-        <GamesScreen />
-      </AccountProvider>,
-    );
+    renderGames(undefined, liveClient);
 
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
@@ -145,20 +175,94 @@ describe('GamesScreen', () => {
     expect(window.location.hash).toBe('#/table?scene=standard-hand3');
   });
 
-  it('lists the finished games with the result and the time', () => {
+  it('lists each open game with its opponent and mode', async () => {
+    renderGames(
+      listing({
+        open: [
+          { gameId: 'a', mode: 'flip', openedAt: 1, opponent: 'Jonas V.' },
+          { gameId: 'b', mode: 'express', openedAt: 2, opponent: null },
+        ],
+      }),
+    );
+
+    const open = within(await screen.findByRole('region', { name: 'Open' }));
+    const [joined, waiting] = open.getAllByRole('button');
+    expect(joined?.textContent).toContain('Jonas V.');
+    expect(joined?.textContent).toContain('Flip');
+    expect(waiting?.textContent).toContain('Waiting for a friend');
+    expect(waiting?.textContent).toContain('Express');
+    expect(screen.queryByRole('region', { name: 'Finished' })).toBeNull();
+    expect(screen.queryByText('No games yet')).toBeNull();
+  });
+
+  it('goes to the game on a tap on an open game', async () => {
+    const user = userEvent.setup();
+    renderGames(
+      listing({ open: [{ gameId: 'abc', mode: 'standard', openedAt: 1, opponent: null }] }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Waiting for a friend/ }));
+
+    expect(window.location.hash).toBe('#/game/abc');
+  });
+
+  it.each([
+    [true, 'completed', 'Won against Mira K. · Standard'],
+    [false, 'completed', 'Lost against Mira K. · Standard'],
+    [true, 'resign', 'Won against Mira K. · Standard · resigned'],
+    [false, 'resign', 'Lost against Mira K. · Standard · resigned'],
+    [true, 'timeout-forfeit', 'Won against Mira K. · Standard · ran out of time'],
+    [false, 'timeout-forfeit', 'Lost against Mira K. · Standard · ran out of time'],
+    [true, 'abandon', 'Won against Mira K. · Standard · left'],
+    [false, 'abandon', 'Lost against Mira K. · Standard · left'],
+  ] as const)('shows a finished game (won: %s, %s)', async (won, endReason, text) => {
+    renderGames(listing({ finished: [finishedGame({ won, endReason })] }));
+
+    const finished = within(await screen.findByRole('region', { name: 'Finished' }));
+    expect(finished.getByRole('listitem').textContent).toBe(`${text}yesterday`);
+    expect(screen.queryByRole('region', { name: 'Open' })).toBeNull();
+  });
+
+  it('shows a deleted opponent as "Deleted player"', async () => {
+    renderGames(listing({ finished: [finishedGame({ opponent: null })] }));
+
+    expect(await screen.findByText(/Won against Deleted player · Standard/)).toBeDefined();
+  });
+
+  it('offers to play when there are no games yet', async () => {
+    const user = userEvent.setup();
+    history.replaceState(null, '', '/#/games');
+    renderGames(listing({}));
+
+    expect(await screen.findByText('No games yet')).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+
+    expect(window.location.hash).toBe('#/');
+  });
+
+  it('says that the games are loading', () => {
+    renderGames(() => new Promise(() => {}));
+
+    expect(screen.getByText('Loading your games…')).toBeDefined();
+    expect(screen.queryByText('No games yet')).toBeNull();
+  });
+
+  it('says so when the games did not load', async () => {
+    renderGames(() => Promise.reject(new Error('offline')));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Your games did not load.');
+    expect(screen.queryByText('No games yet')).toBeNull();
+  });
+
+  it('has no invites and no async games without previews', async () => {
+    vi.mocked(previewsEnabled).mockReturnValue(false);
     renderGames();
 
-    const finished = within(section('Finished'));
-    for (const game of client.finishedGames()) {
-      expect(
-        finished.getByText(
-          `${game.won ? 'Won against' : 'Lost against'} ${game.opponent.name} · ${
-            game.mode === 'flip' ? 'Flip' : game.mode === 'express' ? 'Express' : 'Standard'
-          }`,
-        ),
-      ).toBeDefined();
-      expect(finished.getByText(game.when)).toBeDefined();
+    expect(await screen.findByRole('region', { name: 'Open' })).toBeDefined();
+    for (const name of ['Your turn', 'Waiting for them', 'Invites']) {
+      expect(screen.queryByRole('region', { name })).toBeNull();
     }
+    expect(screen.queryByText(/ async$/)).toBeNull();
   });
 });
 

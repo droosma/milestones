@@ -124,6 +124,6 @@ describe('createFakeStatsClient', () => {
     expect(stats.total.wins).toBe(
       Object.values(stats.modes).reduce((sum, mode) => sum + mode.wins, 0),
     );
-    expect(MyGames.parse(await SAMPLE.games()).finished).toHaveLength(1);
+    expect(MyGames.parse(await SAMPLE.games()).finished).toHaveLength(3);
   });
 });

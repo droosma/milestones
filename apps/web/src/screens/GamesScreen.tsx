@@ -2,8 +2,13 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
+import type { FinishedGameItem, MyGames, OpenGameItem } from '@milestones/protocol';
 
 import { type AsyncGame, type Invite, useAccount } from '../data/account';
+import { formatEndedAt } from '../data/format';
+import { initials } from '../data/game';
+import { useMyGames } from '../data/stats';
+import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
@@ -31,12 +36,124 @@ function paceLabel(invite: Invite): string {
   return invite.pace === 'async' ? 'Async' : 'Live';
 }
 
-/** The My games screen of docs/design/Games.dc.html: the title with the async
- *  count, the "Your turn" games, the games waiting for the opponent, the
- *  invites with Accept and Decline, and the finished games. Accepting an
- *  invite turns it into a waiting game in local state until the account
- *  client serves it; declining removes it. */
+/** How a finished game names an ending other than a normal one. */
+const END_REASONS: Record<FinishedGameItem['endReason'], string | null> = {
+  completed: null,
+  resign: 'resigned',
+  'timeout-forfeit': 'ran out of time',
+  abandon: 'left',
+};
+
+/** Real games carry no avatar color. */
+const AVATAR_COLOR = 'var(--color-border-strong)';
+
+function OpenGames({ games }: { games: OpenGameItem[] }): JSX.Element {
+  return (
+    <section className={styles.section} aria-label="Open">
+      <h2 className={styles.sectionLabel}>Open</h2>
+      <ul className={styles.gameList}>
+        {games.map((game) => (
+          <li key={game.gameId}>
+            <button
+              type="button"
+              className={styles.waitRow}
+              onClick={() => {
+                navigate({ screen: 'game', gameId: game.gameId });
+              }}
+            >
+              <ListRow
+                avatar={
+                  <Avatar
+                    initials={game.opponent === null ? '?' : initials(game.opponent)}
+                    color={AVATAR_COLOR}
+                    size={36}
+                  />
+                }
+                title={game.opponent ?? 'Waiting for a friend'}
+                subtitle={MODES[game.mode].name}
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
+  const now = Date.now();
+  return (
+    <section className={styles.section} aria-label="Finished">
+      <h2 className={styles.sectionLabel}>Finished</h2>
+      <ul className={styles.gameList}>
+        {games.map((game) => {
+          const reason = END_REASONS[game.endReason];
+          return (
+            <li className={styles.finishedRow} key={game.gameId}>
+              <span>
+                {game.won ? 'Won against' : 'Lost against'}{' '}
+                {rowTitle(game.opponent ?? 'Deleted player', game.mode)}
+                {reason !== null && ` · ${reason}`}
+              </span>
+              <span className={styles.waitTime}>{formatEndedAt(game.endedAt, now)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The open and the finished games of the signed-in player, or what stands in
+ *  while there are none to show. */
+function RealGames(): JSX.Element {
+  const games = useMyGames();
+  if (games.status === 'loading') {
+    return <p className={styles.note}>Loading your games…</p>;
+  }
+  if (games.status === 'failed') {
+    return (
+      <p className={styles.note} role="alert">
+        Your games did not load.
+      </p>
+    );
+  }
+  return <GameLists {...games.data} />;
+}
+
+function GameLists({ open, finished }: MyGames): JSX.Element {
+  if (open.length === 0 && finished.length === 0) {
+    return (
+      <div className={styles.empty}>
+        <p className={styles.note}>No games yet</p>
+        <button
+          type="button"
+          className={styles.playButton}
+          onClick={() => {
+            navigate({ screen: 'home' });
+          }}
+        >
+          Play
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      {open.length > 0 && <OpenGames games={open} />}
+      {finished.length > 0 && <FinishedGames games={finished} />}
+    </>
+  );
+}
+
+/** The My games screen of docs/design/Games.dc.html: the player's open and
+ *  finished games. With previews it also shows, from the fake account, the
+ *  async count, the "Your turn" games, the games waiting for the opponent and
+ *  the invites with Accept and Decline. Accepting an invite turns it into a
+ *  waiting game in local state until the account client serves it; declining
+ *  removes it. */
 export function GamesScreen(): JSX.Element {
+  const previews = previewsEnabled();
   const account = useAccount();
   const asyncGames = account.asyncGames();
   // Accepted async invites live here until the account client serves the games.
@@ -47,7 +164,6 @@ export function GamesScreen(): JSX.Element {
   const yourTurn = asyncGames.filter((game) => game.yourTurn);
   const waiting = [...asyncGames.filter((game) => !game.yourTurn), ...accepted];
   const invites = account.invites().filter((invite) => !handled.includes(invite.id));
-  const finished = account.finishedGames();
 
   function accept(invite: Invite): void {
     setHandled((current) => [...current, invite.id]);
@@ -78,138 +194,129 @@ export function GamesScreen(): JSX.Element {
     <div className={styles.screen}>
       <header className={styles.header}>
         <h1 className={styles.title}>My games</h1>
-        <span className={styles.count}>{asyncGames.length + accepted.length} of 10 async</span>
+        {previews && (
+          <span className={styles.count}>{asyncGames.length + accepted.length} of 10 async</span>
+        )}
       </header>
 
-      <section className={styles.section} aria-label="Your turn">
-        <h2 className={`${styles.sectionLabel} ${styles.yourTurnLabel}`}>Your turn</h2>
-        <ul className={styles.gameList}>
-          {yourTurn.map((game) => (
-            <li key={game.id}>
-              <button
-                type="button"
-                className={styles.gameCard}
-                onClick={() => {
-                  openGame(game.mode);
-                }}
-              >
-                <ListRow
-                  avatar={
-                    <Avatar
-                      initials={game.opponent.initials}
-                      color={game.opponent.avatarColor}
-                      size={40}
+      {previews && (
+        <>
+          <section className={styles.section} aria-label="Your turn">
+            <h2 className={`${styles.sectionLabel} ${styles.yourTurnLabel}`}>Your turn</h2>
+            <ul className={styles.gameList}>
+              {yourTurn.map((game) => (
+                <li key={game.id}>
+                  <button
+                    type="button"
+                    className={styles.gameCard}
+                    onClick={() => {
+                      openGame(game.mode);
+                    }}
+                  >
+                    <ListRow
+                      avatar={
+                        <Avatar
+                          initials={game.opponent.initials}
+                          color={game.opponent.avatarColor}
+                          size={40}
+                        />
+                      }
+                      title={rowTitle(game.opponent.name, game.mode)}
+                      subtitle={game.summary}
+                      trailing={
+                        <span className={styles.timeWrap}>
+                          <span className={styles.timeLeft}>{game.timeLeft}</span>
+                          <span className={styles.timeUnit}>left</span>
+                        </span>
+                      }
                     />
-                  }
-                  title={rowTitle(game.opponent.name, game.mode)}
-                  subtitle={game.summary}
-                  trailing={
-                    <span className={styles.timeWrap}>
-                      <span className={styles.timeLeft}>{game.timeLeft}</span>
-                      <span className={styles.timeUnit}>left</span>
+                    <span className={styles.progressRow}>
+                      {game.progress.split(' · Hand ').map((part, index) => (
+                        <span key={part} className={index === 1 ? styles.progressHand : undefined}>
+                          {index === 1 ? `Hand ${part}` : part}
+                        </span>
+                      ))}
                     </span>
-                  }
-                />
-                <span className={styles.progressRow}>
-                  {game.progress.split(' · Hand ').map((part, index) => (
-                    <span key={part} className={index === 1 ? styles.progressHand : undefined}>
-                      {index === 1 ? `Hand ${part}` : part}
-                    </span>
-                  ))}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <section className={styles.section} aria-label="Waiting for them">
-        <h2 className={styles.sectionLabel}>Waiting for them</h2>
-        <ul className={styles.gameList}>
-          {waiting.map((game) => (
-            <li key={game.id}>
-              <button
-                type="button"
-                className={styles.waitRow}
-                onClick={() => {
-                  openGame(game.mode);
-                }}
-              >
-                <ListRow
-                  avatar={
-                    <Avatar
-                      initials={game.opponent.initials}
-                      color={game.opponent.avatarColor}
-                      size={36}
+          <section className={styles.section} aria-label="Waiting for them">
+            <h2 className={styles.sectionLabel}>Waiting for them</h2>
+            <ul className={styles.gameList}>
+              {waiting.map((game) => (
+                <li key={game.id}>
+                  <button
+                    type="button"
+                    className={styles.waitRow}
+                    onClick={() => {
+                      openGame(game.mode);
+                    }}
+                  >
+                    <ListRow
+                      avatar={
+                        <Avatar
+                          initials={game.opponent.initials}
+                          color={game.opponent.avatarColor}
+                          size={36}
+                        />
+                      }
+                      title={rowTitle(game.opponent.name, game.mode)}
+                      subtitle={game.summary}
+                      trailing={<span className={styles.waitTime}>{game.timeLeft} left</span>}
                     />
-                  }
-                  title={rowTitle(game.opponent.name, game.mode)}
-                  subtitle={game.summary}
-                  trailing={<span className={styles.waitTime}>{game.timeLeft} left</span>}
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      {invites.length > 0 && (
-        <section className={styles.section} aria-label="Invites">
-          <h2 className={styles.sectionLabel}>Invites</h2>
-          {invites.map((invite) => (
-            <div className={styles.invite} key={invite.id}>
-              <ListRow
-                avatar={
-                  <Avatar
-                    initials={invite.from.initials}
-                    color={invite.from.avatarColor}
-                    size={36}
+          {invites.length > 0 && (
+            <section className={styles.section} aria-label="Invites">
+              <h2 className={styles.sectionLabel}>Invites</h2>
+              {invites.map((invite) => (
+                <div className={styles.invite} key={invite.id}>
+                  <ListRow
+                    avatar={
+                      <Avatar
+                        initials={invite.from.initials}
+                        color={invite.from.avatarColor}
+                        size={36}
+                      />
+                    }
+                    title={`${invite.from.name} challenges you`}
+                    subtitle={`${paceLabel(invite)} ${MODES[invite.mode].name} · ${invite.detail}`}
                   />
-                }
-                title={`${invite.from.name} challenges you`}
-                subtitle={`${paceLabel(invite)} ${MODES[invite.mode].name} · ${invite.detail}`}
-              />
-              <div className={styles.inviteActions}>
-                <button
-                  type="button"
-                  className={styles.acceptButton}
-                  onClick={() => {
-                    accept(invite);
-                  }}
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className={styles.declineButton}
-                  onClick={() => {
-                    decline(invite);
-                  }}
-                >
-                  Decline
-                </button>
-              </div>
-            </div>
-          ))}
-        </section>
+                  <div className={styles.inviteActions}>
+                    <button
+                      type="button"
+                      className={styles.acceptButton}
+                      onClick={() => {
+                        accept(invite);
+                      }}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.declineButton}
+                      onClick={() => {
+                        decline(invite);
+                      }}
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
       )}
 
-      {finished.length > 0 && (
-        <section className={styles.section} aria-label="Finished">
-          <h2 className={styles.sectionLabel}>Finished</h2>
-          <ul className={styles.gameList}>
-            {finished.map((game) => (
-              <li className={styles.finishedRow} key={game.id}>
-                <span>
-                  {game.won ? 'Won against' : 'Lost against'}{' '}
-                  {rowTitle(game.opponent.name, game.mode)}
-                </span>
-                <span className={styles.waitTime}>{game.when}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <RealGames />
     </div>
   );
 }
