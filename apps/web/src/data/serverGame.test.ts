@@ -338,22 +338,18 @@ const gameOver: Extract<ServerMessage, { type: 'gameOver' }> = {
     reconnects: 0,
     turnMs: [],
   },
+  startedAt: NOW,
+  endedAt: NOW + 120_000,
+  handPenalties: [
+    [5, 40],
+    [0, 30],
+  ],
 };
 
 describe('game over', () => {
-  it('keeps the hands and the start across a reload and a reconnect', () => {
-    seated().close();
-    socket().drop();
-    vi.advanceTimersByTime(60_000);
-
-    const client = seated(state(after(2, [5, 40])));
-    socket().drop();
-    vi.advanceTimersByTime(500);
-    socket().open();
-    socket().receive(joined);
-    vi.advanceTimersByTime(59_500);
-    // The last hand completes the game, so the hand number stays.
-    socket().receive(
+  it('shows the times and hands of the server to a client that joins after the end', () => {
+    // Nothing of this game is kept in this browser, as on another device.
+    const client = seated(
       state({ ...after(2, [5, 70]), status: 'finished', endReason: 'completed', winner: 0 }),
     );
     socket().receive(gameOver);
@@ -366,24 +362,19 @@ describe('game over', () => {
     });
   });
 
-  it('keeps the length of the game when the result is loaded again', () => {
-    seated().close();
-    vi.advanceTimersByTime(120_000);
-    seated();
+  it('gives the second seat its own penalties first', () => {
+    const client = seated(state(dealt(1)));
     socket().receive(gameOver);
-
-    vi.advanceTimersByTime(600_000);
-    const reloaded = seated();
-    socket().receive(gameOver);
-
-    expect(reloaded.result()?.minutes).toBe(2);
+    expect(client.result()?.hands).toEqual([
+      { you: 40, opponent: 5 },
+      { you: 30, opponent: 0 },
+    ]);
   });
 
   it('fills the result and takes a rematch', () => {
     const client = seated();
     expect(client.result()).toBeNull();
     socket().receive(state(after(2, [5, 40])));
-    vi.advanceTimersByTime(3 * 60_000);
     const over = {
       type: 'gameOver' as const,
       winner: 0 as const,
@@ -392,6 +383,9 @@ describe('game over', () => {
       rematchVotes: [false, false] as [boolean, boolean],
       rematchGameId: null,
       summary: gameOver.summary,
+      startedAt: NOW,
+      endedAt: NOW + 3 * 60_000,
+      handPenalties: [[5, 40] as [number, number]],
     };
     socket().receive(over);
     expect(client.result()).toMatchObject({

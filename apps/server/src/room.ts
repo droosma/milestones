@@ -34,7 +34,7 @@ import { applyIntent } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
 import { createSeed } from './shuffle.js';
-import { summarize } from './summary.js';
+import { recordOf, summarize } from './summary.js';
 import {
   type Ending,
   type Room,
@@ -650,14 +650,15 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** The `gameOver` message of a finished game for one seat; it reveals the
-   *  seed. A room that finished without stored summaries reads them from its
-   *  log. */
+   *  seed. A room that finished without stored summaries or record reads them
+   *  from its log. */
   private gameOverFor(
     room: Room,
     { state, seed }: StoredGame,
     seat: PlayerIndex,
   ): Extract<ServerMessage, { type: 'gameOver' }> {
     room.summaries ??= summarize(listEvents(this.ctx.storage));
+    room.record ??= recordOf(listEvents(this.ctx.storage));
     return {
       type: 'gameOver',
       winner: state.winner!,
@@ -666,6 +667,7 @@ export class GameRoom extends DurableObject<Env> {
       rematchVotes: room.rematchVotes,
       rematchGameId: room.rematchGameId,
       summary: room.summaries[seat],
+      ...room.record,
     };
   }
 
@@ -737,7 +739,9 @@ export class GameRoom extends DurableObject<Env> {
     appendEvent(this.ctx.storage, now, entry);
     if (finished) {
       // Once, with the last entry: a rejoin does not read the log again.
-      room.summaries = summarize(listEvents(this.ctx.storage));
+      const log = listEvents(this.ctx.storage);
+      room.summaries = summarize(log);
+      room.record = recordOf(log);
     }
     await Promise.all([
       putGame(this.ctx.storage, game),

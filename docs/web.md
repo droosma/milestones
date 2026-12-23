@@ -142,10 +142,10 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 
 ### What the browser keeps
 
-| Key                            | Storage          | What it holds                                                                                 |
-| ------------------------------ | ---------------- | --------------------------------------------------------------------------------------------- |
-| `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only                                              |
-| `milestones.progress.<gameId>` | `sessionStorage` | the start and end time, the points of each hand and the seed hash of the deal, for the result |
+| Key                            | Storage          | What it holds                                    |
+| ------------------------------ | ---------------- | ------------------------------------------------ |
+| `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only |
+| `milestones.progress.<gameId>` | `sessionStorage` | the seed hash of the deal, for the result        |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,

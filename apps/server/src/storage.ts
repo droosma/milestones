@@ -6,6 +6,7 @@ import type { GameState, ProfileId } from '@milestones/engine';
 import type { SeatSummary } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
+import type { GameRecord } from './summary.js';
 
 export type Seat = {
   // Null while the seat is empty; rooms written before sign-in lack it.
@@ -34,6 +35,8 @@ export type Room = {
   // The numbers of each seat, set by the change that finishes the game; rooms
   // finished before this field lack it.
   summaries?: [SeatSummary, SeatSummary];
+  // Set with `summaries`; rooms finished before this field lack it.
+  record?: GameRecord;
 };
 
 /** What a finished room still has to do, each with the time it is due. */

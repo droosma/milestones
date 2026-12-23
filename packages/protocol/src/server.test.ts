@@ -58,6 +58,12 @@ const gameOver = {
     reconnects: 1,
     turnMs: [1200, 800],
   },
+  startedAt: 1_800_000_000_000,
+  endedAt: 1_800_000_120_000,
+  handPenalties: [
+    [0, 25],
+    [10, 0],
+  ],
 };
 
 const events: GameEvent[] = [
@@ -156,6 +162,9 @@ describe('parseServerMessage', () => {
       { ...gameOver, winner: null },
       { ...gameOver, endReason: 'draw' },
       { ...gameOver, summary: undefined },
+      { ...gameOver, startedAt: undefined },
+      { ...gameOver, endedAt: 'soon' },
+      { ...gameOver, handPenalties: [[0]] },
     ];
     for (const message of malformed) {
       expect(parseJson(message)).toEqual(bad);

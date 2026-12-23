@@ -138,6 +138,19 @@ describe('the numbers of the game that ended', () => {
     expect(sent[onTurn.seat === 0 ? 1 : 0]!.turnMs).toEqual([]);
   });
 
+  it('gives both seats the times of the game and no unscored hand', async () => {
+    const { results } = await playedRoom();
+
+    for (const result of results) {
+      // Resigned within the first hand.
+      expect(result).toMatchObject({
+        startedAt: START,
+        endedAt: START + 3_000,
+        handPenalties: [],
+      });
+    }
+  });
+
   it('holds nothing of the other summary in the message', async () => {
     const { creator, guest, results } = await playedRoom();
 
@@ -169,6 +182,7 @@ describe('the numbers of the game that ended', () => {
     await runInDurableObject(stub, async (_room, state) => {
       const old = (await getRoom(state.storage))!;
       delete old.summaries;
+      delete old.record;
       await putRoom(state.storage, old);
     });
     const again = await connectAs(gameId, players[0]);

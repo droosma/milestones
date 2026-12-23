@@ -11,7 +11,7 @@ import {
 import type { Intent } from '@milestones/protocol';
 
 import type { LogEntry } from '../src/log.js';
-import { summarize } from '../src/summary.js';
+import { recordOf, summarize } from '../src/summary.js';
 
 type Logged = { at: number; entry: LogEntry };
 
@@ -76,6 +76,28 @@ const drop = (at: number, seat: PlayerIndex): Logged => ({ at, entry: { type: 'd
 const rejoin = (at: number, seat: PlayerIndex): Logged => ({
   at,
   entry: { type: 'rejoin', seat },
+});
+
+describe('recordOf', () => {
+  it('gives the times of a game and the penalties of its scored hands', () => {
+    const log = [
+      deal(1000),
+      discard(5000, 0, ...handEnd(1, [0, 35], [true, false])),
+      discard(9000, 1, ...handEnd(2, [20, 15], [false, false])),
+      drop(10000, 0),
+      // The third hand is cut short, so it is not scored.
+      move(12000, 1, { type: 'resign' }, [{ type: 'gameEnded', winner: 0 }]),
+    ];
+
+    expect(recordOf(log)).toEqual({
+      startedAt: 1000,
+      endedAt: 12000,
+      handPenalties: [
+        [0, 35],
+        [20, 15],
+      ],
+    });
+  });
 });
 
 describe('summarize', () => {

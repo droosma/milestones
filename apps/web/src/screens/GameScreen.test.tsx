@@ -74,6 +74,9 @@ const gameOver = (
     reconnects: 0,
     turnMs: [],
   },
+  startedAt: 0,
+  endedAt: 0,
+  handPenalties: [[0, 20]],
 });
 
 /** Delivers messages of the server, inside `act`. */
