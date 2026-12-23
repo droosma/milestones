@@ -287,11 +287,32 @@ Where the old version stays:
   is broken, [go back](#go-back-to-an-older-version).
 
 The logs of the run hold no secret. If the repository is public, anyone can read
-them, and you can link to a run in an issue. The server's own log is in the
-Cloudflare dashboard: **Workers & Pages** > `milestones` >
-[**Observability**](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
-The configuration of this repository does not set `observability`, so
-Cloudflare's default decides what is stored there.
+them, and you can link to a run in an issue.
+
+## Read server errors
+
+Cloudflare stores **no** log and no trace of the server: the `[observability]`
+tables in `apps/server/wrangler.toml` turn
+[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+and traces off. Workers Logs can keep a player's IP address in request headers
+such as `cf-connecting-ip`, and the privacy page says that the address is not
+stored. Cloudflare documents no setting that removes that header, and does not
+say that a stored error is free of it. So you cannot look up an error later.
+Do not turn logs on in the dashboard: the next deploy turns them off again, and
+until then the privacy page may not be true.
+
+You can watch errors while they happen.
+[Real-time logs](https://developers.cloudflare.com/workers/observability/logs/real-time-logs/)
+are not stored:
+
+1. In the Cloudflare dashboard, open **Workers & Pages** > `milestones` >
+   **Logs**, and select **Live**.
+2. Do again what failed. Only what happens while the view is open shows.
+
+An error from a game in progress may show only after the player's connection
+closes. With much traffic, Cloudflare leaves some messages out and shows a
+warning. A live entry can contain a player's IP address: do not save it, and do
+not copy it into an issue.
 
 ## Go back to an older version
 
