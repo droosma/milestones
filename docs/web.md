@@ -21,7 +21,8 @@ This expects the server next to it: without one, every route shows
 `UnreachableScreen`. To run the web app alone, on fake data, use
 `npm run dev:fake -w apps/web`. Vite then runs in the mode `fake`, and
 `src/main.tsx` uses the fake player client (see _Player client_), which is
-signed in as the player of the fake account. A real game needs the server, see
+signed in as the player of the fake account, and the fake stats client (see
+_Stats client_). A real game needs the server, see
 _Playing a real game_.
 
 The other scripts of `apps/web`, run from the repository root with
@@ -97,19 +98,36 @@ In a development build, when `GET /api/auth/config` says `dev: true`, as under
 ### Player client
 
 `src/data/player.ts` is the seam to the signed-in player. A `PlayerClient` has
-three methods:
+four methods:
 
-| Method         | What it does                                                                         |
-| -------------- | ------------------------------------------------------------------------------------ |
-| `me()`         | `GET /api/me`: the player, or null when signed out; throws when it cannot be reached |
-| `rename(name)` | `PATCH /api/me`: the player with the new name                                        |
-| `signOut()`    | `POST /api/auth/signout`, and forgets the test player of this tab                    |
+| Method            | What it does                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `me()`            | `GET /api/me`: the player, or null when signed out; throws when it cannot be reached  |
+| `rename(name)`    | `PATCH /api/me`: the player with the new name                                         |
+| `signOut()`       | `POST /api/auth/signout`, and forgets the test player of this tab                     |
+| `deleteAccount()` | `DELETE /api/me`: `deleted`, or `open-games` on HTTP 409; throws on any other failure |
 
 `createPlayerClient()` calls the server. `createFakePlayerClient(signedIn)`
 keeps the player of the fake account in memory, for `dev:fake` and the
 screenshots. `src/main.tsx` picks one and puts it in `PlayerProvider`, which
 loads the player once. `usePlayer()` gives the `state` of the table above,
-`reload()`, `rename(name)` and `signOut()`.
+`reload()`, `rename(name)`, `signOut()`, `deleteAccount()` and `expire()`, which
+shows signed out without a call, for a session that the server no longer knows.
+
+### Deleting the account
+
+**Delete account** on Profile opens `DeleteAccountSheet`
+(`src/screens/DeleteAccountSheet.tsx`). It says what is deleted and what the
+opponents keep, and offers **Delete my account** and **Keep my account**. Focus
+starts on Keep my account, and Escape keeps the account. While the call runs,
+the sheet cannot be closed and the buttons are disabled.
+
+- Deleted: the app clears its stored keys (see _What the browser keeps_) and
+  shows the sign-in screen.
+- Open games: "Finish or resign your open games first.", with a link to Games.
+- Any other failure: "Your account was not deleted. Try again."
+
+What the server removes is in _`DELETE /api/me`_ of [server.md](server.md).
 
 ### Name
 
@@ -118,8 +136,8 @@ as after the first sign-in with Google, every route shows `NameSheet` with the
 suggested name, without the tab bar. Saving it leads on to the route. The test
 players have their name already.
 
-The profile screen has **Change name**, which opens the same sheet, and **Sign
-out** (see _Profile_). A name is 1 to 20 characters after trimming.
+The profile screen has **Change name**, which opens the same sheet, **Sign
+out** and **Delete account** (see _Profile_ and _Deleting the account_). A name is 1 to 20 characters after trimming.
 
 ### What the browser keeps
 
@@ -128,7 +146,8 @@ out** (see _Profile_). A name is 1 to 20 characters after trimming.
 | `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only                                              |
 | `milestones.progress.<gameId>` | `sessionStorage` | the start and end time, the points of each hand and the seed hash of the deal, for the result |
 
-The app keeps no name. The sign-in cookie names the player,
+Deleting the account removes every `milestones.` key of both storages of this
+tab. The app keeps no name. The sign-in cookie names the player,
 so every tab and browser of the same player takes the same seat.
 
 ### Reconnects
@@ -155,7 +174,8 @@ The modules of the app shell:
 - `index.html` — the shell page: one `#root` element and the `src/main.tsx`
   module script.
 - `src/main.tsx` — the entry point. Puts the player client in
-  `PlayerProvider` (see _Player client_). Loads the Inter, Space Grotesk and
+  `PlayerProvider` (see _Player client_) and the stats client in
+  `StatsProvider` (see _Stats client_). Loads the Inter, Space Grotesk and
   Roboto fonts from `@fontsource` (Roboto is for the Google button), imports
   `styles/tokens.css`, and mounts `App` into `#root` inside `StrictMode`.
 - `src/App.tsx` — reads the current route with `useRoute` and renders the
@@ -192,19 +212,22 @@ The modules of the app shell:
 - `src/screens/modes.ts` — the three launch modes as screen data: `MODES`,
   `MODE_ORDER` and the `Mode` type.
 - `src/screens/ProfileScreen.tsx` — the profile screen of `#/profile`: the
-  player, the mode ratings, the reliability card and the stats. See _Account
+  player, the record per mode, the finishing games, the stats and account
+  deletion. See _Account
   screens_.
 - `src/screens/BuddiesScreen.tsx` — the buddies screen of `#/buddies`: the
   invite panel, the buddy requests and the buddy list. See _Account screens_.
 - `src/screens/ChallengeSheet.tsx` — the challenge sheet of
   `#/buddies?challenge=<id>`: the mode, the pace and the async time per turn.
   See _Account screens_.
-- `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the async
-  games, the invites and the finished games. See _Account screens_.
+- `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the open
+  and finished games and, with previews, the async games and invites. See _Account screens_.
 - `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`. See
   _Play a friend_.
 - `src/screens/NameSheet.tsx` — the sheet that asks for the display name at the
   first sign-in and on the profile.
+- `src/screens/DeleteAccountSheet.tsx` — the sheet that deletes the account.
+  See _Deleting the account_.
 - `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
   distinct face of the Classic and the Flip deck, built from the engine decks.
 - `src/data/` — the data seam. `game.ts` defines the `GameClient` and
@@ -214,8 +237,10 @@ The modules of the app shell:
   `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);
   `account.ts` defines the `AccountClient` seam and the fake account data;
-  `player.ts` is the player client.
-  See _Player client_, _Account data_ and _Game data_.
+  `player.ts` is the player client; `stats.ts` is the stats client and
+  `format.ts` shows its numbers.
+  See _Player client_, _Stats client_, _Account data_ and _Game data_.
+- `src/previews.ts` — `previewsEnabled()`. See _Hidden screens_.
 - `src/screens/table/` — the table screens: `TableScreen.tsx` and its parts
   (`Board.tsx`, `Hand.tsx`, `ActionBar.tsx`, `LayDownSheet.tsx`,
   `LaidCards.tsx`, `TableMenu.tsx`, `ConnectionBanner.tsx`,
@@ -269,10 +294,59 @@ route by setting `window.location.hash`; `redirect` does the same in place of
 the current history entry, which a rematch uses so that Back does not return
 to the finished game.
 
+### Hidden screens
+
+Some screens still run on made-up data. `previewsEnabled()` of
+`src/previews.ts` is true in a development build (`npm run dev`, `dev:fake` and
+the screenshots) and false in a production build. Without previews:
+
+- The hashes of `searching`, `match`, `buddies` (the Challenge sheet too),
+  `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
+  its table and result, is not affected.
+- The tab bar has Play, Games and Stats; the Buddies tab is gone.
+- Home has no **Find <mode> opponent**, no **Challenge a buddy** and no
+  async-games banner. **Play a friend** is the only way to start a game.
+- My games shows only the open and finished games: no async count, no **Your
+  turn**, no **Waiting for them** and no invites.
+
+## Stats client
+
+`src/data/stats.ts` is the seam to the numbers and the games of the signed-in
+player. A `StatsClient` has two methods. Each answers null when signed out (HTTP 401) and throws on any other failure:
+
+| Method    | What it returns                                  |
+| --------- | ------------------------------------------------ |
+| `stats()` | `PlayerStats` of `GET /api/me/stats`             |
+| `games()` | `MyGames` of `GET /api/me/games`: open, finished |
+
+Both types and their zod schemas are in `@milestones/protocol`;
+`createStatsClient()` parses each reply with them (see [server.md](server.md)).
+`createFakeStatsClient()` serves sample numbers and games, for `dev:fake` and the
+screenshots. `src/main.tsx` picks one and puts it in `StatsProvider`.
+
+`useStats()` and `useMyGames()` give a `Loaded` value: `loading`, `failed` or
+`ready` with `data`. They load on every mount, so opening a screen shows fresh
+data. A null answer calls `expire()`, which shows the sign-in screen.
+
+### Formats
+
+`src/data/format.ts` turns the numbers into text. A null value shows as `–`.
+
+| Function           | Shows                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `formatRate`       | a fraction as a whole percentage, `58%`                                                           |
+| `formatStreak`     | `W3` or `L2`                                                                                      |
+| `formatTurnTime`   | milliseconds as seconds with one decimal, `6.4 s`                                                 |
+| `formatPerHand`    | a count with two decimals, `0.62`                                                                 |
+| `formatPenalty`    | whole points, `18 pts`                                                                            |
+| `formatReconnects` | `4 of 4`: reconnects of drops                                                                     |
+| `formatEndedAt`    | `today`, `yesterday`, `N days ago`, or from 7 days the date, `3 Mar 2026`, in local calendar days |
+
 ## Account data
 
-`src/data/account.ts` is the account seam: the screens read the account
-through one client, never through fetches of their own.
+`src/data/account.ts` is the seam to the account data that is still made up: the
+screens read it through one client, never through fetches of their own. The
+numbers and games of the player come from the _Stats client_.
 
 - `AccountClient` — the interface of the client: one method per piece of
   account data, listed below.
@@ -304,12 +378,11 @@ through one client, never through fetches of their own.
 | `finishedGames()`   | the finished games as `FinishedGame[]`: opponent, mode, won and when                                                                    |
 | `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard` — rating, reliability, pace and games — one per profile id                                 |
 
-The find-a-game screens read `me()` and `asyncGames()` on Home, `me()` on
-Searching and `me()` and `opponentFor(mode)` on Match found. The account
-screens read the rest: `me()` and `profileStats()` on Profile, `buddies()`,
-`buddyRequests()` and `inviteCode()` on Buddies — the Challenge sheet reads
-`buddies()` too — and `asyncGames()`, `invites()` and `finishedGames()` on My
-games. See _Account screens_.
+The screens read `me()` and `asyncGames()` on Home, `me()` on Searching,
+`me()` and `opponentFor(mode)` on Match found, `me()` on Profile (the avatar
+color only), `buddies()`, `buddyRequests()` and `inviteCode()` on Buddies,
+`buddies()` on the Challenge sheet, and `asyncGames()` and `invites()` on My
+games. No screen reads `profileStats()` or `finishedGames()`.
 
 ## Find a game
 
@@ -321,19 +394,25 @@ with `navigate` from `src/router.ts`.
 ### Home
 
 `src/screens/HomeScreen.tsx`, the design of `docs/design/Home.dc.html`: the
-player card of `account.me()` — name, reliability, rating, win rate, streak —
-the mode picker, the async-games banner and the two ways to start a game.
+player card, the mode picker, a banner and the ways to start a game. Without
+previews, some of these are gone (see _Hidden screens_).
 
+- The player card shows the name of the account and, from `useStats()`,
+  **Games**, **Win rate** and **Streak**. Each shows `–` until the stats load.
+  The avatar color comes from `account.me()`.
 - The mode picker lists the three launch modes in `MODE_ORDER` (Express,
   Flip, Standard), each with its description and typical length. Express is
   selected by default, the mode the design mock opens with; the find button
   names the selected mode.
-- The banner counts the async games where it is your turn
-  (`account.asyncGames()`) and opens `#/games`.
+- The banner follows the open games of `useMyGames()`. With one, "Back to your
+  game with <opponent>" ("Back to your game" without a name) opens it. With
+  more, "You have N open games" opens `#/games`. With none, previews show the
+  async games where it is your turn (`account.asyncGames()`), which opens
+  `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
 - **Challenge a buddy** opens Buddies.
-- **Play a friend**, next to the find button, creates a game of the selected
-  mode on the server and opens it.
+- **Play a friend** creates a game of the selected mode on the server and opens
+  it.
 
 ### Play a friend
 
@@ -351,8 +430,8 @@ the name of the account; a player without a seat joins as the second player.
 - Before the deal: **Waiting for your friend**, the game link and **Copy**. A
   refused join shows the reason instead.
 - After the deal: the table. The lay-down sheet opens on the same route.
-- After the game: the result, without rating and KPI tiles, because a game
-  with a friend is unrated. **Rematch** sends `rematch`; when the server names
+- After the game: the result with the numbers of your seat and without a
+  rating, because a game with a friend is unrated. **Rematch** sends `rematch`; when the server names
   the new game, the tab opens it.
 
 ### Searching
@@ -445,7 +524,9 @@ passes a fake socket as `socketFactory`. The server is authoritative:
 - `arrangement()` comes from the engine's hand planner (`planMilestone`), not
   from a script.
 - `lastEvent` describes the last event, or holds the text of the last error.
-- `result()` is set by `gameOver`. It has no rating and no KPI tiles.
+- `result()` is set by `gameOver`. It has no rating. Its four KPI tiles come
+  from the `summary` of the message: **Avg turn** (the mean of `turnMs`, shown
+  by `formatTurnTime`), **Milestones**, **Hits** and **Blocks played**.
 
 `ServerGameClient` adds what only a real game has: `dealt()`, true once the
 first state arrived, `rematch()` and `close()`, which closes the socket for
@@ -691,15 +772,13 @@ a result shows "No finished game". The screen shows the headline ("You win!"
 or "<opponent> wins"), the mode line with the hand count and the minutes, one
 row per player — the avatar with the initials, the milestone count ("10 of 10
 milestones") and the total penalty points — the rating before and after the
-game ("1602 → 1616") with the change and its sign ("+14"), the six KPI tiles
-(Avg turn, Hands won, Hits, Blocks played, Wilds used, Timeouts) and the
-shuffle check line. Two ways out: **Home** opens
+game ("1602 → 1616") with the change and its sign ("+14") when the result has a
+rating, the KPI tiles of the result and the shuffle check line. Two ways out: **Home** opens
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
-On the game route the result is unrated: no rating and no KPI tiles. The client
-does not check the seed against its hash, so the line reads "Fair shuffle".
-**Rematch** sends the request to the server and is disabled while you are not
+On the game route the result is unrated: no rating, and the four KPI tiles of
+_createServerGameClient_. **Rematch** sends the request to the server and is disabled while you are not
 connected.
 
 The shuffle check (`src/data/shuffle.ts`) hashes the revealed seed with Web
@@ -709,26 +788,25 @@ says that they match, warns that they do not, or says that nothing was checked
 context). **Details** shows the seed and the hash. The check says nothing about
 how the deck follows from the seed.
 
-On the fake scenes, the KPI tiles, the rating before and after, the player avatars and the
+On the fake scenes, the six KPI tiles (Avg turn, Hands won, Hits, Blocks played,
+Wilds used, Timeouts), the rating before and after, the player avatars and the
 shuffle seed are fake sample values in the seam, in the shape the real data
-has. The seed comes with its real hash, so the check passes. The KPIs and the
-rating history belong to the Accounts and stats goal (DESIGN.md sections 9 and
-13); the `GameResult` type in `src/data/game.ts` marks them.
+has. The seed comes with its real hash, so the check passes.
 
 ## Account screens
 
 The screens the tab bar opens around the account: Profile (`#/profile`),
 Buddies (`#/buddies`), the Challenge sheet (`#/buddies?challenge=<id>`) and My
-games (`#/games`). They read the account with `useAccount` from
-`src/data/account.ts` and move with `navigate` from `src/router.ts`. The fake
-account client serves the sample data of `docs/design/` (`Profile.dc.html`,
-`Buddies.dc.html`, `Challenge.dc.html` and `Games.dc.html`) until the accounts
-goal replaces it (DESIGN.md sections 10 and 13; see _Account data_).
+games (`#/games`). They move with `navigate` from `src/router.ts`. Profile and
+My games show the real numbers and games of the _Stats client_. The rest comes
+from the fake account client of `src/data/account.ts`, with the sample data of
+`docs/design/` (see _Account data_), and is hidden without previews (see _Hidden
+screens_).
 
-Except **Change name** and **Sign out** on Profile, every action on these
-screens is local only until the accounts and async-play goals: the screens keep
-what the player picks in their own state, nothing reaches a server, and the fake
-client serves the same data on every call.
+On the fake data every action is local only: the screens keep what the player
+picks in their own state, nothing reaches a server, and the fake client serves
+the same data on every call. **Change name**, **Sign out** and **Delete
+account** on Profile reach the server.
 
 ### Profile
 
@@ -736,17 +814,25 @@ client serves the same data on every call.
 the screen the Stats tab opens:
 
 - The header: the name of the signed-in player (`usePlayer()`), the avatar with
-  its initials in the avatar color of `account.me()`, and the line of games
-  played, member since and region of `account.me()`.
+  its initials in the avatar color of `account.me()`, and, once the stats load,
+  the games played and the month the account was created ("12 games · since
+  March").
 - **Change name** opens `NameSheet`, which can be cancelled here. **Sign out**
   ends the session and shows the sign-in screen; when it fails, the screen says
   so.
-- One rating card per mode from `profileStats().ratings`: the mode name from
-  `MODES`, the rating and the win–loss record.
-- The reliability card: the score of `me()`, the fill bar at that percentage,
-  and the abandoned, timeout-losses and reconnects numbers of
-  `profileStats().reliability`.
-- The stats list: the label and value rows of `profileStats().stats`.
+- **Delete account**, above the **Privacy** link. See _Deleting the account_.
+
+The numbers come from `useStats()`. While they load, the screen says so; when
+they fail, **Try again** loads them again. A player without a finished game reads
+"Play your first game to see your stats." Otherwise the screen shows:
+
+- One card per mode, Express, Flip and Standard: wins, losses and games.
+- **Finishing games**: abandoned, timeout losses and reconnects of drops.
+- The stats list: median turn time, milestones per hand, average penalty per
+  hand, hits per game, blocks played and received, win rate starting first and
+  second, and the longest win streak.
+
+The definition of each number is in _Game summary_ of [server.md](server.md).
 
 ### Buddies
 
@@ -799,8 +885,19 @@ back to the plain list.
 ### My games
 
 `src/screens/GamesScreen.tsx`, the design of `docs/design/Games.dc.html`: the
-title with the async count ("N of 10 async", the ten-game cap of DESIGN.md
-section 7), the two async sections, the invites and the finished games.
+title, the open games and the finished games of `useMyGames()`. While they load
+it says "Loading your games…", and on a failure "Your games did not load."
+
+- **Open** lists the open games with the opponent ("Waiting for a friend"
+  without a name) and the mode. A tap opens `#/game/<gameId>`.
+- **Finished** lists won or lost against, the mode, how the game ended when not
+  normally ("resigned", "ran out of time", "left") and when (`formatEndedAt`).
+  An opponent without an account is "Deleted player".
+- Without any open or finished game it says "No games yet", with **Play**, which
+  opens Home.
+
+With previews, the fake account adds these above, under the async count ("N of 10
+async", the ten-game cap of DESIGN.md section 7):
 
 - **Your turn** lists the async games of `account.asyncGames()` where it is
   your turn, with the summary, the time left and the milestone progress;
@@ -811,10 +908,7 @@ section 7), the two async sections, the invites and the finished games.
   deadline detail, with **Accept** and **Decline**. Handling an invite is
   local only: an accepted async invite becomes a waiting game in the screen's
   state, an accepted live invite only leaves the list — a live game starts
-  once both players are at the table — and a declined invite is removed. The
-  account client serves the games and invites for real in a later goal.
-- **Finished** lists `account.finishedGames()`: won or lost against, the mode
-  and when.
+  once both players are at the table — and a declined invite is removed.
 
 ### Tab bar routes
 

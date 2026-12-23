@@ -137,15 +137,18 @@ is trimmed and then 1 to 20 characters long. Answers:
 
 ### `DELETE /api/me`
 
-The signed-in player deletes their account. Answers:
+Deletes the account of the signed-in player. It takes no body. Answers:
 
-- `204` with a `Set-Cookie` that clears the session cookie. The player, their
-  identity and their sessions are deleted. Saved games stay for the opponents,
-  with no player in that seat.
+- `204` with a `Set-Cookie` that clears the session cookie.
 - `401` when nobody is signed in.
 - `403` when the request breaks the [origin rule](#origin-rule).
 - `409` with `{ "error": "open-games" }` while the player has an
-  [open game](#open-games).
+  [open game](#open-games). Nothing is deleted.
+
+In one transaction it removes the player, their identities, sessions and open
+games. The finished games stay for the opponents: the player's `player_id` in
+`game_players` becomes NULL, so their name is gone from
+[`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
 
 ## Origin rule
 
@@ -153,7 +156,7 @@ The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
 request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
-`PATCH /api/me`, `POST /api/auth/signout` and `POST /api/games`
+`PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout` and `POST /api/games`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
 this rule:
@@ -282,7 +285,7 @@ from the event log alone. They are stored in `game_players.summary`.
 | `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
 | `timeouts`       | `timeout` entries of the seat                                              |
 | `drops`          | `drop` entries of the seat                                                 |
-| `reconnects`     | `rejoin` entries of the seat                                               |
+| `reconnects`     | `rejoin` entries of the seat, without those after a deploy                 |
 | `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
 
 A Block that starts the discard pile of a deal gives no `blocked` event, so the
@@ -304,7 +307,8 @@ the start of the turn to that move. These turns are not counted:
 A drop of the other player does not leave a turn out.
 
 The `PlayerStats` of [`GET /api/me/stats`](#get-apimestats) are computed in
-`apps/server/src/stats.ts` from the player's saved games:
+`apps/server/src/stats.ts` from the player's saved games, in the order of their
+end:
 
 | Field                                 | Definition                                                         |
 | ------------------------------------- | ------------------------------------------------------------------ |
@@ -354,16 +358,17 @@ are already written readable.
 
 Written when the game is created.
 
-| Field           | Type           | Meaning                           |
-| --------------- | -------------- | --------------------------------- |
-| `gameId`        | string         | the id of the Durable Object      |
-| `mode`          | profile id     | `standard`, `express` or `flip`   |
-| `createdAt`     | number         | creation time, epoch milliseconds |
-| `seats`         | two `Seat`s    | seat 0 is the creator             |
-| `rematchOf`     | string or null | null for a new game               |
-| `rematchVotes`  | two booleans   | `[false, false]` for a new game   |
-| `rematchGameId` | string or null | null for a new game               |
-| `ending`        | `Ending`       | absent until the game ends        |
+| Field           | Type           | Meaning                                                               |
+| --------------- | -------------- | --------------------------------------------------------------------- |
+| `gameId`        | string         | the id of the Durable Object                                          |
+| `mode`          | profile id     | `standard`, `express` or `flip`                                       |
+| `createdAt`     | number         | creation time, epoch milliseconds                                     |
+| `seats`         | two `Seat`s    | seat 0 is the creator                                                 |
+| `rematchOf`     | string or null | null for a new game                                                   |
+| `rematchVotes`  | two booleans   | `[false, false]` for a new game                                       |
+| `rematchGameId` | string or null | null for a new game                                                   |
+| `ending`        | `Ending`       | absent until the game ends                                            |
+| `summaries`     | two summaries  | absent until the game ends; the [summary](#game-summary) of each seat |
 
 An `Ending` is what a finished room still has to do. Times are in epoch
 milliseconds. A room that finished before games were saved has none until it
@@ -414,14 +419,14 @@ The event log, with enough to replay the game and to derive its
 
 The log entries:
 
-| `type`    | Fields                     | Written when                                                            |
-| --------- | -------------------------- | ----------------------------------------------------------------------- |
-| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                   |
-| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                     |
-| `timeout` | `seat`, `events`           | the timeout move is played for the seat on turn                         |
-| `abandon` | `seat`, `events`           | the game is abandoned for the seat                                      |
-| `drop`    | `seat`                     | a drop opens the seat's [reconnect window](#disconnects-and-reconnects) |
-| `rejoin`  | `seat`                     | a `join` closes an open window of the seat                              |
+| `type`    | Fields                     | Written when                                                                                      |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------------- |
+| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                                             |
+| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                                               |
+| `timeout` | `seat`, `events`           | the timeout move is played for the seat on turn                                                   |
+| `abandon` | `seat`, `events`           | the game is abandoned for the seat                                                                |
+| `drop`    | `seat`                     | a drop, but not one by a deploy, opens the seat's [reconnect window](#disconnects-and-reconnects) |
+| `rejoin`  | `seat`, `afterDeploy`?     | a `join` closes an open window of the seat; `afterDeploy` is true when a deploy opened it         |
 
 `intent` is the client message, and `events` are the engine's events,
 unfiltered. A second drop writes only `abandon`. A window that opens at the deal
@@ -694,6 +699,10 @@ The end of the game.
 | `seed`          | string, the revealed shuffle seed                     |
 | `rematchVotes`  | two booleans: who asked for a rematch, by seat        |
 | `rematchGameId` | string or null                                        |
+| `summary`       | the [summary](#game-summary) of the receiving seat    |
+
+`summary` never holds the numbers of the opponent. A room that finished without
+stored summaries derives them from its event log.
 
 ## Joining
 
