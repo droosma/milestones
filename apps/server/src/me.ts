@@ -5,8 +5,10 @@ import { type MyGames, PlayerName } from '@milestones/protocol';
 import { z } from 'zod';
 
 import type { Env } from './env.js';
+import { listInviteItems, listInvitedGameIds } from './gameInvites.js';
 import { listFriendRequests } from './friends.js';
 import { listFinishedGames, listStatsRows } from './games.js';
+import { endInvite } from './inviteRoutes.js';
 import { listOpenGameItems, listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { listRematchItems } from './rematchInvites.js';
@@ -31,15 +33,16 @@ export async function getMyStats(env: Env, player: Player): Promise<Response> {
 }
 
 /** `GET /api/me/games`: the open games, the last finished ones and the rematch
- *  and friend requests that wait for this player. */
+ *  requests, friend requests and invites that wait for this player. */
 export async function getMyGames(env: Env, player: Player): Promise<Response> {
-  const [open, finished, rematches, friendRequests] = await Promise.all([
+  const [open, finished, rematches, friendRequests, invites] = await Promise.all([
     listOpenGameItems(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
     listRematchItems(env.DB, player.id, Date.now()),
     listFriendRequests(env.DB, player.id),
+    listInviteItems(env.DB, player.id, Date.now()),
   ]);
-  return uncached({ open, finished, rematches, friendRequests } satisfies MyGames);
+  return uncached({ open, finished, rematches, friendRequests, invites } satisfies MyGames);
 }
 
 /** `PATCH /api/me`: the player chooses a name. */
@@ -59,6 +62,12 @@ export async function deleteMe(request: Request, env: Env, player: Player): Prom
   const open = await listOpenGames(env.DB, player.id, Date.now());
   if (open.length > 0) {
     return Response.json({ error: 'open-games' }, { status: 409 });
+  }
+  // The games that wait for this player end first, so that none stays behind.
+  for (const gameId of await listInvitedGameIds(env.DB, player.id)) {
+    if ((await endInvite(env, gameId, player.id)).status === 503) {
+      return Response.json({ error: 'unavailable' }, { status: 503 });
+    }
   }
   await deletePlayer(env.DB, player.id);
   // The sessions are gone with the player; this clears the cookie.

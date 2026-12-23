@@ -99,9 +99,10 @@ A new migration must also become `NEWEST_MIGRATION` in `health.ts`;
 
 Creates a game room with the caller in seat 0. The request body is JSON:
 
-| Field  | Type   | Rule                            |
-| ------ | ------ | ------------------------------- |
-| `mode` | string | `standard`, `express` or `flip` |
+| Field          | Type           | Rule                                                     |
+| -------------- | -------------- | -------------------------------------------------------- |
+| `mode`         | string         | `standard`, `express` or `flip`                          |
+| `friendshipId` | string, absent | the [friend](#friends) to [invite](#game-invites), by id |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -114,6 +115,11 @@ Answers:
 - `400` when the body is not JSON or breaks a rule above.
 - `401` when nobody is signed in.
 - `403` when a signed-in caller breaks the [origin rule](#origin-rule).
+- `404` with `{ "error": "not-a-friend" }` when `friendshipId` is not a
+  friendship of the caller.
+- `409` with `{ "error": "already-invited", "gameId": string }` when the two have
+  an open [invite](#game-invites), whoever asked. `gameId` is its game, and no
+  game is created.
 - `409` with `{ "error": "too-many-games" }` when the caller has reached the
   [limit of open games](#open-games).
 - `500` when the room could not be set up.
@@ -160,6 +166,19 @@ and follows the [origin rule](#origin-rule). Answers:
 - `409` with `{ "error": "player-gone" }` when the other account is gone.
 - `409` with `{ "error": "too-many-friends" | "too-many-requests", "player": "you" | "opponent" }`
   at a [limit](#friends).
+
+### `DELETE /api/games/:id/invite`
+
+Ends the [invite](#game-invites) to the game `:id`: the friend declines it, or
+the player who asked takes it back. It takes no body and follows the
+[origin rule](#origin-rule). Answers:
+
+- `204`. The game is over without a result.
+- `401` or `403` as `POST /api/games` does.
+- `404` when the game has no open invite of or for the caller, also once the
+  friend joined.
+- `503` with `{ "error": "unavailable" }` when D1 fails. The caller can send the
+  request again.
 
 ### `GET /api/games/:id`
 
@@ -215,7 +234,7 @@ The numbers of the signed-in player, computed from their saved games. Answers:
 The games of the signed-in player. Answers:
 
 - `200` with `{ "open": [...], "finished": [...], "rematches": [...],
-"friendRequests": [...] }` and `Cache-Control: no-store`.
+"friendRequests": [...], "invites": [...] }` and `Cache-Control: no-store`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent" }` for each
     [open game](#open-games), newest first. `opponent` is null while nobody
     else has a seat.
@@ -228,6 +247,10 @@ The games of the signed-in player. Answers:
     [rematch request](#rematch-requests) that waits for this player, newest
     first. `gameId` is the finished game, `opponent` the player who asks and
     `endsAt` the time the request is over.
+  - `invites`: `{ "gameId", "mode", "opponent", "endsAt" }` for each
+    [invite](#game-invites) that waits for this player, newest first. `gameId`
+    is the game to join, `opponent` the player who asks and `endsAt` the time
+    the invite is over.
   - `friendRequests`: the `requests` of
     [`GET /api/me/friends`](#get-apimefriends).
   - `opponent` is the name the other player has now, and null when their account
@@ -279,9 +302,13 @@ Deletes the account of the signed-in player. It takes no body. Answers:
 - `403` when the request breaks the [origin rule](#origin-rule).
 - `409` with `{ "error": "open-games" }` while the player has an
   [open game](#open-games). Nothing is deleted.
+- `503` with `{ "error": "unavailable" }` when D1 cannot end a game that waits
+  for the player by [invite](#game-invites). The account stays.
 
 In one transaction it removes the player, their identities, sessions, open
-games, and the rematch requests, friend requests and friendships from or to them. The finished games stay for the
+games, and the invites, rematch requests, friend requests and friendships from or to them.
+Before that, each game that waits for the player by invite ends as if they
+declined. The finished games stay for the
 opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
@@ -293,7 +320,8 @@ request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
 `PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`,
-`POST` and `DELETE /api/games/:id/rematch`, `POST /api/games/:id/friend` and
+`POST` and `DELETE /api/games/:id/rematch`, `DELETE /api/games/:id/invite`,
+`POST /api/games/:id/friend` and
 `POST` and `DELETE /api/me/friends/:id`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
@@ -355,7 +383,7 @@ expired one, so a session whose cookie never comes back does not stay.
 
 ## Database
 
-Players, sessions, friendships, open games and finished games live in the D1 database `milestones`, bound as `DB` in
+Players, sessions, friendships, game invites, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
 | Table             | Columns                                                                                                         | Holds                                                                             |
@@ -367,6 +395,7 @@ Players, sessions, friendships, open games and finished games live in the D1 dat
 | `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
 | `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                    | one row per seat of a finished game; `player_id` is NULL when the account is gone |
 | `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                           | one row per open [rematch request](#rematch-requests)                             |
+| `game_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                           | one row per open [invite](#game-invites)                                          |
 | `friendships`     | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                               | one row per pair of [friends or request](#friends)                                |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
@@ -504,8 +533,37 @@ its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
 At the limit, `POST /api/games` answers `409`, and a `join` for a new seat gets
 `too-many-games`. A player who has a seat is let in.
 
+An [invite](#game-invites) does not count for the friend until they join. At the
+limit their `join` gets `too-many-games`, and the invite stays.
+
 A [rematch](#game-over-and-rematch) is refused when a seated player is at the
 limit. The finished game does not count, also while its row is still there.
+
+## Game invites
+
+A player can invite a [friend](#friends) to a game with the `friendshipId` of
+[`POST /api/games`](#post-apigames). The room keeps the second seat for that
+friend: any other player, also one with the link, gets `room-full`. The room
+decides who may sit. The D1 table `game_invites` only shows the invite to the
+friend, in [`GET /api/me/games`](#get-apimegames).
+`apps/server/src/gameInvites.ts` is its only reader and writer, apart from the
+deletion of an account.
+
+- Two players have at most one open invite, whoever asked; a unique index holds
+  this also for requests at the same moment.
+- A friendship that ends later does not end an open invite.
+- An invite lives 10 minutes from the creation of the game. The friend joins it
+  as any game, with a [`join`](#joining) on its socket, which removes the invite.
+- Until then the invite ends by
+  [`DELETE /api/games/:id/invite`](#delete-apigamesidinvite), by the deletion of
+  the friend's account, or when its time is over. The room then removes the
+  invite and the open game, deletes its storage and closes every socket with the
+  close code 1008 after an `error`: `invite-declined` when the friend declined,
+  `invite-expired` when the time is over, and `expired` when the player who asked
+  took it back.
+- When D1 fails at that moment, the room stays. A `DELETE` gets `503`, and an
+  overdue invite is tried again after 5 seconds. The friend gets no seat
+  meanwhile.
 
 ## Storage of `GameRoom`
 
@@ -524,6 +582,7 @@ Written when the game is created.
 | `createdAt`      | number         | creation time, epoch milliseconds                                     |
 | `waitingSince`   | number, absent | when the second player took the seat                                  |
 | `seats`          | two `Seat`s    | seat 0 is the creator                                                 |
+| `invitedId`      | string, absent | the friend the second seat is kept for                                |
 | `rematchOf`      | string or null | null for a new game                                                   |
 | `rematchVotes`   | two booleans   | `[false, false]` for a new game                                       |
 | `rematchGameId`  | string or null | null for a new game                                                   |
@@ -687,7 +746,8 @@ due, and sets it again after a change to these times:
   and the game is not dealt, the room deletes all of its storage and its
   [open games](#open-games), also when both seats are taken. A player who is
   connected to a deleted room gets `expired`, and the socket is closed with code
-  `1008`.
+  `1008`. An open [invite](#game-invites) ends the same way, with
+  `invite-expired`.
 - **In a running game:** 24 hours after the last move, when the room is deleted
   (see [Turn timer](#turn-timer)). The end of a turn sets no alarm.
 - **After the end:** the earliest of these. A time that has passed fires at
@@ -857,7 +917,8 @@ The error codes:
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
 - From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
-  `not-started`, `claim-too-early`, `claim-own-turn`, `expired`, `unavailable`.
+  `not-started`, `claim-too-early`, `claim-own-turn`, `expired`, `unavailable`,
+  `invite-declined`, `invite-expired` (see [Game invites](#game-invites)).
 
 #### `gameOver`
 
@@ -893,6 +954,7 @@ The first message on a socket must be `join`. Until then every other frame gets
 | the player of a seat                    | the socket takes that seat |
 | another player, seat 1 empty            | the player takes seat 1    |
 | another player, seat 1 taken            | `room-full`, then close    |
+| not the [invited](#game-invites) friend | `room-full`, then close    |
 | a new seat, [at the limit](#open-games) | `too-many-games`, close    |
 | anyone, for a room that does not exist  | `expired`, then close      |
 | a new seat, while D1 fails              | `unavailable`, then close  |

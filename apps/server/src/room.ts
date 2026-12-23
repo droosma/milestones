@@ -18,6 +18,8 @@ import {
 
 import {
   IDLE_GAME_MS,
+  INVITE_RETRY_MS,
+  INVITE_TTL_MS,
   JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
   deadlineAfterMove,
@@ -27,6 +29,7 @@ import {
   voteEndsAt,
 } from './clock.js';
 import type { Env } from './env.js';
+import { removeGameInvite } from './gameInvites.js';
 import { type FinishedGame, saveGame } from './games.js';
 import type { LogEntry } from './log.js';
 import { RENEW_AFTER_MS, claimOpenGame, removeOpenGame, renewOpenGame } from './openGames.js';
@@ -66,7 +69,15 @@ export type InitBody = {
   mode: ProfileId;
   seats: [SeatInit] | [SeatInit, SeatInit];
   rematchOf: string | null;
+  // A game for a friend: who the second seat is kept for, and the time of the
+  // invite, from which its end counts.
+  invitedId?: string;
+  createdAt?: number;
 };
+
+/** The body of the internal `POST /end-invite`, by which the Worker declines an
+ *  invite or takes it back for a player. */
+export type EndInviteBody = { playerId: string };
 
 /** The body of the internal `POST /rematch`, the answer of a player to a
  *  rematch request, sent by the Worker. */
@@ -88,6 +99,8 @@ const ERROR_TEXT = {
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
   'too-many-games': 'You already have the most open games allowed',
+  'invite-declined': 'Your friend declined the invite',
+  'invite-expired': 'The time of the invite is over',
   unavailable: 'The server could not add the game. Try again in a moment',
   expired: 'This game no longer exists',
   'not-started': 'The game has not started yet',
@@ -138,8 +151,11 @@ const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(m
 const sendError = (ws: WebSocket, code: ErrorCode) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
+/** Why a socket is turned away for good. */
+type Refusal = 'room-full' | 'too-many-games' | 'expired' | 'invite-declined' | 'invite-expired';
+
 /** Turns a socket away: the error, then the close. */
-function refuse(ws: WebSocket, code: 'room-full' | 'too-many-games' | 'expired'): void {
+function refuse(ws: WebSocket, code: Refusal): void {
   sendError(ws, code);
   ws.close(1008, code);
 }
@@ -190,6 +206,11 @@ function stateFor(
 function lostToDeploy(seat: Seat, currentVersion: string): boolean {
   return seat.version !== currentVersion;
 }
+
+/** Whether the room still waits for the friend it was created for. */
+const invitePending = (room: Room) => room.invitedId !== undefined && !room.seats[1].playerId;
+
+const inviteOver = (room: Room) => room.createdAt + INVITE_TTL_MS <= Date.now();
 
 const emptySeat = (): Seat => ({
   playerId: null,
@@ -275,12 +296,21 @@ export class GameRoom extends DurableObject<Env> {
     if (request.method === 'POST' && pathname === '/opponent') {
       return this.opponentOf(await request.json<OpponentBody>());
     }
+    if (request.method === 'POST' && pathname === '/end-invite') {
+      const body = await request.json<EndInviteBody>();
+      return this.ctx.blockConcurrencyWhile(() => this.answerEndInvite(body));
+    }
     if (request.method !== 'POST' || pathname !== '/init') {
       return new Response('Not found', { status: 404 });
     }
-    const { mode, seats, rematchOf } = await request.json<InitBody>();
+    const {
+      mode,
+      seats,
+      rematchOf,
+      invitedId,
+      createdAt = Date.now(),
+    } = await request.json<InitBody>();
     const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
-    const createdAt = Date.now();
     const room: Room = {
       gameId: this.ctx.id.toString(),
       mode,
@@ -289,10 +319,42 @@ export class GameRoom extends DurableObject<Env> {
       rematchOf,
       rematchVotes: [false, false],
       rematchGameId: null,
+      ...(invitedId !== undefined && { invitedId }),
     };
     await putRoom(this.ctx.storage, room);
     await this.schedule(room, null);
     return new Response(null, { status: 204 });
+  }
+
+  /** Ends the invite for one of its two players: the friend declines, or the
+   *  player who asked takes it back. Runs only inside `blockConcurrencyWhile`,
+   *  which the caller holds. */
+  private async answerEndInvite({ playerId }: EndInviteBody): Promise<Response> {
+    await this.settle();
+    const room = await getRoom(this.ctx.storage);
+    const declined = playerId === room?.invitedId;
+    if (!room || !invitePending(room) || (!declined && playerId !== room.seats[0].playerId)) {
+      return new Response('Not found', { status: 404 });
+    }
+    return (await this.endInvite(room.gameId, declined ? 'invite-declined' : 'expired'))
+      ? new Response(null, { status: 204 })
+      : Response.json({ error: 'unavailable' }, { status: 503 });
+  }
+
+  /** Ends a game whose friend has not joined: frees the place of the player who
+   *  asked, removes the invite and deletes the room. D1 goes first: when it
+   *  fails, the room stays, so that this can run again, and the result is false. */
+  private async endInvite(gameId: string, code: Refusal): Promise<boolean> {
+    try {
+      await removeOpenGame(this.env.DB, gameId);
+      await removeGameInvite(this.env.DB, gameId);
+    } catch (error) {
+      console.error('could not end the invite', error);
+      return false;
+    }
+    await this.ctx.storage.deleteAll();
+    this.turnAway(code);
+    return true;
   }
 
   /** The id of the other player, for a player with a seat in a dealt game. */
@@ -409,14 +471,22 @@ export class GameRoom extends DurableObject<Env> {
     return current;
   }
 
-  /** Brings a running game up to date before anything reads it. It ends without
-   *  a result when nobody moved for too long. A restart can close sockets
+  /** Brings the room up to date before anything reads it. An invite whose time
+   *  is over ends the waiting game. A running game ends without a result when
+   *  nobody moved for too long. A restart can close sockets
    *  without `webSocketClose`: drops each seat that a deploy left marked
    *  connected without a socket. Runs only inside `blockConcurrencyWhile`,
    *  which the caller holds. */
   private async settle(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room) {
+      return;
+    }
+    // The alarm can be late, or D1 failed it.
+    if (invitePending(room) && inviteOver(room)) {
+      if (!(await this.endInvite(room.gameId, 'invite-expired'))) {
+        await this.ctx.storage.setAlarm(Date.now() + INVITE_RETRY_MS);
+      }
       return;
     }
     const game = await this.readGame(room);
@@ -493,13 +563,14 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** The seat that the socket takes, which changes `room`: that of its player,
-   *  else the empty second one. */
+   *  else the empty second one, which a game for a friend keeps for them. */
   private claimSeat(room: Room, player: Attachment['player']): PlayerIndex | 'room-full' {
     const own = room.seats.findIndex((seat) => seat.playerId === player.id);
     if (own !== -1) {
       return own as PlayerIndex;
     }
-    if (room.seats[1].playerId) {
+    const kept = room.invitedId !== undefined && room.invitedId !== player.id;
+    if (room.seats[1].playerId || kept) {
       return 'room-full';
     }
     room.seats[1] = { ...emptySeat(), playerId: player.id, name: player.name, connected: true };
@@ -523,6 +594,12 @@ export class GameRoom extends DurableObject<Env> {
       if (ws.readyState === WebSocket.READY_STATE_OPEN) {
         refuse(ws, 'expired');
       }
+      return;
+    }
+    // Still here after its time: D1 did not take the end of the invite.
+    if (player.id === room.invitedId && invitePending(room) && inviteOver(room)) {
+      sendError(ws, 'unavailable');
+      ws.close(1011, 'unavailable');
       return;
     }
     const playersBefore = room.seats.map((taken) => taken.playerId);
@@ -560,6 +637,9 @@ export class GameRoom extends DurableObject<Env> {
       putRoom(this.ctx.storage, room),
       ...(restartsWait ? [this.schedule(room, null)] : []),
     ]);
+    if (newSeat && room.invitedId !== undefined) {
+      await this.forgetGameInvite(room.gameId);
+    }
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
     const opponentName = room.seats[other(seat)].name;
@@ -612,6 +692,16 @@ export class GameRoom extends DurableObject<Env> {
       await removeOpenGame(this.env.DB, gameId);
     } catch (error) {
       console.error('could not remove the open game', error);
+    }
+  }
+
+  /** Removes the invite to this room. A failure is logged: the row ends by
+   *  itself. */
+  private async forgetGameInvite(gameId: string): Promise<void> {
+    try {
+      await removeGameInvite(this.env.DB, gameId);
+    } catch (error) {
+      console.error('could not remove the invite', error);
     }
   }
 
@@ -982,13 +1072,19 @@ export class GameRoom extends DurableObject<Env> {
   /** Deletes all storage of the room and turns away every open socket. */
   private async expire(gameId: string): Promise<void> {
     await this.ctx.storage.deleteAll();
-    for (const socket of this.ctx.getWebSockets()) {
-      if (socket.readyState === WebSocket.READY_STATE_OPEN) {
-        refuse(socket, 'expired');
-      }
-    }
+    this.turnAway('expired');
     await this.forgetOpenGame(gameId);
     await this.forgetInvite(gameId);
+    await this.forgetGameInvite(gameId);
+  }
+
+  /** Turns every open socket away. */
+  private turnAway(code: Refusal): void {
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState === WebSocket.READY_STATE_OPEN) {
+        refuse(socket, code);
+      }
+    }
   }
 
   /** The alarm of a finished room. It has more than one reason to fire, so it
@@ -1094,6 +1190,14 @@ export class GameRoom extends DurableObject<Env> {
   private async expireUndealt(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     if (!room || (await getGame(this.ctx.storage))) {
+      return;
+    }
+    // `settle` ends an invite whose time is over, and sets the alarm when it
+    // cannot.
+    if (invitePending(room)) {
+      if (!inviteOver(room)) {
+        await this.schedule(room, null);
+      }
       return;
     }
     if (room.waitingSince !== undefined && room.waitingSince + JOIN_TIMEOUT_MS > Date.now()) {
