@@ -67,3 +67,34 @@
   font-size: 14px;
   text-align: center;
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  /* Over both columns of Home, which is a grid. */
+  .requests {
+    grid-column: 1 / -1;
+  }
+
+  .request {
+    padding: 16px;
+  }
+
+  .text {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .mode {
+    font-size: 15px;
+  }
+
+  .play,
+  .decline {
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .message {
+    font-size: 16px;
+  }
+}

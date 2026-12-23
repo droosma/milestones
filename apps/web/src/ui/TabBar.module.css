@@ -25,3 +25,28 @@
 .active {
   color: var(--color-gold);
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .bar {
+    justify-content: center;
+    gap: 8px;
+    padding: 8px;
+    border-top: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .tab,
+  .active {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+  }
+
+  .active {
+    background: var(--color-card);
+  }
+}

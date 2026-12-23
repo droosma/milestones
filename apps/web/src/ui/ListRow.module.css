@@ -26,3 +26,15 @@
   color: var(--color-text-muted);
   font-size: 12px;
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .title {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .subtitle {
+    font-size: 14px;
+  }
+}

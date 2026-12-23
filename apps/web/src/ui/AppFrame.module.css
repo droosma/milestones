@@ -14,3 +14,10 @@
   display: flex;
   flex-direction: column;
 }
+
+/* The wide layout (ui/useSizes.ts): each screen sets the width of its column. */
+@media (min-width: 900px) and (min-height: 640px) {
+  .frame {
+    max-width: none;
+  }
+}

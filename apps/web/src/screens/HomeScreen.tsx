@@ -14,6 +14,7 @@ import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
+import { useSizes } from '../ui/useSizes';
 import { MODES, MODE_ORDER } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
@@ -49,6 +50,7 @@ function Banner({ count, text, onClick }: BannerProps): JSX.Element {
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
+  const { wide } = useSizes();
   const { state, expire } = usePlayer();
   const name = state.status === 'signed-in' ? state.player.name : '';
   const stats = useStats();
@@ -103,6 +105,51 @@ export function HomeScreen(): JSX.Element {
     navigate({ screen: 'game', gameId: created.gameId });
   };
 
+  const modes = (
+    <section className={styles.modes} aria-label="Choose a mode">
+      <h2 className={styles.modesTitle}>Choose a mode</h2>
+      {MODE_ORDER.map((id) => {
+        const mode = MODES[id];
+        const isSelected = id === selectedId;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={isSelected}
+            className={isSelected ? styles.modeSelected : styles.mode}
+            onClick={() => {
+              setSelectedId(id);
+            }}
+          >
+            <span className={isSelected ? styles.modeIconActive : styles.modeIcon}>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d={mode.icon} />
+              </svg>
+            </span>
+            <span className={styles.modeText}>
+              <span className={styles.modeName}>{mode.name}</span>
+              <span className={styles.modeDescription}>{mode.description}</span>
+            </span>
+            <span className={styles.modeLength}>{mode.typicalLength}</span>
+          </button>
+        );
+      })}
+    </section>
+  );
+
+  // A wide window has the modes in a column of their own, after the column with
+  // the buttons. The order in the page, and so of the keyboard focus, follows
+  // the eye.
   return (
     <div className={styles.screen}>
       <RematchRequests games={myGames} />
@@ -115,143 +162,109 @@ export function HomeScreen(): JSX.Element {
         <Avatar initials={initials(name)} color={account.me().avatarColor} size={44} />
       </header>
 
-      <section className={styles.playerCard}>
-        <div>
-          <div className={styles.welcome}>Welcome back</div>
-          <div className={styles.playerName}>{name}</div>
-        </div>
-        <dl className={styles.stats}>
-          <div className={styles.stat}>
-            <dt className={styles.statLabel}>Games</dt>
-            <dd className={styles.statValue}>{totals?.total.games ?? '–'}</dd>
+      <div className={styles.column}>
+        <section className={styles.playerCard}>
+          <div>
+            <div className={styles.welcome}>Welcome back</div>
+            <div className={styles.playerName}>{name}</div>
           </div>
-          <div className={styles.stat}>
-            <dt className={styles.statLabel}>Win rate</dt>
-            <dd className={styles.statValue}>{formatRate(totals?.winRate ?? null)}</dd>
-          </div>
-          <div className={styles.stat}>
-            <dt className={styles.statLabel}>Streak</dt>
-            <dd className={styles.statValue}>{formatStreak(totals?.streak ?? null)}</dd>
-          </div>
-        </dl>
-      </section>
+          <dl className={styles.stats}>
+            <div className={styles.stat}>
+              <dt className={styles.statLabel}>Games</dt>
+              <dd className={styles.statValue}>{totals?.total.games ?? '–'}</dd>
+            </div>
+            <div className={styles.stat}>
+              <dt className={styles.statLabel}>Win rate</dt>
+              <dd className={styles.statValue}>{formatRate(totals?.winRate ?? null)}</dd>
+            </div>
+            <div className={styles.stat}>
+              <dt className={styles.statLabel}>Streak</dt>
+              <dd className={styles.statValue}>{formatStreak(totals?.streak ?? null)}</dd>
+            </div>
+          </dl>
+        </section>
 
-      <section className={styles.modes} aria-label="Choose a mode">
-        <h2 className={styles.modesTitle}>Choose a mode</h2>
-        {MODE_ORDER.map((id) => {
-          const mode = MODES[id];
-          const isSelected = id === selectedId;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={isSelected}
-              className={isSelected ? styles.modeSelected : styles.mode}
+        {!wide && modes}
+
+        {openGame === undefined ? (
+          previews && (
+            <Banner
+              count={yourTurn}
+              text={`Your turn in ${yourTurn} of ${asyncGames.length} async games`}
               onClick={() => {
-                setSelectedId(id);
+                navigate({ screen: 'games' });
               }}
-            >
-              <span className={isSelected ? styles.modeIconActive : styles.modeIcon}>
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d={mode.icon} />
-                </svg>
-              </span>
-              <span className={styles.modeText}>
-                <span className={styles.modeName}>{mode.name}</span>
-                <span className={styles.modeDescription}>{mode.description}</span>
-              </span>
-              <span className={styles.modeLength}>{mode.typicalLength}</span>
-            </button>
-          );
-        })}
-      </section>
-
-      {openGame === undefined ? (
-        previews && (
+            />
+          )
+        ) : openGames.length === 1 ? (
           <Banner
-            count={yourTurn}
-            text={`Your turn in ${yourTurn} of ${asyncGames.length} async games`}
+            count={null}
+            // No name while the friend has not joined, or their account is gone.
+            text={
+              openGame.opponent === null
+                ? 'Back to your game'
+                : `Back to your game with ${openGame.opponent}`
+            }
+            onClick={() => {
+              navigate({ screen: 'game', gameId: openGame.gameId });
+            }}
+          />
+        ) : (
+          <Banner
+            count={null}
+            text={`You have ${openGames.length} open games`}
             onClick={() => {
               navigate({ screen: 'games' });
             }}
           />
-        )
-      ) : openGames.length === 1 ? (
-        <Banner
-          count={null}
-          // No name while the friend has not joined, or their account is gone.
-          text={
-            openGame.opponent === null
-              ? 'Back to your game'
-              : `Back to your game with ${openGame.opponent}`
-          }
-          onClick={() => {
-            navigate({ screen: 'game', gameId: openGame.gameId });
-          }}
-        />
-      ) : (
-        <Banner
-          count={null}
-          text={`You have ${openGames.length} open games`}
-          onClick={() => {
-            navigate({ screen: 'games' });
-          }}
-        />
-      )}
+        )}
 
-      <div className={styles.actions}>
-        <div className={styles.startRow}>
+        <div className={styles.actions}>
+          <div className={styles.startRow}>
+            {previews && (
+              <button
+                type="button"
+                className={styles.findButton}
+                onClick={() => {
+                  navigate({ screen: 'searching', mode: selectedId, hold: false });
+                }}
+              >
+                Find {selected.name} opponent
+              </button>
+            )}
+            <button
+              type="button"
+              className={previews ? styles.friendButton : styles.findButton}
+              disabled={creating}
+              onClick={() => {
+                void playFriend();
+              }}
+            >
+              Play a friend
+            </button>
+          </div>
+          {failure !== null && (
+            <p className={styles.error} role="alert">
+              {failure === 'too-many-games'
+                ? TOO_MANY_GAMES
+                : 'Could not create the game. Try again.'}
+            </p>
+          )}
           {previews && (
             <button
               type="button"
-              className={styles.findButton}
+              className={styles.challengeButton}
               onClick={() => {
-                navigate({ screen: 'searching', mode: selectedId, hold: false });
+                navigate({ screen: 'buddies', challenge: null });
               }}
             >
-              Find {selected.name} opponent
+              Challenge a buddy
             </button>
           )}
-          <button
-            type="button"
-            className={previews ? styles.friendButton : styles.findButton}
-            disabled={creating}
-            onClick={() => {
-              void playFriend();
-            }}
-          >
-            Play a friend
-          </button>
         </div>
-        {failure !== null && (
-          <p className={styles.error} role="alert">
-            {failure === 'too-many-games'
-              ? TOO_MANY_GAMES
-              : 'Could not create the game. Try again.'}
-          </p>
-        )}
-        {previews && (
-          <button
-            type="button"
-            className={styles.challengeButton}
-            onClick={() => {
-              navigate({ screen: 'buddies', challenge: null });
-            }}
-          >
-            Challenge a buddy
-          </button>
-        )}
       </div>
+
+      {wide && modes}
     </div>
   );
 }

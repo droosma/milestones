@@ -25,3 +25,15 @@
   font-size: 16px;
   cursor: pointer;
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .message {
+    font-size: 18px;
+  }
+
+  .retry {
+    min-height: 55px;
+    font-size: 18px;
+  }
+}

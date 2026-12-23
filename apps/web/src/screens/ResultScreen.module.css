@@ -257,3 +257,100 @@
   font-weight: 600;
   text-align: center;
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 640px;
+    margin: auto;
+    gap: 18px;
+    padding: 32px 24px;
+  }
+
+  .title {
+    font-size: 37px;
+    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    font-size: 16px;
+  }
+
+  .strike {
+    font-size: 17px;
+  }
+
+  .players {
+    padding: 18px;
+  }
+
+  .playerInfo {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .playerName {
+    font-size: 17px;
+  }
+
+  .playerMilestones {
+    font-size: 14px;
+  }
+
+  .pointsValue {
+    font-size: 21px;
+  }
+
+  .pointsLabel {
+    font-size: 13px;
+  }
+
+  .rating {
+    padding: 18px;
+  }
+
+  .ratingLabel {
+    font-size: 14px;
+  }
+
+  .ratingValue {
+    font-size: 25px;
+  }
+
+  .ratingDelta {
+    font-size: 17px;
+  }
+
+  .kpi {
+    padding: 14px;
+  }
+
+  .kpiLabel {
+    font-size: 13px;
+  }
+
+  .kpiValue {
+    font-size: 20px;
+  }
+
+  .fair {
+    font-size: 14px;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .rematchNotice {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .homeButton,
+  .rematchButton {
+    height: 60px;
+    font-size: 17px;
+  }
+}

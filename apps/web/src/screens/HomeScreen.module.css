@@ -28,6 +28,11 @@
   letter-spacing: -0.01em;
 }
 
+/* The player, the banner and the buttons. No box on a phone. */
+.column {
+  display: contents;
+}
+
 .playerCard {
   display: flex;
   flex-direction: column;
@@ -252,4 +257,118 @@
   margin: 0;
   font-size: 13px;
   color: var(--color-card-coral);
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+    gap: 20px 32px;
+    padding: 32px 24px;
+  }
+
+  /* Over the messages, which come first in the page. It takes no focus. */
+  .header {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    height: auto;
+    min-height: 51px;
+  }
+
+  .brandName {
+    font-size: 30px;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .playerCard {
+    gap: 20px;
+    padding: 24px;
+  }
+
+  .welcome {
+    font-size: 15px;
+  }
+
+  .playerName {
+    font-size: 26px;
+    overflow-wrap: anywhere;
+  }
+
+  .statLabel {
+    font-size: 13px;
+  }
+
+  .statValue {
+    font-size: 21px;
+  }
+
+  .modes {
+    gap: 14px;
+  }
+
+  .modesTitle {
+    font-size: 14px;
+  }
+
+  .mode,
+  .modeSelected {
+    gap: 18px;
+    padding: 22px 20px;
+  }
+
+  .modeName {
+    font-size: 21px;
+  }
+
+  .modeDescription {
+    font-size: 15px;
+  }
+
+  .modeLength {
+    font-size: 14px;
+  }
+
+  .banner {
+    padding: 14px 16px;
+    font-size: 16px;
+  }
+
+  .bannerCount {
+    min-width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+
+  .findButton {
+    height: 62px;
+    font-size: 20px;
+  }
+
+  .friendButton {
+    height: 62px;
+    padding: 0 var(--space-4);
+    font-size: 17px;
+  }
+
+  .challengeButton {
+    height: 58px;
+    font-size: 17px;
+  }
+
+  .error {
+    font-size: 15px;
+  }
 }

@@ -191,3 +191,13 @@
   font-size: 15px;
   cursor: pointer;
 }
+
+/* The wide layout (ui/useSizes.ts): this screen keeps the phone column. */
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    width: 100%;
+    max-width: 390px;
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+}
