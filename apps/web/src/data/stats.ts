@@ -91,6 +91,7 @@ function sampleGames(now: number): MyGames {
         opponent: null,
       },
     ],
+    rematches: [],
   };
 }
 

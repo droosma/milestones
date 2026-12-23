@@ -199,7 +199,7 @@ export const ErrorMessage = z.object({
 
 /** The end of the game. `seed` is the revealed shuffle seed. `rematchVotes`
  *  says per seat who asked for a rematch. `rematchRefused` is set only when the
- *  server just refused one, with the seat that cannot start it. `summary` holds
+ *  server just refused one, with the seat that cannot start or declined it. `summary` holds
  *  the numbers of the seat that receives the message, never those of the
  *  opponent. `startedAt` (the deal) and `endedAt` are in epoch milliseconds.
  *  `handPenalties` lists the scored hands in play order, each with the penalty
@@ -212,7 +212,7 @@ export const GameOver = z.object({
   rematchVotes: z.tuple([z.boolean(), z.boolean()]),
   rematchGameId: z.string().nullable(),
   rematchRefused: z
-    .object({ reason: z.enum(['too-many-games', 'player-gone']), seat: PlayerIndex })
+    .object({ reason: z.enum(['too-many-games', 'player-gone', 'declined']), seat: PlayerIndex })
     .optional(),
   summary: SeatSummary,
   startedAt: z.number().int(),

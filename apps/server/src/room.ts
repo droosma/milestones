@@ -27,6 +27,7 @@ import {
   nextAlarm,
   saveDelay,
   turnSeconds,
+  voteEndsAt,
 } from './clock.js';
 import type { Env } from './env.js';
 import { type FinishedGame, saveGame } from './games.js';
@@ -35,6 +36,7 @@ import { claimOpenGame, removeOpenGame } from './openGames.js';
 import { applyIntent } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
+import { putRematchInvite, removeRematchInvite } from './rematchInvites.js';
 import { createSeed } from './shuffle.js';
 import { recordOf, summarize } from './summary.js';
 import {
@@ -68,6 +70,10 @@ export type InitBody = {
   seats: [SeatInit] | [SeatInit, SeatInit];
   rematchOf: string | null;
 };
+
+/** The body of the internal `POST /rematch`, the answer of a player to a
+ *  rematch request, sent by the Worker. */
+export type AnswerBody = { playerId: string; accept: boolean };
 
 /** Kept on every socket; it survives hibernation. The socket has joined once
  *  it has a seat. */
@@ -112,6 +118,8 @@ const ERROR_TEXT = {
 } satisfies Record<ErrorCode, string>;
 
 type RematchRefusal = Extract<ServerMessage, { type: 'gameOver' }>['rematchRefused'];
+
+const noRematch = () => Response.json({ error: 'no-rematch' }, { status: 404 });
 
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
 
@@ -254,6 +262,10 @@ export class GameRoom extends DurableObject<Env> {
     // Asked by the finished room that links to this one as its rematch.
     if (request.method === 'GET' && pathname === '/status') {
       return new Response(null, { status: (await getRoom(this.ctx.storage)) ? 204 : 404 });
+    }
+    if (request.method === 'POST' && pathname === '/rematch') {
+      const body = await request.json<AnswerBody>();
+      return this.ctx.blockConcurrencyWhile(() => this.answerRematch(body));
     }
     if (request.method !== 'POST' || pathname !== '/init') {
       return new Response('Not found', { status: 404 });
@@ -575,15 +587,110 @@ export class GameRoom extends DurableObject<Env> {
     const room = (await getRoom(this.ctx.storage))!;
     await this.forgetExpiredRematch(room);
     const repeated = room.rematchVotes[seat];
+    const first = !room.rematchVotes.some(Boolean);
     room.rematchVotes[seat] = true;
+    if (first) {
+      room.rematchAskedAt = Date.now();
+    }
     await putRoom(this.ctx.storage, room);
     if (!room.rematchVotes.every(Boolean)) {
       if (!repeated) {
+        await this.schedule(room, game);
         this.sendResult(room, game);
+        // After the result: a slow D1 must not delay the answer.
+        await this.invite(room, seat);
       }
     } else if (room.rematchGameId === null) {
       await this.openRematch(room, game);
     }
+  }
+
+  /** Accepts or declines the rematch that the other player asked for. The
+   *  votes of this room decide, not the row in D1. Runs only inside
+   *  `blockConcurrencyWhile`, which the caller holds. */
+  private async answerRematch({ playerId, accept }: AnswerBody): Promise<Response> {
+    const room = await getRoom(this.ctx.storage);
+    const game = await getGame(this.ctx.storage);
+    if (!room || game?.state.status !== 'finished') {
+      return noRematch();
+    }
+    const seat = room.seats.findIndex((taken) => taken.playerId === playerId) as PlayerIndex | -1;
+    if (seat === -1) {
+      return noRematch();
+    }
+    await this.forgetExpiredRematch(room);
+    const asked = room.rematchVotes[other(seat)];
+    if (!accept) {
+      if (!asked || room.rematchVotes[seat]) {
+        return noRematch();
+      }
+      room.rematchVotes = [false, false];
+      await putRoom(this.ctx.storage, room);
+      await this.schedule(room, game);
+      await this.forgetInvite(room.gameId);
+      this.sendResult(room, game, { reason: 'declined', seat });
+      return new Response(null, { status: 204 });
+    }
+    if (!asked) {
+      return noRematch();
+    }
+    // A repeated answer gets the room that is open already.
+    if (room.rematchGameId !== null) {
+      return Response.json({ gameId: room.rematchGameId });
+    }
+    room.rematchVotes[seat] = true;
+    await putRoom(this.ctx.storage, room);
+    const refused = await this.openRematch(room, game);
+    if (refused) {
+      const player = refused.seat === seat ? 'you' : 'opponent';
+      return Response.json({ error: refused.reason, player }, { status: 409 });
+    }
+    // Null when D1 or the new room failed: the votes are kept.
+    return room.rematchGameId === null
+      ? Response.json({ error: 'unavailable' }, { status: 503 })
+      : Response.json({ gameId: room.rematchGameId });
+  }
+
+  /** Shows the request of `seat` to the other player, also after they left.
+   *  A failure is logged: both can still agree in this room. */
+  private async invite(room: Room, seat: PlayerIndex): Promise<void> {
+    const askerId = room.seats[seat].playerId;
+    const askedId = room.seats[other(seat)].playerId;
+    // Rooms written before sign-in have seats without a player.
+    if (!askerId || !askedId) {
+      return;
+    }
+    try {
+      const { gameId, mode, rematchAskedAt } = room;
+      const row = { gameId, askerId, askedId, mode, askedAt: rematchAskedAt! };
+      await putRematchInvite(this.env.DB, row);
+    } catch (error) {
+      console.error('could not add the rematch request', error);
+    }
+  }
+
+  /** Removes the request of this room. A failure is logged: the row ends by
+   *  itself. */
+  private async forgetInvite(gameId: string): Promise<void> {
+    try {
+      await removeRematchInvite(this.env.DB, gameId);
+    } catch (error) {
+      console.error('could not remove the rematch request', error);
+    }
+  }
+
+  /** Clears a rematch vote that got no answer in time, so that a late answer
+   *  opens no game. Returns whether it did. Runs only inside
+   *  `blockConcurrencyWhile`, which the caller holds. */
+  private async forgetUnansweredVote(room: Room): Promise<boolean> {
+    const endsAt = voteEndsAt(room);
+    if (endsAt === null || endsAt > Date.now()) {
+      return false;
+    }
+    room.rematchVotes = [false, false];
+    await putRoom(this.ctx.storage, room);
+    await this.forgetInvite(room.gameId);
+    return true;
   }
 
   /** Counts the rematch `id` toward the limit of both seats. Returns why a
@@ -607,8 +714,8 @@ export class GameRoom extends DurableObject<Env> {
   /** Creates the rematch room and tells both seats its id. When a seat cannot
    *  start a game, clears the votes and tells both seats why. When D1 or the
    *  new room fails, the votes are kept, both seats are told of them and the
-   *  alarm tries again. */
-  private async openRematch(room: Room, game: StoredGame): Promise<void> {
+   *  alarm tries again. Returns the refusal, if there is one. */
+  private async openRematch(room: Room, game: StoredGame): Promise<RematchRefusal> {
     const id = this.env.GAME_ROOM.newUniqueId();
     const seatInit = ({ playerId, name }: Seat): SeatInit => ({
       playerId: playerId!,
@@ -645,7 +752,12 @@ export class GameRoom extends DurableObject<Env> {
     room.ending ??= settled(Date.now());
     room.ending.rematchRetryAt = created || refused ? null : Date.now() + REMATCH_RETRY_MS;
     await Promise.all([putRoom(this.ctx.storage, room), this.schedule(room, game)]);
+    // Kept while D1 or the new room fails, so the answer can be given again.
+    if (created || refused) {
+      await this.forgetInvite(room.gameId);
+    }
     this.sendResult(room, game, refused);
+    return refused;
   }
 
   /** Sends every joined socket the result with the state of the rematch. */
@@ -677,11 +789,13 @@ export class GameRoom extends DurableObject<Env> {
     };
   }
 
-  /** Unlinks a rematch room that expired, so the players can ask again. Writes
+  /** Unlinks a rematch room that expired and clears an unanswered vote, so the
+   *  players can ask again. Writes
    *  `room` back after a fetch, so it runs only inside `blockConcurrencyWhile`,
    *  which the caller holds. */
   private async forgetExpiredRematch(room: Room): Promise<void> {
     if (room.rematchGameId === null) {
+      await this.forgetUnansweredVote(room);
       return;
     }
     const id = this.env.GAME_ROOM.idFromString(room.rematchGameId);
@@ -806,6 +920,7 @@ export class GameRoom extends DurableObject<Env> {
       }
     }
     await this.forgetOpenGame(gameId);
+    await this.forgetInvite(gameId);
   }
 
   /** The alarm of a finished room. It has more than one reason to fire, so it
@@ -817,6 +932,9 @@ export class GameRoom extends DurableObject<Env> {
       if (ending?.saved && ending.endedAt + KEEP_FINISHED_MS <= Date.now()) {
         await this.expire(room.gameId);
         return true;
+      }
+      if (await this.forgetUnansweredVote(room)) {
+        this.sendResult(room, game);
       }
       const retryAt = room.ending?.rematchRetryAt ?? null;
       // A room without an ending set its alarm only for the rematch.
@@ -917,7 +1035,8 @@ export class GameRoom extends DurableObject<Env> {
    *  abandons it when a reconnect window ran out, and plays the timeout move
    *  when the turn deadline has passed. After the end: deletes a saved room
    *  that was kept long enough, else does what is due of trying again to open
-   *  an agreed rematch, while a player still waits, and to save the game. */
+   *  an agreed rematch, while a player still waits, of clearing an unanswered
+   *  rematch vote and of saving the game. */
   override async alarm(): Promise<void> {
     await this.ctx.blockConcurrencyWhile(() => this.dropLostSeats());
     const room = await getRoom(this.ctx.storage);

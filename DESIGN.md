@@ -40,6 +40,8 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
    with matchmaking. Offer **Rematch** (both must accept) and **Back to home**.
 
 - **Decided**: A rematch is a new game.
+- **Decided**: A rematch request also reaches a player who left the game, for 10
+  minutes.
 - **Decided**: A player cannot play against their own account.
 - **Decided**: A player has at most 5 open games.
 
@@ -444,8 +446,8 @@ apps/web            React + Vite PWA
   player; the display name, which starts as the first name from Google until the
   player changes it, and whether the player confirmed it; the join date; the
   sign-in sessions (a hash of the token, the time of the sign-in and of a recent
-  visit); the open games of the player; the finished games with their moves,
-  times and numbers.
+  visit); the open games of the player; the open rematch requests; the finished
+  games with their moves, times and numbers.
 - **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.
 - **Decided**: Not stored: email address, picture, country, timezone or IP address.
   Country, timezone and data center wait for matchmaking and quiet hours.

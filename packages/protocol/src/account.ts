@@ -71,9 +71,21 @@ export const FinishedGameItem = z.object({
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 
+/** A rematch request that waits for this player, as `GET /api/me/games` lists
+ *  it. `gameId` is the finished game. */
+export const RematchItem = z.object({
+  gameId: z.string(),
+  mode: Mode,
+  /** The name of the player who asks. */
+  opponent: z.string(),
+  endsAt: z.number(),
+});
+export type RematchItem = z.infer<typeof RematchItem>;
+
 /** The body of `GET /api/me/games`. */
 export const MyGames = z.object({
   open: z.array(OpenGameItem),
   finished: z.array(FinishedGameItem),
+  rematches: z.array(RematchItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

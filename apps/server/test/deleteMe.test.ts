@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { listStatsRows, readLog, saveGame } from '../src/games.js';
 import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
+import { putRematchInvite } from '../src/rematchInvites.js';
 import { createSession } from '../src/sessions.js';
 import { ORIGIN, START, type SignedIn, signIn } from './helpers.js';
 
@@ -72,6 +73,13 @@ async function accountWithData() {
   const opponent = await signIn('Bo');
   await save(crypto.randomUUID(), phone, opponent);
   await openGame(`old-${player.id}`, phone, Date.now() - 2 * DAY);
+  for (const [askerId, askedId] of [
+    [player.id, opponent.id],
+    [opponent.id, player.id],
+  ] as const) {
+    const row = { gameId: crypto.randomUUID(), askerId, askedId };
+    await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
+  }
   return { identity, player, phone, laptop, opponent, secrets: [player.id, subject, name] };
 }
 
@@ -87,7 +95,15 @@ describe('DELETE /api/me', () => {
     expect(response.headers.get('Set-Cookie')).toMatch(/^__Host-milestones=;.*Max-Age=0$/);
     const after = await dump();
     expect(Object.keys(after).sort()).toEqual(
-      ['game_players', 'games', 'identities', 'open_games', 'players', 'sessions'].sort(),
+      [
+        'game_players',
+        'games',
+        'identities',
+        'open_games',
+        'players',
+        'rematch_invites',
+        'sessions',
+      ].sort(),
     );
     for (const [table, rows] of Object.entries(after)) {
       for (const secret of secrets) expect(rows, table).not.toContain(secret);

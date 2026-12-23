@@ -5,9 +5,11 @@ import { PROFILES } from '@milestones/engine';
 import {
   JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
+  REMATCH_TTL_MS,
   nextAlarm,
   saveDelay,
   turnSeconds,
+  voteEndsAt,
 } from '../src/clock.js';
 import type { Room, StoredGame } from '../src/storage.js';
 
@@ -70,6 +72,20 @@ describe('nextAlarm of a saved room', () => {
     ['a deletion that is overdue', null, 2_000 + KEEP_FINISHED_MS, 2_000 + KEEP_FINISHED_MS],
   ])('handles %s', (_case, retry, now, expected) => {
     expect(nextAlarm(saved(retry), game(null, null), now)).toBe(expected);
+  });
+});
+
+describe('voteEndsAt', () => {
+  const voted = (rematchVotes: [boolean, boolean], rematchGameId: string | null = null) =>
+    ({ rematchVotes, rematchGameId, rematchAskedAt: 1_000 }) as Room;
+
+  it.each([
+    ['one vote', voted([false, true]), 1_000 + REMATCH_TTL_MS],
+    ['no vote', voted([false, false]), null],
+    ['both votes', voted([true, true]), null],
+    ['an open rematch', voted([true, false], 'next'), null],
+  ])('handles %s', (_case, room, expected) => {
+    expect(voteEndsAt(room)).toBe(expected);
   });
 });
 

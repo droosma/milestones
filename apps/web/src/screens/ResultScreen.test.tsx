@@ -92,6 +92,7 @@ describe('ResultScreen', () => {
     ['too-many-games', 'you', 'You already have 5 open games. Finish one first.'],
     ['too-many-games', 'opponent', 'Mira K. already has 5 open games'],
     ['player-gone', 'opponent', 'Your opponent deleted the account'],
+    ['declined', 'opponent', 'Mira K. declined the rematch'],
   ] as const)('says why no rematch started: %s, %s', (reason, player, text) => {
     const fake = createFakeGameClient('standard-win');
     const result = { ...fake.result()!, rematchRefused: { reason, player } };

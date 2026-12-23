@@ -33,6 +33,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const listing = (games: Partial<MyGames>) => async (): Promise<MyGames> => ({
   open: [],
   finished: [],
+  rematches: [],
   ...games,
 });
 
