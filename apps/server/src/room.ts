@@ -250,6 +250,9 @@ const readyToDeal = (room: Room) =>
   room.seats.every((seat) => seat.playerId && (room.rematchOf === null || seat.connected));
 
 export class GameRoom extends DurableObject<Env> {
+  /** The game that the last change finished, until `saveFinished` takes it. */
+  private unsaved: { room: Room; game: StoredGame } | null = null;
+
   override async fetch(request: Request): Promise<Response> {
     // The Worker forwards only WebSocket upgrades of `GET /api/games/:id` here.
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
@@ -314,6 +317,7 @@ export class GameRoom extends DurableObject<Env> {
     // One join at a time: the deal awaits the seed hash, and a second join
     // must not run in between and deal again.
     await this.ctx.blockConcurrencyWhile(() => this.join(ws, player));
+    await this.saveFinished();
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
@@ -330,6 +334,7 @@ export class GameRoom extends DurableObject<Env> {
     const { seat } = attachmentOf(ws);
     if (seat !== null) {
       await this.ctx.blockConcurrencyWhile(() => this.disconnect(seat));
+      await this.saveFinished();
     }
   }
 
@@ -661,11 +666,12 @@ export class GameRoom extends DurableObject<Env> {
     const { events } = applied.value;
     const entry = { type: 'move', seat, intent, events } as const;
     await this.commit(room, applied.value.game, entry, endsTurn(events));
+    await this.saveFinished();
   }
 
   /** Stores a changed game with its log entry and the next timers, sets the
    *  alarm and broadcasts the events of the change. A change that finishes the
-   *  game then saves it. */
+   *  game leaves it for `saveFinished`. */
   private async commit(
     room: Room,
     changed: StoredGame,
@@ -692,7 +698,17 @@ export class GameRoom extends DurableObject<Env> {
     ]);
     this.broadcast(room, game, entry.events);
     if (finished) {
-      await this.save(room, game);
+      this.unsaved = { room, game };
+    }
+  }
+
+  /** Saves the game that a change just finished. Call it outside
+   *  `blockConcurrencyWhile`: a slow D1 must not hold back the room. */
+  private async saveFinished(): Promise<void> {
+    const ended = this.unsaved;
+    this.unsaved = null;
+    if (ended) {
+      await this.save(ended.room, ended.game);
     }
   }
 
@@ -855,6 +871,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (await this.abandonExpired(room, game)) {
+      await this.saveFinished();
       return;
     }
     if (game.deadline === null || game.deadline > Date.now()) {
@@ -870,5 +887,6 @@ export class GameRoom extends DurableObject<Env> {
     const seat = game.state.current;
     // A timeout always ends the turn.
     await this.commit(room, { ...game, state }, { type: 'timeout', seat, events }, true);
+    await this.saveFinished();
   }
 }

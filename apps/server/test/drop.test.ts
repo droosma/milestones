@@ -148,7 +148,10 @@ describe('a dropped connection', () => {
     expect(await nextOf(again, 'gameOver')).toMatchObject({ endReason: 'abandon' });
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({ deadline: null, graceDeadline: null });
-    expect(stored.alarm).toBe(START + GRACE_MS + KEEP_FINISHED_MS);
+    // The save runs after the answer, and then the deletion is next.
+    await vi.waitFor(async () =>
+      expect((await readStorage(stub)).alarm).toBe(START + GRACE_MS + KEEP_FINISHED_MS),
+    );
   });
 
   it('ends the game at once when the same seat drops again', async () => {
