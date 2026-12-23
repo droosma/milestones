@@ -60,7 +60,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   }, [canLayDown]);
 
   if (!client.dealt()) {
-    return <Waiting gameId={gameId} error={view.lastEvent} />;
+    return <Waiting gameId={gameId} waitingFor={client.waitingFor()} error={view.lastEvent} />;
   }
   if (result !== null) {
     return <ResultView client={client} offline={view.connection.you !== 'connected'} />;
@@ -86,9 +86,13 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   );
 }
 
-/** The screen before the deal: the link to send to the friend, or why the game
- *  cannot be joined. */
-function Waiting(props: { gameId: string; error: string | null }): JSX.Element {
+/** The screen before the deal: the link to send to the friend, once the friend
+ *  is in the game whom it waits for, or why the game cannot be joined. */
+function Waiting(props: {
+  gameId: string;
+  waitingFor: string | null;
+  error: string | null;
+}): JSX.Element {
   const link =
     location.origin + location.pathname + formatRoute({ screen: 'game', gameId: props.gameId });
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
@@ -105,7 +109,16 @@ function Waiting(props: { gameId: string; error: string | null }): JSX.Element {
 
   return (
     <div className={styles.screen}>
-      {props.error === null ? (
+      {props.error !== null ? (
+        <h1 className={styles.title} role="alert">
+          {props.error}
+        </h1>
+      ) : props.waitingFor !== null ? (
+        <>
+          <h1 className={styles.title}>Waiting for {props.waitingFor}</h1>
+          <p className={styles.hint}>The game starts when {props.waitingFor} is back.</p>
+        </>
+      ) : (
         <>
           <h1 className={styles.title}>Waiting for your friend</h1>
           <p className={styles.hint}>Send them this link to start the game.</p>
@@ -124,10 +137,6 @@ function Waiting(props: { gameId: string; error: string | null }): JSX.Element {
             {copied === 'failed' && 'Could not copy. Select the link and copy it.'}
           </p>
         </>
-      ) : (
-        <h1 className={styles.title} role="alert">
-          {props.error}
-        </h1>
       )}
       <button
         type="button"

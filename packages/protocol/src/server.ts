@@ -158,11 +158,13 @@ export const SeatInfo = z.object({
 
 export type SeatInfo = z.infer<typeof SeatInfo>;
 
-/** Sent once after a join. */
+/** Sent once after a join. `opponentName` is the name of the other seat, null
+ *  while it is empty; before the deal it is whom the game waits for. */
 export const Joined = z.object({
   type: z.literal('joined'),
   seat: PlayerIndex,
   gameId: z.string(),
+  opponentName: z.string().nullable(),
 });
 
 /** The game as the viewer sees it now. `deadline` is the end of the current

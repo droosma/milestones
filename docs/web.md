@@ -154,12 +154,14 @@ so every tab and browser of the same player takes the same seat.
 ### Reconnects
 
 After a reload or a dropped connection the client joins again as the signed-in
-player, takes the same seat and draws the state the server sends. In a running game
+player, takes the same seat and draws the state the server sends. Before the deal
+leaving costs nothing. In a running game
 the server counts a reload as a drop too, and a seat may drop only once: the
 second drop abandons the game (see [server.md](server.md)).
 
-- After a drop it retries after 0.5, 1, 2 and 4 s, then every 5 s. After 60 s
-  it gives up with "Connection lost".
+- After a drop it retries after 0.5, 1, 2 and 4 s, then every 5 s. In a dealt
+  game it gives up after 60 s with "Connection lost". Before the deal it keeps
+  trying.
 - When another socket takes the same seat, the server closes the old one. That
   client does not reconnect and says "This game is open somewhere else".
 - The errors `room-full`, `too-many-games` and `expired` end
@@ -425,7 +427,9 @@ have 5 open games. Finish one first."
 `src/screens/GameScreen.tsx` is that route. It creates the server client with
 the name of the account; a player without a seat joins as the second player.
 
-- Before the deal: **Waiting for your friend**, the game link and **Copy**. A
+- Before the deal, while the other seat is empty: **Waiting for your friend**,
+  the game link and **Copy**. When the other player is in the game but not
+  connected: **Waiting for** their name, and the game starts when they are back. A
   refused join shows the reason instead.
 - After the deal: the table. The lay-down sheet opens on the same route.
 - After the game: the result with the numbers of your seat and without a

@@ -26,6 +26,11 @@ describe('nextAlarm', () => {
     expect(nextAlarm(room, null, 2_000)).toBe(1_000 + JOIN_TIMEOUT_MS);
   });
 
+  it('counts the expiry from the second player once there is one', () => {
+    const joined = { ...room, waitingSince: 1_500 };
+    expect(nextAlarm(joined, null, 2_000)).toBe(1_500 + JOIN_TIMEOUT_MS);
+  });
+
   it.each([
     ['only the turn deadline', 5_000, null, 5_000],
     ['only the grace deadline', null, 6_000, 6_000],

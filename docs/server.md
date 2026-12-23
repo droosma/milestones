@@ -357,9 +357,9 @@ from the event log alone. They are stored in `game_players.summary`.
 | `reconnects`     | `rejoin` entries of the seat, without those after a deploy                 |
 | `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
 
-The log has no `drop` entry for a drop before the deal. A `rejoin` entry
-without one, and not after a deploy, counts as that drop too, so a seat never
-has more `reconnects` than `drops`.
+The log of a room dealt by an earlier version has no `drop` entry for a drop
+before the deal. A `rejoin` entry without one, and not after a deploy, counts as
+that drop too, so a seat never has more `reconnects` than `drops`.
 
 A Block that starts the discard pile of a deal gives no `blocked` event, so the
 turn that it costs counts in neither field.
@@ -442,6 +442,7 @@ Written when the game is created.
 | `gameId`        | string         | the id of the Durable Object                                          |
 | `mode`          | profile id     | `standard`, `express` or `flip`                                       |
 | `createdAt`     | number         | creation time, epoch milliseconds                                     |
+| `waitingSince`  | number, absent | when the second player took the seat                                  |
 | `seats`         | two `Seat`s    | seat 0 is the creator                                                 |
 | `rematchOf`     | string or null | null for a new game                                                   |
 | `rematchVotes`  | two booleans   | `[false, false]` for a new game                                       |
@@ -511,9 +512,10 @@ The log entries:
 | `rejoin`  | `seat`, `afterDeploy`?     | a `join` closes an open window of the seat; `afterDeploy` is true when a deploy opened it                              |
 
 `intent` is the client message, and `events` are the engine's events,
-unfiltered. A second drop writes `drop` and then `abandon`. A window that opens at the deal
-writes no `drop`, and coming back inside it writes `rejoin`. A refused intent, a
+unfiltered. A second drop writes `drop` and then `abandon`. A refused intent, a
 replaced socket and a disconnect before the deal or after the end write nothing.
+A room dealt by an earlier version could open a window at the deal: its log has
+a `rejoin` for it and no `drop`.
 
 ### Replay
 
@@ -572,10 +574,9 @@ A seat is disconnected when its socket closes or fails. Before the deal and
 after the end of the game the room only marks the seat.
 
 In a running game, the first drop of a seat opens its **reconnect window** of
-60 seconds. A seat has that window once per game (`graceUsed`). A seat that is
-not connected at the deal, because it dropped before it or never joined, gets
-its window at the deal. Both seats get a new `state` when a drop opens the
-window.
+60 seconds. A seat has that window once per game (`graceUsed`). Both seats get
+a new `state` when a drop opens the window. Nobody is away at the deal, so no
+window opens there.
 
 - When the player on turn drops, their turn is **paused**: `paused` is true,
   `deadline` is null and the room keeps the time that was left.
@@ -598,7 +599,7 @@ is not a drop and does not use the window.
 
 A socket lost to a deploy (the seat last joined an older `CF_VERSION.id`) opens
 the same window but does not use up `graceUsed`. The room records that cause
-when it marks the seat disconnected, also before the deal. A turn that such a
+when it marks the seat disconnected. A turn that such a
 drop pauses keeps at least 5 seconds, because a deploy can be noticed only
 after the turn ran out.
 
@@ -607,10 +608,12 @@ after the turn ran out.
 A Durable Object has one alarm. The room sets it to the earliest deadline that
 is due, and sets it again after a change to the deadlines:
 
-- **Before the deal:** 10 minutes after the room was created. When it fires and
-  seat 1 is still empty, the room deletes all of its storage. A rematch room
-  that is not dealt by then is deleted too. A player who is connected to a
-  deleted room gets `expired`, and the socket is closed with code `1008`.
+- **Before the deal:** 10 minutes after the room was created, and again 10
+  minutes after the second player took the seat (`waitingSince`). When it fires
+  and the game is not dealt, the room deletes all of its storage and its
+  [open games](#open-games), also when both seats are taken. A player who is
+  connected to a deleted room gets `expired`, and the socket is closed with code
+  `1008`.
 - **In a running game:** the earlier of the turn deadline and the end of the
   first reconnect window. A paused turn has no deadline. When the alarm fires,
   a window that ran out abandons the game; otherwise a passed turn deadline
@@ -663,10 +666,13 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 Sent once after a join.
 
-| Field    | Type         |
-| -------- | ------------ |
-| `seat`   | player index |
-| `gameId` | string       |
+| Field          | Type           |
+| -------------- | -------------- |
+| `seat`         | player index   |
+| `gameId`       | string         |
+| `opponentName` | string or null |
+
+`opponentName` is the name of the other seat, and null while that seat is empty.
 
 #### `state`
 
@@ -821,12 +827,10 @@ Worker removes every `X-Player-*` header of the client and sets `X-Player-Id`
 and `X-Player-Name` (the name with `encodeURIComponent`) from the signed-in
 player.
 
-The server answers `joined`. The room deals when both seats are taken, and each
-connected seat then gets its first `state`. In a new game the creator does not
-need to be connected for the deal. A rematch room also waits until both players
-have joined. A seat that joins after the deal gets the current `state`. A
-creator who has not joined by the deal gets the
-[reconnect window](#disconnects-and-reconnects).
+The server answers `joined`. The room deals when both seats have a joined, open
+socket, and each seat then gets its first `state`. This holds for a new game and
+for a rematch. Until then a player can leave and come back freely. A join after
+the deal gets the current `state`.
 
 ## Playing
 

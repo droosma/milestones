@@ -5,7 +5,8 @@ import { type ProfileId, getProfile } from '@milestones/engine';
 
 import type { Room, Seat, StoredGame } from './storage.js';
 
-/** How long a new room waits for the second player before it expires. */
+/** How long a room waits for the deal before it expires. The wait starts again
+ *  when the second player takes the seat. */
 export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** How long a dropped player has to reconnect. */
@@ -43,7 +44,7 @@ export function saveDelay(attempts: number): number {
   return Math.min(SAVE_RETRY_MS * 2 ** (attempts - 1), MAX_SAVE_RETRY_MS);
 }
 
-/** When the alarm of the room must fire: the unjoined expiry before the deal,
+/** When the alarm of the room must fire: the expiry before the deal,
  *  then the earlier of the turn and the grace deadline, and after the end the
  *  earliest of the save, the rematch retry and, once saved, the deletion.
  *  Never before `now`; null when nothing is due. */
@@ -57,7 +58,7 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
       ]
     : game
       ? [game.deadline, game.graceDeadline]
-      : [room.createdAt + JOIN_TIMEOUT_MS];
+      : [(room.waitingSince ?? room.createdAt) + JOIN_TIMEOUT_MS];
   const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;
 }

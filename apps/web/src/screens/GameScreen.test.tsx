@@ -97,11 +97,11 @@ function server(...messages: ServerMessage[]): void {
   });
 }
 
-function join(): void {
+function join(opponentName: string | null = null): void {
   act(() => {
     socket().open();
   });
-  server({ type: 'joined', seat: 0, gameId: 'g1' });
+  server({ type: 'joined', seat: 0, gameId: 'g1', opponentName });
 }
 
 beforeEach(() => {
@@ -195,6 +195,19 @@ describe('GameScreen', () => {
 
     expect(writeText).toHaveBeenCalledWith(link);
     expect(screen.getByRole('status').textContent).toBe('Link copied');
+  });
+
+  it('tells the friend whom the game waits for, until the deal', () => {
+    renderInPlayer(<GameScreen gameId="g1" name="Ben" socketFactory={factory} />);
+    join('Ana');
+
+    expect(screen.getByRole('heading', { name: 'Waiting for Ana' })).toBeDefined();
+    expect(screen.getByText('The game starts when Ana is back.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    expect(screen.queryByText(/Send them this link/)).toBeNull();
+
+    server(state);
+    expect(screen.queryByRole('heading', { name: 'Waiting for Ana' })).toBeNull();
   });
 
   it('shows why a game cannot be joined', () => {

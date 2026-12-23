@@ -153,40 +153,25 @@ describe('a deploy in a running game', () => {
   });
 });
 
-describe('a creator who left before the deal', () => {
-  /** A room whose creator closed the socket while `leftOn` was deployed, with
-   *  the game then dealt by a later version. */
-  async function dealtWithoutCreator(leftOn: string) {
-    setClock(START);
+describe('a socket that a deploy closed before the deal', () => {
+  it('does not count as connected', async () => {
     const { gameId, host, stub } = await createRoom();
     const creator = await connectAs(gameId, host);
     creator.join();
     await nextOf(creator, 'joined');
-    env.CF_VERSION.id = leftOn;
-    creator.close();
-    await vi.waitFor(async () => {
-      expect((await readStorage(stub)).room.seats[0].connected).toBe(false);
-    });
     env.CF_VERSION.id = 'next-version';
+    await evictDurableObject(stub, { webSockets: 'close' });
+
     const guest = await connectAs(gameId, await signIn('Bo'));
     guest.join();
     await nextOf(guest, 'joined');
-    return { gameId, host, stub, state: await nextOf(guest, 'state') };
-  }
 
-  it('uses the one reconnect when the drop came before the deploy', async () => {
-    const { gameId, host, stub, state } = await dealtWithoutCreator(version);
+    const before = await readStorage(stub);
+    // The stored flag is stale: nothing told the room of the close.
+    expect(before.room.seats[0].connected).toBe(true);
+    expect(before.game).toBeUndefined();
 
-    expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: true });
-    await rejoin(gameId, host);
-    const [, back] = await readLog(stub);
-    expect(back).toMatchObject({ type: 'rejoin', seat: 0 });
-    expect(back).not.toHaveProperty('afterDeploy');
-  });
-
-  it('keeps the one reconnect when the deploy took the socket', async () => {
-    const { state } = await dealtWithoutCreator('next-version');
-
-    expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: false });
+    const back = await rejoin(gameId, host);
+    expect(back.state.seats.map((seat) => seat.graceUsed)).toEqual([false, false]);
   });
 });

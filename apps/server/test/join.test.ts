@@ -32,7 +32,7 @@ describe('GET /api/games/:id', () => {
     const { gameId, host, stub } = await createRoom();
     const creator = await connectAs(gameId, host);
     creator.join();
-    expect(await creator.next()).toEqual({ type: 'joined', seat: 0, gameId });
+    expect(await creator.next()).toEqual({ type: 'joined', seat: 0, gameId, opponentName: null });
     const waiting = await readStorage(stub);
     expect(waiting.game).toBeUndefined();
     expect(waiting.alarm).not.toBeNull();
@@ -85,18 +85,19 @@ describe('GET /api/games/:id', () => {
     expect((await readStorage(stub)).game).toEqual(game);
   });
 
-  it('deals for a guest who joins before the creator connects', async () => {
-    const { gameId, host } = await createRoom();
+  it('deals for a guest who joins before the creator only once the creator does', async () => {
+    const { gameId, host, stub } = await createRoom();
     const guest = await connectAs(gameId, await signIn('Bo'));
     guest.join();
-    await nextOf(guest, 'joined');
-    expect((await nextOf(guest, 'state')).view.you).toBe(1);
+    expect(await nextOf(guest, 'joined')).toMatchObject({ seat: 1, opponentName: 'Ana' });
+    expect((await readStorage(stub)).game).toBeUndefined();
 
     const creator = await connectAs(gameId, host);
     creator.join();
     await nextOf(creator, 'joined');
 
     expect((await nextOf(creator, 'state')).view.you).toBe(0);
+    expect((await nextOf(guest, 'state')).view.you).toBe(1);
   });
 
   it('answers room-full and closes the socket', async () => {

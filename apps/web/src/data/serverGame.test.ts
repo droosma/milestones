@@ -41,7 +41,7 @@ function start(checkSession: () => Promise<boolean> = async () => true) {
   });
 }
 
-const joined: ServerMessage = { type: 'joined', seat: 0, gameId: 'g1' };
+const joined: ServerMessage = { type: 'joined', seat: 0, gameId: 'g1', opponentName: null };
 
 /** The view of seat `seat` of a fresh deal in which seat 0 starts. */
 const dealt = (seat: 0 | 1 = 0, mode: ProfileId = 'standard'): PlayerView =>
@@ -499,6 +499,19 @@ describe('reconnect', () => {
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(count);
     expect(client.view().lastEvent).toBe('Connection lost');
+  });
+
+  it('keeps trying before the deal, where being away costs nothing', () => {
+    const client = start();
+    socket().open();
+    socket().receive(joined);
+    socket().drop();
+    vi.advanceTimersByTime(60_000);
+    const count = sockets.length;
+    socket().drop();
+    vi.advanceTimersByTime(5000);
+    expect(sockets).toHaveLength(count + 1);
+    expect(client.view().lastEvent).toBeNull();
   });
 
   it('checks the session once per outage, after the third close without a join', async () => {
