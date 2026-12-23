@@ -168,3 +168,77 @@
   font-weight: 500;
   opacity: 0.7;
 }
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  /* The hand area has no box: the hand and the buttons are rows of the table. */
+  .handArea {
+    display: contents;
+  }
+
+  .milestonePanel {
+    gap: 8px;
+    padding: 14px 18px;
+  }
+
+  .milestoneHead {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .milestoneGroups {
+    flex-wrap: wrap;
+  }
+
+  .milestoneCaption,
+  .milestoneAway,
+  .milestoneReady {
+    font-size: 13px;
+  }
+
+  .milestoneRequirement {
+    font-size: 20px;
+  }
+
+  .milestoneNote {
+    font-size: 14px;
+  }
+
+  .milestoneGroup {
+    font-size: 15px;
+    gap: 8px;
+  }
+
+  .meldArea,
+  .meldAreaFilled {
+    height: auto;
+    min-height: 120px;
+    box-sizing: border-box;
+    padding: 14px;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-size: 15px;
+  }
+
+  .hand {
+    flex: 0 0 auto;
+    padding-top: 14px;
+  }
+
+  .handCard + .handCard {
+    margin-left: calc(var(--hand-card-width) * -0.24);
+  }
+
+  .actionBar {
+    flex-shrink: 0;
+    align-self: center;
+    width: min(100%, 560px);
+    gap: 14px;
+  }
+
+  .actionButton {
+    height: clamp(48px, 6.4vh, 56px);
+    font-size: 17px;
+  }
+}

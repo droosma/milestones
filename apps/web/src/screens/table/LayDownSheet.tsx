@@ -18,7 +18,9 @@ import { Card } from '../../cards/Card';
 import { GameContext, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
 import { useSheetFocus } from '../../ui/useSheetFocus';
+import { useSizes } from '../../ui/useSizes';
 import { missingLabel, requirementLabel } from './MilestonePanel';
+import dialog from '../../ui/Dialog.module.css';
 import styles from './LayDownSheet.module.css';
 
 /** A short English text for every MeldError member. The table is typed
@@ -186,6 +188,8 @@ export function LayDownSheet(props: {
   // backToTable is the one Escape closes with.
   const sheet = useSheetFocus(backToTable);
 
+  const sizes = useSizes();
+
   const cardById = new Map(view.you.hand.map((card) => [card.id, card]));
   const placed = new Set(groups.flat());
   const hand = view.you.hand.filter((card) => !placed.has(card.id));
@@ -266,17 +270,17 @@ export function LayDownSheet(props: {
   };
 
   return (
-    <div className={styles.overlay}>
+    <div className={`${styles.overlay} ${dialog.overlay}`}>
       <section
         ref={sheet.ref}
         role="dialog"
         aria-modal="true"
         aria-label={`Lay down milestone ${view.you.milestone}`}
         tabIndex={-1}
-        className={styles.sheet}
+        className={`${styles.sheet} ${dialog.sheet}`}
         onKeyDown={sheet.onKeyDown}
       >
-        <div className={styles.handle} aria-hidden="true" />
+        <div className={`${styles.handle} ${dialog.handle}`} aria-hidden="true" />
         <header className={styles.header}>
           <div>
             <p className={styles.caption}>Lay down milestone {view.you.milestone}</p>
@@ -344,14 +348,23 @@ export function LayDownSheet(props: {
                     key={card.id}
                     face={faceOf(card, view.side)}
                     side={view.side}
-                    width={52}
+                    width={sizes.sheetGroup}
                     onClick={() => {
                       removeCard(card.id);
                     }}
                   />
                 ))}
                 {Array.from({ length: emptySlots }, (_, slot) => (
-                  <div key={`empty-${slot}`} className={styles.emptySlot} aria-hidden="true" />
+                  <div
+                    key={`empty-${slot}`}
+                    className={styles.emptySlot}
+                    // The shape of a card of the group (cards/Card.tsx).
+                    style={{
+                      width: sizes.sheetGroup,
+                      height: Math.round((sizes.sheetGroup * 80) / 56),
+                    }}
+                    aria-hidden="true"
+                  />
                 ))}
               </div>
             </div>
@@ -366,7 +379,7 @@ export function LayDownSheet(props: {
                 key={card.id}
                 face={faceOf(card, view.side)}
                 side={view.side}
-                width={44}
+                width={sizes.sheetHand}
                 onClick={() => {
                   addCard(card.id);
                 }}
@@ -382,18 +395,20 @@ export function LayDownSheet(props: {
             : ''}
         </p>
 
-        <div className={styles.buttons}>
-          <button type="button" className={styles.autoArrangeButton} onClick={autoArrange}>
-            Auto-arrange
-          </button>
-          <button
-            type="button"
-            className={`${styles.layDownButton} ${allOk ? styles.layDownReady : ''}`}
-            disabled={!allOk}
-            onClick={layDown}
-          >
-            Lay down
-          </button>
+        <div className={dialog.footer}>
+          <div className={styles.buttons}>
+            <button type="button" className={styles.autoArrangeButton} onClick={autoArrange}>
+              Auto-arrange
+            </button>
+            <button
+              type="button"
+              className={`${styles.layDownButton} ${allOk ? styles.layDownReady : ''}`}
+              disabled={!allOk}
+              onClick={layDown}
+            >
+              Lay down
+            </button>
+          </div>
         </div>
       </section>
     </div>

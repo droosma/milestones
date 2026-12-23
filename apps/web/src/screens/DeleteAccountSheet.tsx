@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 
 import { formatRoute } from '../router';
+import dialog from '../ui/Dialog.module.css';
 import styles from './DeleteAccountSheet.module.css';
 
 const TITLE_ID = 'delete-account-sheet-title';
@@ -45,8 +46,13 @@ export function DeleteAccountSheet(props: {
   };
 
   return (
-    <div className={styles.overlay}>
-      <section role="dialog" aria-modal="true" aria-labelledby={TITLE_ID} className={styles.sheet}>
+    <div className={`${styles.overlay} ${dialog.overlay}`}>
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={TITLE_ID}
+        className={`${styles.sheet} ${dialog.sheet}`}
+      >
         <h2 id={TITLE_ID} className={styles.title}>
           Delete account
         </h2>
@@ -68,26 +74,28 @@ export function DeleteAccountSheet(props: {
             Your account was not deleted. Try again.
           </p>
         )}
-        <button
-          type="button"
-          className={styles.confirm}
-          disabled={deleting}
-          onClick={() => {
-            void confirm();
-          }}
-        >
-          Delete my account
-        </button>
-        {/* Focused first, so that Enter keeps the account. */}
-        <button
-          type="button"
-          className={styles.keep}
-          autoFocus
-          disabled={deleting}
-          onClick={onClose}
-        >
-          Keep my account
-        </button>
+        <div className={dialog.footer}>
+          <button
+            type="button"
+            className={styles.confirm}
+            disabled={deleting}
+            onClick={() => {
+              void confirm();
+            }}
+          >
+            Delete my account
+          </button>
+          {/* Focused first, so that Enter keeps the account. */}
+          <button
+            type="button"
+            className={styles.keep}
+            autoFocus
+            disabled={deleting}
+            onClick={onClose}
+          >
+            Keep my account
+          </button>
+        </div>
       </section>
     </div>
   );

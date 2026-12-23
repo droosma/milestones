@@ -1,13 +1,10 @@
-import { type JSX } from 'react';
+import { type CSSProperties, type JSX } from 'react';
 
 import { type Card as EngineCard, type CardId, type Side, faceOf } from '@milestones/engine';
 
 import { Card } from '../../cards/Card';
+import { useSizes } from '../../ui/useSizes';
 import styles from './Hand.module.css';
-
-/** The width of a hand card in px. At this width twelve cards, the full hand
- *  after a draw, fit the 390 px reference screen with the overlap below. */
-const CARD_WIDTH = 52;
 
 /** The hand of the player at the bottom of docs/design/Main.dc.html: the
  *  cards overlap, the card drawn this turn is raised, and tapping a card
@@ -21,8 +18,13 @@ export function Hand(props: {
   /** True when no card can be tapped. */
   disabled?: boolean;
 }): JSX.Element {
+  // On a phone twelve cards, the full hand after a draw, fit the 390 px
+  // reference screen with the overlap of the style sheet.
+  const { hand } = useSizes();
+  // The wide overlap of the style sheet grows with the card.
+  const width = { '--hand-card-width': `${hand}px` } as CSSProperties;
   return (
-    <div className={styles.hand} role="group" aria-label="Your hand">
+    <div className={styles.hand} role="group" aria-label="Your hand" style={width}>
       {props.cards.map((card) => {
         const selected = card.id === props.selectedId;
         return (
@@ -30,7 +32,7 @@ export function Hand(props: {
             <Card
               face={faceOf(card, props.side)}
               side={props.side}
-              width={CARD_WIDTH}
+              width={hand}
               raised={card.id === props.raisedId || selected}
               selected={selected}
               disabled={props.disabled}

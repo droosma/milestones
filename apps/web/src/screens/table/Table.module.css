@@ -128,6 +128,13 @@
   flex-wrap: wrap;
 }
 
+/* The wide layout gives these a box; on a phone their children stand in the
+   column of the board. */
+.opponentSide,
+.middle {
+  display: contents;
+}
+
 /* The cards panels: opponent strip and your milestone. */
 .panel {
   display: flex;
@@ -308,8 +315,6 @@
 /* The turn timer ring, as docs/design/Main.dc.html draws it. */
 .timer {
   position: relative;
-  width: 92px;
-  height: 92px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -400,4 +405,167 @@
 .handSlot {
   flex: 1;
   min-height: 88px;
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  /* The table takes the window, past the phone column of the app frame. */
+  .screen {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: clamp(1240px, 76vw, 1480px);
+    margin: 0 auto;
+    box-sizing: border-box;
+    gap: clamp(4px, 1.2vh - 2px, 14px);
+    padding: 8px 24px clamp(8px, 2vh, 20px);
+    overflow-y: auto;
+  }
+
+  .board,
+  .handSlot {
+    display: contents;
+  }
+
+  .header,
+  .connectionBanner,
+  .stepLine,
+  .claim,
+  .claimActions,
+  .errorLine {
+    flex-shrink: 0;
+  }
+
+  .headerTitle {
+    font-size: 20px;
+  }
+
+  .headerPoints,
+  .connectionBanner,
+  .opponentMilestone,
+  .claimText,
+  .errorLine {
+    font-size: 15px;
+  }
+
+  /* The opponent, their laid-down cards on the right, the trail below. */
+  .panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 28px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: clamp(8px, 4vh - 18px, 12px) 18px;
+    /* On a short window with a question or a banner, the cards of the
+       opponent give up height and scroll. */
+    flex: 0 1 auto;
+    min-height: 90px;
+  }
+
+  /* The cards wrap, and scroll when they are too many. */
+  .opponentSide {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    max-height: max(130px, 22vh);
+    min-height: 0;
+    align-self: stretch;
+    justify-content: safe center;
+    overflow-y: auto;
+  }
+
+  .opponentSide > * {
+    flex-shrink: 0;
+  }
+
+  .opponentSide .melds,
+  .opponentSide .otherSideRow {
+    justify-content: flex-end;
+  }
+
+  .panel > .trail {
+    grid-column: 1 / -1;
+  }
+
+  .opponentTop {
+    gap: 14px;
+  }
+
+  .opponentName {
+    font-size: 18px;
+  }
+
+  /* Your milestone, the piles and your laid-down cards. The two sides have no
+     height of their own (contain), so many cards scroll in place and leave the
+     hand and the buttons where they are. */
+  .middle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 24px;
+    flex: 1 1 auto;
+    min-height: min-content;
+  }
+
+  .beside {
+    contain: size;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    overflow-y: auto;
+  }
+
+  .beside > * {
+    flex-shrink: 0;
+  }
+
+  .piles {
+    align-self: center;
+    gap: 32px;
+    padding: 6px 12px;
+  }
+
+  /* Less room between a pile and its labels, to save height. */
+  .pileColumn {
+    gap: clamp(2px, 1vh - 4px, 6px);
+  }
+
+  .pileLabel {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .timerSeconds {
+    font-size: 34px;
+  }
+
+  .timerUrgent .timerSeconds {
+    font-size: 40px;
+  }
+
+  .timerLabel {
+    font-size: 13px;
+  }
+
+  .stepLine {
+    font-size: 18px;
+  }
+
+  /* The question and its answers in one row, to save height. */
+  .claim {
+    flex-direction: row;
+    align-items: center;
+    align-self: center;
+    gap: 20px;
+    padding: 4px 20px;
+  }
+
+  .connectionBanner {
+    padding: 4px 12px;
+  }
+
+  .trail > div {
+    height: 8px;
+    border-radius: 4px;
+  }
 }

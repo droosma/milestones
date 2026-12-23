@@ -168,8 +168,6 @@
 
 /* A slot the group still misses, as docs/design/LayDown.dc.html draws it. */
 .emptySlot {
-  width: 52px;
-  height: 74px;
   box-sizing: border-box;
   border: 1.5px dashed var(--color-gold);
   border-radius: 6px;
@@ -236,4 +234,43 @@
   outline: 3px solid var(--color-text);
   outline-offset: 2px;
   box-shadow: 0 0 0 9px var(--color-gold-glow);
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .sheet {
+    --dialog-width: 760px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+
+  .summary,
+  .summaryReady,
+  .groupHead {
+    font-size: 16px;
+  }
+
+  .handHint,
+  .notice,
+  .caption {
+    font-size: 14px;
+  }
+
+  .groupCards,
+  .handCards {
+    gap: 8px;
+  }
+
+  .autoArrangeButton,
+  .layDownButton {
+    height: 56px;
+    font-size: 17px;
+  }
+
+  /* Room for the ring of the ready button inside the footer. */
+  .buttons {
+    padding: 8px 9px 0;
+  }
 }

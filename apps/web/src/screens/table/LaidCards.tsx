@@ -11,6 +11,7 @@ import {
 } from '@milestones/engine';
 
 import { Card } from '../../cards/Card';
+import { useSizes } from '../../ui/useSizes';
 import styles from './Table.module.css';
 
 /** The selected hand card that may hit, and what a tap on a target does. */
@@ -42,11 +43,12 @@ export function LaidCards(props: {
   hitting?: Hitting;
 }): JSX.Element {
   const { side, owner, hitting } = props;
+  const { meld: width } = useSizes();
   return (
     <div className={styles.melds} role="group" aria-label={props.label ?? 'Laid-down melds'}>
       {props.melds.map((meld, meldIndex) => {
         const cards = meld.cards.map((card) => (
-          <Card key={card.id} face={faceOf(card, side)} side={side} width={30} />
+          <Card key={card.id} face={faceOf(card, side)} side={side} width={width} />
         ));
         const ends = hitting === undefined ? [] : hitEnds(meld, hitting.card, side);
         const key = meld.cards.map((card) => card.id).join();

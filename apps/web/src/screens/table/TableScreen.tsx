@@ -3,6 +3,7 @@ import { type JSX, useContext, useMemo, useState, useSyncExternalStore } from 'r
 import { type CardId, type RunEnd, getProfile } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
+import { useSizes } from '../../ui/useSizes';
 import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
 import { Board } from './Board';
@@ -38,6 +39,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
+  const { wide } = useSizes();
   const [hitError, setHitError] = useState<HitErrorName | null>(null);
   // Taps on a hand card before the draw, counted for the step line.
   const [nudge, setNudge] = useState(0);
@@ -65,36 +67,46 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
         }
       : undefined;
 
+  // Beside the piles on a wide window, above the hand on a phone. The order in
+  // the page follows the eye, so the elements move and not only their boxes.
+  const milestonePanel = (
+    <MilestonePanel
+      progress={view.you.progress}
+      laidDown={view.you.laidDown}
+      note={
+        view.side === 'wild' ? 'Wild side: pick the color when you lay the cards down.' : undefined
+      }
+      showProgress={!flip}
+    />
+  );
+  const meldArea = view.you.laidDown ? (
+    <div className={handStyles.meldAreaFilled}>
+      <LaidCards
+        melds={view.you.melds}
+        side={view.side}
+        owner="your"
+        label="Your laid-down melds"
+        hitting={hitting(0)}
+      />
+    </div>
+  ) : (
+    <div className={handStyles.meldArea}>Lay down your milestone to play cards here</div>
+  );
+
   return (
     <>
-      <Board hitting={hitting(1)} nudge={nudge} />
+      <Board
+        hitting={hitting(1)}
+        nudge={nudge}
+        left={wide ? milestonePanel : undefined}
+        right={wide ? meldArea : undefined}
+      />
       <ClaimTimeout />
       {view.handSummary !== null && <HandEndSheet summary={view.handSummary} />}
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
-          <MilestonePanel
-            progress={view.you.progress}
-            laidDown={view.you.laidDown}
-            note={
-              view.side === 'wild'
-                ? 'Wild side: pick the color when you lay the cards down.'
-                : undefined
-            }
-            showProgress={!flip}
-          />
-          {view.you.laidDown ? (
-            <div className={handStyles.meldAreaFilled}>
-              <LaidCards
-                melds={view.you.melds}
-                side={view.side}
-                owner="your"
-                label="Your laid-down melds"
-                hitting={hitting(0)}
-              />
-            </div>
-          ) : (
-            <div className={handStyles.meldArea}>Lay down your milestone to play cards here</div>
-          )}
+          {!wide && milestonePanel}
+          {!wide && meldArea}
           {hitError !== null && (
             <div className={styles.errorLine} role="alert">
               {HIT_ERROR_TEXT[hitError]}

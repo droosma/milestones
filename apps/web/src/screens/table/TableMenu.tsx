@@ -1,6 +1,7 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
 import { GameContext } from '../../data/game';
+import dialog from '../../ui/Dialog.module.css';
 import styles from './TableMenu.module.css';
 
 const TITLE_ID = 'resign-sheet-title';
@@ -27,23 +28,25 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
   }
 
   return (
-    <div className={styles.overlay}>
+    <div className={`${styles.overlay} ${dialog.overlay}`}>
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={TITLE_ID}
-        className={styles.sheet}
+        className={`${styles.sheet} ${dialog.sheet}`}
         onKeyDown={onKeyDown}
       >
         <h2 id={TITLE_ID} className={styles.title}>
           Resign this game?
         </h2>
-        <button ref={resignRef} type="button" className={styles.resign} onClick={props.onResign}>
-          Resign
-        </button>
-        <button ref={keepRef} type="button" className={styles.keep} onClick={props.onKeep}>
-          Keep playing
-        </button>
+        <div className={dialog.footer}>
+          <button ref={resignRef} type="button" className={styles.resign} onClick={props.onResign}>
+            Resign
+          </button>
+          <button ref={keepRef} type="button" className={styles.keep} onClick={props.onKeep}>
+            Keep playing
+          </button>
+        </div>
       </section>
     </div>
   );

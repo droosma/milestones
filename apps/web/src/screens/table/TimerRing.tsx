@@ -1,10 +1,10 @@
 import type { JSX } from 'react';
 
+import { useSizes } from '../../ui/useSizes';
 import styles from './Table.module.css';
 
-/** The ring geometry of docs/design/Main.dc.html: a 92px ring drawn in a
- *  100x100 viewBox, rotated so the progress starts at the top. */
-const SIZE = 92;
+/** The ring geometry of docs/design/Main.dc.html: a ring, 92px on a phone,
+ *  drawn in a 100x100 viewBox, rotated so the progress starts at the top. */
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -32,6 +32,7 @@ export function TimerRing(props: {
   urgent?: boolean;
 }): JSX.Element {
   const { secondsLeft, turnSeconds, label, urgent = false } = props;
+  const { timer } = useSizes();
   const waiting = secondsLeft <= 0;
   const fraction = turnSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / turnSeconds)) : 0;
   const elapsed = fraction * CIRCUMFERENCE;
@@ -40,6 +41,7 @@ export function TimerRing(props: {
   return (
     <div
       className={`${styles.timer} ${state}`}
+      style={{ width: timer, height: timer }}
       role="progressbar"
       aria-label={
         waiting
@@ -53,8 +55,8 @@ export function TimerRing(props: {
     >
       <svg
         className={styles.timerSvg}
-        width={SIZE}
-        height={SIZE}
+        width={timer}
+        height={timer}
         viewBox="0 0 100 100"
         aria-hidden="true"
       >
