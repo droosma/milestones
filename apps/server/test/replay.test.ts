@@ -1,8 +1,10 @@
 import { runDurableObjectAlarm } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PROFILES, type ProfileId, other } from '@milestones/engine';
+import { PROFILES, type PlayerIndex, type ProfileId, other } from '@milestones/engine';
 
+import { readLog as readSavedLog } from '../src/games.js';
 import type { LogEntry } from '../src/log.js';
 import { replay } from '../src/replay.js';
 
@@ -36,6 +38,21 @@ async function expectReplay(stub: Stub) {
   return log;
 }
 
+/** The database alone, without the room, rebuilds the final state. */
+async function expectSavedReplay(stub: Stub) {
+  const { room, game } = await readStorage(stub);
+  const row = await vi.waitFor(async () => {
+    const saved = await env.DB.prepare('SELECT mode, seed, starter FROM games WHERE id = ?')
+      .bind(room.gameId)
+      .first<{ mode: ProfileId; seed: string; starter: PlayerIndex }>();
+    expect(saved).not.toBeNull();
+    return saved!;
+  });
+  const log = (await readSavedLog(env.DB, room.gameId))!.map(({ entry }) => entry);
+  expect(log[0]).toEqual({ type: 'deal', starter: row.starter });
+  expect(replay(row.mode, row.seed, log)).toEqual({ ok: true, value: game!.state });
+}
+
 describe('replay of a stored log', () => {
   it.each(Object.keys(PROFILES) as ProfileId[])(
     'rebuilds a finished %s game',
@@ -43,6 +60,7 @@ describe('replay of a stored log', () => {
       const { stub } = await playBotGame(`replay-${mode}`, mode);
 
       await expectReplay(stub);
+      await expectSavedReplay(stub);
     },
     GAME_TIMEOUT_MS,
   );
