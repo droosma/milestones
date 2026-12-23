@@ -28,6 +28,8 @@ export type Room = {
   // field: it counts from `createdAt`.
   waitingSince?: number;
   seats: [Seat, Seat];
+  // The friend who the second seat is kept for; absent in a game by link.
+  invitedId?: string;
   rematchOf: string | null;
   rematchVotes: [boolean, boolean];
   rematchGameId: string | null;

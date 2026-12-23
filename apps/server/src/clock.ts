@@ -9,6 +9,14 @@ import type { Room, StoredGame } from './storage.js';
  *  when the second player takes the seat. */
 export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** How long an invite to a game waits for the friend. It is the wait for the
+ *  deal of its room, from the time the game was created. */
+export const INVITE_TTL_MS = JOIN_TIMEOUT_MS;
+
+/** How long a room waits to try again after D1 did not take the end of an
+ *  invite. */
+export const INVITE_RETRY_MS = 5000;
+
 /** How long a running game is kept without a move. */
 export const IDLE_GAME_MS = 24 * 60 * 60 * 1000;
 

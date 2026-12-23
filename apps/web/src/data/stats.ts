@@ -108,6 +108,7 @@ function sampleGames(now: number): MyGames {
     ],
     // The friend screens follow in #468.
     friendRequests: [],
+    invites: [],
   };
 }
 

@@ -61,7 +61,13 @@ describe('GET /api/me/stats and /api/me/games', () => {
   it('give a new player empty lists and null rates', async () => {
     const ana = await signIn();
 
-    expect(await games(ana)).toEqual({ open: [], finished: [], rematches: [], friendRequests: [] });
+    expect(await games(ana)).toEqual({
+      open: [],
+      finished: [],
+      rematches: [],
+      friendRequests: [],
+      invites: [],
+    });
     expect(await stats(ana)).toMatchObject({
       total: { games: 0, wins: 0, losses: 0 },
       winRate: null,
@@ -98,6 +104,7 @@ describe('GET /api/me/stats and /api/me/games', () => {
       open: [],
       rematches: [],
       friendRequests: [],
+      invites: [],
       finished: [
         {
           gameId: room.gameId,

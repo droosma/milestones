@@ -88,6 +88,19 @@ export const RematchItem = z.object({
 });
 export type RematchItem = z.infer<typeof RematchItem>;
 
+/** An invite to a game that waits for this player, as `GET /api/me/games`
+ *  lists it: the shape of a rematch request, with the waiting game. */
+export const InviteItem = RematchItem;
+export type InviteItem = z.infer<typeof InviteItem>;
+
+/** The reply with status 409 of `POST /api/games` when the two players have an
+ *  open invite already, whoever asked. `gameId` is its game. */
+export const AlreadyInvited = z.object({
+  error: z.literal('already-invited'),
+  gameId: z.string(),
+});
+export type AlreadyInvited = z.infer<typeof AlreadyInvited>;
+
 /** A friend, or a friend request that waits for this player: the id of the
  *  friendship and the name the other player has now. */
 export const FriendItem = z.object({ id: z.string(), name: z.string() });
@@ -118,5 +131,6 @@ export const MyGames = z.object({
   finished: z.array(FinishedGameItem),
   rematches: z.array(RematchItem),
   friendRequests: z.array(FriendItem),
+  invites: z.array(InviteItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

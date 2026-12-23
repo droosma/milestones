@@ -1,11 +1,15 @@
 import { PROFILES, type ProfileId } from '@milestones/engine';
+import type { AlreadyInvited } from '@milestones/protocol';
 import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { answerFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
+import { addGameInvite, removeGameInvite } from './gameInvites.js';
+import { friendById } from './friends.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
+import { endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
@@ -16,9 +20,24 @@ export { GameRoom } from './room.js';
 /** The body of `POST /api/games`. */
 const CreateGame = z.object({
   mode: z.enum(Object.keys(PROFILES) as [ProfileId, ...ProfileId[]]),
+  /** The second seat is kept for the friend of this friendship. */
+  friendshipId: z.string().optional(),
 });
 
-/** Creates a room with the player in seat 0, under the account name. */
+const unavailable = () => Response.json({ error: 'unavailable' }, { status: 503 });
+
+/** Removes what D1 holds of a game that was not created. */
+async function forgetNewGame(env: Env, gameId: string): Promise<void> {
+  try {
+    await removeOpenGame(env.DB, gameId);
+    await removeGameInvite(env.DB, gameId);
+  } catch (error) {
+    console.error('could not remove the new game', error);
+  }
+}
+
+/** Creates a room with the player in seat 0, under the account name. With a
+ *  friendship the second seat is kept for the friend, who is invited. */
 async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
   const body = CreateGame.safeParse(await request.json().catch(() => undefined));
   if (!body.success) {
@@ -26,19 +45,48 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
   }
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();
-  const { mode } = body.data;
+  const { mode, friendshipId } = body.data;
+  let invitedId: string | null = null;
+  if (friendshipId !== undefined) {
+    invitedId = await friendById(env.DB, friendshipId, player.id);
+    if (invitedId === null) {
+      return Response.json({ error: 'not-a-friend' }, { status: 404 });
+    }
+  }
   // The place is taken before the room exists: no row, no room.
+  const openedAt = Date.now();
   try {
-    const row = { gameId, playerId: player.id, mode, openedAt: Date.now() };
+    const row = { gameId, playerId: player.id, mode, openedAt };
     if (!(await claimOpenGame(env.DB, row))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
   } catch (error) {
     console.error('could not add the open game', error);
-    return Response.json({ error: 'unavailable' }, { status: 503 });
+    return unavailable();
+  }
+  if (invitedId !== null) {
+    const invite = { gameId, askerId: player.id, askedId: invitedId, mode, askedAt: openedAt };
+    let openInvite: string | null;
+    try {
+      openInvite = await addGameInvite(env.DB, invite);
+    } catch (error) {
+      console.error('could not add the invite', error);
+      await forgetNewGame(env, gameId);
+      return unavailable();
+    }
+    if (openInvite !== null) {
+      await forgetNewGame(env, gameId);
+      const refused: AlreadyInvited = { error: 'already-invited', gameId: openInvite };
+      return Response.json(refused, { status: 409 });
+    }
   }
   const seat = { playerId: player.id, name: player.name };
-  const init: InitBody = { mode, seats: [seat], rematchOf: null };
+  const init: InitBody = {
+    mode,
+    seats: [seat],
+    rematchOf: null,
+    ...(invitedId !== null && { invitedId, createdAt: openedAt }),
+  };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
       method: 'POST',
@@ -50,11 +98,7 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
   } catch (error) {
     console.error('could not set up the room', error);
   }
-  try {
-    await removeOpenGame(env.DB, gameId);
-  } catch (error) {
-    console.error('could not remove the open game', error);
-  }
+  await forgetNewGame(env, gameId);
   return new Response('Could not create the game', { status: 500 });
 }
 
@@ -185,6 +229,12 @@ export default {
       const accept = request.method === 'POST';
       return forPlayer(request, env, (player) =>
         sameOrigin(request, env) ? answerRematch(env, rematchOf, player, accept) : forbidden(),
+      );
+    }
+    const inviteOf = /^\/api\/games\/([^/]+)\/invite$/.exec(pathname)?.[1];
+    if (inviteOf !== undefined && request.method === 'DELETE') {
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? endInvite(env, inviteOf, player.id) : forbidden(),
       );
     }
     const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];

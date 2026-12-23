@@ -275,6 +275,15 @@ Both:
   decline the request still reads as asked, and that player cannot ask again. The
   one who declined can, which makes both friends at once.
 - **Decided**: A player has at most 100 friends and 100 open requests.
+- **Decided**: A player can invite a friend to a live game without sending a
+  link. The second seat is kept for that friend: nobody else can take it, also
+  not with the link. Only friends can be invited, and two players have at most
+  one open invite, whoever asked.
+- **Decided**: An invite lives 10 minutes. It ends when the friend joins or
+  declines, when the player who asked takes it back, when its time is over or
+  when one of the two accounts goes. Unless the friend joined, the game then ends
+  without a result, and the waiting player is told of a No or of the end of the
+  time. The game counts as an open game of the friend only once they join.
 - **Proposed**: Add a buddy without a game, with an invite link (shared through
   the phone's share sheet, for example to WhatsApp) or a 6-character friend code.
 - **Proposed**: A player can block another.
@@ -398,7 +407,7 @@ the shuffle seed and the event log.
 | Matchmaking queue, one per mode                                   | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
 | A game, live or async, one per game                               | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
 | A signed-in player's connection: invites, presence, notifications | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
-| Accounts, buddies, push subscriptions, stats, finished games      | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
+| Accounts, buddies, invites, push subscriptions, stats, games      | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
 
 - **Decided**: One Worker serves the site and the API.
 - **Decided**: Deploys are started by hand in GitHub Actions, never on merge. Only
@@ -467,7 +476,8 @@ apps/web            React + Vite PWA
   player; the display name, which starts as the first name from Google until the
   player changes it, and whether the player confirmed it; the join date; the
   sign-in sessions (a hash of the token, the time of the sign-in and of a recent
-  visit); the open games of the player; the open rematch requests; the friends
+  visit); the open games of the player; the open rematch requests; the open
+  invites to a game (the game, who asks whom, the mode and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
   friends or declined); the finished
   games with their moves, times and numbers.

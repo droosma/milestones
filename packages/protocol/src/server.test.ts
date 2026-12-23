@@ -193,6 +193,8 @@ describe('ServerMessage types', () => {
       | 'not-joined'
       | 'room-full'
       | 'too-many-games'
+      | 'invite-declined'
+      | 'invite-expired'
       | 'not-started'
       | 'claim-too-early'
       | 'claim-own-turn'

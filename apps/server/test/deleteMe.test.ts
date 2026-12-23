@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import { askFriend } from '../src/friends.js';
+import { addGameInvite } from '../src/gameInvites.js';
 import { listStatsRows, readLog, saveGame } from '../src/games.js';
 import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
@@ -82,6 +83,14 @@ async function accountWithData() {
     await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
   }
   await askFriend(env.DB, player.id, opponent.id, Date.now());
+  // An invite to a game whose room is gone already.
+  const invite = { gameId: env.GAME_ROOM.newUniqueId().toString(), mode: 'express' } as const;
+  await addGameInvite(env.DB, {
+    ...invite,
+    askerId: opponent.id,
+    askedId: player.id,
+    askedAt: Date.now(),
+  });
   return { identity, player, phone, laptop, opponent, secrets: [player.id, subject, name] };
 }
 
@@ -99,6 +108,7 @@ describe('DELETE /api/me', () => {
     expect(Object.keys(after).sort()).toEqual(
       [
         'friendships',
+        'game_invites',
         'game_players',
         'games',
         'identities',

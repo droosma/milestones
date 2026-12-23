@@ -1,0 +1,67 @@
+// The open invites of a friend to a game on D1 (migrations/0007_game_invites.sql).
+// A row only shows an invite to the player who is asked: the waiting room decides
+// who may sit.
+
+import type { InviteItem } from '@milestones/protocol';
+
+import { INVITE_TTL_MS } from './clock.js';
+import type { RematchInvite } from './rematchInvites.js';
+
+export type GameInvite = RematchInvite;
+
+/** Adds the invite, unless the two players have an open one, whoever asked.
+ *  Returns null when it was added, else the game of the open one. Removes every
+ *  invite that is over. Throws when D1 fails. */
+export async function addGameInvite(
+  db: D1Database,
+  { gameId, askerId, askedId, mode, askedAt }: GameInvite,
+): Promise<string | null> {
+  const [, added, open] = await db.batch<{ gameId: string }>([
+    db.prepare('DELETE FROM game_invites WHERE asked_at <= ?').bind(askedAt - INVITE_TTL_MS),
+    db
+      .prepare(
+        `INSERT INTO game_invites (game_id, asker_id, asked_id, mode, asked_at)
+         VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+      )
+      .bind(gameId, askerId, askedId, mode, askedAt),
+    db
+      .prepare(
+        `SELECT game_id AS gameId FROM game_invites
+         WHERE min(asker_id, asked_id) = min(?1, ?2) AND max(asker_id, asked_id) = max(?1, ?2)`,
+      )
+      .bind(askerId, askedId),
+  ]);
+  return added!.meta.changes > 0 ? null : open!.results[0]!.gameId;
+}
+
+export async function removeGameInvite(db: D1Database, gameId: string): Promise<void> {
+  await db.prepare('DELETE FROM game_invites WHERE game_id = ?').bind(gameId).run();
+}
+
+/** The games that the player is invited to, also those whose time is over. */
+export async function listInvitedGameIds(db: D1Database, playerId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT game_id AS gameId FROM game_invites WHERE asked_id = ?')
+    .bind(playerId)
+    .all<{ gameId: string }>();
+  return results.map((row) => row.gameId);
+}
+
+/** The invites that wait for the player at `now`, newest first. */
+export async function listInviteItems(
+  db: D1Database,
+  playerId: string,
+  now: number,
+): Promise<InviteItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT invite.game_id AS gameId, invite.mode, players.name AS opponent,
+         invite.asked_at + ?1 AS endsAt
+       FROM game_invites invite JOIN players ON players.id = invite.asker_id
+       WHERE invite.asked_id = ?2 AND invite.asked_at > ?3 - ?1
+       ORDER BY invite.asked_at DESC, invite.game_id`,
+    )
+    .bind(INVITE_TTL_MS, playerId, now)
+    .all<InviteItem>();
+  return results;
+}
