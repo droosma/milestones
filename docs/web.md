@@ -180,6 +180,38 @@ leaving costs nothing. A drop or a reload ends no game (see
 How long the server waits for a dropped player is in _Disconnects and
 reconnects_ of [server.md](server.md).
 
+## Install on a phone
+
+The site can be installed, so that it opens like an app, without the browser
+bars:
+
+- `public/manifest.webmanifest`: the name, the start page `/`, the standalone
+  display, the color of the table (`--color-table`) and the icons.
+- `public/icons/`: the mark of `src/ui/BrandMark.tsx` on the color of the table.
+  `icon.svg` is the tab icon, `apple-touch-icon.png` the icon of iOS, and
+  `icon-maskable-512.png` keeps the mark inside the safe zone, so a launcher can
+  cut any shape. The PNGs are renders of `icon.svg`.
+- `public/sw.js`: the service worker. It has no `fetch` handler and uses no
+  cache, so a new version shows after a normal reload, installed or not. It is
+  there for notifications, and there is no offline play. `src/main.tsx`
+  registers it in a production build only.
+
+On Profile, `src/pwa/InstallOffer.tsx` shows:
+
+| Browser                                        | What shows                                    |
+| ---------------------------------------------- | --------------------------------------------- |
+| offers to install (`beforeinstallprompt`)      | the button **Install on this phone**          |
+| Safari, Chrome or another browser on an iPhone | "To install: Share, then Add to Home Screen." |
+| the installed app, or a browser that cannot    | nothing                                       |
+
+`src/pwa/install.ts` keeps the offer of the browser from the start of the page,
+because it comes before Profile is open.
+
+**Continue with Google** leaves the site and comes back to `/`, inside the
+scope of the manifest, so the installed app gets the answer. On an iPhone the
+installed app does not share the sign-in of Safari: the player signs in once
+more there.
+
 ## Layout
 
 The modules of the app shell:
@@ -206,6 +238,8 @@ The modules of the app shell:
 - `src/screens/SignInScreen.tsx` and `src/screens/UnreachableScreen.tsx` — what
   stands in for a route without a signed-in player. See _Sign-in_.
 - `src/ui/BrandMark.tsx` — the mark of Milestones, on Home and on sign-in.
+- `src/pwa/install.ts` and `src/pwa/InstallOffer.tsx` — the service worker
+  registration and the way to install. See _Install on a phone_.
 - `src/router.ts` — the hash router: `ROUTES`, `parseRoute`, `formatRoute`,
   `navigate` and `useRoute`. See _Routes_.
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
@@ -1098,6 +1132,8 @@ the screen the Stats tab opens:
   ends the session and shows the sign-in screen; when it fails, the screen says
   so.
 - **Delete account**, above the **Privacy** link. See _Deleting the account_.
+- Above it, where the browser can install the app, **Install on this phone** or
+  the line for an iPhone. See _Install on a phone_.
 
 The numbers come from `useStats()`. While they load, the screen says so; when
 they fail, **Try again** loads them again. A player without a finished game reads

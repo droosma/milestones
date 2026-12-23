@@ -11,7 +11,7 @@ You need:
   [environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
   for a private repository,
 - an email address that you can read,
-- a Google account, and for the last step a second one,
+- a Google account, and for step 6 a second one,
 - two phones.
 
 The names of buttons and menus below come from the Cloudflare, Google and GitHub
@@ -256,11 +256,22 @@ Google that the app is not verified.
 | The site says that sign-in did not work | the client id and secret in step 4; then deploy again  |
 | The second phone says the game is gone  | a game that is not started is deleted after 10 minutes |
 
+## 7. Put it on the home screen
+
+On Android, open `<site>` in Chrome, open Stats and press
+**Install on this phone**. On an iPhone, open it in Safari, press **Share**,
+then **Add to Home Screen**. Open Milestones from the home screen and sign in
+with Google.
+
+**Check:** Milestones opens without the browser bars, and after the sign-in you
+are still in it.
+
 ## Update the site
 
 A merge to `main` changes nothing online. When you want the new version, do
 [step 5](#5-press-run-workflow) again. Running games go on: the players
-reconnect.
+reconnect. An installed app is updated the same way: players get the new version
+the next time they open or reload it.
 
 To replace a secret, change it in the environment `production` and run the
 workflow.

@@ -14,6 +14,7 @@ import {
 } from '../data/format';
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
+import { InstallOffer } from '../pwa/InstallOffer';
 import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
 import { useSizes } from '../ui/useSizes';
@@ -202,6 +203,8 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
             ))}
 
           {!wide && statList}
+
+          <InstallOffer />
 
           <button
             type="button"

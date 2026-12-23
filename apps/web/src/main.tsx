@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createFakePlayerClient, createPlayerClient, PlayerProvider } from './data/player';
 import { createFakeStatsClient, createStatsClient, StatsProvider } from './data/stats';
+import { registerServiceWorker } from './pwa/install';
 import { parseRoute } from './router';
 
 const rootElement = document.getElementById('root');
@@ -30,6 +31,8 @@ const playerClient =
       createFakePlayerClient(parseRoute(window.location.hash).screen !== 'signin')
     : createPlayerClient();
 const statsClient = import.meta.env.MODE === 'fake' ? createFakeStatsClient() : createStatsClient();
+
+registerServiceWorker(import.meta.env.PROD);
 
 createRoot(rootElement).render(
   <StrictMode>
