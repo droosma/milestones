@@ -77,7 +77,9 @@ describe('ProfileScreen', () => {
     await renderProfileRoute();
     const region = await screen.findByRole('region', { name: 'Finishing games' });
 
-    expect(region.textContent).toBe('Finishing gamesStrikes1Reconnects4 of 4');
+    expect(region.textContent).toBe(
+      'Finishing gamesStrikes1Games that ended because you did not respondReconnects4 of 4',
+    );
   });
 
   it('lists the other stats', async () => {

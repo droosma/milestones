@@ -5,8 +5,8 @@ import type { ProfileId } from '@milestones/engine';
 import type { FinishedGameItem, MyGames, OpenGameItem } from '@milestones/protocol';
 
 import { type AsyncGame, type Invite, useAccount } from '../data/account';
-import { formatEndedAt } from '../data/format';
-import { initials } from '../data/game';
+import { formatEndedAt, strikeText } from '../data/format';
+import { firstName, initials } from '../data/game';
 import { type Loaded, useMyGames } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
@@ -37,13 +37,19 @@ function paceLabel(invite: Invite): string {
   return invite.pace === 'async' ? 'Async' : 'Live';
 }
 
-/** How a finished game names an ending other than a normal one. */
-const END_REASONS: Record<FinishedGameItem['endReason'], string | null> = {
-  completed: null,
-  resign: 'resigned',
-  'timeout-forfeit': 'ran out of time',
-  abandon: 'left',
-};
+/** How a finished game names an ending other than a normal one. An abandon, the
+ *  end of an older rule, gave a strike too. */
+function endText({ endReason, won, opponent }: FinishedGameItem): string | null {
+  switch (endReason) {
+    case 'completed':
+      return null;
+    case 'resign':
+      return 'resigned';
+    case 'timeout-forfeit':
+    case 'abandon':
+      return strikeText(won, opponent === null ? 'Your opponent' : firstName(opponent));
+  }
+}
 
 /** Real games carry no avatar color. */
 const AVATAR_COLOR = 'var(--color-border-strong)';
@@ -88,7 +94,7 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
       <h2 className={styles.sectionLabel}>Finished</h2>
       <ul className={styles.gameList}>
         {games.map((game) => {
-          const reason = END_REASONS[game.endReason];
+          const reason = endText(game);
           return (
             <li className={styles.finishedRow} key={game.gameId}>
               <span>

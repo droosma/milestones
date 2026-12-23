@@ -88,8 +88,14 @@ describe('createFakeGameClient', () => {
     expect(() => createFakeGameClient('nope')).toThrow('unknown scene');
   });
 
-  it('knows the three scenes', () => {
-    expect(Object.keys(SCENES).sort()).toEqual(['flip-wild', 'standard-hand3', 'standard-win']);
+  it('knows the scenes', () => {
+    expect(Object.keys(SCENES).sort()).toEqual([
+      'flip-wild',
+      'standard-hand3',
+      'standard-late',
+      'standard-waiting',
+      'standard-win',
+    ]);
   });
 
   it('serves the opponent avatar colour of the design on every scene', () => {
@@ -650,17 +656,28 @@ describe('view().connection and the turn deadline', () => {
       expect(view.connection).toEqual({
         you: 'connected',
         opponent: 'connected',
-        opponentGraceEndsAt: null,
       });
     }
   });
 
-  it('serves the scene deadline and pause: the live scenes run no async deadline', () => {
+  it('serves a deadline that is over only in the scenes of a waiting game', () => {
     for (const sceneId of Object.keys(SCENES)) {
       const view = createFakeGameClient(sceneId).view();
-      expect(view.deadline).toBeNull();
+      const waiting = sceneId === 'standard-late' || sceneId === 'standard-waiting';
+      expect(view.deadline).toBe(waiting ? 0 : null);
       expect(view.paused).toBe(false);
     }
+  });
+
+  it('ends a waiting scene on a claim, and no other', () => {
+    for (const sceneId of ['standard-hand3', 'standard-late']) {
+      const client = createFakeGameClient(sceneId);
+      client.claimTimeout();
+      expect(client.result()).toBeNull();
+    }
+    const client = createFakeGameClient('standard-waiting');
+    client.claimTimeout();
+    expect(client.result()).toMatchObject({ winner: 'you', endReason: 'timeout-forfeit' });
   });
 });
 
@@ -710,7 +727,7 @@ describe('result()', () => {
       'Hits',
       'Blocks played',
       'Wilds used',
-      'Timeouts',
+      'Milestones',
     ]);
     await expect(checkShuffle(result!.fairShuffle)).resolves.toBe('match');
   });

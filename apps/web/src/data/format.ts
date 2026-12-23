@@ -43,3 +43,10 @@ export function formatEndedAt(endedAt: number, now: number): string {
   if (days === 1) return 'yesterday';
   return days < DATE_FROM_DAYS ? `${days} days ago` : date.format(endedAt);
 }
+
+/** How a game that ended because a player did not respond reads to you, with the
+ *  strike it gave (DESIGN.md 6). `opponent` names the other player. */
+export const strikeText = (won: boolean, opponent: string): string =>
+  won
+    ? `${opponent} did not respond. ${opponent} gets a strike.`
+    : 'You did not respond in time. You get a strike.';

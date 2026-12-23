@@ -1,6 +1,7 @@
-// Three scripted scenes for the fake game client, built from real engine
+// The scripted scenes for the fake game client, built from real engine
 // cards: the standard table of docs/design/Main.dc.html, the Flip table of
-// docs/design/Flip.dc.html and the end state of the result screen.
+// docs/design/Flip.dc.html, the end state of the result screen and the standard
+// table once a turn's time is over.
 
 import {
   type Card,
@@ -101,7 +102,7 @@ function standardHand3(): SceneData {
     handNumber: 3,
     step: 'draw',
     secondsLeft: 18,
-    secondsTotal: 30,
+    secondsTotal: 60,
     deadline: null,
     paused: false,
     side: 'color',
@@ -176,7 +177,7 @@ function flipWild(): SceneData {
     handNumber: 2,
     step: 'play',
     secondsLeft: 25,
-    secondsTotal: 30,
+    secondsTotal: 60,
     deadline: null,
     paused: false,
     side: 'wild',
@@ -230,7 +231,7 @@ function standardWin(): SceneData {
     handNumber: 9,
     step: 'done',
     secondsLeft: 0,
-    secondsTotal: 30,
+    secondsTotal: 60,
     deadline: null,
     paused: false,
     side: 'color',
@@ -300,7 +301,7 @@ function standardWin(): SceneData {
         { label: 'Hits', value: '14' },
         { label: 'Blocks played', value: '2' },
         { label: 'Wilds used', value: '4' },
-        { label: 'Timeouts', value: '0' },
+        { label: 'Milestones', value: '10' },
       ],
       fairShuffle: SAMPLE_SHUFFLE,
     },
@@ -308,9 +309,23 @@ function standardWin(): SceneData {
   };
 }
 
+/** The standard table once your time is over: the other player may end the
+ *  game (DESIGN.md 6). */
+function standardLate(): SceneData {
+  return { ...standardHand3(), secondsLeft: 0, deadline: 0 };
+}
+
+/** The standard table once the time of the opponent is over: the game waits, and
+ *  you may end it. */
+function standardWaiting(): SceneData {
+  return { ...standardLate(), step: 'done' };
+}
+
 /** Every scene the fake client knows, by id. */
 export const SCENES: Record<string, () => SceneData> = {
   'standard-hand3': standardHand3,
   'flip-wild': flipWild,
   'standard-win': standardWin,
+  'standard-late': standardLate,
+  'standard-waiting': standardWaiting,
 };

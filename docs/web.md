@@ -601,10 +601,9 @@ Down, and the `progress` of the milestone), the opponent as `OpponentView`
 only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
 — the discard top and count, the card drawn this turn (`drawnCardId`) and the
 `lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
-null), `paused` and `connection`: whether you and the opponent are connected,
-and `opponentGraceEndsAt`, the end of the opponent's reconnect time. The fake
-client reports both connected. The server has no pause and no reconnect time,
-so the server client reports `paused: false` and `opponentGraceEndsAt: null`.
+null), `paused` and `connection`: whether you and the opponent are connected.
+The fake client reports both connected. The server has no pause, so the server
+client reports `paused: false`.
 
 `YouView.progress` is a `MilestoneProgress`: the milestone number and the
 number of milestones the profile holds, the milestone label, one group per
@@ -626,7 +625,7 @@ every change; it throws outside a provider with a client.
 
 `SCENES` in `src/data/scenes.ts` maps every scene id to a factory that
 returns a `SceneData`: everything the fake client needs to start a table.
-Three scenes exist:
+Five scenes exist:
 
 - `standard-hand3` — the standard table of `docs/design/Main.dc.html`:
   Standard, hand 3, step draw, with a scripted draw order whose first card
@@ -637,6 +636,9 @@ Three scenes exist:
   the other side of the draw pile's top card (`drawTopOtherSide`, a teal 9).
 - `standard-win` — the end state of the result screen: a finished Standard
   game with its `GameResult`.
+- `standard-late` and `standard-waiting` — the waiting state of
+  `standard-hand3` (see _Waiting_): your time is over, or that of the
+  opponent. In `standard-waiting`, **End game** ends the fake game.
 
 Scenes are built from real engine cards (`createDeck`, `faceOf`,
 `formMeld`), so a scene whose cards do not form the melds it claims fails to
@@ -719,12 +721,26 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
   `lastEvent` text.
 
-### End game
+### Waiting
 
-`ClaimTimeout.tsx`, below the board, shows while the opponent is on turn and
-the view's `deadline` has passed. Its "End game" button asks once ("Keep
-waiting" goes back) and then calls `claimTimeout`; the server decides. The
-offer and the question are gone as soon as the opponent moves.
+A live turn has 60 seconds (DESIGN.md 6). When the view's `deadline` passes,
+nothing happens by itself and the table shows that the game waits:
+
+- The turn ring is full, in a calm colour, and says "Waiting". On your own turn
+  the ring stands out in its last 15 seconds.
+- On your turn the step line adds "Take your time, but <opponent> may now end
+  the game". Everything still works.
+- On the opponent's turn the step line says "<opponent> has not played for a
+  while" and `ClaimTimeout.tsx`, below it, offers **End game**. It asks once,
+  "End the game? You win, and <opponent> gets a strike for not responding.",
+  with **End game** and **Keep waiting**, and then calls `claimTimeout`. The
+  server decides; a refused claim leaves the game open. The offer and the
+  question are gone as soon as the opponent moves, and while your own
+  connection is lost.
+
+The app only compares the time of the state with its clock; the server decides
+whether the game can be ended. The fake client shows both sides:
+`#/table?scene=standard-late` and `#/table?scene=standard-waiting`.
 
 ### Step line
 
@@ -741,6 +757,8 @@ engine's answers:
 | Play step, laid down, a card fits a meld | Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn |
 | Play step, laid down, no card fits       | Your milestone is down. Tap a card, then Discard to end your turn                                  |
 | Not your turn                            | <opponent> is playing                                                                              |
+
+Once the time of the turn is over, the line says more; see _Waiting_.
 
 A tap on a hand card in the draw step selects it and frames the line in gold,
 with a short flash. Outside your turn the hand cards are disabled and none
@@ -788,9 +806,8 @@ and nothing otherwise:
 
 - "Reconnecting…" while your own client is not connected. It stays after the
   client gave up.
-- "<opponent> disconnected" while the opponent is away, with a countdown
-  (" — 0:42") only when the view holds an `opponentGraceEndsAt`, which the
-  server client never does.
+- "<opponent> disconnected" while the opponent is away. A disconnect ends
+  nothing, so there is no countdown.
 
 ### Lay-down sheet
 
@@ -874,6 +891,9 @@ rating, the KPI tiles of the result and the shuffle check line. Two ways out: **
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
+A game that ended because a player did not respond says so below the headline,
+with the strike, in the words of Games (see _Account screens_).
+
 While you wait, the screen says "<name> sees your request when they open
 Milestones". After a decline it says "<name> does not want a rematch now". When
 the request ends after 10 minutes, the server clears the vote and **Rematch** is
@@ -891,7 +911,7 @@ context). **Details** shows the seed and the hash. The check says nothing about
 how the deck follows from the seed.
 
 On the fake scenes, the six KPI tiles (Avg turn, Hands won, Hits, Blocks played,
-Wilds used, Timeouts), the rating before and after, the player avatars and the
+Wilds used, Milestones), the rating before and after, the player avatars and the
 shuffle seed are fake sample values in the seam, in the shape the real data
 has. The seed comes with its real hash, so the check passes.
 
@@ -929,7 +949,8 @@ they fail, **Try again** loads them again. A player without a finished game read
 "Play your first game to see your stats." Otherwise the screen shows:
 
 - One card per mode, Express, Flip and Standard: wins, losses and games.
-- **Finishing games**: strikes and reconnects of drops.
+- **Finishing games**: **Strikes**, the games that ended because you did not
+  respond, and reconnects of drops. Only you see them.
 - The stats list: median turn time, milestones per hand, average penalty per
   hand, hits per game, blocks played and received, win rate starting first and
   second, and the longest win streak.
@@ -995,7 +1016,9 @@ it says "Loading your games…", and on a failure "Your games did not load." wit
 - **Open** lists the open games with the opponent ("Waiting for a friend"
   without a name) and the mode. A tap opens `#/game/<gameId>`.
 - **Finished** lists won or lost against, the mode, how the game ended when not
-  normally ("resigned", "ran out of time", "left") and when (`formatEndedAt`).
+  normally and when (`formatEndedAt`): "resigned", or for a strike (`strikeText`)
+  "<opponent> did not respond. <opponent> gets a strike." or "You did not
+  respond in time. You get a strike.".
   An opponent without an account is "Deleted player".
 - Without any open or finished game it says "No games yet", with **Play**, which
   opens Home.

@@ -78,25 +78,15 @@ describe('Connection banner', () => {
     expect(screen.queryByText(/disconnected|Reconnecting/)).toBeNull();
   });
 
-  it('counts down the grace period of a disconnected opponent', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(0);
-    renderBoard(
-      patchedClient({
-        connection: { you: 'connected', opponent: 'reconnecting', opponentGraceEndsAt: 42_000 },
-      }),
-    );
-    expect(screen.getByText('Mira K. disconnected — 0:42').getAttribute('role')).toBe('status');
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-    expect(screen.getByText('Mira K. disconnected — 0:40')).toBeDefined();
+  it('names a disconnected opponent without a countdown', () => {
+    renderBoard(patchedClient({ connection: { you: 'connected', opponent: 'reconnecting' } }));
+    expect(screen.getByText('Mira K. disconnected').getAttribute('role')).toBe('status');
   });
 
   it('shows that you are reconnecting', () => {
     renderBoard(
       patchedClient({
-        connection: { you: 'reconnecting', opponent: 'connected', opponentGraceEndsAt: null },
+        connection: { you: 'reconnecting', opponent: 'connected' },
       }),
     );
     expect(screen.getByText('Reconnecting…').getAttribute('role')).toBe('status');
@@ -150,17 +140,5 @@ describe('End game after the time of the opponent', () => {
   ] as const)('is not offered during %s', (_name, patch) => {
     renderClaim(patch);
     expect(screen.queryByRole('button', { name: 'End game' })).toBeNull();
-  });
-
-  it('asks once before it ends the game', async () => {
-    const claimTimeout = renderClaim({ step: 'done', deadline: 0 });
-    await userEvent.click(screen.getByRole('button', { name: 'End game' }));
-    expect(screen.getByText(/You win, and Mira gets a strike/)).toBeDefined();
-    await userEvent.click(screen.getByRole('button', { name: 'Keep waiting' }));
-    expect(claimTimeout).not.toHaveBeenCalled();
-
-    await userEvent.click(screen.getByRole('button', { name: 'End game' }));
-    await userEvent.click(screen.getByRole('button', { name: 'End game' }));
-    expect(claimTimeout).toHaveBeenCalledOnce();
   });
 });

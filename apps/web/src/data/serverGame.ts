@@ -110,7 +110,7 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
     case 'handStarted':
       return `Hand ${event.handNumber} started`;
     case 'timedOut':
-      return `${who(event.player)} ran out of time`;
+      return `${who(event.player)} did not respond`;
     case 'gameEnded':
       return event.winner === me ? 'You win' : `${opponent} wins`;
   }
@@ -172,8 +172,6 @@ export function createServerGameClient(
       connection: {
         you: connection,
         opponent: 'connected' as ConnectionState['opponent'],
-        // The server has no reconnect window: a player may come back any time.
-        opponentGraceEndsAt: null,
       },
     };
     if (latest === null) {

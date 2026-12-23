@@ -165,15 +165,12 @@ export type GameResult = {
 };
 
 /** The connection state of the two players, as the server reports it
- *  (DESIGN.md 6): a dropped player may reconnect inside a grace period;
- *  after it the game is forfeit. The fake client always reports both
+ *  (DESIGN.md 6): a dropped player may come back as long as the game exists.
+ *  The fake client always reports both
  *  players connected. */
 export type ConnectionState = {
   you: 'connected' | 'reconnecting';
   opponent: 'connected' | 'reconnecting' | 'gone';
-  /** When the opponent's reconnect grace ends (epoch ms), or null when no
-   *  grace period runs. */
-  opponentGraceEndsAt: number | null;
 };
 
 /** Everything one table screen renders. Never mutated: every change to the
@@ -188,8 +185,7 @@ export type TableView = {
    *  the turn ring counts down to. Null when no turn runs: before the deal,
    *  while paused and after the end. Without it, secondsLeft is shown. */
   deadline: number | null;
-  /** True when the turn timer is paused, e.g. while the opponent reconnects
-   *  (DESIGN.md 6). */
+  /** True when the turn timer is paused. */
   paused: boolean;
   /** The connection state of the two players (DESIGN.md 6). */
   connection: ConnectionState;
@@ -216,7 +212,7 @@ export type SceneData = {
   step: Step;
   secondsLeft: number;
   secondsTotal: number;
-  /** See TableView.deadline; a scene has none. */
+  /** See TableView.deadline; only the scenes of a waiting game have one. */
   deadline: number | null;
   /** True when the turn timer is paused (DESIGN.md 6). */
   paused: boolean;
@@ -498,7 +494,12 @@ function fakeClient(scene: SceneData): GameClient {
     },
 
     claimTimeout() {
-      // Ignored: a scene has no deadline, so no time of an opponent is over.
+      const { result, step, deadline } = state;
+      if (result !== null || step !== 'done' || deadline === null || Date.now() < deadline) {
+        return; // ignored: the time of the opponent is not over
+      }
+      state.result = { ...resignedResult(state), winner: 'you', endReason: 'timeout-forfeit' };
+      notify();
     },
 
     resign() {
@@ -692,7 +693,7 @@ function render(state: FakeState): TableView {
     deadline: state.deadline,
     paused: state.paused,
     // The fake always reports both players connected (DESIGN.md 6).
-    connection: { you: 'connected', opponent: 'connected', opponentGraceEndsAt: null },
+    connection: { you: 'connected', opponent: 'connected' },
     side: state.side,
     you: {
       ...state.you,
