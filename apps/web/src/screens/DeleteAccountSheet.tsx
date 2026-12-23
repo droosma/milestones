@@ -56,7 +56,8 @@ export function DeleteAccountSheet(props: {
         </p>
         {problem === 'open-games' && (
           <p className={styles.text} role="alert">
-            Finish or resign your open games first.{' '}
+            Finish or resign your open games first. A game nobody joined ends by itself after 10
+            minutes.{' '}
             <a className={styles.link} href={formatRoute({ screen: 'games' })}>
               Go to Games
             </a>
