@@ -34,6 +34,7 @@ const listing = (games: Partial<MyGames>) => async (): Promise<MyGames> => ({
   open: [],
   finished: [],
   rematches: [],
+  friendRequests: [],
   ...games,
 });
 
@@ -46,6 +47,7 @@ const finishedGame = (
   won: true,
   endReason: 'completed',
   opponent: 'Mira K.',
+  friend: 'none',
   ...overrides,
 });
 

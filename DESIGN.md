@@ -265,10 +265,19 @@ Both:
 
 ## 7. Buddies and async play
 
-- **Decided**: A player can add buddies and challenge one directly.
-- **Proposed**: Add a buddy with an invite link (shared through the phone's share
-  sheet, for example to WhatsApp) or a 6-character friend code. The other player
-  accepts the request. Either player can remove or block the other.
+- **Decided**: A player can add buddies and challenge one directly. The word on
+  screen is "friend".
+- **Decided**: Two players who had a game together can become friends: one asks,
+  from the deal on, and the other accepts or declines. There is no search and no
+  list of strangers. Either player can end the friendship, and then both can ask
+  again.
+- **Decided**: A request has no end date. Nobody is told about a No: after a
+  decline the request still reads as asked, and that player cannot ask again. The
+  one who declined can, which makes both friends at once.
+- **Decided**: A player has at most 100 friends and 100 open requests.
+- **Proposed**: Add a buddy without a game, with an invite link (shared through
+  the phone's share sheet, for example to WhatsApp) or a 6-character friend code.
+- **Proposed**: A player can block another.
 - **Proposed**: The buddy list shows presence: online, in a game, or last seen.
 - **Proposed**: A challenge names the mode and the pace: **live** or **async**
   (with its deadline). The buddy gets a push notification and an in-app invite.
@@ -458,17 +467,18 @@ apps/web            React + Vite PWA
   player; the display name, which starts as the first name from Google until the
   player changes it, and whether the player confirmed it; the join date; the
   sign-in sessions (a hash of the token, the time of the sign-in and of a recent
-  visit); the open games of the player; the open rematch requests; the finished
+  visit); the open games of the player; the open rematch requests; the friends
+  and friend requests (the two players, who asked, when, and the state: asked,
+  friends or declined); the finished
   games with their moves, times and numbers.
 - **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.
 - **Decided**: Not stored: email address, picture, country, timezone or IP address.
   Country, timezone and data center wait for matchmaking and quiet hours.
-- **Decided**: Others see only the player's name and initials. Only the player sees
-  their own stats.
+- **Decided**: Others see only the player's name and initials. A friend sees the
+  name. Only the player sees their own stats.
 - **Decided**: A player can delete their account. Opponents keep their games, with
   the player shown as "Deleted player".
-- **Proposed**: Buddies and push subscriptions are stored once those features
-  exist.
+- **Proposed**: Push subscriptions are stored once that feature exists.
 
 ## 11. User interface
 

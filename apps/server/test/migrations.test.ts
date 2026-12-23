@@ -14,4 +14,5 @@ it('runs the later migrations on a database that has the first three', async () 
   const count = (table: string) => env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first();
   expect(await count('players')).toEqual({ n: 1 });
   expect(await count('rematch_invites')).toEqual({ n: 0 });
+  expect(await count('friendships')).toEqual({ n: 0 });
 });

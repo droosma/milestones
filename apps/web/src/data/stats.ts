@@ -77,6 +77,7 @@ function sampleGames(now: number): MyGames {
         won: true,
         endReason: 'completed',
         opponent: 'Mira K.',
+        friend: 'none',
       },
       {
         gameId: 'finished-2',
@@ -85,6 +86,7 @@ function sampleGames(now: number): MyGames {
         won: false,
         endReason: 'timeout-forfeit',
         opponent: 'Priya S.',
+        friend: 'none',
       },
       {
         gameId: 'finished-3',
@@ -93,6 +95,7 @@ function sampleGames(now: number): MyGames {
         won: true,
         endReason: 'resign',
         opponent: null,
+        friend: 'none',
       },
     ],
     rematches: [
@@ -103,6 +106,7 @@ function sampleGames(now: number): MyGames {
         endsAt: now + 9 * 60 * 1000,
       },
     ],
+    friendRequests: [],
   };
 }
 

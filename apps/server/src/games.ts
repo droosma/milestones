@@ -111,16 +111,42 @@ export async function listFinishedGames(
   const { results } = await db
     .prepare(
       `SELECT games.id AS gameId, games.mode, mine.ended_at AS endedAt, mine.won,
-         games.end_reason AS endReason, players.name AS opponent
+         games.end_reason AS endReason, players.name AS opponent,
+         CASE
+           WHEN friendships.state = 'friends' THEN 'friend'
+           WHEN friendships.asker_id = mine.player_id THEN 'asked'
+           ELSE 'none'
+         END AS friend
        FROM game_players mine
        JOIN games ON games.id = mine.game_id
        JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
        LEFT JOIN players ON players.id = theirs.player_id
+       LEFT JOIN friendships
+         ON min(friendships.asker_id, friendships.asked_id) = min(mine.player_id, theirs.player_id)
+         AND max(friendships.asker_id, friendships.asked_id) = max(mine.player_id, theirs.player_id)
        WHERE mine.player_id = ? ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?`,
     )
     .bind(playerId, LISTED_GAMES)
     .all<Omit<FinishedGameItem, 'won'> & { won: number }>();
   return results.map((row) => ({ ...row, won: row.won === 1 }));
+}
+
+/** The other player of a saved game in which the player had a seat: null when
+ *  their account is gone, undefined when there is no such game. */
+export async function savedOpponent(
+  db: D1Database,
+  gameId: string,
+  playerId: string,
+): Promise<string | null | undefined> {
+  const row = await db
+    .prepare(
+      `SELECT theirs.player_id AS id FROM game_players mine
+       JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
+       WHERE mine.game_id = ? AND mine.player_id = ?`,
+    )
+    .bind(gameId, playerId)
+    .first<{ id: string | null }>();
+  return row ? row.id : undefined;
 }
 
 /** The event log of a saved game, or null when there is no such game. */

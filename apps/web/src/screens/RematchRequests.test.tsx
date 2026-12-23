@@ -12,7 +12,7 @@ import { ProfileScreen } from './ProfileScreen';
 
 const PLAYER = createFakeAccountClient().me().id;
 
-const NONE: MyGames = { open: [], finished: [], rematches: [] };
+const NONE: MyGames = { open: [], finished: [], rematches: [], friendRequests: [] };
 
 const request = (gameId: string, opponent: string): MyGames['rematches'][number] => ({
   gameId,
@@ -24,6 +24,7 @@ const request = (gameId: string, opponent: string): MyGames['rematches'][number]
 const asking = (...opponents: string[]): MyGames => ({
   ...NONE,
   rematches: opponents.map((opponent, index) => request(`g${index}`, opponent)),
+  friendRequests: [],
 });
 
 function client(overrides: Partial<StatsClient> = {}): StatsClient {
@@ -193,6 +194,7 @@ describe('RematchRequests', () => {
 describe('an accepted rematch', () => {
   const accepted: MyGames = {
     rematches: [],
+    friendRequests: [],
     open: [{ gameId: 'next', mode: 'flip', openedAt: 2000, opponent: 'Ben' }],
     finished: [
       {
@@ -202,6 +204,7 @@ describe('an accepted rematch', () => {
         won: true,
         endReason: 'completed',
         opponent: 'Ben',
+        friend: 'none',
       },
     ],
   };
