@@ -79,7 +79,7 @@ describe('StepLine', () => {
     // Mira's run is 3 to 9: the hand holds a wild and a 2.
     renderTable((view) => ({ step: 'play', you: { ...view.you, laidDown: true } }));
     expect(line()).toBe(
-      'Add cards to the melds on the table, or tap a card, then Discard to end your turn',
+      'Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn',
     );
     cleanup();
     renderTable((view) => ({
@@ -87,7 +87,7 @@ describe('StepLine', () => {
       you: { ...view.you, laidDown: true },
       opponent: { ...view.opponent, melds: [] },
     }));
-    expect(line()).toBe(PLAY);
+    expect(line()).toBe(`Your milestone is down. ${PLAY}`);
   });
 
   it('names the opponent on their turn and offers nothing to tap', () => {

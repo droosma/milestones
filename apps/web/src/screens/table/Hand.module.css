@@ -127,8 +127,8 @@
 }
 
 /* The action bar: the wider gold primary button beside the secondary one.
-   docs/design/Main.dc.html makes Discard primary; docs/design/Flip.dc.html
-   makes Lay down primary, so the ActionBar picks per mode. */
+   Lay down is primary while the hand can complete the milestone, else
+   Discard: the ActionBar picks. */
 .actionBar {
   display: flex;
   gap: 10px;

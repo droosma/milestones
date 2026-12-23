@@ -17,7 +17,7 @@ import {
 import { Card } from '../../cards/Card';
 import { GameContext, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
-import { requirementLabel } from './MilestonePanel';
+import { missingLabel, requirementLabel } from './MilestonePanel';
 import styles from './LayDownSheet.module.css';
 
 /** A short English text for every MeldError member. The table is typed
@@ -128,12 +128,22 @@ function applyArrangement(
   });
 }
 
+/** True when `next` holds every card of `current` in the same group, and more. */
+function onlyAdds(current: CardId[][], next: CardId[][]): boolean {
+  return (
+    next.flat().length > current.flat().length &&
+    current.every((group, index) => group.every((id) => next[index]?.includes(id) === true))
+  );
+}
+
 /** The lay-down sheet of docs/design/LayDown.dc.html: a bottom sheet over the
  *  dimmed table, opened by `sheet=laydown` on the table route. One row per
  *  requirement of the milestone with its status, the hand below, and the
  *  Auto-arrange and Lay down buttons. The assembly is local state: tapping a
  *  hand card adds it to the highlighted group, tapping a card in a group
- *  returns it to the hand, and Close or a lay down drops it all. */
+ *  returns it to the hand, and Close or a lay down drops it all. The line at
+ *  the top says whether the milestone is complete, and a group that a tap
+ *  completes passes the highlight to the next open one. */
 export function LayDownSheet(props: {
   /** Closes the sheet of a table that is not on the table route. */
   onClose?: () => void;
@@ -150,7 +160,15 @@ export function LayDownSheet(props: {
   const [groups, setGroups] = useState<CardId[][]>(() =>
     applyArrangement(client?.arrangement() ?? null, requirements, view.you.hand),
   );
-  const [highlighted, setHighlighted] = useState(0);
+  // The first group that is not complete takes the first tap.
+  const [highlighted, setHighlighted] = useState(() => {
+    const open = requirements.findIndex((req, index) => {
+      const cards = view.you.hand.filter((card) => groups[index]?.includes(card.id));
+      return !formMeld(req, cards, view.side).ok;
+    });
+    return Math.max(0, open);
+  });
+  const [foundNothing, setFoundNothing] = useState(false);
 
   const backToTable = (): void => {
     if (props.onClose !== undefined) {
@@ -199,18 +217,46 @@ export function LayDownSheet(props: {
   );
   const allOk = requirements.length > 0 && statuses.every((status) => status.ok);
 
+  const isComplete = (index: number, ids: CardId[]): boolean =>
+    formMeld(requirements[index]!, cardsOf(ids), view.side).ok;
+
+  // What the line at the top says. The planner answers whether the hand can
+  // complete the milestone (`progress.away`).
+  const summary = allOk
+    ? 'Your milestone is complete. Press Lay down.'
+    : view.you.progress.away === 0
+      ? 'Your cards can complete this milestone. Fill every group, then press Lay down.'
+      : `Not complete yet: you still need cards for ${missingLabel(view.you.progress)}. Close this sheet to go back to the table.`;
+
   const addCard = (cardId: CardId): void => {
-    setGroups((current) =>
-      current.map((group, index) => (index === highlighted ? [...group, cardId] : group)),
-    );
+    const next = groups.map((group, index) => (index === highlighted ? [...group, cardId] : group));
+    setGroups(next);
+    setFoundNothing(false);
+    // Only the tap that completes the group moves the highlight: a group the
+    // player picked while it was complete keeps it for extra cards.
+    if (statuses[highlighted]?.ok === false && isComplete(highlighted, next[highlighted]!)) {
+      const open = next
+        .map((_, offset) => (highlighted + 1 + offset) % next.length)
+        .find((index) => !isComplete(index, next[index]!));
+      if (open !== undefined) {
+        setHighlighted(open);
+      }
+    }
   };
 
   const removeCard = (cardId: CardId): void => {
     setGroups((current) => current.map((group) => group.filter((id) => id !== cardId)));
+    setFoundNothing(false);
   };
 
   const autoArrange = (): void => {
-    setGroups(applyArrangement(client?.arrangement() ?? null, requirements, view.you.hand));
+    const next = applyArrangement(client?.arrangement() ?? null, requirements, view.you.hand);
+    const complete = next.every((ids, index) => isComplete(index, ids));
+    // Without a complete arrangement, no placed card leaves its group.
+    if (complete || onlyAdds(groups, next)) {
+      setGroups(next);
+    }
+    setFoundNothing(!complete);
   };
 
   const layDown = (): void => {
@@ -287,6 +333,10 @@ export function LayDownSheet(props: {
           </button>
         </header>
 
+        <p className={allOk ? styles.summaryReady : styles.summary} role="status">
+          {summary}
+        </p>
+
         {requirements.map((req, index) => {
           const status = statuses[index]!;
           const groupCards = cardsOf(groups[index]);
@@ -355,13 +405,20 @@ export function LayDownSheet(props: {
           </div>
         </div>
 
+        {/* Stays mounted, so a screen reader announces the text. */}
+        <p className={styles.notice} role="status">
+          {foundNothing
+            ? 'Auto-arrange found no way to complete the milestone. Your placed cards stay where they are.'
+            : ''}
+        </p>
+
         <div className={styles.buttons}>
           <button type="button" className={styles.autoArrangeButton} onClick={autoArrange}>
             Auto-arrange
           </button>
           <button
             type="button"
-            className={styles.layDownButton}
+            className={`${styles.layDownButton} ${allOk ? styles.layDownReady : ''}`}
             disabled={!allOk}
             onClick={layDown}
           >

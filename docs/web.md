@@ -685,14 +685,15 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
 screen reader reads each new text). It derives the text from the view and the
 engine's answers:
 
-| When                                     | Text                                                                                |
-| ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| Draw step                                | Draw a card: tap the draw pile or the discard pile                                  |
-| Draw step, discard pile cannot be taken  | Draw a card: tap the draw pile                                                      |
-| Play step                                | Tap a card, then Discard to end your turn                                           |
-| Play step, milestone ready               | Your milestone is ready: tap Lay down, or tap a card, then Discard to end your turn |
-| Play step, laid down, a card fits a meld | Add cards to the melds on the table, or tap a card, then Discard to end your turn   |
-| Not your turn                            | <opponent> is playing                                                               |
+| When                                     | Text                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Draw step                                | Draw a card: tap the draw pile or the discard pile                                                 |
+| Draw step, discard pile cannot be taken  | Draw a card: tap the draw pile                                                                     |
+| Play step                                | Tap a card, then Discard to end your turn                                                          |
+| Play step, milestone ready               | Your milestone is ready: tap Lay down, or tap a card, then Discard to end your turn                |
+| Play step, laid down, a card fits a meld | Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn |
+| Play step, laid down, no card fits       | Your milestone is down. Tap a card, then Discard to end your turn                                  |
+| Not your turn                            | <opponent> is playing                                                                              |
 
 A tap on a hand card in the draw step selects it and frames the line in gold,
 with a short flash. Outside your turn the hand cards are disabled and none
@@ -711,10 +712,10 @@ lay-down sheet (the table route with `sheet=laydown`), enabled in the play
 step before the milestone is laid down; **Discard <card>** discards the
 selected card, enabled in the play step with a selection, and only then does
 the label name the card with `cardLabel`. A disabled button has no fill and a
-dashed edge in every mode. The emphasis follows the mode's design:
-docs/design/Flip.dc.html makes **Lay down** the gold primary button of the
-Flip table, docs/design/Main.dc.html and the other modes make **Discard**
-the primary one.
+dashed edge in every mode. In every mode **Lay down** is the gold primary
+button while the hand can complete the milestone in the play step
+(`you.progress.away` is 0); otherwise **Discard** is the gold one and **Lay
+down** stays available, but quiet.
 
 ### Hit
 
@@ -751,10 +752,31 @@ dimmed table of `docs/design/LayDown.dc.html`, one row per requirement of
 the milestone with its status. The assembly is local state: tapping a hand
 card adds it to the highlighted group, tapping a card in a group returns it
 to the hand, and Close, a lay down or Escape drops it all. **Auto-arrange**
-refills the groups from `client.arrangement()`; **Lay down** calls
+fills the groups from `client.arrangement()`; **Lay down** calls
 `client.layDown` and returns to the table when it succeeds. Focus moves into
 the sheet when it opens and Tab wraps inside it, so the dimmed table stays
 out of reach.
+
+The first group that is not complete is highlighted when the sheet opens. A
+tap that completes a group moves the highlight to the next group that is not;
+a complete group picked by hand keeps the highlight, so it can take extra
+cards where the rules allow it.
+
+The line at the top (`role="status"`) says where the milestone stands:
+
+| When                                 | Text                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Every group forms its meld           | Your milestone is complete. Press Lay down.                                                       |
+| The hand can complete it, groups not | Your cards can complete this milestone. Fill every group, then press Lay down.                    |
+| The hand cannot complete it          | Not complete yet: you still need cards for 2 sets of 3. Close this sheet to go back to the table. |
+
+The missing part comes from the engine's planner (`you.progress`). With every
+group complete, **Lay down** carries a ring so it stands out.
+
+**Auto-arrange** applies an arrangement only when it completes the milestone,
+or when it only adds cards to the groups. When it finds no complete one, it
+says "Auto-arrange found no way to complete the milestone. Your placed cards
+stay where they are." (`role="status"`).
 
 `groupStatus` gives each group its status line. A ready group names the meld
 ("Ready · 7s", "Ready · 3 to 6", "Ready · amber", "Ready · 3 pairs"); a
