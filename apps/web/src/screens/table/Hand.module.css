@@ -120,14 +120,20 @@
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 4px;
+  /* 100cqi below is the width of the hand. */
+  container-type: inline-size;
 }
 
 .handCard {
   position: relative;
 }
 
+/* The usual overlap, or more when the cards do not fit beside each other. */
 .handCard + .handCard {
-  margin-left: -26px;
+  margin-left: min(
+    var(--hand-overlap),
+    (100cqi - var(--hand-card-width) * var(--hand-count)) / (var(--hand-count) - 1)
+  );
 }
 
 /* The action bar: the wider gold primary button beside the secondary one.
@@ -228,10 +234,7 @@
   .hand {
     flex: 0 0 auto;
     padding-top: 14px;
-  }
-
-  .handCard + .handCard {
-    margin-left: calc(var(--hand-card-width) * -0.24);
+    --hand-overlap: calc(var(--hand-card-width) * -0.24);
   }
 
   .actionBar {

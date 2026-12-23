@@ -76,16 +76,16 @@ describe('Hand', () => {
 
     const buttons = screen.getAllByRole('button');
     // The raised card and the selected card lift; the rest stay put.
-    expect(buttons[0]?.style.marginTop).toBe('-14px');
+    expect(buttons[0]?.style.transform).toBe('translateY(-14px)');
     expect(
-      buttons.find((button) => button.getAttribute('aria-label') === 'teal 9')?.style.marginTop,
-    ).toBe('-14px');
+      buttons.find((button) => button.getAttribute('aria-label') === 'teal 9')?.style.transform,
+    ).toBe('translateY(-14px)');
     expect(
-      buttons.find((button) => button.getAttribute('aria-label') === 'amber 7')?.style.marginTop,
-    ).toBe('-14px');
+      buttons.find((button) => button.getAttribute('aria-label') === 'amber 7')?.style.transform,
+    ).toBe('translateY(-14px)');
     expect(
-      buttons.find((button) => button.getAttribute('aria-label') === 'violet 12')?.style.marginTop,
-    ).toBe('0px');
+      buttons.find((button) => button.getAttribute('aria-label') === 'violet 12')?.style.transform,
+    ).toBe('');
     expect(
       buttons
         .find((button) => button.getAttribute('aria-label') === 'teal 9')
@@ -180,7 +180,9 @@ describe('TableScreen hand slot', () => {
 
     // The draw raises the new card in the hand.
     await user.click(screen.getByRole('button', { name: /draw pile/i }));
-    expect(screen.getByRole('button', { name: /^teal 7\b/ }).style.marginTop).toBe('-14px');
+    expect(screen.getByRole('button', { name: /^teal 7\b/ }).style.transform).toBe(
+      'translateY(-14px)',
+    );
 
     // Selecting a card lifts it and names it on the Discard button.
     await user.click(screen.getByRole('button', { name: /^teal 9\b/ }));

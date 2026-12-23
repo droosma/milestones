@@ -92,6 +92,9 @@ function kindOf(face: Face | null, side: Side): CardKind {
   }
 }
 
+/** How far a raised card and its pointer stand above the others, in px. */
+const LIFT = 14;
+
 /** The small gold pointer above a card that can be used now: a shape of its
  *  own, apart from the gold edge of a selected card. The parent is positioned
  *  and holds the card; `raised` matches the card's. */
@@ -99,7 +102,7 @@ export function UsablePointer(props: { raised?: boolean }): JSX.Element {
   return (
     <svg
       className={styles.usablePointer}
-      style={{ top: props.raised === true ? -23 : -9 }}
+      style={{ top: props.raised === true ? -9 - LIFT : -9 }}
       width="12"
       height="8"
       viewBox="0 0 12 8"
@@ -138,7 +141,8 @@ export function Card(props: CardProps): JSX.Element {
       : paper
         ? 'var(--color-card-border)'
         : 'var(--color-card-border-dark)',
-    marginTop: raised ? -14 : 0,
+    // A transform lifts the card and moves nothing else.
+    transform: raised ? `translateY(-${LIFT}px)` : undefined,
   };
 
   let content: JSX.Element;

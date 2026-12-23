@@ -20,13 +20,14 @@ export function Hand(props: {
   /** True when no card can be tapped. */
   disabled?: boolean;
 }): JSX.Element {
-  // On a phone twelve cards, the full hand after a draw, fit the 390 px
-  // reference screen with the overlap of the style sheet.
   const { hand } = useSizes();
-  // The wide overlap of the style sheet grows with the card.
-  const width = { '--hand-card-width': `${hand}px` } as CSSProperties;
+  // The style sheet makes the overlap from the card width and the card count.
+  const sizes = {
+    '--hand-card-width': `${hand}px`,
+    '--hand-count': props.cards.length,
+  } as CSSProperties;
   return (
-    <div className={styles.hand} role="group" aria-label="Your hand" style={width}>
+    <div className={styles.hand} role="group" aria-label="Your hand" style={sizes}>
       {props.cards.map((card) => {
         const selected = card.id === props.selectedId;
         const raised = card.id === props.raisedId || selected;

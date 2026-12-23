@@ -109,7 +109,7 @@ describe('Card', () => {
   it('lifts a raised card', () => {
     render(<Card face={TEAL_7} raised />);
     const card = screen.getByRole('img', { name: 'teal 7' });
-    expect(card.style.marginTop).toBe('-14px');
+    expect(card.style.transform).toBe('translateY(-14px)');
   });
 
   it('draws the selected card with a gold border', () => {

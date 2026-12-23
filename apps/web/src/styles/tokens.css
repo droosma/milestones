@@ -64,8 +64,11 @@
   --font-body: 'Inter', sans-serif;
   --font-heading: 'Space Grotesk', sans-serif;
 
-  /* The width of a hand card, which Hand.tsx sets to the size in use */
+  /* The width of a hand card and the number of cards, which Hand.tsx sets to
+     the values in use, and the usual overlap (Hand.module.css) */
   --hand-card-width: 52px;
+  --hand-count: 12;
+  --hand-overlap: -26px;
 
   /* The width of a dialog on a wide window (ui/Dialog.module.css) */
   --dialog-width: 480px;
