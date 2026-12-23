@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,8 +13,11 @@ afterEach(() => {
   history.replaceState(null, '', '/');
   sessionStorage.clear();
   localStorage.clear();
+  delete document.documentElement.dataset.route;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function renderApp(client: PlayerClient = createFakePlayerClient()) {
@@ -191,7 +194,9 @@ describe('App, signed out', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Buddies' })).toBeDefined();
     expect(sessionStorage.getItem('milestones.dev')).toBe('Ana');
     expect(localStorage.length).toBe(0);
-    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me?dev=Ana`);
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me?dev=Ana`, {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('leaves the sign-in route for Home once signed in', async () => {
@@ -267,6 +272,70 @@ describe('App, first sign-in', () => {
 
     await userEvent.click(save());
     expect(await screen.findByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
+  });
+});
+
+describe('App, waiting for the player', () => {
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const appName = () => screen.queryByRole('heading', { level: 1, name: 'Milestones' });
+  const loadingText = () => screen.queryByText('Loading…');
+
+  /** A server that never answers `/api/me` until `answers` is set. The time
+   *  limit runs on the fake timers, which `AbortSignal.timeout` ignores. */
+  function silentServer() {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Too slow', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+    const server = { answers: false };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>((_, init) =>
+        server.answers
+          ? Promise.resolve(Response.json(PLAYER))
+          : new Promise((_resolve, reject) => {
+              const signal = init?.signal;
+              signal?.addEventListener('abort', () => reject(signal.reason as Error));
+            }),
+      ),
+    );
+    return server;
+  }
+
+  it('shows the name at once, and Loading after one second', async () => {
+    silentServer();
+    renderApp(createPlayerClient());
+    expect(appName()).not.toBeNull();
+    await wait(999);
+    expect(loadingText()).toBeNull();
+    await wait(1);
+    expect(loadingText()).not.toBeNull();
+    // The screenshot script waits for this mark, so the wait must not set it.
+    expect(document.documentElement.dataset.route).toBeUndefined();
+  });
+
+  it('gives up after 10 seconds, and trying again works', async () => {
+    const server = silentServer();
+    renderApp(createPlayerClient());
+    await wait(9999);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await wait(1);
+    server.answers = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await wait(0);
+    expect(screen.queryByRole('navigation')).not.toBeNull();
+  });
+
+  it('never shows Loading for a fast answer', async () => {
+    const server = silentServer();
+    server.answers = true;
+    renderApp(createPlayerClient());
+    await wait(0);
+    expect(screen.queryByRole('navigation')).not.toBeNull();
+    await wait(1000);
+    expect(loadingText()).toBeNull();
   });
 });
 

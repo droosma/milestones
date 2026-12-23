@@ -41,7 +41,9 @@ describe('PlayerProvider', () => {
     await waitFor(() => {
       expect(result.current.state).toEqual({ status: 'signed-in', player: PLAYER });
     });
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(`${location.origin}/api/me`);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(`${location.origin}/api/me`, {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it.each([
