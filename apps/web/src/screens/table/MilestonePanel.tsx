@@ -32,6 +32,46 @@ export function requirementLabel(requirement: MeldRequirement): string {
   }
 }
 
+/** The words of `count` requirements of one shape, as the milestone labels of
+ *  the profiles phrase them: "2 sets of 3", "1 run of 4". */
+function countLabel(requirement: MeldRequirement, count: number): string {
+  const { kind, size } = requirement;
+  const many = count === 1 ? '' : 's';
+  switch (kind) {
+    case 'set':
+      return `${count} set${many} of ${size}`;
+    case 'run':
+      return `${count} run${many} of ${size}`;
+    case 'colorRun':
+      return `${count} color run${many} of ${size}`;
+    case 'oddRun':
+      return `${count} odd run${many} of ${size}`;
+    case 'evenRun':
+      return `${count} even run${many} of ${size}`;
+    case 'pairRun':
+      return `${count} run${many} of ${size / 2} pairs`;
+    case 'color':
+      return `${size} cards of one color`;
+    case 'odd':
+    case 'even':
+      return `${size} ${kind} numbers`;
+  }
+}
+
+/** The requirements the planner could not fill from the hand, in words. */
+export function missingLabel(progress: MilestoneProgress): string {
+  const open = new Map<string, { requirement: MeldRequirement; count: number }>();
+  for (const { requirement, have } of progress.groups) {
+    if (have < requirement.size) {
+      const key = `${requirement.kind}-${requirement.size}`;
+      open.set(key, { requirement, count: (open.get(key)?.count ?? 0) + 1 });
+    }
+  }
+  return [...open.values()]
+    .map(({ requirement, count }) => countLabel(requirement, count))
+    .join(' and ');
+}
+
 /** The words of the away slot of the panel: how many cards the hand still
  *  misses, or that the milestone is laid down or ready. The ready words are
  *  "Ready to lay down", as docs/design/Flip.dc.html draws them. */

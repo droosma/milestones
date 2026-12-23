@@ -324,6 +324,104 @@ describe('LayDownSheet', () => {
     expect(window.location.hash).toBe('#/table?scene=standard-hand3');
   });
 
+  const top = (): string | null => screen.getAllByRole('status')[0]!.textContent;
+  const notice = (): string | null => screen.getAllByRole('status')[1]!.textContent;
+  const layDownButton = (): HTMLButtonElement =>
+    screen.getByRole('button', { name: 'Lay down' }) as HTMLButtonElement;
+  const pressed = (name: RegExp): string | null =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed');
+
+  /** A client whose hand completes the milestone, with that arrangement. */
+  function completeClient(): ReturnType<typeof createFakeGameClient> {
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile'); // the teal 7 completes the set of 4
+    const arrangement = client.arrangement()!;
+    const eleven = client
+      .view()
+      .you.hand.find((card) => card.front.kind === 'number' && card.front.value === 11)!;
+    arrangement[1]!.push(eleven.id);
+    return { ...client, arrangement: () => arrangement };
+  }
+
+  it('says that a filled sheet is complete and marks Lay down', () => {
+    renderSheetWith(completeClient());
+    expect(top()).toBe('Your milestone is complete. Press Lay down.');
+    expect(layDownButton().disabled).toBe(false);
+    expect(layDownButton().className).toContain('layDownReady');
+  });
+
+  it('says what an incomplete hand misses', () => {
+    renderSheet('standard-hand3');
+    expect(top()).toMatch(
+      /^Not complete yet: you still need cards for 1 (set|run) of 4\. Close this sheet to go back to the table\.$/,
+    );
+    expect(layDownButton().className).not.toContain('layDownReady');
+  });
+
+  it('counts two open groups of one shape together', () => {
+    const client = createFakeGameClient('standard-hand3');
+    const view = client.view();
+    const group = { requirement: { kind: 'set', size: 3 } as const, have: 1 };
+    const patched = {
+      ...view,
+      you: { ...view.you, progress: { ...view.you.progress, away: 4, groups: [group, group] } },
+    };
+    renderSheetWith({ ...client, view: () => patched });
+    expect(top()).toContain('you still need cards for 2 sets of 3.');
+  });
+
+  it('moves the highlight on when a tap completes a group', async () => {
+    const user = userEvent.setup();
+    const client = createFakeGameClient('standard-hand3');
+    client.draw('pile');
+    renderSheetWith({ ...client, arrangement: () => null });
+    expect(top()).toBe(
+      'Your cards can complete this milestone. Fill every group, then press Lay down.',
+    );
+
+    for (const name of ['amber 7', 'violet 7', 'wild']) {
+      await user.click(screen.getByRole('button', { name }));
+    }
+    expect(pressed(/^Set of 4/)).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'teal 7' }));
+    expect(pressed(/^Run of 4/)).toBe('true');
+    expect(pressed(/^Set of 4/)).toBe('false');
+  });
+
+  it('keeps a complete group highlighted for an extra card', async () => {
+    const user = userEvent.setup();
+    renderSheetWith(completeClient());
+    await user.click(screen.getByRole('button', { name: /^Set of 4/ }));
+    // A card that the set cannot take still goes where the player put it.
+    await user.click(screen.getByRole('button', { name: 'coral 3' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Set of 4' })).getByRole('button', {
+        name: 'coral 3',
+      }),
+    ).toBeDefined();
+    expect(pressed(/^Set of 4/)).toBe('true');
+  });
+
+  it.each([
+    ['no arrangement', null],
+    ['an arrangement that drops a placed card', []],
+  ])('keeps the placed cards when Auto-arrange finds %s', async (_, found) => {
+    const user = userEvent.setup();
+    const client = createFakeGameClient('standard-hand3');
+    let arrangement: CardId[][] | null = client.arrangement();
+    renderSheetWith({ ...client, arrangement: () => arrangement });
+    arrangement = found;
+
+    await user.click(screen.getByRole('button', { name: 'Auto-arrange' }));
+
+    const runGroup = screen.getByRole('group', { name: 'Run of 4' });
+    expect(within(runGroup).getByRole('button', { name: 'teal 9' })).toBeDefined();
+    expect(notice()).toContain('Auto-arrange found no way');
+
+    await user.click(within(runGroup).getByRole('button', { name: 'teal 9' }));
+    expect(notice()).toBe('');
+  });
+
   it('opens over the table when the route carries sheet=laydown', () => {
     window.location.hash = '#/table?scene=standard-hand3&sheet=laydown';
     render(<TableScreen scene="standard-hand3" sheet="laydown" />);

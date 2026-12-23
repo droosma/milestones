@@ -29,8 +29,8 @@ function stepText(view: TableView): string {
   const melds = [...view.you.melds, ...view.opponent.melds];
   const canAdd = view.you.hand.some((card) => melds.some((meld) => canHit(meld, card, view.side)));
   return canAdd
-    ? `Add cards to the melds on the table, or ${end}`
-    : 'Tap a card, then Discard to end your turn';
+    ? 'Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn'
+    : 'Your milestone is down. Tap a card, then Discard to end your turn';
 }
 
 /** The line next to the piles that says what to do in this step of the turn.

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GameContext, createFakeGameClient } from '../../data/game';
+import { ActionBar } from './ActionBar';
 import { Board } from './Board';
 import { TableScreen } from './TableScreen';
 import { TimerRing } from './TimerRing';
@@ -199,16 +200,32 @@ describe('Flip table', () => {
     expect(screen.queryByText(/1512/)).toBeNull();
   });
 
-  it('makes Lay down the gold primary button on Flip and Discard on Standard', () => {
-    const wild = render(<TableScreen scene="flip-wild" sheet={null} />);
-    expect(screen.getByRole('button', { name: 'Lay down' }).className).toContain('primaryAction');
-    expect(screen.getByRole('button', { name: 'Discard' }).className).toContain('secondaryAction');
-    wild.unmount();
-
-    render(<TableScreen scene="standard-hand3" sheet={null} />);
-    expect(screen.getByRole('button', { name: 'Lay down' }).className).toContain('secondaryAction');
-    expect(screen.getByRole('button', { name: 'Discard' }).className).toContain('primaryAction');
-  });
+  it.each(['express', 'flip', 'standard'] as const)(
+    'makes Lay down gold only when the hand completes the milestone, on %s',
+    (mode) => {
+      for (const away of [0, 1]) {
+        const client = createFakeGameClient('standard-hand3');
+        client.draw('pile');
+        const view = client.view();
+        const patched = {
+          ...view,
+          mode,
+          you: { ...view.you, progress: { ...view.you.progress, away } },
+        };
+        const { unmount } = render(
+          <GameContext.Provider value={{ ...client, view: () => patched }}>
+            <ActionBar selectedId={null} />
+          </GameContext.Provider>,
+        );
+        const layDown = screen.getByRole('button', { name: 'Lay down' }) as HTMLButtonElement;
+        const discard = screen.getByRole('button', { name: 'Discard' });
+        expect(layDown.disabled).toBe(false);
+        expect(layDown.className).toContain(away === 0 ? 'primaryAction' : 'secondaryAction');
+        expect(discard.className).toContain(away === 0 ? 'secondaryAction' : 'primaryAction');
+        unmount();
+      }
+    },
+  );
 });
 
 describe('Board piles', () => {
