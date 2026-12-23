@@ -827,6 +827,11 @@ and nothing otherwise:
 `handSummary`, that is after each hand but the last. After the last hand the
 result screen comes instead.
 
+A player who was away when the hand ended does not see the sheet yet, and a
+reload drops an open one
+([#454](https://github.com/droosma/milestones/issues/454),
+[decision](https://github.com/droosma/milestones/issues/452#issuecomment-7989803205)).
+
 - The title says how the hand ended: "You went out", "<opponent> went out" or
   "The draw pile ran out". A line explains it; after a lay down or a hit it
   says that no discard is needed.
