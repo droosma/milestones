@@ -8,6 +8,7 @@ import type { AskResult } from '../data/friends';
 import { createFakeGameClient } from '../data/game';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
+import { AddFriend } from './AddFriend';
 import { GamesScreen } from './GamesScreen';
 import { ResultView } from './ResultScreen';
 
@@ -117,6 +118,32 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
 
     expect(await screen.findByText('Signed out')).toBeDefined();
   });
+});
+
+describe('Add friend after a failed ask', () => {
+  it.each(['asked', 'friend'] as const)(
+    'drops the message once a refresh says %s',
+    async (status) => {
+      const client = {
+        ...createFakeStatsClient(),
+        askFriend: async () => ({ ok: false as const, reason: 'failed' as const }),
+      };
+      const view = (friend: 'none' | typeof status) => (
+        <PlayerProvider client={createFakePlayerClient()}>
+          <StatsProvider client={client}>
+            <AddFriend gameId="done" status={friend} opponent="Ben" />
+          </StatsProvider>
+        </PlayerProvider>
+      );
+      const { rerender } = render(view('none'));
+      await userEvent.click(await addButton());
+      expect(await screen.findByText(/Could not send/)).toBeDefined();
+
+      rerender(view(status));
+
+      expect(screen.queryByText(/Could not send/)).toBeNull();
+    },
+  );
 });
 
 describe('Add friend with a deleted opponent', () => {
