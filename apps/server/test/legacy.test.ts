@@ -74,3 +74,29 @@ describe('a room stored by the old code', () => {
     );
   });
 });
+
+describe('a room in its second hand from before hand ends were sent on a join', () => {
+  it('reads the last one from its log', async () => {
+    const { gameId, stub, onTurn } = await runningRoom();
+    const events = [
+      { type: 'wentOut', player: onTurn.seat },
+      { type: 'handEnded', handNumber: 1, wentOut: onTurn.seat, penalties: [0, 25] },
+      { type: 'handStarted', handNumber: 2, starter: 1 },
+    ];
+    Object.assign(events[1]!, { advanced: [true, false] });
+    await runInDurableObject(stub, async (_room, state) => {
+      const game = (await getGame(state.storage))!;
+      game.state.handNumber = 2;
+      await state.storage.put('game', game);
+      state.storage.sql.exec(
+        'INSERT INTO events (at, json) VALUES (?, ?)',
+        START,
+        JSON.stringify({ type: 'move', seat: onTurn.seat, intent: { type: 'discard' }, events }),
+      );
+    });
+
+    const back = await rejoin(gameId, onTurn.player);
+
+    expect(back.state.lastHandEnd).toEqual(events);
+  });
+});

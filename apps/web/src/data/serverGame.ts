@@ -166,6 +166,24 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
   };
 }
 
+/** `sessionStorage` can be blocked and then throws: the game goes on without
+ *  what it would have kept over a reload. */
+function readStored(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    // Kept in memory only.
+  }
+}
+
 /** A `GameClient` over the server, with what only a real game has. */
 export type ServerGameClient = GameClient & {
   /** True once the server sent the first state of the game. */
@@ -188,7 +206,7 @@ export function createServerGameClient(
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
 ): ServerGameClient {
   const progressKey = `milestones.progress.${gameId}`;
-  const progress = JSON.parse(sessionStorage.getItem(progressKey) ?? '{}') as Progress;
+  const progress = JSON.parse(readStored(progressKey) ?? '{}') as Progress;
   const listeners = new Set<() => void>();
 
   let socket: WebSocket;
@@ -203,9 +221,11 @@ export function createServerGameClient(
   let latest: StateMessage | null = null;
   let opponentName: string | null = null; // from `joined`
   let events: GameEvent[] = []; // of the last change
-  // Until the player closes it. Not stored: a reload does not bring it back,
-  // and a player who was away when the hand ended does not see it yet (#454).
+  // From the live events, or from the state of a join, after a reload or a
+  // reconnect. Which hand the player closed is stored, so it stays closed.
   let endedHand: EndedHand | null = null;
+  const closedHandKey = `milestones.closedHand.${gameId}`;
+  let closedHand = Number(readStored(closedHandKey));
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
   let secondsLeft = 0;
@@ -327,7 +347,7 @@ export function createServerGameClient(
         step === 'play' && hand.some((card) => card.id === drawnCardId) ? drawnCardId : null,
       // The table has no other line for text, so an error takes this one.
       lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, opponentName)),
-      handSummary: summaryOf(endedHand, game),
+      handSummary: endedHand?.event.handNumber === closedHand ? null : summaryOf(endedHand, game),
     };
   }
 
@@ -374,7 +394,8 @@ export function createServerGameClient(
         latest = message;
         errorText = null;
         progress.seedHash ??= message.seedHash;
-        sessionStorage.setItem(progressKey, JSON.stringify(progress));
+        writeStored(progressKey, JSON.stringify(progress));
+        endedHand = endedHandOf(message.lastHandEnd ?? []) ?? endedHand;
         break;
       }
       case 'events':
@@ -579,7 +600,10 @@ export function createServerGameClient(
     },
 
     closeHandSummary() {
-      endedHand = null;
+      if (endedHand !== null) {
+        closedHand = endedHand.event.handNumber;
+        writeStored(closedHandKey, String(closedHand));
+      }
       notify();
     },
 

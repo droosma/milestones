@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerView, newGame, viewFor } from '@milestones/engine';
 import type { ServerMessage, ViewerEvent } from '@milestones/protocol';
@@ -112,7 +112,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('the sheet after a hand', () => {
   it.each([
@@ -233,14 +236,96 @@ describe('the sheet after a hand', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('is not shown after a reload', () => {
+  /** A new page, or a new socket, that joins the running game. */
+  function joins(view = nextHand, lastHandEnd?: ViewerEvent[]): void {
     seated();
-    endHand(0, [hit(0)]);
+    server({ ...stateOf(view), ...(lastHandEnd && { lastHandEnd }) } as ServerMessage);
+  }
+
+  /** What the server sends on a join about the hand `handNumber`. */
+  const handEnd = (handNumber = 1): ViewerEvent[] => [
+    hit(1),
+    { type: 'wentOut', player: 1 },
+    { ...ended(1), handNumber } as ViewerEvent,
+    { type: 'handStarted', handNumber: handNumber + 1, starter: 1 },
+  ];
+
+  it('shows a hand that ended while the player was away', () => {
+    joins(nextHand, handEnd());
+
+    expect(screen.getByRole('dialog', { name: 'Ben went out' })).toBeDefined();
+    expect(rows()).toEqual([
+      'You+45 points · 65 totalMilestone 1 again',
+      'Ben+0 points · 30 totalMilestone 2 next',
+    ]);
+  });
+
+  it('comes back after a reload while it was open', () => {
+    seated();
+    endHand(1, [hit(1)]);
     cleanup();
 
-    // The server sends a joining socket the state, without the events.
+    joins(nextHand, handEnd());
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('does not come back after a reload once it was closed', async () => {
     seated();
-    server(stateOf(nextHand));
+    endHand(1, [hit(1)]);
+    await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+    expect(sessionStorage.getItem('milestones.closedHand.g1')).toBe('1');
+    cleanup();
+
+    joins(nextHand, handEnd());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not show the live hand end again on a join', async () => {
+    seated();
+    endHand(1, [hit(1)]);
+    server({ ...stateOf(nextHand), lastHandEnd: handEnd() } as ServerMessage);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+    server({ ...stateOf(nextHand), lastHandEnd: handEnd() } as ServerMessage);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows only the last of two hands that ended while away', async () => {
+    seated();
+    endHand(1, [hit(1)]);
+    await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+
+    server({
+      ...stateOf({ ...nextHand, handNumber: 4 }),
+      lastHandEnd: handEnd(3),
+    } as ServerMessage);
+
+    expect(within(sheet()).getByText('Hand 3 ended')).toBeDefined();
+  });
+
+  it('is not shown by a join in the first hand', () => {
+    joins(dealt);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('works when the storage is blocked', async () => {
+    const getItem = Storage.prototype.getItem;
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    // The key of the developer sign-in is left: a production build never reads it.
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      return key === 'milestones.dev' ? getItem.call(this, key) : blocked();
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    joins(nextHand, handEnd());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });

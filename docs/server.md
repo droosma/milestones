@@ -709,16 +709,23 @@ Sent once after a join.
 
 The game as the receiving player sees it now.
 
-| Field      | Type            | Meaning                                               |
-| ---------- | --------------- | ----------------------------------------------------- |
-| `view`     | `PlayerView`    | see below                                             |
-| `seats`    | two seat infos  | `{ name, connected }` each                            |
-| `deadline` | integer or null | when the time of the turn is over, epoch ms           |
-| `seedHash` | string or null  | hex SHA-256 of the shuffle seed; null before the deal |
+| Field         | Type                           | Meaning                                               |
+| ------------- | ------------------------------ | ----------------------------------------------------- |
+| `view`        | `PlayerView`                   | see below                                             |
+| `seats`       | two seat infos                 | `{ name, connected }` each                            |
+| `deadline`    | integer or null                | when the time of the turn is over, epoch ms           |
+| `seedHash`    | string or null                 | hex SHA-256 of the shuffle seed; null before the deal |
+| `lastHandEnd` | list of game events, or absent | how the last hand ended, see below                    |
 
 In a seat info, `name` is a string or null. `deadline` stays after it passed,
 also for a player who joins later, and is null before the deal and after the
 end.
+
+`lastHandEnd` comes only in the first `state` of a socket that
+[joins](#joining) a running game after its first hand. It holds the
+`discarded`, `wentOut`, `handEnded` and `handStarted` [events](#events) of the
+change that ended the last hand, filtered for the receiving player. So it holds
+nothing that the live `events` message did not hold.
 
 The fields of `PlayerView`:
 
@@ -860,7 +867,10 @@ player.
 The server answers `joined`. The room deals when both seats have a joined, open
 socket, and each seat then gets its first `state`. This holds for a new game and
 for a rematch. Until then a player can leave and come back freely. A join after
-the deal gets the current `state`.
+the deal gets the current `state`. After the first hand of a running game that
+`state` has [`lastHandEnd`](#state), so a player who was away learns how the
+hand ended. The room reads it from the [event log](#sql-table-events) and stores
+nothing for it, so rooms written before this field have it too.
 
 ## Playing
 
