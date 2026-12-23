@@ -5,16 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   START,
   TURN_MS,
+  connectAs,
+  createRoom,
   nextOf,
   readLog,
   readStorage,
   rejoin,
   runningRoom,
   setClock,
+  signIn,
 } from './helpers.js';
 
 /** The length of the reconnect window. */
 const GRACE_MS = 60_000;
+/** The least time a turn has left after a deploy paused it. */
+const MIN_TURN_MS = 5000;
 
 const version = env.CF_VERSION.id;
 
@@ -126,11 +131,14 @@ describe('a deploy in a running game', () => {
     const stored = await readStorage(stub);
     expect(stored.game).toMatchObject({
       deadline: null,
-      pausedRemaining: 0,
+      pausedRemaining: MIN_TURN_MS,
       graceDeadline: START + TURN_MS + GRACE_MS,
     });
     expect(stored.room.seats.map((seat) => seat.graceUsed)).toEqual([false, false]);
     expect(await readLog(stub)).toMatchObject([{ type: 'deal' }]);
+    await rejoin(room.gameId, room.waiting.player);
+    const back = await rejoin(room.gameId, room.onTurn.player);
+    expect(back.state).toMatchObject({ paused: false, deadline: START + TURN_MS + MIN_TURN_MS });
   });
 
   it('treats an eviction without a new version as before', async () => {
@@ -142,5 +150,43 @@ describe('a deploy in a running game', () => {
 
     expect(again.state).toMatchObject({ paused: false, deadline: START + TURN_MS });
     expect((await readStorage(stub)).room.seats[onTurn.seat].graceDeadline).toBeUndefined();
+  });
+});
+
+describe('a creator who left before the deal', () => {
+  /** A room whose creator closed the socket while `leftOn` was deployed, with
+   *  the game then dealt by a later version. */
+  async function dealtWithoutCreator(leftOn: string) {
+    setClock(START);
+    const { gameId, host, stub } = await createRoom();
+    const creator = await connectAs(gameId, host);
+    creator.join();
+    await nextOf(creator, 'joined');
+    env.CF_VERSION.id = leftOn;
+    creator.close();
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[0].connected).toBe(false);
+    });
+    env.CF_VERSION.id = 'next-version';
+    const guest = await connectAs(gameId, await signIn('Bo'));
+    guest.join();
+    await nextOf(guest, 'joined');
+    return { gameId, host, stub, state: await nextOf(guest, 'state') };
+  }
+
+  it('uses the one reconnect when the drop came before the deploy', async () => {
+    const { gameId, host, stub, state } = await dealtWithoutCreator(version);
+
+    expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: true });
+    await rejoin(gameId, host);
+    const [, back] = await readLog(stub);
+    expect(back).toMatchObject({ type: 'rejoin', seat: 0 });
+    expect(back).not.toHaveProperty('afterDeploy');
+  });
+
+  it('keeps the one reconnect when the deploy took the socket', async () => {
+    const { state } = await dealtWithoutCreator('next-version');
+
+    expect(state.seats[0]).toMatchObject({ connected: false, graceUsed: false });
   });
 });

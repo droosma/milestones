@@ -355,6 +355,12 @@ A `join` for a seat that is still connected replaces its socket: the room closes
 the old one with code `4000`, and the client does not reconnect after it. This
 is not a drop and does not use the window.
 
+A socket lost to a deploy (the seat last joined an older `CF_VERSION.id`) opens
+the same window but does not use up `graceUsed`. The room records that cause
+when it marks the seat disconnected, also before the deal. A turn that such a
+drop pauses keeps at least 5 seconds, because a deploy can be noticed only
+after the turn ran out.
+
 ## Alarms
 
 A Durable Object has one alarm. The room sets it to the earliest deadline that

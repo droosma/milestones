@@ -11,6 +11,9 @@ export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 /** How long a dropped player has to reconnect. */
 export const GRACE_MS = 60 * 1000;
 
+/** The least time a turn has left after a deploy paused it. */
+export const DEPLOY_MIN_TURN_MS = 5000;
+
 /** How long a finished room is kept after the end, once its game is saved. */
 export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
 
