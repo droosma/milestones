@@ -168,6 +168,15 @@ describe('summarize', () => {
     expect(away.turnMs).toEqual([4000]);
   });
 
+  it('does not count the return after a deploy as a reconnect', () => {
+    const [starter] = summarize([
+      deal(0),
+      { at: 1000, entry: { type: 'rejoin', seat: 0, afterDeploy: true } },
+      discard(32000, 0),
+    ]);
+    expect(starter).toMatchObject({ drops: 0, reconnects: 0, turnMs: [] });
+  });
+
   it('leaves out the first turn of a player who was away at the deal', () => {
     // A drop before the deal is not in the log, but the rejoin is.
     const [starter] = summarize([deal(0), rejoin(30000, 0), discard(32000, 0)]);

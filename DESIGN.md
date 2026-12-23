@@ -231,7 +231,8 @@ Live games:
 - **Proposed**: Three timeouts in a row forfeit the game (_timeout forfeit_).
 - **Proposed**: A disconnected player has 60 seconds to reconnect, once per game,
   and their turn timer pauses during that time. After that, the game is forfeit
-  (_abandon_).
+  (_abandon_). A connection lost because of a deploy gets the same 60 seconds,
+  but does not use up that one reconnect.
 
 Async games:
 

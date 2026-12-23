@@ -45,9 +45,10 @@ describe('GET /api/games/:id', () => {
     const states = [await nextOf(creator, 'state'), await nextOf(guest, 'state')] as const;
     const { room, game, alarm } = await readStorage(stub);
     expect(alarm).toBe(game!.deadline);
+    const version = env.CF_VERSION.id;
     expect(room.seats).toEqual([
-      { playerId: host.id, name: 'Ana', connected: true, graceUsed: false },
-      { playerId: bo.id, name: 'Bo', connected: true, graceUsed: false },
+      { playerId: host.id, name: 'Ana', connected: true, graceUsed: false, version },
+      { playerId: bo.id, name: 'Bo', connected: true, graceUsed: false, version },
     ]);
     expect(game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
     expect(game!.deadline).not.toBeNull();
