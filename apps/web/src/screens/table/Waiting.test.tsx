@@ -91,6 +91,12 @@ const button = (name: string | RegExp) => screen.queryByRole('button', { name })
 const ring = () => screen.getByRole('progressbar');
 
 describe('on your own turn', () => {
+  it('shows no more than a whole turn when the clock runs behind', () => {
+    renderTable(0, 90);
+    expect(screen.getByText('60s')).toBeDefined();
+    expect(ring().getAttribute('aria-valuenow')).toBe('60');
+  });
+
   it('counts the ring down from 60, stands out at 15 and waits calmly at 0', () => {
     renderTable(0, 60);
     expect(screen.getByText('60s')).toBeDefined();
@@ -168,6 +174,20 @@ describe('while you wait', () => {
     });
     expect(client.result()).toBeNull();
     expect(screen.getByText('Your opponent still has time')).toBeDefined();
+    expect(document.activeElement).toBe(button('End game'));
+  });
+
+  it('hides the offer and its question while your own connection is lost', async () => {
+    renderTable(1, 0);
+    await user().click(button('End game')!);
+    act(() => {
+      socket.dispatchEvent(new CloseEvent('close'));
+    });
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    expect(button('End game')).toBeNull();
+    pass(1); // the client opens a new socket
+    socket.receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Ben' });
+    expect(screen.queryByText(QUESTION)).toBeNull();
     expect(button('End game')).not.toBeNull();
   });
 
