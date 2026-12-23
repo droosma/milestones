@@ -82,7 +82,7 @@ describe('a deploy in a running game', () => {
     expect(await nextOf(stayed, 'state')).toMatchObject({
       view: { winner: waiting.seat, endReason: 'abandon' },
     });
-    expect((await readLog(stub)).filter((entry) => entry.type === 'drop')).toHaveLength(1);
+    expect((await readLog(stub)).filter((entry) => entry.type === 'drop')).toHaveLength(2);
   });
 
   it('opens a window again for a seat that already used its own', async () => {

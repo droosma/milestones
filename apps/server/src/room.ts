@@ -361,6 +361,8 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (!byDeploy && dropped.graceUsed) {
+      // No await up to the writes of the abandon: they are stored with the drop.
+      appendEvent(this.ctx.storage, Date.now(), { type: 'drop', seat });
       await this.abandon(room, game, seat);
       return;
     }

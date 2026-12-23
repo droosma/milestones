@@ -486,17 +486,17 @@ The event log, with enough to replay the game and to derive its
 
 The log entries:
 
-| `type`    | Fields                     | Written when                                                                                      |
-| --------- | -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                                             |
-| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                                               |
-| `timeout` | `seat`, `events`           | the timeout move is played for the seat on turn                                                   |
-| `abandon` | `seat`, `events`           | the game is abandoned for the seat                                                                |
-| `drop`    | `seat`                     | a drop, but not one by a deploy, opens the seat's [reconnect window](#disconnects-and-reconnects) |
-| `rejoin`  | `seat`, `afterDeploy`?     | a `join` closes an open window of the seat; `afterDeploy` is true when a deploy opened it         |
+| `type`    | Fields                     | Written when                                                                                                           |
+| --------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                                                                  |
+| `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                                                                    |
+| `timeout` | `seat`, `events`           | the timeout move is played for the seat on turn                                                                        |
+| `abandon` | `seat`, `events`           | the game is abandoned for the seat                                                                                     |
+| `drop`    | `seat`                     | a drop, but not one by a deploy, opens the seat's [reconnect window](#disconnects-and-reconnects) or abandons the game |
+| `rejoin`  | `seat`, `afterDeploy`?     | a `join` closes an open window of the seat; `afterDeploy` is true when a deploy opened it                              |
 
 `intent` is the client message, and `events` are the engine's events,
-unfiltered. A second drop writes only `abandon`. A window that opens at the deal
+unfiltered. A second drop writes `drop` and then `abandon`. A window that opens at the deal
 writes no `drop`, and coming back inside it writes `rejoin`. A refused intent, a
 replaced socket and a disconnect before the deal or after the end write nothing.
 
