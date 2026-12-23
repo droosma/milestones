@@ -9,6 +9,7 @@ import { CardsScreen } from './screens/CardsScreen';
 import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { LoadingScreen } from './screens/LoadingScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
 import { NameSheet } from './screens/NameSheet';
 import { ProfileScreen } from './screens/ProfileScreen';
@@ -79,7 +80,7 @@ export function App(): JSX.Element {
   const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
   // script waits for this signal, so a route that never renders fails the run
-  // instead of producing a stale PNG. The empty loading frame does not count.
+  // instead of producing a stale PNG. The loading screen does not count.
   const loading = state.status === 'loading';
   useEffect(() => {
     if (!loading) {
@@ -95,10 +96,10 @@ export function App(): JSX.Element {
   }, [leaveSignIn]);
 
   /** The screen of the route for a signed-in player; else what stands in. */
-  const content = (): JSX.Element | null => {
+  const content = (): JSX.Element => {
     switch (state.status) {
       case 'loading':
-        return null;
+        return <LoadingScreen />;
       case 'unreachable':
         return <UnreachableScreen onRetry={reload} />;
       case 'signed-out':

@@ -75,10 +75,17 @@ shows the screen of the route only to a signed-in player:
 
 | Player state  | What every route shows                                                 |
 | ------------- | ---------------------------------------------------------------------- |
-| `loading`     | an empty frame                                                         |
+| `loading`     | `LoadingScreen`: the mark and the name, and "Loading…" after 1 s       |
 | `signed-out`  | `SignInScreen`; the route stays, so signing in leads back to it        |
 | `unreachable` | `UnreachableScreen`, whose **Try again** button loads the player again |
 | `signed-in`   | the screen of the route                                                |
+
+Before the script runs, `index.html` shows the name on the background color, in
+the place where `LoadingScreen` then draws it. Both take their style from
+`src/styles/boot.css`, a linked stylesheet, because the Content-Security-Policy
+of `public/_headers` allows no inline style. When `GET /api/me` has no answer
+after 10 s, the player client stops the request, so the player is `unreachable`.
+The screenshot script does not capture the loading screen.
 
 **Continue with Google** opens
 `/api/auth/google/start?returnTo=<current hash route>`. A failed sign-in comes
@@ -174,8 +181,9 @@ reconnects_ of [server.md](server.md).
 
 The modules of the app shell:
 
-- `index.html` — the shell page: one `#root` element and the `src/main.tsx`
-  module script.
+- `index.html` — the shell page: the `#root` element, with what shows before the
+  script runs, the links to `styles/tokens.css` and `styles/boot.css`, and the
+  `src/main.tsx` module script.
 - `src/main.tsx` — the entry point. Puts the player client in
   `PlayerProvider` (see _Player client_) and the stats client in
   `StatsProvider` (see _Stats client_). Loads the Inter, Space Grotesk and
@@ -190,6 +198,8 @@ The modules of the app shell:
   opens and `SCREEN_TABS` the tab each screen highlights. It also writes the
   committed route to `<html data-route>`, the signal the screenshot script
   waits for. See _Find a game_, _Table_ and _Account screens_.
+- `src/screens/LoadingScreen.tsx` — what shows until the player is known. See
+  _Sign-in_.
 - `src/screens/SignInScreen.tsx` and `src/screens/UnreachableScreen.tsx` — what
   stands in for a route without a signed-in player. See _Sign-in_.
 - `src/ui/BrandMark.tsx` — the mark of Milestones, on Home and on sign-in.

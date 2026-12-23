@@ -1,0 +1,34 @@
+/* What shows while the app starts: index.html draws it before the script runs,
+   and LoadingScreen draws it until the player is known. The class names are
+   global, so that both share them. It needs tokens.css. */
+
+.boot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 100dvh;
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+/* The room of the mark, which keeps the name in place when the mark appears. */
+.boot-mark {
+  height: 64px;
+}
+
+.boot-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: -0.01em;
+}
+
+/* Keeps its line while it is empty, so that nothing moves when the text comes. */
+.boot-status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--color-text-muted);
+}

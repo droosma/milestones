@@ -19,7 +19,7 @@ import { apiUrl, forgetTestPlayer, isSignedOut } from './api';
 export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
 
 export interface PlayerClient {
-  me(): Promise<SignedInPlayer | null>; // null: signed out; throws: unreachable
+  me(): Promise<SignedInPlayer | null>; // null: signed out; throws: unreachable, or no answer in time
   rename(name: string): Promise<SignedInPlayer | null>; // null: signed out
   signOut(): Promise<void>;
   deleteAccount(): Promise<'deleted' | 'open-games' | 'signed-out'>; // throws: unreachable
@@ -30,6 +30,9 @@ export type PlayerState =
   | { status: 'signed-out' }
   | { status: 'unreachable' }
   | { status: 'signed-in'; player: SignedInPlayer };
+
+/** How long `me()` waits for the server before it counts as unreachable. */
+const ME_TIMEOUT_MS = 10_000;
 
 async function playerFrom(response: Response): Promise<SignedInPlayer> {
   if (!response.ok) {
@@ -42,7 +45,9 @@ async function playerFrom(response: Response): Promise<SignedInPlayer> {
 export function createPlayerClient(): PlayerClient {
   return {
     async me() {
-      const response = await fetch(apiUrl('/api/me'));
+      const response = await fetch(apiUrl('/api/me'), {
+        signal: AbortSignal.timeout(ME_TIMEOUT_MS),
+      });
       return isSignedOut(response) ? null : playerFrom(response);
     },
     async rename(name) {
