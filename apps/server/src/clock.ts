@@ -17,8 +17,19 @@ export const INVITE_TTL_MS = JOIN_TIMEOUT_MS;
  *  invite. */
 export const INVITE_RETRY_MS = 5000;
 
-/** How long a running game is kept without a move. */
+/** How long a running live game is kept without a move. */
 export const IDLE_GAME_MS = 24 * 60 * 60 * 1000;
+
+/** How long a running relaxed game is kept without a move. */
+export const RELAXED_IDLE_GAME_MS = 30 * IDLE_GAME_MS;
+
+/** The time before a move of the bot while a player watches, so that the moves
+ *  can be followed. */
+export const BOT_DELAY_MS = 1000;
+
+/** How long the running game of the room is kept without a move. */
+export const idleMs = ({ pace }: Room) =>
+  pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
 
 /** The least time between a move and a claim of the other player, so that a
  *  claim cannot overtake a player who moves just before. */
@@ -65,8 +76,8 @@ export function saveDelay(attempts: number): number {
 }
 
 /** When the alarm of the room must fire: the expiry before the deal,
- *  then the end of a running game without a move (the end of a turn does
- *  nothing by itself), and after the end the
+ *  then the next move of the bot and the end of a running game without a move
+ *  (the end of a turn does nothing by itself), and after the end the
  *  earliest of the save, the rematch retry, the end of an unanswered rematch
  *  vote and, once saved, the deletion.
  *  Never before `now`; null when nothing is due. */
@@ -80,7 +91,7 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
         ending.saved ? ending.endedAt + KEEP_FINISHED_MS : null,
       ]
     : game
-      ? [game.movedAt + IDLE_GAME_MS]
+      ? [game.movedAt + idleMs(room), game.botAt ?? null]
       : [(room.waitingSince ?? room.createdAt) + JOIN_TIMEOUT_MS];
   const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;

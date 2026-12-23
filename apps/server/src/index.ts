@@ -22,6 +22,8 @@ const CreateGame = z.object({
   mode: z.enum(Object.keys(PROFILES) as [ProfileId, ...ProfileId[]]),
   /** The second seat is kept for the friend of this friendship. */
   friendshipId: z.string().optional(),
+  /** The bot takes the second seat. */
+  opponent: z.literal('bot').optional(),
 });
 
 const unavailable = () => Response.json({ error: 'unavailable' }, { status: 503 });
@@ -37,15 +39,17 @@ async function forgetNewGame(env: Env, gameId: string): Promise<void> {
 }
 
 /** Creates a room with the player in seat 0, under the account name. With a
- *  friendship the second seat is kept for the friend, who is invited. */
+ *  friendship the second seat is kept for the friend, who is invited; with the
+ *  bot as opponent the game starts at once. */
 async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
   const body = CreateGame.safeParse(await request.json().catch(() => undefined));
-  if (!body.success) {
+  if (!body.success || (body.data.opponent && body.data.friendshipId !== undefined)) {
     return new Response('Bad request', { status: 400 });
   }
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();
-  const { mode, friendshipId } = body.data;
+  const { mode, friendshipId, opponent } = body.data;
+  const bot = opponent === 'bot' ? (true as const) : undefined;
   let invitedId: string | null = null;
   if (friendshipId !== undefined) {
     invitedId = await friendById(env.DB, friendshipId, player.id);
@@ -56,7 +60,7 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
   // The place is taken before the room exists: no row, no room.
   const openedAt = Date.now();
   try {
-    const row = { gameId, playerId: player.id, mode, openedAt };
+    const row = { gameId, playerId: player.id, mode, openedAt, bot };
     if (!(await claimOpenGame(env.DB, row))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
@@ -85,6 +89,7 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
     mode,
     seats: [seat],
     rematchOf: null,
+    ...(bot && { bot }),
     ...(invitedId !== null && { invitedId, createdAt: openedAt }),
   };
   try {

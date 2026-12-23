@@ -16,13 +16,15 @@ import {
   parseClientMessage,
 } from '@milestones/protocol';
 
+import { BOT_NAME, BOT_SEAT, playBot } from './bot.js';
 import {
-  IDLE_GAME_MS,
+  BOT_DELAY_MS,
   INVITE_RETRY_MS,
   INVITE_TTL_MS,
   JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
   deadlineAfterMove,
+  idleMs,
   nextAlarm,
   saveDelay,
   turnSeconds,
@@ -73,6 +75,9 @@ export type InitBody = {
   // invite, from which its end counts.
   invitedId?: string;
   createdAt?: number;
+  // A game against the bot, which takes the second seat; `seats` then holds
+  // only the player. The game is relaxed and dealt at once.
+  bot?: true;
 };
 
 /** The body of the internal `POST /end-invite`, by which the Worker declines an
@@ -191,7 +196,11 @@ function stateFor(
   seat: PlayerIndex,
   handEnd?: GameEvent[],
 ): ServerMessage {
-  const seatInfo = ({ name, connected }: Seat) => ({ name, connected });
+  const seatInfo = ({ name, connected, bot }: Seat) => ({
+    name,
+    connected,
+    ...(bot && { bot }),
+  });
   return {
     type: 'state',
     view: viewFor(game.state, seat),
@@ -249,6 +258,7 @@ function finishedGame(
     seed,
     rematchOf: room.rematchOf,
     playerIds: [first.playerId ?? null, second.playerId ?? null],
+    bot: second.bot === true,
     log,
   };
 }
@@ -256,10 +266,10 @@ function finishedGame(
 /** When the time of a turn that starts now is over. */
 const turnEnd = (mode: ProfileId) => Date.now() + turnSeconds(mode) * 1000;
 
-/** The deadline after a move: none once the game ended, the full time for a
- *  new turn. */
+/** The deadline after a move: none once the game ended and in a relaxed game,
+ *  the full time for a new turn. */
 function deadlineFor(room: Room, game: StoredGame, newTurn: boolean): number | null {
-  if (game.state.status === 'finished') {
+  if (game.state.status === 'finished' || room.pace === 'relaxed') {
     return null;
   }
   return newTurn || game.deadline === null
@@ -271,6 +281,17 @@ function deadlineFor(room: Room, game: StoredGame, newTurn: boolean): number | n
  *  same player the next turn), and so does the deal of a new hand. */
 const endsTurn = (events: GameEvent[]) =>
   events.some((event) => event.type === 'discarded' || event.type === 'handStarted');
+
+const botTurn = (room: Room, { state }: StoredGame) =>
+  room.seats[BOT_SEAT].bot === true && state.status === 'playing' && state.current === BOT_SEAT;
+
+/** The game with the time of the next move of the bot, `delay` from now, when
+ *  it is the turn of the bot. */
+function withBotTime(room: Room, stored: StoredGame, delay: number): StoredGame {
+  const game = { ...stored };
+  delete game.botAt;
+  return botTurn(room, game) ? { ...game, botAt: Date.now() + delay } : game;
+}
 
 export class GameRoom extends DurableObject<Env> {
   /** The game that the last change finished, until `saveFinished` takes it. */
@@ -309,20 +330,28 @@ export class GameRoom extends DurableObject<Env> {
       rematchOf,
       invitedId,
       createdAt = Date.now(),
+      bot,
     } = await request.json<InitBody>();
     const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
+    const botSeat: Seat = { playerId: null, name: BOT_NAME, connected: true, bot: true };
     const room: Room = {
       gameId: this.ctx.id.toString(),
       mode,
       createdAt,
-      seats: [first!, second ?? emptySeat()],
+      seats: [first!, bot ? botSeat : (second ?? emptySeat())],
+      ...(bot && { pace: 'relaxed' as const }),
       rematchOf,
       rematchVotes: [false, false],
       rematchGameId: null,
       ...(invitedId !== undefined && { invitedId }),
     };
     await putRoom(this.ctx.storage, room);
-    await this.schedule(room, null);
+    // Nobody else is needed: a game against the bot starts at once.
+    if (bot) {
+      await this.deal(room);
+    } else {
+      await this.schedule(room, null);
+    }
     return new Response(null, { status: 204 });
   }
 
@@ -447,12 +476,19 @@ export class GameRoom extends DurableObject<Env> {
       await putRoom(this.ctx.storage, room);
       return;
     }
-    const changed: StoredGame = byDeploy ? { ...game, deadline: turnEnd(room.mode) } : game;
+    const timed =
+      byDeploy && room.pace !== 'relaxed' ? { ...game, deadline: turnEnd(room.mode) } : game;
+    // With nobody watching, the bot plays on at once.
+    const changed = withBotTime(room, timed, 0);
     // No await between the writes: they are stored together or not at all.
     if (!byDeploy) {
       appendEvent(this.ctx.storage, Date.now(), { type: 'drop', seat });
     }
-    await Promise.all([putRoom(this.ctx.storage, room), putGame(this.ctx.storage, changed)]);
+    await Promise.all([
+      putRoom(this.ctx.storage, room),
+      putGame(this.ctx.storage, changed),
+      ...(botTurn(room, changed) ? [this.schedule(room, changed)] : []),
+    ]);
     this.broadcast(room, changed);
   }
 
@@ -494,14 +530,19 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     // The alarm can be late, so every message checks the age of the game too.
-    if (game.movedAt + IDLE_GAME_MS <= Date.now()) {
+    if (game.movedAt + idleMs(room) <= Date.now()) {
       await this.expire(room.gameId);
       return;
     }
     const open = new Set(this.joinedSockets().map(({ seat }) => seat));
     for (const seat of [0, 1] as const) {
       const info = room.seats[seat];
-      if (info.connected && !open.has(seat) && lostToDeploy(info, this.env.CF_VERSION.id)) {
+      if (
+        info.connected &&
+        !info.bot &&
+        !open.has(seat) &&
+        lostToDeploy(info, this.env.CF_VERSION.id)
+      ) {
         await this.disconnect(seat);
       }
     }
@@ -547,7 +588,8 @@ export class GameRoom extends DurableObject<Env> {
         sendError(ws, 'claim-own-turn');
         return;
       }
-      if (Date.now() < game.deadline!) {
+      // A relaxed game has no deadline: nobody can ever claim it.
+      if (game.deadline === null || Date.now() < game.deadline) {
         sendError(ws, 'claim-too-early');
         return;
       }
@@ -570,7 +612,7 @@ export class GameRoom extends DurableObject<Env> {
       return own as PlayerIndex;
     }
     const kept = room.invitedId !== undefined && room.invitedId !== player.id;
-    if (room.seats[1].playerId || kept) {
+    if (room.seats[1].playerId || room.seats[1].bot || kept) {
       return 'room-full';
     }
     room.seats[1] = { ...emptySeat(), playerId: player.id, name: player.name, connected: true };
@@ -613,7 +655,9 @@ export class GameRoom extends DurableObject<Env> {
     if (newSeat && !(await this.takePlace(ws, room, player))) {
       return;
     }
-    const returning = !room.seats[seat].connected;
+    // A game against the bot is dealt before the first join, which is no return.
+    const firstJoin = room.pace === 'relaxed' && room.seats[seat].version === undefined;
+    const returning = !room.seats[seat].connected && !firstJoin;
     room.seats[seat].connected = true;
     room.seats[seat].version = this.env.CF_VERSION.id;
     const game = await getGame(this.ctx.storage);
@@ -636,6 +680,8 @@ export class GameRoom extends DurableObject<Env> {
     await Promise.all([
       putRoom(this.ctx.storage, room),
       ...(restartsWait ? [this.schedule(room, null)] : []),
+      // Sets the alarm of the bot again, should it ever be lost.
+      ...(game && botTurn(room, game) ? [this.schedule(room, game)] : []),
     ]);
     if (newSeat && room.invitedId !== undefined) {
       await this.forgetGameInvite(room.gameId);
@@ -643,7 +689,13 @@ export class GameRoom extends DurableObject<Env> {
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
     const opponentName = room.seats[other(seat)].name;
-    send(ws, { type: 'joined', seat, gameId: room.gameId, opponentName });
+    send(ws, {
+      type: 'joined',
+      seat,
+      gameId: room.gameId,
+      opponentName,
+      ...(room.seats[other(seat)].bot && { opponentBot: true as const }),
+    });
 
     const handEnd = game && lastHandEnd(this.ctx.storage, game);
     if (returned) {
@@ -718,6 +770,10 @@ export class GameRoom extends DurableObject<Env> {
     const repeated = room.rematchVotes[seat];
     const first = !room.rematchVotes.some(Boolean);
     room.rematchVotes[seat] = true;
+    // The bot always agrees.
+    if (room.seats[other(seat)].bot) {
+      room.rematchVotes[other(seat)] = true;
+    }
     if (first) {
       room.rematchAskedAt = Date.now();
     }
@@ -830,12 +886,15 @@ export class GameRoom extends DurableObject<Env> {
   private async claimRematch({ gameId, mode, seats }: Room, id: string): Promise<RematchRefusal> {
     const openedAt = Date.now();
     for (const seat of [0, 1] as const) {
+      if (seats[seat].bot) {
+        continue;
+      }
       const playerId = seats[seat].playerId!;
       if (!(await getPlayer(this.env.DB, playerId))) {
         return { reason: 'player-gone', seat };
       }
       // The finished game still has its row while its save is not done.
-      const row = { gameId: id, playerId, mode, openedAt };
+      const row = { gameId: id, playerId, mode, openedAt, bot: seats[BOT_SEAT].bot };
       if (!(await claimOpenGame(this.env.DB, row, gameId))) {
         return { reason: 'too-many-games', seat };
       }
@@ -853,10 +912,13 @@ export class GameRoom extends DurableObject<Env> {
       playerId: playerId!,
       name: name!,
     });
+    const [first, second] = room.seats;
     const init: InitBody = {
       mode: room.mode,
-      seats: [seatInit(room.seats[0]), seatInit(room.seats[1])],
       rematchOf: room.gameId,
+      ...(second.bot
+        ? { seats: [seatInit(first)], bot: true }
+        : { seats: [seatInit(first), seatInit(second)] }),
     };
     let created = false;
     let refused: RematchRefusal;
@@ -1002,7 +1064,9 @@ export class GameRoom extends DurableObject<Env> {
     entry: Extract<LogEntry, { events: GameEvent[] }>,
     newTurn: boolean,
   ): Promise<void> {
-    const game = { ...changed, deadline: deadlineFor(room, changed, newTurn) };
+    const delay = this.joinedSockets().length > 0 ? BOT_DELAY_MS : 0;
+    const timed = { ...changed, deadline: deadlineFor(room, changed, newTurn) };
+    const game = withBotTime(room, timed, delay);
     const now = Date.now();
     const finished = game.state.status === 'finished';
     if (finished) {
@@ -1030,6 +1094,26 @@ export class GameRoom extends DurableObject<Env> {
     if (finished) {
       this.unsaved = { room, game };
     }
+  }
+
+  /** Makes the next move of the bot, when it is due. One move for each alarm,
+   *  so that the moves can be followed and a restart goes on where it was. */
+  private async moveBot(): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const room = await getRoom(this.ctx.storage);
+      const game = await getGame(this.ctx.storage);
+      if (!room || !game || !botTurn(room, game)) {
+        return;
+      }
+      if (game.botAt !== undefined && game.botAt > Date.now()) {
+        await this.schedule(room, game);
+        return;
+      }
+      const { game: played, intent, events } = playBot(game);
+      const entry = { type: 'move', seat: BOT_SEAT, intent, events } as const;
+      await this.commit(room, { ...played, movedAt: Date.now() }, entry, endsTurn(events));
+    });
+    await this.saveFinished();
   }
 
   /** Saves the game that a change just finished. Call it outside
@@ -1171,13 +1255,16 @@ export class GameRoom extends DurableObject<Env> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random bit picks the starter.
     const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
-    const game: StoredGame = {
+    const dealt: StoredGame = {
       state: newGame(room.mode, seed, starter),
       seed,
       seedHash,
-      deadline: turnEnd(room.mode),
+      deadline: room.pace === 'relaxed' ? null : turnEnd(room.mode),
       movedAt: Date.now(),
     };
+    // The delay also when nobody is there yet: the player connects just after
+    // the game is created, and sees the bot start.
+    const game = withBotTime(room, dealt, BOT_DELAY_MS);
     // No await between the writes: they are stored together or not at all.
     appendEvent(this.ctx.storage, Date.now(), { type: 'deal', starter });
     await Promise.all([putGame(this.ctx.storage, game), this.schedule(room, game)]);
@@ -1207,7 +1294,8 @@ export class GameRoom extends DurableObject<Env> {
     await this.expire(room.gameId);
   }
 
-  /** Before the deal: expires a room that was not dealt in time: deletes all of
+  /** In a running game on the turn of the bot: makes its next move. Before the
+   *  deal: expires a room that was not dealt in time: deletes all of
    *  its storage and turns away whoever waits. In a running game: ends it
    *  without a result when nobody moved for too long. The end of a turn does
    *  nothing. After the end: deletes a saved room that was kept long enough,
@@ -1227,6 +1315,10 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (!game) {
       await this.ctx.blockConcurrencyWhile(() => this.expireUndealt());
+      return;
+    }
+    if (botTurn(room, game)) {
+      await this.moveBot();
       return;
     }
     await this.schedule(room, game);

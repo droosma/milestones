@@ -156,22 +156,27 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export const SeatInfo = z.object({
   name: z.string().nullable(),
   connected: z.boolean(),
+  /** The seat of the bot, not a person. */
+  bot: z.literal(true).optional(),
 });
 
 export type SeatInfo = z.infer<typeof SeatInfo>;
 
 /** Sent once after a join. `opponentName` is the name of the other seat, null
- *  while it is empty; before the deal it is whom the game waits for. */
+ *  while it is empty; before the deal it is whom the game waits for.
+ *  `opponentBot` says that the other seat is the bot. */
 export const Joined = z.object({
   type: z.literal('joined'),
   seat: PlayerIndex,
   gameId: z.string(),
   opponentName: z.string().nullable(),
+  opponentBot: z.literal(true).optional(),
 });
 
 /** The game as the viewer sees it now. `deadline` is when the time of the
  *  current turn is over, in epoch milliseconds, and lies in the past after
- *  that; null before the deal and after the end. `seedHash` is the hex SHA-256 of
+ *  that; null before the deal, after the end and in a relaxed game, which has
+ *  no turn timer. `seedHash` is the hex SHA-256 of
  *  the shuffle seed, null before the deal. `lastHandEnd` comes only with the
  *  first state of a socket that joins a running game after its first hand: the
  *  events of the change that ended the last hand that say how it ended, as the

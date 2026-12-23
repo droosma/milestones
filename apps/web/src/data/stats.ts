@@ -56,6 +56,7 @@ export function createStatsClient(): StatsClient {
 /** The sample numbers of docs/design/Profile.dc.html. */
 const SAMPLE_STATS: PlayerStats = {
   total: { games: 212, wins: 123, losses: 89 },
+  bot: { games: 0, wins: 0, losses: 0 },
   modes: {
     express: { games: 106, wins: 62, losses: 44 },
     // The design shows an old "Duo" mode; Flip replaces it.

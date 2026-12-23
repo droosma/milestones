@@ -4,6 +4,7 @@
 import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
 import type { FinishedGameItem, SeatSummary } from '@milestones/protocol';
 
+import { BOT_NAME } from './bot.js';
 import type { StatsRow } from './stats.js';
 import type { LoggedEntry } from './storage.js';
 import { summarize } from './summary.js';
@@ -21,6 +22,7 @@ export type FinishedGame = {
   rematchOf: string | null;
   playerIds: [string | null, string | null]; // by seat
   log: LoggedEntry[];
+  bot: boolean; // seat 1 was the bot
 };
 
 const gzip = (text: string): Promise<ArrayBuffer> =>
@@ -38,8 +40,8 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
   const insertGame = db
     .prepare(
       `INSERT INTO games (id, mode, started_at, ended_at, starter, winner, end_reason, hands,
-         seed, rematch_of, log)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         seed, rematch_of, log, bot)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
     )
     .bind(
@@ -54,6 +56,7 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
       game.seed,
       game.rematchOf,
       log,
+      game.bot ? 1 : 0,
     );
   const insertPlayer = db.prepare(
     `INSERT INTO game_players (game_id, seat, player_id, ended_at, won, summary)
@@ -81,7 +84,7 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
   const { results } = await db
     .prepare(
       `SELECT games.mode, mine.won, games.end_reason AS endReason,
-         mine.seat = games.starter AS startedFirst, mine.summary
+         mine.seat = games.starter AS startedFirst, mine.summary, games.bot
        FROM game_players mine JOIN games ON games.id = mine.game_id
        WHERE mine.player_id = ? ORDER BY mine.ended_at, mine.game_id`,
     )
@@ -92,11 +95,13 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
       endReason: StatsRow['endReason'];
       startedFirst: number;
       summary: string;
+      bot: number;
     }>();
   return results.map((row) => ({
     ...row,
     won: row.won === 1,
     startedFirst: row.startedFirst === 1,
+    bot: row.bot === 1,
     summary: JSON.parse(row.summary) as SeatSummary,
   }));
 }
@@ -111,7 +116,8 @@ export async function listFinishedGames(
   const { results } = await db
     .prepare(
       `SELECT games.id AS gameId, games.mode, mine.ended_at AS endedAt, mine.won,
-         games.end_reason AS endReason, players.name AS opponent,
+         games.end_reason AS endReason, games.bot,
+         CASE games.bot WHEN 1 THEN ?3 ELSE players.name END AS opponent,
          CASE
            WHEN friendships.state = 'friends' THEN 'friend'
            WHEN friendships.asker_id = mine.player_id THEN 'asked'
@@ -124,15 +130,20 @@ export async function listFinishedGames(
        LEFT JOIN friendships
          ON min(friendships.asker_id, friendships.asked_id) = min(mine.player_id, theirs.player_id)
          AND max(friendships.asker_id, friendships.asked_id) = max(mine.player_id, theirs.player_id)
-       WHERE mine.player_id = ? ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?`,
+       WHERE mine.player_id = ?1 ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?2`,
     )
-    .bind(playerId, LISTED_GAMES)
-    .all<Omit<FinishedGameItem, 'won'> & { won: number }>();
-  return results.map((row) => ({ ...row, won: row.won === 1 }));
+    .bind(playerId, LISTED_GAMES, BOT_NAME)
+    .all<Omit<FinishedGameItem, 'won' | 'bot'> & { won: number; bot: number }>();
+  return results.map(({ bot, ...row }) => ({
+    ...row,
+    won: row.won === 1,
+    ...(bot === 1 && { bot: true as const }),
+  }));
 }
 
 /** The other player of a saved game in which the player had a seat: null when
- *  their account is gone, undefined when there is no such game. */
+ *  their account is gone, undefined when there is no such game against a
+ *  person. */
 export async function savedOpponent(
   db: D1Database,
   gameId: string,
@@ -142,6 +153,7 @@ export async function savedOpponent(
     .prepare(
       `SELECT theirs.player_id AS id FROM game_players mine
        JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
+       JOIN games ON games.id = mine.game_id AND games.bot = 0
        WHERE mine.game_id = ? AND mine.player_id = ?`,
     )
     .bind(gameId, playerId)

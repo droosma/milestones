@@ -4,18 +4,33 @@
 import type { ProfileId } from '@milestones/engine';
 import type { OpenGameItem } from '@milestones/protocol';
 
-import { IDLE_GAME_MS } from './clock.js';
+import { BOT_NAME } from './bot.js';
+import { IDLE_GAME_MS, RELAXED_IDLE_GAME_MS } from './clock.js';
 
 export const MAX_OPEN_GAMES = 5;
 
 /** A room renews the rows of its game with a move when this long has passed. */
 export const RENEW_AFTER_MS = 60 * 60 * 1000;
 
-/** A room ends 24 hours after its last move, and a row is at most
- *  `RENEW_AFTER_MS` older than that move, so an older row is a missed removal. */
+/** A room ends 24 hours after its last move, one with the bot after 30 days,
+ *  and a row is at most `RENEW_AFTER_MS` older than that move, so an older row
+ *  is a missed removal. */
 const MAX_AGE_MS = IDLE_GAME_MS + RENEW_AFTER_MS;
+const MAX_BOT_AGE_MS = RELAXED_IDLE_GAME_MS + RENEW_AFTER_MS;
 
-export type OpenGame = { gameId: string; playerId: string; mode: ProfileId; openedAt: number };
+/** Whether the row of `table` still counts, with the oldest times that do for a
+ *  live game and for one against the bot in the two parameters. */
+const counts = (table: string, live: string, bot: string) =>
+  `COALESCE(${table}.moved_at, ${table}.opened_at) >=
+     CASE ${table}.bot WHEN 1 THEN ${bot} ELSE ${live} END`;
+
+export type OpenGame = {
+  gameId: string;
+  playerId: string;
+  mode: ProfileId;
+  openedAt: number;
+  bot?: boolean | undefined;
+};
 
 /** Adds the row unless the player is at the limit. One statement counts and
  *  inserts, so requests at the same moment cannot pass the limit together.
@@ -23,17 +38,28 @@ export type OpenGame = { gameId: string; playerId: string; mode: ProfileId; open
  *  row. `replaces` is a finished game whose row no longer counts. */
 export async function claimOpenGame(
   db: D1Database,
-  { gameId, playerId, mode, openedAt }: OpenGame,
+  { gameId, playerId, mode, openedAt, bot = false }: OpenGame,
   replaces: string | null = null,
 ): Promise<boolean> {
   const { meta } = await db
     .prepare(
-      `INSERT OR IGNORE INTO open_games (game_id, player_id, mode, opened_at)
-       SELECT ?1, ?2, ?3, ?4
+      `INSERT OR IGNORE INTO open_games (game_id, player_id, mode, opened_at, bot)
+       SELECT ?1, ?2, ?3, ?4, ?8
        WHERE (SELECT COUNT(*) FROM open_games
-              WHERE player_id = ?2 AND COALESCE(moved_at, opened_at) >= ?5 AND game_id IS NOT ?6) < ?7`,
+              WHERE player_id = ?2 AND ${counts('open_games', '?5', '?9')}
+                AND game_id IS NOT ?6) < ?7`,
     )
-    .bind(gameId, playerId, mode, openedAt, openedAt - MAX_AGE_MS, replaces, MAX_OPEN_GAMES)
+    .bind(
+      gameId,
+      playerId,
+      mode,
+      openedAt,
+      openedAt - MAX_AGE_MS,
+      replaces,
+      MAX_OPEN_GAMES,
+      bot ? 1 : 0,
+      openedAt - MAX_BOT_AGE_MS,
+    )
     .run();
   if (meta.changes > 0) {
     return true;
@@ -71,9 +97,9 @@ export async function listOpenGames(
   const { results } = await db
     .prepare(
       `SELECT game_id AS gameId, player_id AS playerId, mode, opened_at AS openedAt
-       FROM open_games WHERE player_id = ? AND COALESCE(moved_at, opened_at) >= ?`,
+       FROM open_games WHERE player_id = ?1 AND ${counts('open_games', '?2', '?3')}`,
     )
-    .bind(playerId, now - MAX_AGE_MS)
+    .bind(playerId, now - MAX_AGE_MS, now - MAX_BOT_AGE_MS)
     .all<OpenGame>();
   return results;
 }
@@ -87,15 +113,15 @@ export async function listOpenGameItems(
   const { results } = await db
     .prepare(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
-         players.name AS opponent
+         CASE mine.bot WHEN 1 THEN ?4 ELSE players.name END AS opponent, mine.bot
        FROM open_games mine
        LEFT JOIN open_games theirs
          ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
        LEFT JOIN players ON players.id = theirs.player_id
-       WHERE mine.player_id = ? AND COALESCE(mine.moved_at, mine.opened_at) >= ?
+       WHERE mine.player_id = ?1 AND ${counts('mine', '?2', '?3')}
        ORDER BY mine.opened_at DESC, mine.game_id`,
     )
-    .bind(playerId, now - MAX_AGE_MS)
-    .all<OpenGameItem>();
-  return results;
+    .bind(playerId, now - MAX_AGE_MS, now - MAX_BOT_AGE_MS, BOT_NAME)
+    .all<Omit<OpenGameItem, 'bot'> & { bot: number }>();
+  return results.map(({ bot, ...item }) => ({ ...item, ...(bot === 1 && { bot: true as const }) }));
 }
