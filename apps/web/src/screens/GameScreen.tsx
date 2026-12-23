@@ -1,10 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
 import { GameContext } from '../data/game';
 import { usePlayer } from '../data/player';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
+import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
 import { ResultView } from './ResultScreen';
@@ -50,6 +51,9 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const { client, gameId } = props;
   const view = useSyncExternalStore(client.subscribe, client.view);
   const result = client.result();
+  // Above TableBody, which every hand draws anew.
+  const table = useRef<HTMLDivElement>(null);
+  useCardMotion(table, client);
   const rematchGameId = result?.rematchGameId ?? null;
   const [sheetOpen, setSheetOpen] = useState(false);
   const { state } = usePlayer();
@@ -93,7 +97,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   }
   return (
     <GameContext.Provider value={client}>
-      <div className={tableStyles.screen}>
+      <div ref={table} className={tableStyles.screen}>
         <TableBody
           key={view.handNumber}
           onLayDown={() => {

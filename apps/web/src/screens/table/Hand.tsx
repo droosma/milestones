@@ -27,7 +27,7 @@ export function Hand(props: {
     '--hand-count': props.cards.length,
   } as CSSProperties;
   return (
-    <div className={styles.hand} role="group" aria-label="Your hand" style={sizes}>
+    <div className={styles.hand} data-zone="hand" role="group" aria-label="Your hand" style={sizes}>
       {props.cards.map((card) => {
         const selected = card.id === props.selectedId;
         const raised = card.id === props.raisedId || selected;
@@ -35,6 +35,7 @@ export function Hand(props: {
         return (
           <span key={card.id} className={styles.handCard}>
             <Card
+              motion={`card-${card.id}`}
               face={faceOf(card, props.side)}
               side={props.side}
               width={hand}

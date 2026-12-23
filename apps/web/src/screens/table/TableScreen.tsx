@@ -1,8 +1,9 @@
-import { type JSX, useContext, useMemo, useState, useSyncExternalStore } from 'react';
+import { type JSX, useContext, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { type CardId, getProfile } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
+import { useCardMotion } from '../../motion/useCardMotion';
 import { useSizes } from '../../ui/useSizes';
 import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
@@ -148,12 +149,14 @@ export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): 
   // One fake client per scene, rebuilt only when the scene changes.
   const client = useMemo(() => createFakeGameClient(props.scene), [props.scene]);
   const result = useSyncExternalStore(client.subscribe, client.result);
+  const table = useRef<HTMLDivElement>(null);
+  useCardMotion(table, client);
   if (result !== null) {
     return <ResultView key={props.scene} client={client} />;
   }
   return (
     <GameContext.Provider value={client}>
-      <div className={styles.screen}>
+      <div ref={table} className={styles.screen}>
         <TableBody key={props.scene} />
         {props.sheet === 'laydown' ? <LayDownSheet /> : null}
       </div>

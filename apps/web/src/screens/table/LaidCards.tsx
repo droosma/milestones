@@ -56,10 +56,21 @@ export function LaidCards(props: {
   const { side, owner, hitting } = props;
   const { meld: width } = useSizes();
   return (
-    <div className={styles.melds} role="group" aria-label={props.label ?? 'Laid-down melds'}>
+    <div
+      className={styles.melds}
+      data-zone="melds"
+      role="group"
+      aria-label={props.label ?? 'Laid-down melds'}
+    >
       {props.melds.map((meld, meldIndex) => {
         const cards = meld.cards.map((card) => (
-          <Card key={card.id} face={faceOf(card, side)} side={side} width={width} />
+          <Card
+            key={card.id}
+            motion={`card-${card.id}`}
+            face={faceOf(card, side)}
+            side={side}
+            width={width}
+          />
         ));
         const ends = hitting === undefined ? [] : hitEnds(meld, hitting.card, side);
         const pairs = hitting === undefined ? [] : pairHits(meld, hitting.card, hitting.hand, side);

@@ -78,3 +78,14 @@
   fill: var(--color-gold);
   pointer-events: none;
 }
+
+/* Selecting a card lifts it smoothly. */
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: transform 0.12s ease-out;
+  }
+
+  .usablePointer {
+    transition: top 0.12s ease-out;
+  }
+}

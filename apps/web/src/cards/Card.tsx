@@ -47,6 +47,8 @@ export type CardProps = {
   onClick?: () => void;
   /** A tappable card that cannot be tapped now. */
   disabled?: boolean;
+  /** The key of the card on the table, by which motion/ follows it. */
+  motion?: string;
 };
 
 /** The accessible name of a face: "teal 7", "wild", "block", "card back",
@@ -274,6 +276,7 @@ export function Card(props: CardProps): JSX.Element {
         type="button"
         className={`${styles.card} ${styles.button}`}
         style={rootStyle}
+        data-card={props.motion}
         aria-label={name}
         aria-pressed={selected}
         disabled={props.disabled}
@@ -285,7 +288,13 @@ export function Card(props: CardProps): JSX.Element {
     );
   }
   return (
-    <div role="img" aria-label={name} className={styles.card} style={rootStyle}>
+    <div
+      role="img"
+      aria-label={name}
+      className={styles.card}
+      style={rootStyle}
+      data-card={props.motion}
+    >
       {content}
       {badge}
     </div>

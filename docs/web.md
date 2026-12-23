@@ -268,6 +268,7 @@ The modules of the app shell:
   `TurnTimer.tsx`, `TimerRing.tsx`). See _Table_.
 - `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
   _Table_.
+- `src/motion/` — the cards that travel on the table. See _Card motion_.
 - `src/ui/useCountdown.ts` — the hook that counts the seconds to a deadline.
 - `src/styles/tokens.css` — the design tokens: the palette, fonts, radii and
   spacing of `DESIGN.md` section 11, and the card, sheet and marker colours of
@@ -954,6 +955,43 @@ other side of the opponent's hand (`otherSide`) and the card count beside
 the name, the draw pile shows the other side of its top card
 (`drawTopOtherSide`) face up, and the milestone panel carries the wild-side
 note without the group chips and the trail.
+
+### Card motion
+
+Cards travel on the table instead of jumping. `motions.ts` of `src/motion/`
+holds pure functions: given the view and the card positions before and after a
+change, they say which card flies from where. `useCardMotion.ts` does the DOM
+work with the Web Animations API. `GameScreen` and `TableScreen` call the hook,
+above `TableBody`, which every hand draws anew.
+
+The hook finds a card by `data-card` (the `motion` prop of `Card`) and its place
+by the `data-zone` around it. It measures when the client reports a change,
+before React draws it, and again after.
+
+| Change                              | What moves                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| You draw from the draw pile         | to its place in the hand, turning over, 520 ms; in Flip it starts with the side the pile shows              |
+| You draw from the discard pile      | straight to the hand, 520 ms                                                                                |
+| You discard, lay down or add a card | from the hand to the place, 420 ms                                                                          |
+| The opponent draws                  | from the pile to their cards, 520 ms                                                                        |
+| The opponent plays a card           | from the last of their cards, turning over, 420 ms                                                          |
+| Cards stay in their place           | they close the gap in 260 ms                                                                                |
+| A new hand                          | dealt from the draw pile, 60 ms apart, to both players; with a _Hand-end sheet_ open, once the sheet closes |
+| Flip changes the side               | the cards on the table turn over                                                                            |
+
+The rules of all motion:
+
+- It follows the view. It changes no rule and no state.
+- A copy flies in a layer above the table and below the sheets. The real card is
+  in its place, transparent until the copy lands, so a tap works at once. The
+  layer is `aria-hidden` and `inert`, and takes no tap.
+- A change that moves a card drops what still runs; nothing is queued.
+- A first load, a hidden browser tab and `prefers-reduced-motion` show the table
+  without motion.
+- No inline `<style>` and no `style` attribute in the markup: the
+  Content-Security-Policy stays as it is.
+
+Selecting a card lifts it smoothly (`Card.module.css`).
 
 ### Result
 

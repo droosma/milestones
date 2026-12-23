@@ -1,0 +1,22 @@
+/* The cards in flight. Decoration only: it never takes a tap. Above the table
+   and below the sheets. */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1200px;
+}
+
+.flyer {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.flyer > * {
+  position: absolute;
+  margin: 0;
+  backface-visibility: hidden;
+}
