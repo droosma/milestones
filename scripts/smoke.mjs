@@ -1,4 +1,4 @@
-// Checks a running site from the outside: `node scripts/smoke.mjs <url>`.
+// Checks a running site from the outside: `node scripts/smoke.mjs <url> [version]`.
 // Exit code 1 means that a check failed.
 
 import process from 'node:process';
@@ -12,6 +12,7 @@ const REQUEST_MS = 10_000;
 
 /** @typedef {(path: string) => Promise<Response>} Get */
 /** @typedef {{ name: string, error: string | null }} Result */
+/** @typedef {(get: Get, origin: string, version?: string) => Promise<void>} Check */
 
 /**
  * @param {unknown} condition
@@ -28,8 +29,9 @@ function expectStatus(response, status) {
   expect(response.status === status, `status ${response.status}, expected ${status}`);
 }
 
-/** Each check throws with the reason when the site is wrong. */
-const CHECKS = /** @type {[string, (get: Get, origin: string) => Promise<void>][]} */ ([
+/** Each check throws with the reason when the site is wrong. `version` is the
+ * version id that must answer, if the caller expects one. */
+const CHECKS = /** @type {[string, Check][]} */ ([
   [
     '/ gives the app',
     async (get) => {
@@ -40,10 +42,15 @@ const CHECKS = /** @type {[string, (get: Get, origin: string) => Promise<void>][
   ],
   [
     '/api/health is ok',
-    async (get) => {
+    async (get, _origin, version) => {
       const response = await get('/api/health');
       expectStatus(response, 200);
-      expect((await response.json()).ok === true, 'ok is not true');
+      const health = await response.json();
+      expect(health.ok === true, 'ok is not true');
+      expect(
+        !version || health.version === version,
+        `version is ${health.version}, not ${version}`,
+      );
     },
   ],
   ['/api/me gives 401', async (get) => expectStatus(await get('/api/me'), 401)],
@@ -72,12 +79,13 @@ const CHECKS = /** @type {[string, (get: Get, origin: string) => Promise<void>][
 /**
  * Runs all checks, again and again until they all pass or the time is up.
  * @param {string} url the address of the site
- * @param {{ fetch?: typeof globalThis.fetch, now?: () => number,
- *   sleep?: (ms: number) => Promise<unknown> }} [options] for the tests
+ * @param {{ version?: string, fetch?: typeof globalThis.fetch, now?: () => number,
+ *   sleep?: (ms: number) => Promise<unknown> }} [options] `version` is the version id
+ *   that must answer; the others are for the tests
  * @returns {Promise<Result[]>} the results of the last round
  */
 export async function smoke(url, options = {}) {
-  const { fetch = globalThis.fetch, now = Date.now, sleep = delay } = options;
+  const { version, fetch = globalThis.fetch, now = Date.now, sleep = delay } = options;
   const { origin } = new URL(url);
   const end = now() + LIMIT_MS;
   for (;;) {
@@ -90,7 +98,7 @@ export async function smoke(url, options = {}) {
     const results = await Promise.all(
       CHECKS.map(async ([name, check]) => {
         try {
-          await check(get, origin);
+          await check(get, origin, version);
           return { name, error: null };
         } catch (error) {
           const { message, cause } = /** @type {Error} */ (error);
@@ -111,12 +119,12 @@ export const line = ({ name, error }) =>
   error === null ? `ok   ${name}` : `FAIL ${name}: ${error}`;
 
 async function main() {
-  const url = process.argv[2];
+  const [url, version] = process.argv.slice(2);
   if (!url || !URL.canParse(url)) {
-    process.stderr.write('Usage: node scripts/smoke.mjs <url>\n');
+    process.stderr.write('Usage: node scripts/smoke.mjs <url> [version]\n');
     process.exit(2);
   }
-  const results = await smoke(url);
+  const results = await smoke(url, { version });
   process.stdout.write(`${results.map(line).join('\n')}\n`);
   process.exitCode = results.some((result) => result.error !== null) ? 1 : 0;
 }

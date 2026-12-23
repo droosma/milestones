@@ -42,7 +42,7 @@ case "$1 $2" in
     cp "\${@: -1}" "$SEEN_SECRETS"
     [ "\${DEPLOY_EXIT:-0}" = 0 ] || exit "$DEPLOY_EXIT"
     echo '{"type":"wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
-    echo '{"type":"deploy","targets":["https://milestones.example.workers.dev"]}' >> "$WRANGLER_OUTPUT_FILE_PATH" ;;
+    echo '{"type":"deploy","version_id":"'"\${VERSION_ID-the-version}"'","targets":["https://milestones.example.workers.dev"]}' >> "$WRANGLER_OUTPUT_FILE_PATH" ;;
 esac
 `;
 
@@ -140,7 +140,9 @@ describe('the Deploy workflow', () => {
     expect(run.status, run.output).toBe(0);
     expect(calls()).toEqual(['d1 list --json', 'd1 migrations apply', 'deploy -c apps/server/wrangler.deploy.toml']); // prettier-ignore
     expect(read('apps/server/wrangler.deploy.toml')).toContain('database_id = "the-id"');
-    expect(read('output')).toBe('url=https://milestones.example.workers.dev\n');
+    expect(read('output')).toBe(
+      'url=https://milestones.example.workers.dev\nversion=the-version\n',
+    );
     expect(JSON.parse(read('seen-secrets'))).toEqual({
       GOOGLE_CLIENT_ID: SECRETS.GOOGLE_CLIENT_ID,
       GOOGLE_CLIENT_SECRET: SECRETS.GOOGLE_CLIENT_SECRET,
@@ -164,6 +166,27 @@ describe('the Deploy workflow', () => {
 
     expect(run.status).toBe(1);
     expect(calls().at(-1)).toBe('d1 migrations apply');
+  });
+
+  it('fails the deploy step when wrangler gives no version id', () => {
+    const run = runSteps(DEPLOY_STEPS, { VERSION_ID: '' });
+
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('The deploy gave no version id');
+  });
+
+  it('gives the deployed version id to the smoke test', () => {
+    expect(workflow).toMatch(/^ {10}SITE_VERSION: \$\{\{ steps\.deploy\.outputs\.version \}\}$/m);
+    mkdirSync(join(dir, 'scripts'));
+    writeFileSync(
+      join(dir, 'scripts/smoke.mjs'),
+      'process.stdout.write(JSON.stringify(process.argv.slice(2)));',
+    );
+
+    const run = runSteps(['Check the site'], { SITE_URL: 'the-url', SITE_VERSION: 'the-version' });
+
+    expect(run.status, run.output).toBe(0);
+    expect(JSON.parse(run.output)).toEqual(['the-url', 'the-version']);
   });
 
   it('deletes the secrets file when the deploy fails', () => {

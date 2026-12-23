@@ -92,8 +92,15 @@ jobs:
             echo "::error::The deploy gave no address, so the site is not checked."
             exit 1
           fi
+          version=$(jq -r 'select(.type == "deploy") | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          if [ -z "$version" ]; then
+            echo "::error::The deploy gave no version id, so the site is not checked."
+            exit 1
+          fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Check the site
         env:
           SITE_URL: ${{ steps.deploy.outputs.url }}
-        run: node scripts/smoke.mjs "$SITE_URL"
+          SITE_VERSION: ${{ steps.deploy.outputs.version }}
+        run: node scripts/smoke.mjs "$SITE_URL" "$SITE_VERSION"

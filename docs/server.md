@@ -59,7 +59,7 @@ of the Worker as `CF_VERSION`. `CF_VERSION.id` changes with each deploy.
 
 ### Smoke test
 
-`node scripts/smoke.mjs <url>` checks a running site from the outside:
+`node scripts/smoke.mjs <url> [version]` checks a running site from the outside:
 
 | Check                                        | Passes when                                     |
 | -------------------------------------------- | ----------------------------------------------- |
@@ -72,9 +72,11 @@ of the Worker as `CF_VERSION`. `CF_VERSION.id` changes with each deploy.
 
 It repeats all checks every 2 seconds until they all pass or 60 seconds are up,
 prints one `ok` or `FAIL` line for each, and exits `1` when one failed and `2`
-without a URL. It does not compare the version id. The workflow runs it on the
-address that the deploy reports. On a local server the two dev player checks
-fail, as they should.
+without a URL. With a `version`, `/api/health is ok` also needs that
+[version id](#version-binding), so the old version cannot pass. Without one, it
+does not compare the version id. The workflow runs it on the address that the
+deploy reports, with the version id that the deploy reports. On a local server
+the two dev player checks fail, as they should.
 
 ## HTTP routes
 
