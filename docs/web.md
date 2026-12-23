@@ -84,6 +84,11 @@ shows the screen of the route only to a signed-in player:
 back on `#/signin?error=1`, which says so and returns to Home after the next
 sign-in. A signed-in player who opens `#/signin` goes to Home.
 
+The **Privacy** link, here and at the bottom of Stats, opens
+`public/privacy.html`, a static page that needs no session. Its text states what
+the server stores and for how long, so a change to the schema, the cookies or the
+retention of a room must update it.
+
 In a development build, when `GET /api/auth/config` says `dev: true`, as under
 `npm run dev`, the screen also offers **Play as Ana** and **Play as Ben**. The choice is for this tab only:
 `apiUrl` and `wsUrl` of `src/data/api.ts` add

@@ -65,6 +65,9 @@ export function SignInScreen(props: { returnTo: string; failed: boolean }): JSX.
               Play as {name}
             </button>
           ))}
+        <a className={styles.privacy} href="/privacy.html">
+          Privacy
+        </a>
       </div>
     </div>
   );

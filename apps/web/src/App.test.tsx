@@ -53,6 +53,13 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Milestones' })).toBeDefined();
   });
 
+  it('links to the privacy page on the sign-in screen', async () => {
+    renderApp(createFakePlayerClient(false));
+
+    const link = await screen.findByRole('link', { name: 'Privacy' });
+    expect(link.getAttribute('href')).toBe('/privacy.html');
+  });
+
   it('renders the result screen on the result route', async () => {
     history.replaceState(null, '', '/#/result?scene=standard-win');
     renderApp();

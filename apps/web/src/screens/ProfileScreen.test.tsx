@@ -53,6 +53,15 @@ describe('ProfileScreen', () => {
     expect(document.body.textContent).not.toContain('EU West');
   });
 
+  it('links to the privacy page at the bottom', async () => {
+    await renderProfileRoute();
+
+    const link = screen.getByRole('link', { name: 'Privacy' });
+    expect(link.getAttribute('href')).toBe('/privacy.html');
+    const remove = screen.getByRole('button', { name: 'Delete account' });
+    expect(remove.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('shows the record and the games of each mode', async () => {
     await renderProfileRoute();
     await screen.findByRole('region', { name: 'Modes' });

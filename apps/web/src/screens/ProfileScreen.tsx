@@ -195,6 +195,10 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
         Delete account
       </button>
 
+      <a className={styles.privacy} href="/privacy.html">
+        Privacy
+      </a>
+
       {deleting && (
         <DeleteAccountSheet
           onDelete={deleteAccount}

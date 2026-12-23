@@ -1,0 +1,31 @@
+/* The style of privacy.html. A file of its own: the CSP (_headers) allows no inline style,
+   and a static page does not load the app's tokens. The colors repeat src/styles/tokens.css. */
+
+body {
+  margin: 0;
+  background: #0f1b2a;
+  color: #f4f1ea;
+  font-family: 'Inter', sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 20px 32px;
+}
+
+h1,
+h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  line-height: 1.25;
+}
+
+h2 {
+  margin-top: 24px;
+  font-size: 18px;
+}
+
+a {
+  color: #f2b544;
+}
