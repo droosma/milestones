@@ -39,6 +39,11 @@ const hit = (at: number, seat: PlayerIndex, owner: PlayerIndex, ...after: GameEv
     ...after,
   ]);
 
+const pairHit = (at: number, seat: PlayerIndex) =>
+  move(at, seat, { type: 'hit', cardId: 2, secondCardId: 3, owner: seat, meldIndex: 0 }, [
+    { type: 'hit', player: seat, owner: seat, meldIndex: 0, cardId: 2, secondCardId: 3 },
+  ]);
+
 const layDown = (at: number, seat: PlayerIndex) =>
   move(at, seat, { type: 'layDown', groups: [] }, [
     { type: 'laidDown', player: seat, milestone: 0 },
@@ -241,5 +246,12 @@ describe('summarize', () => {
     const seats = summarize(log);
     expect(seats.map((seat) => seat.penalty)).toEqual(state.players.map((p) => p.penalty));
     expect(seats.map((seat) => seat.hands)).toEqual([state.handNumber, state.handNumber]);
+  });
+});
+
+describe('summarize a pair', () => {
+  it('counts a pair as one hit', () => {
+    const summary = summarize([deal(0), pairHit(1000, 0)]);
+    expect(summary[0].hits).toBe(1);
   });
 });

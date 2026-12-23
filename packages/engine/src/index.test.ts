@@ -31,6 +31,8 @@ describe('the package entry point', () => {
       'runGapValues',
       'hit',
       'canHit',
+      'hitPair',
+      'pairHits',
       'PROFILES',
       'getProfile',
       'ok',

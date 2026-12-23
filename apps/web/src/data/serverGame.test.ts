@@ -266,6 +266,41 @@ describe('intents', () => {
     expect(socket().sent.slice(1)).toEqual([{ type: 'hit', cardId: 5, owner: 0, meldIndex: 0 }]);
   });
 
+  it('sends the second card of a pair', () => {
+    const view = dealt();
+    const card = (id: number, value: number) => ({
+      id,
+      face: { kind: 'number' as const, value, color: 'amber' as const, flip: false },
+    });
+    const cards = [card(100, 9), card(101, 9), card(102, 10), card(103, 10)];
+    const meld = {
+      kind: 'pairRun' as const,
+      cards,
+      faces: cards.map((laid) => laid.face),
+      value: null,
+      color: null,
+      start: 9,
+      end: 10,
+    };
+    const [you, opponent] = view.players;
+    const client = seated(
+      state({
+        ...view,
+        current: 0,
+        step: 'play',
+        hand: [card(5, 11), card(6, 11)],
+        players: [
+          { ...you, laidDown: true },
+          { ...opponent, melds: [meld], laidDown: true },
+        ],
+      }),
+    );
+    expect(client.hit(5, 1, 0, undefined, 6).ok).toBe(true);
+    expect(socket().sent.slice(1)).toEqual([
+      { type: 'hit', cardId: 5, secondCardId: 6, owner: 1, meldIndex: 0 },
+    ]);
+  });
+
   it('refuses a lay down while the connection is down', () => {
     const client = seated(state(sets()));
     socket().drop();

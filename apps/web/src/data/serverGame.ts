@@ -11,6 +11,7 @@ import {
   type PlayerView,
   getProfile,
   hit,
+  hitPair,
   ok,
   err,
   other,
@@ -594,7 +595,7 @@ export function createServerGameClient(
       return sent ? ok(undefined) : err({ group: -1, error: 'wrong-step' });
     },
 
-    hit(cardId, owner, meldIndex, end) {
+    hit(cardId, owner, meldIndex, end, secondCardId) {
       if (latest === null || view.step !== 'play') {
         return err('wrong-step');
       }
@@ -604,10 +605,18 @@ export function createServerGameClient(
       const card = view.you.hand.find((candidate) => candidate.id === cardId);
       // `owner` is relative to you here, and a seat on the wire.
       const meld = (owner === 0 ? view.you : view.opponent).melds[meldIndex];
-      if (card === undefined || meld === undefined) {
+      const second = view.you.hand.find((candidate) => candidate.id === secondCardId);
+      if (
+        card === undefined ||
+        meld === undefined ||
+        (secondCardId !== undefined && second === undefined)
+      ) {
         return err('unknown-card');
       }
-      const fits = hit(meld, card, view.side, end);
+      const fits =
+        second === undefined
+          ? hit(meld, card, view.side, end)
+          : hitPair(meld, [card, second], view.side);
       if (!fits.ok) {
         return err(fits.error);
       }
@@ -615,6 +624,7 @@ export function createServerGameClient(
       const sent = send({
         type: 'hit',
         cardId,
+        ...(secondCardId === undefined ? {} : { secondCardId }),
         owner: owner === 0 ? me : other(me),
         meldIndex,
         ...(end === undefined ? {} : { end }),

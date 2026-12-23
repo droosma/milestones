@@ -4,7 +4,7 @@
 // input.
 
 import { type Card, type CardId, type Side, faceOf, type Face } from './cards.js';
-import { type HitError, type RunEnd, hit } from './hits.js';
+import { type HitError, type RunEnd, hit, hitPair } from './hits.js';
 import { type LaidMeld, type MeldError, formMeld } from './melds.js';
 import { type Milestone, getProfile } from './profiles.js';
 import { type Result, err, ok } from './result.js';
@@ -18,7 +18,14 @@ export type MeldGroup = { cardIds: CardId[]; runStart?: number };
 export type Action =
   | { type: 'draw'; source: 'pile' | 'discard' }
   | { type: 'layDown'; groups: MeldGroup[] }
-  | { type: 'hit'; cardId: CardId; owner: PlayerIndex; meldIndex: number; end?: RunEnd }
+  | {
+      type: 'hit';
+      cardId: CardId;
+      secondCardId?: CardId; // the other card of a pair on a run of pairs
+      owner: PlayerIndex;
+      meldIndex: number;
+      end?: RunEnd;
+    }
   | { type: 'discard'; cardId: CardId }
   | { type: 'resign' };
 
@@ -26,7 +33,14 @@ export type GameEvent =
   | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'discard'; cardId: CardId }
   | { type: 'reshuffled'; drawCount: number }
   | { type: 'laidDown'; player: PlayerIndex; milestone: number }
-  | { type: 'hit'; player: PlayerIndex; owner: PlayerIndex; meldIndex: number; cardId: CardId }
+  | {
+      type: 'hit';
+      player: PlayerIndex;
+      owner: PlayerIndex;
+      meldIndex: number;
+      cardId: CardId;
+      secondCardId?: CardId;
+    }
   | { type: 'discarded'; player: PlayerIndex; cardId: CardId }
   | { type: 'flipped'; player: PlayerIndex; side: Side } // Flip: the side in play switched
   | { type: 'blocked'; player: PlayerIndex } // player who loses the next turn
@@ -125,7 +139,7 @@ function applyToState(
     case 'layDown':
       return applyLayDown(state, player, action.groups);
     case 'hit':
-      return applyHit(state, player, action.cardId, action.owner, action.meldIndex, action.end);
+      return applyHit(state, player, action);
   }
 }
 
@@ -387,11 +401,9 @@ function applyLayDown(
 function applyHit(
   state: GameState,
   player: PlayerIndex,
-  cardId: CardId,
-  owner: PlayerIndex,
-  meldIndex: number,
-  end?: RunEnd,
+  action: Extract<Action, { type: 'hit' }>,
 ): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
+  const { cardId, secondCardId, owner, meldIndex, end } = action;
   if (state.step !== 'play') {
     return err('wrong-step');
   }
@@ -402,9 +414,16 @@ function applyHit(
   }
 
   const hand = playerState.hand;
-  const index = hand.findIndex((card) => card.id === cardId);
-  if (index === -1) {
+  const card = hand.find((candidate) => candidate.id === cardId);
+  if (card === undefined) {
     return err('card-not-in-hand');
+  }
+  const second = hand.find((candidate) => candidate.id === secondCardId);
+  if (secondCardId !== undefined && second === undefined) {
+    return err('card-not-in-hand');
+  }
+  if (secondCardId === cardId) {
+    return err('duplicate-card');
   }
 
   const ownerMelds = state.players[owner]!.melds;
@@ -413,8 +432,10 @@ function applyHit(
     return err('no-such-meld');
   }
 
-  const card = hand[index]!;
-  const hitMeld = hit(meld, card, state.side, end);
+  const hitMeld =
+    second === undefined
+      ? hit(meld, card, state.side, end)
+      : hitPair(meld, [card, second], state.side);
   if (!hitMeld.ok) {
     return err(hitMeld.error);
   }
@@ -422,8 +443,16 @@ function applyHit(
   // Replace the meld on its owner, then take the card out of the hand; the
   // two patches merge when the player hits their own meld.
   const newMelds = ownerMelds.map((m, i) => (i === meldIndex ? hitMeld.value : m));
-  const rest = hand.filter((_, i) => i !== index);
+  const rest = hand.filter((c) => c.id !== cardId && c.id !== secondCardId);
   const wentOut = rest.length === 0;
+  const event: GameEvent = {
+    type: 'hit',
+    player,
+    owner,
+    meldIndex,
+    cardId,
+    ...(secondCardId === undefined ? {} : { secondCardId }),
+  };
   const withMelds: GameState = {
     ...state,
     players: withPlayer(state, owner, { melds: newMelds }),
@@ -433,7 +462,7 @@ function applyHit(
   if (wentOut) {
     return ok(
       finishHand({ ...state, players, step: 'hand-over', wentOut: player }, [
-        { type: 'hit', player, owner, meldIndex, cardId },
+        event,
         { type: 'wentOut', player },
       ]),
     );
@@ -441,7 +470,7 @@ function applyHit(
 
   return ok({
     state: { ...state, players },
-    events: [{ type: 'hit', player, owner, meldIndex, cardId }],
+    events: [event],
   });
 }
 

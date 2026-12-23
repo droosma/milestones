@@ -191,6 +191,9 @@ profile, plus code only for a new special rule.
 - **Decided** (owner, 2026-12-23): once laid down, a run of pairs takes a card of
   a number already in it. The next number below or above joins only as a pair,
   two cards at once.
+- **Decided** (Chief of Staff, 2026-12-23): one of the two cards of that pair may
+  be a Wild, as when laying down. The table says what a tap adds ("Both 11s",
+  "11 + Wild") and spends a Wild only when there is no second number card.
 - Live turn timer: 60 seconds. Expected length: 10 to 15 minutes.
 
 ### Flip
