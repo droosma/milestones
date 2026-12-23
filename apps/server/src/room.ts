@@ -140,8 +140,37 @@ function refuse(ws: WebSocket, code: 'room-full' | 'too-many-games' | 'expired')
   ws.close(1008, code);
 }
 
-/** The `state` message for one seat: only what that seat may see. */
-function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
+/** The events that say how a hand ended: who went out and how, the points and
+ *  who starts the next one. */
+const HAND_END_EVENTS: readonly GameEvent['type'][] = [
+  'discarded',
+  'wentOut',
+  'handEnded',
+  'handStarted',
+];
+
+/** How the last hand of a running game ended, from the event log; undefined in
+ *  the first hand and once the game ended. */
+function lastHandEnd(storage: DurableObjectStorage, { state }: StoredGame) {
+  if (state.status === 'finished' || state.handNumber === 1) {
+    return undefined;
+  }
+  for (const { entry } of listEvents(storage).reverse()) {
+    if ('events' in entry && entry.events.some((event) => event.type === 'handEnded')) {
+      return entry.events.filter((event) => HAND_END_EVENTS.includes(event.type));
+    }
+  }
+  return undefined;
+}
+
+/** The `state` message for one seat: only what that seat may see. `handEnd` is
+ *  for a socket that joins. */
+function stateFor(
+  room: Room,
+  game: StoredGame,
+  seat: PlayerIndex,
+  handEnd?: GameEvent[],
+): ServerMessage {
   const seatInfo = ({ name, connected }: Seat) => ({ name, connected });
   return {
     type: 'state',
@@ -149,6 +178,7 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
     seats: [seatInfo(room.seats[0]), seatInfo(room.seats[1])],
     deadline: game.deadline,
     seedHash: game.seedHash,
+    ...(handEnd && { lastHandEnd: eventsFor(handEnd, seat) }),
   };
 }
 
@@ -516,10 +546,11 @@ export class GameRoom extends DurableObject<Env> {
     const opponentName = room.seats[other(seat)].name;
     send(ws, { type: 'joined', seat, gameId: room.gameId, opponentName });
 
+    const handEnd = game && lastHandEnd(this.ctx.storage, game);
     if (returned) {
-      this.broadcast(room, game);
+      this.broadcast(room, game, [], { socket: ws, handEnd });
     } else if (game) {
-      send(ws, stateFor(room, game, seat));
+      send(ws, stateFor(room, game, seat, handEnd));
       if (game.state.status === 'finished') {
         // The client follows a linked rematch, so do not send it to a gone one.
         if (await this.forgetExpiredRematch(room)) {
@@ -1000,13 +1031,20 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Sends every joined socket its own view, after the events that led to it.
-   *  The result follows the final view. */
-  private broadcast(room: Room, game: StoredGame, events: GameEvent[] = []): void {
+   *  The result follows the final view. `joining` is the socket that gets how
+   *  the last hand ended with its view. */
+  private broadcast(
+    room: Room,
+    game: StoredGame,
+    events: GameEvent[] = [],
+    joining?: { socket: WebSocket; handEnd: GameEvent[] | undefined },
+  ): void {
     for (const { socket, seat } of this.joinedSockets()) {
       if (events.length > 0) {
         send(socket, { type: 'events', events: eventsFor(events, seat) });
       }
-      send(socket, stateFor(room, game, seat));
+      const handEnd = socket === joining?.socket ? joining.handEnd : undefined;
+      send(socket, stateFor(room, game, seat, handEnd));
       if (game.state.status === 'finished') {
         send(socket, this.gameOverFor(room, game, seat));
       }

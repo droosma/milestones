@@ -168,7 +168,11 @@ export const Joined = z.object({
 
 /** The game as the viewer sees it now. `deadline` is when the time of the
  *  current turn is over, in epoch milliseconds, and lies in the past after
- *  that; null before the deal and after the end. `seedHash` is the hex SHA-256 of the shuffle seed, null before the deal. */
+ *  that; null before the deal and after the end. `seedHash` is the hex SHA-256 of
+ *  the shuffle seed, null before the deal. `lastHandEnd` comes only with the
+ *  first state of a socket that joins a running game after its first hand: the
+ *  events of the change that ended the last hand that say how it ended, as the
+ *  live `events` message held them. */
 export const State = z.object({
   type: z.literal('state'),
   view: PlayerView,
@@ -178,6 +182,7 @@ export const State = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/)
     .nullable(),
+  lastHandEnd: z.array(ViewerEvent).optional(),
 });
 
 /** The events of the last change, filtered for the viewer. */

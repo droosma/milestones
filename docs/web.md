@@ -571,8 +571,12 @@ passes a fake socket as `socketFactory`. The server is authoritative:
 - `handSummary` is set when the events of a change hold `handEnded` and
   `handStarted`, once the state of the next hand is here (see _Hand-end
   sheet_). The points and who advances come from the event, the totals and
-  milestones from that state; the app counts nothing. It is kept in memory
-  only, so a reload does not bring it back.
+  milestones from that state; the app counts nothing. A `state` with
+  `lastHandEnd`, sent on a join, sets it too, so it comes back after a reload
+  or a reconnect. `closeHandSummary` keeps the number of the closed hand in
+  `sessionStorage` under `milestones.closedHand.<gameId>`, and that hand does
+  not show again. With blocked storage the game goes on, and a reload can show
+  a closed sheet again.
 - `result()` is set by `gameOver`. It has no rating. Its four KPI tiles come
   from the `summary` of the message: **Avg turn** (the mean of `turnMs`, shown
   by `formatTurnTime`), **Milestones**, **Hits** and **Blocks played**.
@@ -827,10 +831,9 @@ and nothing otherwise:
 `handSummary`, that is after each hand but the last. After the last hand the
 result screen comes instead.
 
-A player who was away when the hand ended does not see the sheet yet, and a
-reload drops an open one
-([#454](https://github.com/droosma/milestones/issues/454),
-[decision](https://github.com/droosma/milestones/issues/452#issuecomment-7989803205)).
+A player who was away when the hand ended sees the sheet when they come back.
+After a reload or a reconnect it comes back until this player closes it. When
+two hands ended while away, only the last one shows.
 
 - The title says how the hand ended: "You went out", "<opponent> went out" or
   "The draw pile ran out". A line explains it; after a lay down or a hit it
