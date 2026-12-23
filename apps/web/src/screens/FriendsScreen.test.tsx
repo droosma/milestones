@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MyFriends } from '@milestones/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +23,7 @@ function SignedIn({ children }: { children: React.ReactNode }) {
   return state.status === 'signed-in' ? children : null;
 }
 
-function show(stats: Partial<StatsClient> = {}) {
+async function show(stats: Partial<StatsClient> = {}) {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
       <StatsProvider client={{ ...createFakeStatsClient(), friends: async () => two, ...stats }}>
@@ -33,6 +33,9 @@ function show(stats: Partial<StatsClient> = {}) {
       </StatsProvider>
     </PlayerProvider>,
   );
+  // The player and then the friends arrive, however busy the machine is.
+  await act(async () => {});
+  await act(async () => {});
 }
 
 const press = async (name: string) =>
@@ -40,7 +43,7 @@ const press = async (name: string) =>
 
 describe('FriendsScreen', () => {
   it('lists the friends by name, without requests', async () => {
-    show({ friends: async () => ({ ...two, requests: [{ id: 'r', name: 'Dee' }] }) });
+    await show({ friends: async () => ({ ...two, requests: [{ id: 'r', name: 'Dee' }] }) });
 
     await screen.findByText('Ben');
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
@@ -51,7 +54,7 @@ describe('FriendsScreen', () => {
   });
 
   it('says how to add a friend when there are none', async () => {
-    show({ friends: async () => ({ friends: [], requests: [] }) });
+    await show({ friends: async () => ({ friends: [], requests: [] }) });
 
     expect(
       await screen.findByText('Add a friend after a game: tap Add friend on the result.'),
@@ -60,7 +63,7 @@ describe('FriendsScreen', () => {
 
   it('asks once before it removes a friend', async () => {
     const removeFriend = vi.fn(async () => 'removed' as const);
-    show({ removeFriend });
+    await show({ removeFriend });
 
     await press('Remove friend');
     expect(screen.getByText('Remove Ben from your friends?')).toBeDefined();
@@ -74,7 +77,7 @@ describe('FriendsScreen', () => {
 
   it('keeps the friend on Keep', async () => {
     const removeFriend = vi.fn(async () => 'removed' as const);
-    show({ removeFriend });
+    await show({ removeFriend });
 
     await press('Remove friend');
     await press('Keep');
@@ -85,7 +88,7 @@ describe('FriendsScreen', () => {
   });
 
   it('says that the friend was not removed', async () => {
-    show({ removeFriend: async () => 'failed' });
+    await show({ removeFriend: async () => 'failed' });
 
     await press('Remove friend');
     await press('Remove');
@@ -97,7 +100,7 @@ describe('FriendsScreen', () => {
     ['on load', { friends: async () => null }],
     ['on remove', { removeFriend: async () => 'signed-out' as const }],
   ])('signs out when the session ended %s', async (when, stats) => {
-    show(stats);
+    await show(stats);
     if (when === 'on remove') {
       await press('Remove friend');
       await press('Remove');
@@ -111,7 +114,7 @@ describe('FriendsScreen', () => {
       .fn<StatsClient['friends']>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(two);
-    show({ friends });
+    await show({ friends });
 
     expect((await screen.findByRole('alert')).textContent).toBe('Your friends did not load.');
     await press('Try again');
