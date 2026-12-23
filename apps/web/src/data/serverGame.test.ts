@@ -34,8 +34,8 @@ const NOW = new Date('2026-12-22T12:00:00Z').getTime();
 let sockets: FakeSocket[];
 const socket = (): FakeSocket => sockets[sockets.length - 1]!;
 
-function start() {
-  return createServerGameClient('g1', 'Ana', (url) => {
+function start(checkSession: () => void = () => {}) {
+  return createServerGameClient('g1', 'Ana', checkSession, (url) => {
     sockets.push(new FakeSocket(url));
     return socket() as unknown as WebSocket;
   });
@@ -505,6 +505,29 @@ describe('reconnect', () => {
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(count);
     expect(client.view().lastEvent).toBe('Connection lost');
+  });
+
+  it('checks the session once per outage, after the third close without a join', () => {
+    const check = vi.fn();
+    start(check);
+    for (const delay of [500, 1000]) {
+      socket().drop();
+      vi.advanceTimersByTime(delay);
+    }
+    expect(check).not.toHaveBeenCalled();
+    for (const delay of [2000, 4000, 5000]) {
+      socket().drop();
+      vi.advanceTimersByTime(delay);
+    }
+    expect(check).toHaveBeenCalledOnce();
+
+    socket().open();
+    socket().receive(joined);
+    for (const delay of [500, 1000, 2000]) {
+      socket().drop();
+      vi.advanceTimersByTime(delay);
+    }
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it('does not take the seat back from a socket that replaced it', () => {

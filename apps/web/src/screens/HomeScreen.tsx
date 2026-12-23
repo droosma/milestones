@@ -47,7 +47,7 @@ function Banner({ count, text, onClick }: BannerProps): JSX.Element {
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
-  const { state } = usePlayer();
+  const { state, expire } = usePlayer();
   const name = state.status === 'signed-in' ? state.player.name : '';
   const stats = useStats();
   const totals = stats.status === 'ready' ? stats.data : null;
@@ -60,9 +60,10 @@ export function HomeScreen(): JSX.Element {
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const selected = MODES[selectedId];
   const [creating, setCreating] = useState(false);
-  const [failure, setFailure] = useState<Extract<CreateResult, { ok: false }>['reason'] | null>(
-    null,
-  );
+  const [failure, setFailure] = useState<Exclude<
+    Extract<CreateResult, { ok: false }>['reason'],
+    'signed-out'
+  > | null>(null);
   // A player who left Home while the game was created stays where they are.
   const mounted = useRef(true);
   useEffect(() => {
@@ -80,6 +81,10 @@ export function HomeScreen(): JSX.Element {
       return;
     }
     if (!created.ok) {
+      if (created.reason === 'signed-out') {
+        expire();
+        return;
+      }
       setCreating(false);
       setFailure(created.reason);
       return;

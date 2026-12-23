@@ -4,6 +4,7 @@
 import {
   createContext,
   createElement,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -13,15 +14,15 @@ import {
 import type { ReactNode } from 'react';
 
 import { createFakeAccountClient } from './account';
-import { apiUrl, forgetTestPlayer } from './api';
+import { apiUrl, forgetTestPlayer, isSignedOut } from './api';
 
 export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
 
 export interface PlayerClient {
   me(): Promise<SignedInPlayer | null>; // null: signed out; throws: unreachable
-  rename(name: string): Promise<SignedInPlayer>;
+  rename(name: string): Promise<SignedInPlayer | null>; // null: signed out
   signOut(): Promise<void>;
-  deleteAccount(): Promise<'deleted' | 'open-games'>; // throws: unreachable
+  deleteAccount(): Promise<'deleted' | 'open-games' | 'signed-out'>; // throws: unreachable
 }
 
 export type PlayerState =
@@ -42,7 +43,7 @@ export function createPlayerClient(): PlayerClient {
   return {
     async me() {
       const response = await fetch(apiUrl('/api/me'));
-      return response.status === 401 ? null : playerFrom(response);
+      return isSignedOut(response) ? null : playerFrom(response);
     },
     async rename(name) {
       const response = await fetch(apiUrl('/api/me'), {
@@ -50,7 +51,7 @@ export function createPlayerClient(): PlayerClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
-      return playerFrom(response);
+      return isSignedOut(response) ? null : playerFrom(response);
     },
     async signOut() {
       const response = await fetch(apiUrl('/api/auth/signout'), { method: 'POST' });
@@ -61,6 +62,9 @@ export function createPlayerClient(): PlayerClient {
     },
     async deleteAccount() {
       const response = await fetch(apiUrl('/api/me'), { method: 'DELETE' });
+      if (isSignedOut(response)) {
+        return 'signed-out';
+      }
       if (response.status === 409) {
         return 'open-games';
       }
@@ -103,15 +107,20 @@ export type Player = {
   state: PlayerState;
   /** Loads the player again, through `loading`. */
   reload(): void;
-  /** Rejects, and keeps the state, when the client fails. */
+  /** Rejects, and keeps the state, when the client fails. Shows signed out
+   *  when the session ended. */
   rename(name: string): Promise<void>;
   /** Rejects, and keeps the state, when the client fails. */
   signOut(): Promise<void>;
   /** Once deleted, clears what the app stored and shows signed out. Keeps the
-   *  state with open games, and rejects when the client fails. */
-  deleteAccount(): Promise<'deleted' | 'open-games'>;
+   *  state with open games, and rejects when the client fails. Shows signed out
+   *  when the session ended. */
+  deleteAccount(): Promise<'deleted' | 'open-games' | 'signed-out'>;
   /** The server no longer knows this session: shows signed out, without a call. */
   expire(): void;
+  /** Asks the server once whether the session still stands, and shows signed
+   *  out when it does not. A failure changes nothing. Stable across renders. */
+  verify(): void;
 };
 
 const PlayerContext = createContext<Player | null>(null);
@@ -155,6 +164,15 @@ export function PlayerProvider({
     };
   }, [client, attempt]);
 
+  const verify = useCallback(() => {
+    void client.me().then(
+      (player) => {
+        if (player === null) setState({ status: 'signed-out' });
+      },
+      () => {},
+    );
+  }, [client]);
+
   const value = useMemo<Player>(
     () => ({
       state,
@@ -165,7 +183,7 @@ export function PlayerProvider({
       },
       async rename(name) {
         const player = await client.rename(name);
-        setState({ status: 'signed-in', player });
+        setState(player === null ? { status: 'signed-out' } : { status: 'signed-in', player });
       },
       async signOut() {
         await client.signOut();
@@ -175,6 +193,8 @@ export function PlayerProvider({
         const outcome = await client.deleteAccount();
         if (outcome === 'deleted') {
           clearStoredKeys();
+        }
+        if (outcome !== 'open-games') {
           setState({ status: 'signed-out' });
         }
         return outcome;
@@ -182,8 +202,9 @@ export function PlayerProvider({
       expire() {
         setState({ status: 'signed-out' });
       },
+      verify,
     }),
-    [client, state],
+    [client, state, verify],
   );
 
   return createElement(PlayerContext.Provider, { value }, children);

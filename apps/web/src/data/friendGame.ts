@@ -4,7 +4,7 @@
 import type { ProfileId } from '@milestones/engine';
 import { PlayerName } from '@milestones/protocol';
 
-import { apiUrl } from './api';
+import { apiUrl, isSignedOut } from './api';
 
 /** What a player at the limit of open games reads. */
 export const TOO_MANY_GAMES = 'You already have 5 open games. Finish one first.';
@@ -16,7 +16,7 @@ export function validName(name: string): string | null {
 }
 
 export type CreateResult =
-  { ok: true; gameId: string } | { ok: false; reason: 'too-many-games' | 'failed' };
+  { ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
 
 /** Creates a game with the signed-in player in the first seat. */
 export async function createGame(mode: ProfileId): Promise<CreateResult> {
@@ -26,6 +26,9 @@ export async function createGame(mode: ProfileId): Promise<CreateResult> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode }),
     });
+    if (isSignedOut(response)) {
+      return { ok: false, reason: 'signed-out' };
+    }
     if (!response.ok) {
       return { ok: false, reason: response.status === 409 ? 'too-many-games' : 'failed' };
     }

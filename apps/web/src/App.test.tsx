@@ -283,3 +283,110 @@ describe('App, server unreachable', () => {
     expect(me).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('App, session ended during an action', () => {
+  /** A server that knows the session until an action or `end` ends it: from
+   *  then on every call but the sign-in config gets `status`. */
+  function sessionServer(status: number) {
+    const session = { ended: false };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(async (input, init) => {
+        const { pathname } = new URL(input as string);
+        if (pathname === '/api/auth/config') return Response.json({ dev: false });
+        if (init?.method !== undefined) session.ended = true;
+        return session.ended ? new Response('No', { status }) : Response.json(PLAYER);
+      }),
+    );
+    return session;
+  }
+
+  /** A socket the server refuses: it closes without ever opening. */
+  class RefusedSocket extends EventTarget {
+    readonly readyState = 3;
+    constructor() {
+      super();
+      setTimeout(() => this.dispatchEvent(new CloseEvent('close', { code: 1006 })));
+    }
+    send(): void {}
+    close(): void {}
+  }
+
+  async function open(route: string) {
+    history.replaceState(null, '', route);
+    renderApp(createPlayerClient());
+    return userEvent.setup();
+  }
+
+  const click = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(await screen.findByRole('button', { name }));
+
+  it.each([
+    ['creating a game', '/#/', ['Play a friend']],
+    ['renaming', '/#/profile', ['Change name', 'Continue']],
+    ['deleting the account', '/#/profile', ['Delete account', 'Delete my account']],
+  ])('shows the sign-in screen on a 401 from %s', async (_, route, buttons) => {
+    sessionServer(401);
+    const user = await open(route);
+    for (const name of buttons) await click(user, name);
+    await googleLink();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(location.hash).toBe(route.slice(1));
+  });
+
+  it.each([
+    ['renaming', ['Change name', 'Continue'], 'Your name was not saved. Try again.'],
+    [
+      'deleting the account',
+      ['Delete account', 'Delete my account'],
+      'Your account was not deleted. Try again.',
+    ],
+  ])('keeps the message on a 500 from %s', async (_, buttons, message) => {
+    sessionServer(500);
+    const user = await open('/#/profile');
+    for (const name of buttons) await click(user, name);
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+  });
+
+  it('shows the sign-in screen on a refused game socket, and leads back to the game', async () => {
+    const session = sessionServer(401);
+    vi.stubGlobal('WebSocket', RefusedSocket);
+    await open('/#/game/abc');
+    await screen.findByRole('heading', { name: 'Waiting for your friend' });
+    session.ended = true;
+
+    const link = await screen.findByRole(
+      'link',
+      { name: 'Continue with Google' },
+      { timeout: 4000 },
+    );
+    expect(link.getAttribute('href')).toBe('/api/auth/google/start?returnTo=%23%2Fgame%2Fabc');
+
+    // The sign-in leaves the app, which then starts again on `returnTo`.
+    cleanup();
+    session.ended = false;
+    renderApp(createPlayerClient());
+    expect(await screen.findByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
+  });
+
+  it.each([
+    ['a 500', async () => new Response('Oops', { status: 500 })],
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('stays on the game when the session check gets %s', async (_, answer) => {
+    const me = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json(PLAYER));
+    me.mockImplementation(answer);
+    vi.stubGlobal('fetch', me);
+    vi.stubGlobal('WebSocket', RefusedSocket);
+    await open('/#/game/abc');
+
+    await waitFor(
+      () => {
+        expect(me).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.getByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
+  });
+});

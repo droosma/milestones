@@ -9,7 +9,7 @@ const TITLE_ID = 'delete-account-sheet-title';
 /** The bottom sheet that says what deleting the account does, and asks for it.
  *  While the call runs, the sheet cannot be closed and calls no second time. */
 export function DeleteAccountSheet(props: {
-  onDelete: () => Promise<'deleted' | 'open-games'>;
+  onDelete: () => Promise<'deleted' | 'open-games' | 'signed-out'>;
   onClose: () => void;
 }): JSX.Element {
   const { onDelete, onClose } = props;
@@ -33,7 +33,7 @@ export function DeleteAccountSheet(props: {
     setDeleting(true);
     setProblem(null);
     try {
-      // Once deleted, the sign-in screen replaces this one.
+      // Once signed out, the sign-in screen replaces this one.
       if ((await onDelete()) === 'open-games') {
         setProblem('open-games');
         setDeleting(false);

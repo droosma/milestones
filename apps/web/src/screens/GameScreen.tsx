@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
 import { GameContext } from '../data/game';
+import { usePlayer } from '../data/player';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
@@ -22,14 +23,16 @@ export function GameScreen(props: {
 }): JSX.Element {
   const [client, setClient] = useState<ServerGameClient | null>(null);
 
+  const { verify } = usePlayer();
+
   // An effect, not a memo: the client opens a socket, which must be closed.
   useEffect(() => {
-    const created = createServerGameClient(props.gameId, props.name, props.socketFactory);
+    const created = createServerGameClient(props.gameId, props.name, verify, props.socketFactory);
     setClient(created);
     return () => {
       created.close();
     };
-  }, [props.gameId, props.name, props.socketFactory]);
+  }, [props.gameId, props.name, verify, props.socketFactory]);
 
   return client === null ? <></> : <Game gameId={props.gameId} client={client} />;
 }

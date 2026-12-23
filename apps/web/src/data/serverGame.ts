@@ -41,6 +41,9 @@ type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
 /** How long after a drop the client stops trying to reconnect. */
 const GIVE_UP_MS = 60_000;
+/** After this many closes without a new `joined`, the session may have ended:
+ *  a refused socket carries no status to tell. */
+const CLOSES_BEFORE_SESSION_CHECK = 3;
 /** The close code of a socket that another socket of the same seat replaced:
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
@@ -144,10 +147,12 @@ export type ServerGameClient = GameClient & {
 
 /** Joins the game `gameId` and follows it. The sign-in cookie names the player,
  *  so a reload or a reconnect takes the same seat; `name` is what the screens
- *  show until the server sends the seats. `socketFactory` lets a test pass a fake socket. */
+ *  show until the server sends the seats. `checkSession` runs once per outage
+ *  that reconnecting does not end. `socketFactory` lets a test pass a fake socket. */
 export function createServerGameClient(
   gameId: string,
   name: string,
+  checkSession: () => void,
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
 ): ServerGameClient {
   const progressKey = `milestones.progress.${gameId}`;
@@ -441,6 +446,9 @@ export function createServerGameClient(
       }, GIVE_UP_MS);
       const delay = RETRY_DELAYS_MS[Math.min(retries, RETRY_DELAYS_MS.length - 1)]!;
       retries += 1;
+      if (retries === CLOSES_BEFORE_SESSION_CHECK) {
+        checkSession();
+      }
       retryTimer = setTimeout(connect, delay);
       notify();
     });

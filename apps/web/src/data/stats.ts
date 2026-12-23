@@ -5,7 +5,7 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 import type { ReactNode } from 'react';
 import { MyGames, PlayerStats } from '@milestones/protocol';
 
-import { apiUrl } from './api';
+import { apiUrl, isSignedOut } from './api';
 import { usePlayer } from './player';
 
 export interface StatsClient {
@@ -19,7 +19,7 @@ export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status:
 export function createStatsClient(): StatsClient {
   async function load<T>(path: string, schema: { parse(body: unknown): T }): Promise<T | null> {
     const response = await fetch(apiUrl(path));
-    if (response.status === 401) return null;
+    if (isSignedOut(response)) return null;
     if (!response.ok) {
       throw new Error(`${path} answered HTTP ${response.status}`);
     }

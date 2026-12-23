@@ -37,6 +37,9 @@ export async function devSignInOffered(): Promise<boolean> {
   }
 }
 
+/** Whether the server refused because it knows no session: signed out. */
+export const isSignedOut = (response: Response): boolean => response.status === 401;
+
 /** Same-origin URL of an API path, such as '/api/games'. */
 export function apiUrl(path: string): string {
   return asTestPlayer(`${location.protocol}//${location.host}${path}`);
