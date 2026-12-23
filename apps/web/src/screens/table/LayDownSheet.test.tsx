@@ -433,6 +433,33 @@ describe('LayDownSheet', () => {
     expect(pressed(/^Set of 4/)).toBe('true');
   });
 
+  it('highlights the group a card leaves when the highlighted group is complete', async () => {
+    const user = userEvent.setup();
+    renderSheetWith(completeClient());
+    expect(pressed(/^Set of 4/)).toBe('true');
+    const run = (): HTMLElement => screen.getByRole('group', { name: 'Run of 4' });
+
+    await user.click(within(run()).getByRole('button', { name: 'teal 9' }));
+    expect(pressed(/^Run of 4/)).toBe('true');
+    expect(pressed(/^Set of 4/)).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'teal 9' }));
+    expect(within(run()).getByRole('button', { name: 'teal 9' })).toBeDefined();
+  });
+
+  it('keeps an incomplete group highlighted when a card leaves another group', async () => {
+    const user = userEvent.setup();
+    renderSheetWith(completeClient());
+    const set = screen.getByRole('group', { name: 'Set of 4' });
+    const run = screen.getByRole('group', { name: 'Run of 4' });
+
+    await user.click(within(run).getByRole('button', { name: 'teal 9' }));
+    await user.click(within(set).getByRole('button', { name: 'teal 7' }));
+
+    expect(pressed(/^Run of 4/)).toBe('true');
+    expect(pressed(/^Set of 4/)).toBe('false');
+  });
+
   it.each([
     ['no arrangement', null],
     ['an arrangement that drops a placed card', []],

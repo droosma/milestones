@@ -143,7 +143,8 @@ function onlyAdds(current: CardId[][], next: CardId[][]): boolean {
  *  hand card adds it to the highlighted group, tapping a card in a group
  *  returns it to the hand, and Close or a lay down drops it all. The line at
  *  the top says whether the milestone is complete, and a group that a tap or
- *  Auto-arrange completes passes the highlight to the next open one. */
+ *  Auto-arrange completes passes the highlight to the next open one. A card
+ *  taken from a group can move the highlight back to that group. */
 export function LayDownSheet(props: {
   /** Closes the sheet of a table that is not on the table route. */
   onClose?: () => void;
@@ -230,14 +231,19 @@ export function LayDownSheet(props: {
 
   // A group that becomes complete passes the highlight to the next open one.
   // Only the change that completes it does: a group the player picked while it
-  // was complete keeps the highlight for extra cards.
-  const passHighlight = (next: CardId[][]): void => {
-    if (statuses[highlighted]?.ok !== false || !isComplete(highlighted, next[highlighted]!)) {
+  // was complete keeps the highlight for extra cards. That holds until a card
+  // leaves another group (`lost`) and opens it: then the highlight moves there,
+  // so the next card does not go into the complete group.
+  const passHighlight = (next: CardId[][], lost?: number): void => {
+    const completedNow = statuses[highlighted]?.ok === false;
+    if (!isComplete(highlighted, next[highlighted]!) || (lost === undefined && !completedNow)) {
       return;
     }
-    const open = next
-      .map((_, offset) => (highlighted + 1 + offset) % next.length)
-      .find((index) => !isComplete(index, next[index]!));
+    const candidates =
+      lost === undefined
+        ? next.map((_, offset) => (highlighted + 1 + offset) % next.length)
+        : [lost];
+    const open = candidates.find((index) => !isComplete(index, next[index]!));
     if (open !== undefined) {
       setHighlighted(open);
     }
@@ -251,8 +257,11 @@ export function LayDownSheet(props: {
   };
 
   const removeCard = (cardId: CardId): void => {
-    setGroups((current) => current.map((group) => group.filter((id) => id !== cardId)));
+    const lost = groups.findIndex((group) => group.includes(cardId));
+    const next = groups.map((group) => group.filter((id) => id !== cardId));
+    setGroups(next);
     setFoundNothing(false);
+    passHighlight(next, lost);
   };
 
   const autoArrange = (): void => {
