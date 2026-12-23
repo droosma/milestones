@@ -106,6 +106,7 @@ function sampleGames(now: number): MyGames {
         endsAt: now + 9 * 60 * 1000,
       },
     ],
+    // The friend screens follow in #468.
     friendRequests: [],
   };
 }
