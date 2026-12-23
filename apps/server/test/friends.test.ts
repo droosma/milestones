@@ -59,6 +59,7 @@ async function savedGame(first: SignedIn, second: SignedIn) {
     seed: 'seed',
     rematchOf: null,
     playerIds: [first.id, second.id],
+    bot: false,
     log: [],
   });
   return gameId;

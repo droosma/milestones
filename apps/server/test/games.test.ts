@@ -46,6 +46,7 @@ async function finishedGame(changes: Partial<FinishedGame> = {}): Promise<Finish
     seed,
     rematchOf: crypto.randomUUID(),
     playerIds: [ana.id, bo.id],
+    bot: false,
     log,
     ...changes,
   };
@@ -76,6 +77,7 @@ describe('the finished games', () => {
         starter: 1,
         winner: game.winner,
         end_reason: 'completed',
+        bot: 0,
         hands: game.hands,
         seed: game.seed,
         rematch_of: game.rematchOf,

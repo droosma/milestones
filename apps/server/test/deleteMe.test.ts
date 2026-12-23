@@ -33,6 +33,7 @@ const save = (gameId: string, player: SignedIn, opponent: SignedIn) =>
     seed: 'seed',
     rematchOf: null,
     playerIds: [player.id, opponent.id],
+    bot: false,
     log: [{ at: START - 1000, entry: { type: 'deal', starter: 0 } }],
   });
 

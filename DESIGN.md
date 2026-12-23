@@ -249,6 +249,21 @@ Live games:
 - **Decided**: A game without any move for 24 hours ends without a result: it is
   not saved, counts for nobody and frees the place of both players.
 
+Games against the bot (Decided):
+
+- **Decided** (owner, 2026-12-23): a player can play against the bot, without a
+  clock.
+- **Decided** (Chief of Staff, 2026-12-23): a room has a pace, **live** or
+  **relaxed**. A game against the bot is relaxed: no turn timer, no deadline,
+  nobody can end the game, and no strike. The player can leave and come back at
+  any time. A game without a move for 30 days ends without a result.
+- **Decided** (Chief of Staff, 2026-12-23): the bot is called "Milo" and is
+  marked as a bot wherever it is named. The game starts at once. The bot sees
+  only what a player in its seat sees. Its moves come about 1 second apart, so
+  that they can be followed; while the player is away it plays on at once. It
+  counts as one open game (section 2), a resign is no strike, and a rematch
+  opens at once.
+
 Async games:
 
 - **Proposed**: Each turn has a deadline, chosen when the game is created: 8, 24
@@ -306,6 +321,10 @@ Both:
 
 Matchmaking is for live games against strangers.
 
+**Decided** (owner, 2026-12-23): a player can also start a game against the bot
+directly (section 6). It does not go through matchmaking, and the bot is not in
+the queue. Levels of the bot are not decided.
+
 **Proposed**: Track each player along separate dimensions, not one blended
 score. If reliability were mixed into skill, a strong player who often quits
 would be matched with weak players, and those players would suffer for it.
@@ -360,6 +379,11 @@ game that was never dealt counts as nothing.
 - Blocks played and received
 - Win rate when starting first versus second
 - Longest win streak
+
+**Decided** (Chief of Staff, 2026-12-23): all of these count games against
+people only. Of the games against the bot, the profile gets the number played,
+won and lost, apart. A finished game is saved with a mark that it was against
+the bot.
 
 Ratings and the reliability score come with matchmaking. Until then, neither is
 shown.
@@ -480,7 +504,8 @@ apps/web            React + Vite PWA
   invites to a game (the game, who asks whom, the mode and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
   friends or declined); the finished
-  games with their moves, times and numbers.
+  games with their moves, times and numbers, and whether a game, open or
+  finished, is against the bot.
 - **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.
 - **Decided**: Not stored: email address, picture, country, timezone or IP address.
   Country, timezone and data center wait for matchmaking and quiet hours.

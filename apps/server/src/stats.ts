@@ -13,6 +13,7 @@ export type StatsRow = {
   endReason: EndReason;
   startedFirst: boolean;
   summary: SeatSummary;
+  bot: boolean;
 };
 
 const PACE_GAMES = 20;
@@ -35,8 +36,10 @@ function median(values: readonly number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
-/** `rows` are the games of one player, oldest first. */
-export function computeStats(rows: readonly StatsRow[]): PlayerStats {
+/** `all` are the games of one player, oldest first. The games against the bot
+ *  count in `bot` only. */
+export function computeStats(all: readonly StatsRow[]): PlayerStats {
+  const rows = all.filter((row) => !row.bot);
   const modes = Object.fromEntries(
     Object.keys(PROFILES).map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
@@ -60,6 +63,7 @@ export function computeStats(rows: readonly StatsRow[]): PlayerStats {
 
   return {
     total: record(rows),
+    bot: record(all.filter((row) => row.bot)),
     modes,
     winRate: winRate(rows),
     streak,

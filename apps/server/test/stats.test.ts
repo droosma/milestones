@@ -19,6 +19,7 @@ function game(changes: Game = {}): StatsRow {
     won,
     endReason,
     startedFirst,
+    bot: false,
     summary: {
       hands: 0,
       milestones: 0,
@@ -54,6 +55,7 @@ describe('computeStats', () => {
     const none = { games: 0, wins: 0, losses: 0 };
     expect(computeStats([])).toEqual({
       total: none,
+      bot: none,
       modes: { standard: none, express: none, flip: none },
       winRate: null,
       streak: null,

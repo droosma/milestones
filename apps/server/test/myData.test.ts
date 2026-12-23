@@ -50,6 +50,7 @@ const save = (winner: SignedIn, loser: SignedIn, endedAt: number, gameId: string
     seed: 'seed',
     rematchOf: null,
     playerIds: [winner.id, loser.id],
+    bot: false,
     log: [],
   });
 

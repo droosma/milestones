@@ -25,9 +25,12 @@ export const SeatSummary = z.object({
 export type SeatSummary = z.infer<typeof SeatSummary>;
 
 /** The body of `GET /api/me/stats`. Rates are fractions from 0 to 1. A number
- *  with nothing to divide by is null. */
+ *  with nothing to divide by is null. Every number but `bot` counts the games
+ *  against people only. */
 export const PlayerStats = z.object({
   total: Record3,
+  /** The games against the bot. */
+  bot: Record3,
   modes: z.record(Mode, Record3),
   winRate: z.number().nullable(),
   /** The current run of equal results. */
@@ -56,6 +59,8 @@ export const OpenGameItem = z.object({
   openedAt: z.number(),
   /** Null while nobody else has a seat, or when their account is gone. */
   opponent: z.string().nullable(),
+  /** The opponent is the bot, not a person. */
+  bot: z.literal(true).optional(),
 });
 export type OpenGameItem = z.infer<typeof OpenGameItem>;
 
@@ -74,6 +79,8 @@ export const FinishedGameItem = z.object({
   /** The name the opponent has now, or null when their account is gone. */
   opponent: z.string().nullable(),
   friend: FriendStatus,
+  /** The opponent is the bot, not a person. */
+  bot: z.literal(true).optional(),
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 

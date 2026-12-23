@@ -17,11 +17,14 @@ export type Seat = {
   // written before this field.
   version?: string;
   lostToDeploy?: true; // a deploy, not the player, caused the last drop
+  bot?: true; // the bot: no player and no socket, and always `connected`
 };
 
 export type Room = {
   gameId: string;
   mode: ProfileId;
+  // A relaxed room has no turn timer. Absent in a live room.
+  pace?: 'relaxed';
   createdAt: number;
   // When the second player took the seat; the wait for the deal counts from
   // then. Absent before that, in rematch rooms and in rooms written before this
@@ -60,12 +63,15 @@ export type StoredGame = {
   state: GameState;
   seed: string;
   seedHash: string;
-  // When the time of the turn is over; null once the game ended.
+  // When the time of the turn is over; null once the game ended, and always in
+  // a relaxed game.
   deadline: number | null;
   // The time of the deal or of the last move. A running game written by an
   // earlier version lacks it until the room next reads it; such a game can
   // also hold `pausedRemaining` and `graceDeadline`, which the room drops.
   movedAt: number;
+  // When the bot makes its next move; absent when it is not the turn of a bot.
+  botAt?: number;
   // When a move last renewed the rows of the open games; absent until one did.
   openRenewedAt?: number;
 };
