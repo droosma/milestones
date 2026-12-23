@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FinishedGameItem, MyGames } from '@milestones/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ function SignedIn({ children }: { children: React.ReactNode }) {
   return state.status === 'signed-in' ? children : null;
 }
 
-function renderIn(screenUnderTest: React.ReactNode, stats: Partial<StatsClient>) {
+async function renderIn(screenUnderTest: React.ReactNode, stats: Partial<StatsClient>) {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
       <StatsProvider client={{ ...createFakeStatsClient(), ...stats }}>
@@ -50,6 +50,9 @@ function renderIn(screenUnderTest: React.ReactNode, stats: Partial<StatsClient>)
       </StatsProvider>
     </PlayerProvider>,
   );
+  // The player and then the games arrive, however busy the machine is.
+  await act(async () => {});
+  await act(async () => {});
 }
 
 const SCREENS = [
@@ -60,15 +63,14 @@ const SCREENS = [
 const addButton = () => screen.findByRole('button', { name: 'Add friend' });
 
 describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
-  const show = (stats: Partial<StatsClient> = {}, item = game()) => {
+  const show = (stats: Partial<StatsClient> = {}, item = game()) =>
     renderIn(<Screen />, { games: async () => gamesWith(item), ...stats });
-  };
 
   it.each([
     ['asked', 'Request sent'],
     ['friend', 'Friends'],
   ] as const)('shows %s in place of the button', async (friend, text) => {
-    show({}, game({ friend }));
+    await show({}, game({ friend }));
 
     expect(await screen.findByText(text, { selector: 'p' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Add friend' })).toBeNull();
@@ -79,7 +81,7 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
     ['friend', 'Friends'],
   ] as const)('asks on a tap and shows the answer %s', async (friend, text) => {
     const askFriend = vi.fn(async () => ({ ok: true as const, friend }));
-    show({ askFriend });
+    await show({ askFriend });
 
     await userEvent.click(await addButton());
 
@@ -100,7 +102,7 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
     ],
     [{ ok: false, reason: 'player-gone' }, 'deleted the account'],
   ])('says why nothing was sent: %o', async (result, text) => {
-    show({ askFriend: async () => result });
+    await show({ askFriend: async () => result });
 
     await userEvent.click(await addButton());
 
@@ -108,7 +110,7 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
   });
 
   it('signs out when the session has ended', async () => {
-    show({ askFriend: async () => ({ ok: false, reason: 'signed-out' }) });
+    await show({ askFriend: async () => ({ ok: false, reason: 'signed-out' }) });
 
     await userEvent.click(await addButton());
 
@@ -119,11 +121,9 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
 describe('Add friend with a deleted opponent', () => {
   it.each(SCREENS)('is not offered on %s', async (_, Screen) => {
     const games = vi.fn(async () => gamesWith(game({ opponent: null })));
-    renderIn(<Screen />, { games });
+    await renderIn(<Screen />, { games });
 
-    await vi.waitFor(() => {
-      expect(games).toHaveBeenCalled();
-    });
+    expect(games).toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Add friend' })).toBeNull();
   });
 });

@@ -15,10 +15,8 @@ const FAKE = createFakeStatsClient();
 /** A server where the player has no open game, unless `client` says otherwise. */
 function statsClient(client: Partial<StatsClient> = {}): StatsClient {
   return {
-    stats: FAKE.stats,
+    ...FAKE,
     games: async () => ({ open: [], finished: [], rematches: [], friendRequests: [], invites: [] }),
-    acceptRematch: FAKE.acceptRematch,
-    declineRematch: FAKE.declineRematch,
     ...client,
   };
 }
