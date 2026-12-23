@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
+import { createFakeStatsClient, StatsProvider } from '../data/stats';
 import { GameScreen } from './GameScreen';
 
 class FakeSocket extends EventTarget {
@@ -121,7 +122,9 @@ describe('Play a friend', () => {
     vi.stubGlobal('WebSocket', FakeSocket);
     render(
       <PlayerProvider client={createFakePlayerClient()}>
-        <App />
+        <StatsProvider client={createFakeStatsClient()}>
+          <App />
+        </StatsProvider>
       </PlayerProvider>,
     );
 

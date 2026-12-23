@@ -4,7 +4,11 @@ import type { JSX } from 'react';
 import type { ProfileId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
+import { formatRate, formatStreak } from '../data/format';
 import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGame';
+import { initials } from '../data/game';
+import { usePlayer } from '../data/player';
+import { useMyGames, useStats } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
@@ -12,13 +16,44 @@ import { BrandMark } from '../ui/BrandMark';
 import { MODES, MODE_ORDER } from './modes';
 import styles from './HomeScreen.module.css';
 
-/** The home screen of docs/design/Home.dc.html: the signed-in player, the
- *  mode picker, the async-games banner and the two ways to start a game.
- *  Without previews, the only way to start is to play a friend. */
+type BannerProps = { count: number | null; text: string; onClick: () => void };
+
+function Banner({ count, text, onClick }: BannerProps): JSX.Element {
+  return (
+    <button type="button" className={styles.banner} onClick={onClick}>
+      {count !== null && <span className={styles.bannerCount}>{count}</span>}
+      <span className={styles.bannerText}>{text}</span>
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="var(--color-text-muted)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M9 6 L15 12 L9 18" />
+      </svg>
+    </button>
+  );
+}
+
+/** The home screen of docs/design/Home.dc.html: the signed-in player and their
+ *  totals, the mode picker, a banner and the two ways to start a game. The
+ *  banner leads back to an open game. Without one, previews show the
+ *  async-games banner. Without previews, the only way to start is to play a
+ *  friend. */
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
-  const me = account.me();
+  const { state } = usePlayer();
+  const name = state.status === 'signed-in' ? state.player.name : '';
+  const stats = useStats();
+  const totals = stats.status === 'ready' ? stats.data : null;
+  const myGames = useMyGames();
+  const openGames = myGames.status === 'ready' ? myGames.data.open : [];
+  const [openGame] = openGames;
   const asyncGames = account.asyncGames();
   const yourTurn = asyncGames.filter((game) => game.yourTurn).length;
   // The design mock of Home.dc.html opens with Express selected.
@@ -59,47 +94,28 @@ export function HomeScreen(): JSX.Element {
           <BrandMark size={26} />
           <h1 className={styles.brandName}>Milestones</h1>
         </div>
-        <Avatar initials={me.initials} color={me.avatarColor} size={44} />
+        <Avatar initials={initials(name)} color={account.me().avatarColor} size={44} />
       </header>
 
       <section className={styles.playerCard}>
-        <div className={styles.playerTop}>
-          <div>
-            <div className={styles.welcome}>Welcome back</div>
-            <div className={styles.playerName}>{me.name}</div>
-          </div>
-          <div className={styles.reliability}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 3 L20 6 V12 C20 16.5 16.5 20 12 21 C7.5 20 4 16.5 4 12 V6 Z" />
-              <path d="M8.5 12 L11 14.5 L15.5 9.5" />
-            </svg>
-            Reliable · {me.reliability}
-          </div>
+        <div>
+          <div className={styles.welcome}>Welcome back</div>
+          <div className={styles.playerName}>{name}</div>
         </div>
-        <div className={styles.stats}>
+        <dl className={styles.stats}>
           <div className={styles.stat}>
-            <div className={styles.statLabel}>Rating</div>
-            <div className={styles.statValue}>{me.rating}</div>
+            <dt className={styles.statLabel}>Games</dt>
+            <dd className={styles.statValue}>{totals?.total.games ?? '–'}</dd>
           </div>
           <div className={styles.stat}>
-            <div className={styles.statLabel}>Won</div>
-            <div className={styles.statValue}>{me.winRate}%</div>
+            <dt className={styles.statLabel}>Win rate</dt>
+            <dd className={styles.statValue}>{formatRate(totals?.winRate ?? null)}</dd>
           </div>
           <div className={styles.stat}>
-            <div className={styles.statLabel}>Streak</div>
-            <div className={styles.statValue}>{me.streak}</div>
+            <dt className={styles.statLabel}>Streak</dt>
+            <dd className={styles.statValue}>{formatStreak(totals?.streak ?? null)}</dd>
           </div>
-        </div>
+        </dl>
       </section>
 
       <section className={styles.modes} aria-label="Choose a mode">
@@ -142,31 +158,37 @@ export function HomeScreen(): JSX.Element {
         })}
       </section>
 
-      {previews && (
-        <button
-          type="button"
-          className={styles.banner}
+      {openGame === undefined ? (
+        previews && (
+          <Banner
+            count={yourTurn}
+            text={`Your turn in ${yourTurn} of ${asyncGames.length} async games`}
+            onClick={() => {
+              navigate({ screen: 'games' });
+            }}
+          />
+        )
+      ) : openGames.length === 1 ? (
+        <Banner
+          count={null}
+          // No name while the friend has not joined, or their account is gone.
+          text={
+            openGame.opponent === null
+              ? 'Back to your game'
+              : `Back to your game with ${openGame.opponent}`
+          }
+          onClick={() => {
+            navigate({ screen: 'game', gameId: openGame.gameId });
+          }}
+        />
+      ) : (
+        <Banner
+          count={null}
+          text={`You have ${openGames.length} open games`}
           onClick={() => {
             navigate({ screen: 'games' });
           }}
-        >
-          <span className={styles.bannerCount}>{yourTurn}</span>
-          <span className={styles.bannerText}>
-            Your turn in {yourTurn} of {asyncGames.length} async games
-          </span>
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--color-text-muted)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M9 6 L15 12 L9 18" />
-          </svg>
-        </button>
+        />
       )}
 
       <div className={styles.actions}>

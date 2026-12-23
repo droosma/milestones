@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { createFakePlayerClient, createPlayerClient, PlayerProvider } from './data/player';
 import type { PlayerClient } from './data/player';
+import { createFakeStatsClient, StatsProvider } from './data/stats';
 
 afterEach(() => {
   cleanup();
@@ -20,7 +21,9 @@ function renderApp(client: PlayerClient = createFakePlayerClient()) {
   return render(
     <StrictMode>
       <PlayerProvider client={client}>
-        <App />
+        <StatsProvider client={createFakeStatsClient()}>
+          <App />
+        </StatsProvider>
       </PlayerProvider>
     </StrictMode>,
   );

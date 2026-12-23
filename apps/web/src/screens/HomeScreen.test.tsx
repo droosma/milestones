@@ -1,16 +1,53 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { MyGames, PlayerStats } from '@milestones/protocol';
+
 import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
+import { createFakeStatsClient, StatsProvider } from '../data/stats';
+import type { StatsClient } from '../data/stats';
 import { HomeScreen } from './HomeScreen';
 
-function renderHome(): void {
+const FAKE = createFakeStatsClient();
+
+/** A server where the player has no open game, unless `client` says otherwise. */
+function statsClient(client: Partial<StatsClient> = {}): StatsClient {
+  return { stats: FAKE.stats, games: async () => ({ open: [], finished: [] }), ...client };
+}
+
+/** Home is only shown to a signed-in player. */
+function SignedIn() {
+  return usePlayer().state.status === 'signed-in' ? <HomeScreen /> : null;
+}
+
+async function renderHome(client: StatsClient = statsClient()): Promise<void> {
   render(
-    <AccountProvider client={createFakeAccountClient()}>
-      <HomeScreen />
-    </AccountProvider>,
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={client}>
+        <AccountProvider client={createFakeAccountClient()}>
+          <SignedIn />
+        </AccountProvider>
+      </StatsProvider>
+    </PlayerProvider>,
   );
+  await screen.findByText('Alex R.');
+}
+
+/** The player card's values, in order: games, win rate, streak. */
+const values = () => screen.getAllByRole('definition').map((value) => value.textContent);
+
+function openGames(...opponents: (string | null)[]): () => Promise<MyGames> {
+  return async () => ({
+    open: opponents.map((opponent, index) => ({
+      gameId: `game-${index + 1}`,
+      mode: 'express',
+      openedAt: 1,
+      opponent,
+    })),
+    finished: [],
+  });
 }
 
 afterEach(() => {
@@ -19,14 +56,75 @@ afterEach(() => {
 });
 
 describe('HomeScreen', () => {
-  it('renders the name and rating of the signed-in player', () => {
-    renderHome();
-    expect(screen.getByText('Alex R.')).toBeDefined();
-    expect(screen.getByText('1540')).toBeDefined();
+  it('shows the name, games played, win rate and streak of the player', async () => {
+    await renderHome();
+    await waitFor(() => {
+      expect(values()).toEqual(['212', '58%', 'W3']);
+    });
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'Games',
+      'Win rate',
+      'Streak',
+    ]);
+    expect(screen.queryByText(/Reliable|Rating/)).toBeNull();
   });
 
-  it('selects Express by default and offers to find an Express opponent', () => {
-    renderHome();
+  it('shows 0 and no rate or streak for a new player', async () => {
+    const sample = (await FAKE.stats()) as PlayerStats;
+    await renderHome(
+      statsClient({
+        stats: async () => ({
+          ...sample,
+          total: { games: 0, wins: 0, losses: 0 },
+          winRate: null,
+          streak: null,
+        }),
+      }),
+    );
+    await waitFor(() => {
+      expect(values()).toEqual(['0', '–', '–']);
+    });
+  });
+
+  it.each([
+    ['load', () => new Promise<never>(() => {})],
+    ['fail', () => Promise.reject(new Error('offline'))],
+  ])('shows dashes and can start a game while the numbers %s', async (_, reply) => {
+    await renderHome(statsClient({ stats: reply, games: reply }));
+    expect(values()).toEqual(['–', '–', '–']);
+    const start = screen.getByRole('button', { name: 'Play a friend' }) as HTMLButtonElement;
+    expect(start.disabled).toBe(false);
+  });
+
+  it('shows no open-game banner without an open game', async () => {
+    await renderHome();
+    await waitFor(() => {
+      expect(values()[0]).toBe('212');
+    });
+    expect(screen.queryByRole('button', { name: /your game|open games/ })).toBeNull();
+  });
+
+  it.each([
+    ['Ben', 'Back to your game with Ben'],
+    [null, 'Back to your game'],
+  ])('opens the one open game, with opponent %s', async (opponent, text) => {
+    const user = userEvent.setup();
+    await renderHome(statsClient({ games: openGames(opponent) }));
+    await user.click(await screen.findByRole('button', { name: text }));
+    expect(window.location.hash).toBe('#/game/game-1');
+    expect(screen.queryByText(/async games/)).toBeNull();
+  });
+
+  it('opens Games when there are three open games', async () => {
+    const user = userEvent.setup();
+    await renderHome(statsClient({ games: openGames('Ben', 'Mira', null) }));
+    await user.click(await screen.findByRole('button', { name: 'You have 3 open games' }));
+    expect(window.location.hash).toBe('#/games');
+    expect(screen.queryByText(/async games/)).toBeNull();
+  });
+
+  it('selects Express by default and offers to find an Express opponent', async () => {
+    await renderHome();
     expect(screen.getByRole('button', { name: /^Express/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -35,7 +133,7 @@ describe('HomeScreen', () => {
 
   it('marks Standard selected on click and updates the find button', async () => {
     const user = userEvent.setup();
-    renderHome();
+    await renderHome();
     await user.click(screen.getByRole('button', { name: /^Standard/ }));
     expect(screen.getByRole('button', { name: /^Standard/ }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -45,27 +143,27 @@ describe('HomeScreen', () => {
 
   it('opens Searching for the selected mode on the find button', async () => {
     const user = userEvent.setup();
-    renderHome();
+    await renderHome();
     await user.click(screen.getByRole('button', { name: /^Standard/ }));
     await user.click(screen.getByRole('button', { name: 'Find Standard opponent' }));
     expect(window.location.hash).toBe('#/searching?mode=standard');
   });
 
-  it('shows the count of async games on your turn in the banner', () => {
-    renderHome();
+  it('shows the count of async games on your turn in the banner', async () => {
+    await renderHome();
     expect(screen.getByText('Your turn in 1 of 3 async games')).toBeDefined();
   });
 
   it('opens the games screen from the banner', async () => {
     const user = userEvent.setup();
-    renderHome();
+    await renderHome();
     await user.click(screen.getByText('Your turn in 1 of 3 async games'));
     expect(window.location.hash).toBe('#/games');
   });
 
   it('opens the buddies screen from the challenge button', async () => {
     const user = userEvent.setup();
-    renderHome();
+    await renderHome();
     await user.click(screen.getByRole('button', { name: 'Challenge a buddy' }));
     expect(window.location.hash).toBe('#/buddies');
   });
