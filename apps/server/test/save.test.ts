@@ -87,7 +87,7 @@ async function useDb(stub: Room['stub'], calls: (real: D1Database) => Partial<D1
       ...calls(real.DB),
     };
     Object.defineProperty(instance, 'env', {
-      value: { GAME_ROOM: real.GAME_ROOM, DB: db },
+      value: { ...real, DB: db },
       configurable: true,
     });
   });
@@ -108,7 +108,7 @@ async function useRooms(stub: Room['stub'], rooms: unknown) {
   await runInDurableObject(stub, (instance) => {
     const { env: current } = instance as unknown as { env: Env };
     Object.defineProperty(instance, 'env', {
-      value: { GAME_ROOM: rooms, DB: current.DB },
+      value: { ...current, GAME_ROOM: rooms },
       configurable: true,
     });
   });
