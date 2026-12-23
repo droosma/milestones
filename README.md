@@ -45,4 +45,9 @@ the database, that sign-in with Google is set up and that the developer sign-in
 is closed. It tries for up to 60 seconds and exits 1 when a check fails. On a
 local server the two developer sign-in checks fail, as they should.
 
+## Put it online
+
+[docs/deploy.md](docs/deploy.md) takes the owner from no account to a running
+site.
+
 Development runs on [xms-factory](https://github.com/xebia/xms-factory).
