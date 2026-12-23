@@ -13,8 +13,6 @@ export type Seat = {
   playerId: string | null;
   name: string | null;
   connected: boolean;
-  graceUsed: boolean; // the once-per-game reconnect grace
-  graceDeadline?: number; // the end of the running reconnect window
   // `CF_VERSION.id` at the last join; absent before the first one and in seats
   // written before this field.
   version?: string;
@@ -60,9 +58,14 @@ export type StoredGame = {
   state: GameState;
   seed: string;
   seedHash: string;
+  // When the time of the turn is over; null once the game ended.
   deadline: number | null;
-  pausedRemaining: number | null;
-  graceDeadline: number | null;
+  // The time of the deal or of the last move. A running game written by an
+  // earlier version lacks it until the room next reads it; such a game can
+  // also hold `pausedRemaining` and `graceDeadline`, which the room drops.
+  movedAt: number;
+  // When a move last renewed the rows of the open games; absent until one did.
+  openRenewedAt?: number;
 };
 
 export type LoggedEntry = {

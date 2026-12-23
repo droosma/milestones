@@ -212,9 +212,9 @@ server setting.
 
 | Profile    | Deck                      | Hand | Scoring (low/high/wild/block) | Turn timer |
 | ---------- | ------------------------- | ---- | ----------------------------- | ---------- |
-| `standard` | `classic` (108)           | 10   | 5 / 10 / 25 / 15              | 30 s       |
-| `express`  | `express` (54)            | 5    | 5 / 10 / 25 / 15              | 20 s       |
-| `flip`     | `flip` (104 double-sided) | 10   | 5 / 10 / 20 / 0               | 30 s       |
+| `standard` | `classic` (108)           | 10   | 5 / 10 / 25 / 15              | 60 s       |
+| `express`  | `express` (54)            | 5    | 5 / 10 / 25 / 15              | 60 s       |
+| `flip`     | `flip` (104 double-sided) | 10   | 5 / 10 / 20 / 0               | 60 s       |
 
 Each profile lists ten milestones with ids 1 to 10; the milestone lists are in
 `docs/rules.md` (_Game modes_).
@@ -653,18 +653,50 @@ for (const seed of ['sim-0', 'sim-1', 'sim-2']) {
 
 ## Timeout and resigning
 
-From `timeout.ts` and `actions.ts`. The engine holds no clock: the server calls
-`applyTimeout` when a live turn timer — the profile's `turnSeconds` — or an
-async deadline runs out, so a game never stalls. A missed async deadline plays
-the same timeout move; the deadline length is a server setting.
+From `timeout.ts`, `abandon.ts` and `actions.ts`. The engine holds no clock and
+plays no turn for a live player: when the profile's `turnSeconds` are over, the
+server does nothing until the other player ends the game, and then it calls
+`applyTimeoutForfeit`.
 
-| Function / constant                                                                                                   | What it does                                                                 |
-| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `applyAbandon(state: GameState, player: PlayerIndex): Result<{ state: GameState; events: GameEvent[] }, 'game-over'>` | Ends a running game: the abandoning player leaves and the other player wins. |
-| `applyTimeout(state: GameState): Result<{ state: GameState; events: GameEvent[] }, TimeoutError>`                     | Plays the timed-out player's turn for them and counts the timeout.           |
-| `TIMEOUTS_TO_FORFEIT`                                                                                                 | Timeouts in a row that forfeit the game: `3`.                                |
+| Function / constant                                                                                                   | What it does                                                                          |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `applyTimeoutForfeit(state: GameState): Result<{ state: GameState; events: GameEvent[] }, 'game-over'>`               | Ends a running game: the player on turn did not respond, and the other player wins.   |
+| `applyTimeout(state: GameState): Result<{ state: GameState; events: GameEvent[] }, TimeoutError>`                     | Replay of old logs: plays the timed-out player's turn for them and counts it.         |
+| `TIMEOUTS_TO_FORFEIT`                                                                                                 | Replay of old logs: timeouts in a row that forfeit the game, `3`.                     |
+| `applyAbandon(state: GameState, player: PlayerIndex): Result<{ state: GameState; events: GameEvent[] }, 'game-over'>` | Replay of old logs: ends a running game for a player who left; the other player wins. |
 
-The timeout move reuses `applyAction`, so every rule — Block, Flip, going out —
+**A timeout forfeit** by `applyTimeoutForfeit` moves no card: the other player
+wins, `endReason` is `'timeout-forfeit'` and the events hold a `gameEnded`. The
+caller decides when the time is over and who may ask. On a finished game it
+fails with `game-over`.
+
+**Resigning** is the `resign` action of `applyAction`: allowed at any time by
+either player, also when it is not their turn and also between hands, while the
+game is `'playing'`. The game ends at once: the other player wins, `endReason`
+is `'resign'` and the events hold a `gameEnded`. On a finished game it fails
+with `game-over`.
+
+```ts
+import { applyAction, applyTimeoutForfeit, newGame } from '@milestones/engine';
+
+const state = newGame('standard', 'game-42', 0);
+
+// The waiting player claims the game after the time of the turn is over.
+const forfeited = applyTimeoutForfeit(state);
+// forfeited.value.state.status is 'finished', endReason 'timeout-forfeit'.
+
+// Either player may resign at any time; the other player wins.
+const resigned = applyAction(state, 1, { type: 'resign' });
+// resigned.value.state.status is 'finished', winner is 0, endReason 'resign'.
+```
+
+### Old rules
+
+`applyTimeout` and `applyAbandon` are the rules that games saved before were
+played under; `replay` of the server uses them. `applyAbandon` ends the game
+with `endReason: 'abandon'` and fails with `game-over` on a finished game.
+
+`applyTimeout` reuses `applyAction`, so every rule — Block, Flip, going out —
 applies:
 
 - In the `draw` step the player draws from the draw pile and discards the card
@@ -688,42 +720,3 @@ events hold a `timedOut` — with the count — and a `gameEnded`.
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `game-over`                      | There is no turn to time out: the game is finished or the hand is over.                                                                         |
 | `{ type: 'move-failed', cause }` | No forced move can be applied. `cause` is the rule that rejected it, so the server never mistakes a turn it cannot advance for a finished game. |
-
-**Resigning** is the `resign` action of `applyAction`: allowed at any time by
-either player, also when it is not their turn and also between hands, while the
-game is `'playing'`. The game ends at once: the other player wins, `endReason`
-is `'resign'` and the events hold a `gameEnded`. On a finished game it fails
-with `game-over`.
-
-**Abandoning** (`applyAbandon` from `abandon.ts`) ends a running game when a
-player leaves for good: allowed at any time while the game is `'playing'`,
-also when it is not the player's turn and also between hands. The other player
-wins, `endReason` is `'abandon'` and the events hold a `gameEnded`. The reason
-tells the abandon apart from a resign and a timeout forfeit, because an
-abandon hurts the leaving player's reliability while a resign does not
-(DESIGN.md section 6). On a finished game it fails with `game-over`.
-
-```ts
-import { applyAbandon } from '@milestones/engine';
-
-// The server calls applyAbandon when a player leaves for good; the other
-// player wins and the end reason is 'abandon'.
-const abandoned = applyAbandon(state, 0);
-// abandoned.value.state.status is 'finished', winner is 1, endReason 'abandon'.
-```
-
-```ts
-import { applyAction, applyTimeout, newGame } from '@milestones/engine';
-
-let state = newGame('standard', 'game-42', 0);
-
-// The server calls applyTimeout when the turn timer runs out: the current
-// player draws from the pile, discards the card it drew and takes one
-// timeout on the streak.
-const timedOut = applyTimeout(state);
-if (timedOut.ok) state = timedOut.value.state;
-
-// Either player may resign at any time; the other player wins.
-const resigned = applyAction(state, 1, { type: 'resign' });
-// resigned.value.state.status is 'finished', winner is 0, endReason 'resign'.
-```

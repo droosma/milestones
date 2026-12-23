@@ -114,9 +114,8 @@ describe('privacy over a full hand', () => {
         state: newGame('express', SEED, 0),
         seed: SEED,
         seedHash: '0'.repeat(64),
-        deadline: null,
-        pausedRemaining: null,
-        graceDeadline: null,
+        deadline: Date.now(),
+        movedAt: Date.now(),
       }),
     );
     const clients = [

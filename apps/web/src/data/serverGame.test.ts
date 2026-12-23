@@ -51,14 +51,12 @@ function state(
   view: PlayerView = dealt(),
   over: Partial<Extract<ServerMessage, { type: 'state' }>> = {},
 ): ServerMessage {
-  const seat = { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null };
+  const seat = { name: 'Ana', connected: true };
   return {
     type: 'state',
     view,
     seats: view.you === 0 ? [seat, { ...seat, name: 'Ben' }] : [{ ...seat, name: 'Ben' }, seat],
     deadline: NOW + 25_000,
-    paused: false,
-    pausedRemaining: null,
     seedHash: null,
     ...over,
   };
@@ -119,7 +117,7 @@ describe('state', () => {
       handNumber: 1,
       step: 'draw',
       secondsLeft: 25,
-      secondsTotal: 30,
+      secondsTotal: 60,
       deadline: NOW + 25_000,
       paused: false,
       side: 'color',
@@ -152,34 +150,22 @@ describe('state', () => {
     expect(table.opponent.otherSide.map((card) => card.front)).toEqual(view.opponentOtherSide);
   });
 
-  it('reports a dropped opponent and the end of the grace', () => {
+  it('reports a dropped opponent, whose turn time runs on', () => {
     const client = seated();
-    const seat = { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null };
+    const seat = { name: 'Ana', connected: true };
     vi.advanceTimersByTime(20_000);
-    socket().receive(
-      state(dealt(), {
-        seats: [
-          seat,
-          { name: 'Ben', connected: false, graceUsed: true, graceEndsAt: NOW + 50_000 },
-        ],
-        deadline: null,
-        paused: true,
-        pausedRemaining: 5_000,
-      }),
-    );
+    socket().receive(state(dealt(), { seats: [seat, { name: 'Ben', connected: false }] }));
     expect(client.view().connection).toEqual({
       you: 'connected',
       opponent: 'reconnecting',
-      opponentGraceEndsAt: NOW + 50_000,
+      opponentGraceEndsAt: null,
     });
     expect(client.view().secondsLeft).toBe(5);
   });
 
-  it('shows the time left of a paused turn to a client that just loaded', () => {
-    const client = seated(
-      state(dealt(1), { deadline: null, paused: true, pausedRemaining: 4_200 }),
-    );
-    expect(client.view()).toMatchObject({ paused: true, deadline: null, secondsLeft: 5 });
+  it('shows no time left once the turn time is over', () => {
+    const client = seated(state(dealt(1), { deadline: NOW - 4_000 }));
+    expect(client.view()).toMatchObject({ deadline: NOW - 4_000, secondsLeft: 0 });
   });
 
   it('names the last event and marks the drawn card', () => {

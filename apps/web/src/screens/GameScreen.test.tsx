@@ -43,14 +43,12 @@ const factory = (url: string): WebSocket => {
 };
 
 const dealt = viewFor(newGame('standard', 'seed', 0), 0);
-const seat = { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null };
+const seat = { name: 'Ana', connected: true };
 const state: ServerMessage = {
   type: 'state',
   view: dealt,
   seats: [seat, { ...seat, name: 'Ben' }],
   deadline: null,
-  paused: false,
-  pausedRemaining: null,
   seedHash: null,
 };
 const gameOver = (

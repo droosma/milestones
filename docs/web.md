@@ -155,9 +155,8 @@ so every tab and browser of the same player takes the same seat.
 
 After a reload or a dropped connection the client joins again as the signed-in
 player, takes the same seat and draws the state the server sends. Before the deal
-leaving costs nothing. In a running game
-the server counts a reload as a drop too, and a seat may drop only once: the
-second drop abandons the game (see [server.md](server.md)).
+leaving costs nothing. A drop or a reload ends no game (see
+[server.md](server.md)).
 
 - After a drop it retries after 0.5, 1, 2 and 4 s, then every 5 s. It gives up
   after 60 s with "Connection lost". It keeps trying only when it knows that the
@@ -594,7 +593,8 @@ only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
 `lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
 null), `paused` and `connection`: whether you and the opponent are connected,
 and `opponentGraceEndsAt`, the end of the opponent's reconnect time. The fake
-client reports both connected.
+client reports both connected. The server has no pause and no reconnect time,
+so the server client reports `paused: false` and `opponentGraceEndsAt: null`.
 
 `YouView.progress` is a `MilestoneProgress`: the milestone number and the
 number of milestones the profile holds, the milestone label, one group per
@@ -771,9 +771,9 @@ and nothing otherwise:
 
 - "Reconnecting…" while your own client is not connected. It stays after the
   client gave up.
-- "<opponent> disconnected — 0:42" while the opponent reconnects, with the
-  time left, counted down to the end of the reconnect window that the server
-  sends (`opponentGraceEndsAt`).
+- "<opponent> disconnected" while the opponent is away, with a countdown
+  (" — 0:42") only when the view holds an `opponentGraceEndsAt`, which the
+  server client never does.
 
 ### Lay-down sheet
 
@@ -912,7 +912,7 @@ they fail, **Try again** loads them again. A player without a finished game read
 "Play your first game to see your stats." Otherwise the screen shows:
 
 - One card per mode, Express, Flip and Standard: wins, losses and games.
-- **Finishing games**: abandoned, timeout losses and reconnects of drops.
+- **Finishing games**: strikes and reconnects of drops.
 - The stats list: median turn time, milestones per hand, average penalty per
   hand, hits per game, blocks played and received, win rate starting first and
   second, and the longest win streak.

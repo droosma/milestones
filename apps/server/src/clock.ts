@@ -3,17 +3,18 @@
 
 import { type ProfileId, getProfile } from '@milestones/engine';
 
-import type { Room, Seat, StoredGame } from './storage.js';
+import type { Room, StoredGame } from './storage.js';
 
 /** How long a room waits for the deal before it expires. The wait starts again
  *  when the second player takes the seat. */
 export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
 
-/** How long a dropped player has to reconnect. */
-export const GRACE_MS = 60 * 1000;
+/** How long a running game is kept without a move. */
+export const IDLE_GAME_MS = 24 * 60 * 60 * 1000;
 
-/** The least time a turn has left after a deploy paused it. */
-export const DEPLOY_MIN_TURN_MS = 5000;
+/** The least time between a move and a claim of the other player, so that a
+ *  claim cannot overtake a player who moves just before. */
+export const CLAIM_QUIET_MS = 10 * 1000;
 
 /** How long a finished room is kept after the end, once its game is saved. */
 export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
@@ -37,16 +38,13 @@ export function turnSeconds(mode: ProfileId): number {
   return getProfile(mode).turnSeconds;
 }
 
-/** Whether the seat is disconnected inside its reconnect window, or past it
- *  and not yet abandoned. */
-export function inGrace(seat: Seat): boolean {
-  return !seat.connected && seat.graceDeadline !== undefined;
-}
-
-/** The end of the reconnect window that runs out first; null when none runs. */
-export function graceDeadline(room: Room): number | null {
-  const ends = room.seats.filter(inGrace).map((seat) => seat.graceDeadline!);
-  return ends.length > 0 ? Math.min(...ends) : null;
+/** When the turn is over after a move that did not end it. The turn keeps its
+ *  time, but a move made after it gives the full time again, and the other
+ *  player cannot claim right after a move. */
+export function deadlineAfterMove(mode: ProfileId, deadline: number, now: number): number {
+  return now >= deadline
+    ? now + turnSeconds(mode) * 1000
+    : Math.max(deadline, now + CLAIM_QUIET_MS);
 }
 
 const SAVE_RETRY_MS = 5000;
@@ -59,7 +57,8 @@ export function saveDelay(attempts: number): number {
 }
 
 /** When the alarm of the room must fire: the expiry before the deal,
- *  then the earlier of the turn and the grace deadline, and after the end the
+ *  then the end of a running game without a move (the end of a turn does
+ *  nothing by itself), and after the end the
  *  earliest of the save, the rematch retry, the end of an unanswered rematch
  *  vote and, once saved, the deletion.
  *  Never before `now`; null when nothing is due. */
@@ -73,7 +72,7 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
         ending.saved ? ending.endedAt + KEEP_FINISHED_MS : null,
       ]
     : game
-      ? [game.deadline, game.graceDeadline]
+      ? [game.movedAt + IDLE_GAME_MS]
       : [(room.waitingSince ?? room.createdAt) + JOIN_TIMEOUT_MS];
   const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;

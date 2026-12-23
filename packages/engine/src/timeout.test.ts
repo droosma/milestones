@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from './actions.js';
 import { type Card, type CardId } from './cards.js';
 import { type LaidMeld } from './melds.js';
-import { TIMEOUTS_TO_FORFEIT, applyTimeout } from './timeout.js';
+import { TIMEOUTS_TO_FORFEIT, applyTimeout, applyTimeoutForfeit } from './timeout.js';
 import { type GameState, type PlayerIndex, allCardIds, newGame } from './state.js';
 import { deckIds, n, sorted, unwrap } from './test-helpers.js';
 
@@ -512,5 +512,30 @@ describe('card conservation', () => {
         state = { ...result.state, current: 0 };
       }
     }
+  });
+});
+
+describe('applyTimeoutForfeit', () => {
+  it.each([0, 1] as const)('lets the other player of seat %i win without moving a card', (seat) => {
+    const state = newGame('express', 'forfeit', seat);
+    const current = state.current;
+    const winner = current === 0 ? 1 : 0;
+
+    expect(unwrap(applyTimeoutForfeit(state))).toEqual({
+      state: {
+        ...state,
+        status: 'finished',
+        winner,
+        endReason: 'timeout-forfeit',
+        step: 'hand-over',
+      },
+      events: [{ type: 'gameEnded', winner }],
+    });
+  });
+
+  it('refuses a finished game', () => {
+    const { state } = unwrap(applyTimeoutForfeit(newGame('express', 'forfeit', 0)));
+
+    expect(applyTimeoutForfeit(state)).toEqual({ ok: false, error: 'game-over' });
   });
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { viewFor } from '@milestones/engine';
 
+import { IDLE_GAME_MS } from '../src/clock.js';
 import { MAX_OPEN_GAMES, claimOpenGame } from '../src/openGames.js';
 import { hashSeed } from '../src/shuffle.js';
 import {
@@ -44,13 +45,12 @@ describe('GET /api/games/:id', () => {
 
     const states = [await nextOf(creator, 'state'), await nextOf(guest, 'state')] as const;
     const { room, game, alarm } = await readStorage(stub);
-    expect(alarm).toBe(game!.deadline);
+    expect(alarm).toBe(game!.movedAt + IDLE_GAME_MS);
     const version = env.CF_VERSION.id;
     expect(room.seats).toEqual([
-      { playerId: host.id, name: 'Ana', connected: true, graceUsed: false, version },
-      { playerId: bo.id, name: 'Bo', connected: true, graceUsed: false, version },
+      { playerId: host.id, name: 'Ana', connected: true, version },
+      { playerId: bo.id, name: 'Bo', connected: true, version },
     ]);
-    expect(game).toMatchObject({ pausedRemaining: null, graceDeadline: null });
     expect(game!.deadline).not.toBeNull();
     expect(game!.state.profileId).toBe('express');
     for (const seat of [0, 1] as const) {
@@ -58,12 +58,10 @@ describe('GET /api/games/:id', () => {
         type: 'state',
         view: viewFor(game!.state, seat),
         seats: [
-          { name: 'Ana', connected: true, graceUsed: false, graceEndsAt: null },
-          { name: 'Bo', connected: true, graceUsed: false, graceEndsAt: null },
+          { name: 'Ana', connected: true },
+          { name: 'Bo', connected: true },
         ],
         deadline: game!.deadline,
-        paused: false,
-        pausedRemaining: null,
         seedHash: await hashSeed(game!.seed),
       });
       expect(states[seat].view.you).toBe(seat);

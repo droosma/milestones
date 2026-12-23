@@ -21,8 +21,8 @@ const parseJson = (message: unknown) => parseServerMessage(JSON.stringify(messag
 const bad = { ok: false, error: 'bad-message' };
 
 const seats = [
-  { name: 'Ada', connected: true, graceUsed: false, graceEndsAt: null },
-  { name: null, connected: false, graceUsed: true, graceEndsAt: 1_800_000_000_000 },
+  { name: 'Ada', connected: true },
+  { name: null, connected: false },
 ];
 
 const stateMessage = (view: PlayerView) => ({
@@ -30,8 +30,6 @@ const stateMessage = (view: PlayerView) => ({
   view,
   seats,
   deadline: 1_800_000_000_000,
-  paused: false,
-  pausedRemaining: null,
   seedHash: 'a1'.repeat(32),
 });
 
@@ -113,11 +111,6 @@ describe('parseServerMessage', () => {
     expect(parseJson(message)).toEqual({ ok: true, value: message });
   });
 
-  it('round-trips a paused state with the time left of the turn', () => {
-    const message = { ...stateMessage(view), deadline: null, paused: true, pausedRemaining: 4_200 };
-    expect(parseJson(message)).toEqual({ ok: true, value: message });
-  });
-
   it('parses a joined', () => {
     expect(parseJson(joined)).toEqual({ ok: true, value: joined });
   });
@@ -154,8 +147,8 @@ describe('parseServerMessage', () => {
       { ...state, view: { ...view, hand: undefined } },
       { ...state, seats: [seats[0]] },
       { ...state, deadline: 'soon' },
-      { ...state, pausedRemaining: undefined },
-      { ...state, pausedRemaining: -1 },
+      { ...state, deadline: undefined },
+      { ...state, deadline: 1.5 },
       { ...state, seedHash: 'abc' },
       { type: 'events', events: [{ type: 'drew', player: 0 }] },
       { type: 'error', code: 'oops', message: 'Refused.' },
@@ -201,6 +194,8 @@ describe('ServerMessage types', () => {
       | 'room-full'
       | 'too-many-games'
       | 'not-started'
+      | 'claim-too-early'
+      | 'claim-own-turn'
       | 'expired'
       | 'unavailable'
     >();

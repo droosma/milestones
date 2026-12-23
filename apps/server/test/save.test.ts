@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerIndex, faceOf } from '@milestones/engine';
 
-import { GRACE_MS, JOIN_TIMEOUT_MS, KEEP_FINISHED_MS } from '../src/clock.js';
+import { JOIN_TIMEOUT_MS, KEEP_FINISHED_MS } from '../src/clock.js';
 import type { Env } from '../src/env.js';
 import { readLog as readSavedLog } from '../src/games.js';
 import { listOpenGames } from '../src/openGames.js';
@@ -12,11 +12,11 @@ import { REMATCH_RETRY_MS } from '../src/room.js';
 import { getGame, listEvents, putGame, putRoom } from '../src/storage.js';
 import {
   START,
+  TURN_MS,
   connectAs,
   createRoom,
   nextOf,
   readStorage,
-  rejoin,
   runningRoom,
   setClock,
 } from './helpers.js';
@@ -30,6 +30,7 @@ afterEach(() => {
 
 const rematch = JSON.stringify({ type: 'rematch' });
 const resign = JSON.stringify({ type: 'resign' });
+const claim = JSON.stringify({ type: 'claimTimeout' });
 
 const savedRows = async (gameId: string) =>
   (await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).all()).results;
@@ -169,34 +170,14 @@ describe('the save of a finished game', () => {
     await expectSaved(room, seat, 'completed');
   });
 
-  it('saves a game that ran out of time', async () => {
+  it('saves a game that the waiting player ended', async () => {
     const room = await runningRoom();
-    // Nobody moves, so every turn times out until the game ends.
-    for (let turn = 0; turn < 20; turn++) {
-      const { game } = await readStorage(room.stub);
-      if (game!.state.status === 'finished') {
-        break;
-      }
-      await alarmAt(room.stub, game!.deadline! + 1);
-    }
-    const { state } = (await readStorage(room.stub)).game!;
+    setClock(START + TURN_MS);
 
-    expect(state.endReason).toBe('timeout-forfeit');
-    await expectSaved(room, state.winner!, 'timeout-forfeit');
-  });
+    room.waiting.client.send(claim);
+    await readEnd(room.waiting.client);
 
-  it('saves an abandoned game', async () => {
-    const room = await runningRoom();
-    room.waiting.client.close();
-    await nextOf(room.onTurn.client, 'state');
-
-    await alarmAt(room.stub, START + GRACE_MS);
-    // The turn ran out first.
-    if ((await readStorage(room.stub)).game!.state.status !== 'finished') {
-      await alarmAt(room.stub, START + GRACE_MS);
-    }
-
-    await expectSaved(room, room.onTurn.seat, 'abandon');
+    await expectSaved(room, room.waiting.seat, 'timeout-forfeit');
   });
 
   it('sends the result at once and tries again after longer and longer', async () => {
@@ -259,39 +240,24 @@ describe('the save of a finished game', () => {
     await expectSaved(room, 1, 'resign');
   });
 
-  it.each(['second drop', 'join after the window'] as const)(
-    'answers while a slow save of an abandon by a %s runs',
-    async (cause) => {
-      const room = await runningRoom();
-      await useDb(room.stub, (db) => ({
-        batch: async <T>(statements: D1PreparedStatement[]) => {
-          await new Promise((resolve) => setTimeout(resolve, 300));
-          return db.batch<T>(statements);
-        },
-      }));
-      room.guest.close();
-      await nextOf(room.creator, 'state');
-      if (cause === 'second drop') {
-        const back = await rejoin(room.gameId, room.players[1]);
-        await nextOf(room.creator, 'state');
-        back.close();
-      } else {
-        setClock(START + GRACE_MS);
-        const back = await connectAs(room.gameId, room.players[1]);
-        back.join();
-        await nextOf(back, 'joined');
-        await nextOf(back, 'state');
-        await nextOf(back, 'gameOver');
-      }
-      await readEnd(room.creator);
+  it('answers while a slow save of a claimed game runs', async () => {
+    const room = await runningRoom();
+    await useDb(room.stub, (db) => ({
+      batch: async <T>(statements: D1PreparedStatement[]) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return db.batch<T>(statements);
+      },
+    }));
+    setClock(START + TURN_MS);
+    room.waiting.client.send(claim);
+    await readEnd(room.waiting.client);
 
-      room.creator.send(rematch);
-      await nextOf(room.creator, 'gameOver');
-      expect(await savedRows(room.gameId)).toEqual([]);
+    room.waiting.client.send(rematch);
+    await nextOf(room.waiting.client, 'gameOver');
+    expect(await savedRows(room.gameId)).toEqual([]);
 
-      await expectSaved(room, 0, 'abandon');
-    },
-  );
+    await expectSaved(room, room.waiting.seat, 'timeout-forfeit');
+  });
 
   it('saves after a restart between the end and the save', async () => {
     quietly();

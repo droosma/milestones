@@ -6,6 +6,9 @@ import type { Intent } from '@milestones/protocol';
 export type LogEntry =
   | { type: 'deal'; starter: PlayerIndex }
   | { type: 'move'; seat: PlayerIndex; intent: Intent; events: GameEvent[] }
+  // The other player ended the game: `seat` did not respond in time.
+  | { type: 'forfeit'; seat: PlayerIndex; events: GameEvent[] }
+  // Written by earlier versions only: the played timeout and the abandon.
   | { type: 'timeout'; seat: PlayerIndex; events: GameEvent[] }
   | { type: 'abandon'; seat: PlayerIndex; events: GameEvent[] }
   | { type: 'drop'; seat: PlayerIndex }

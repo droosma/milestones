@@ -77,7 +77,7 @@ describe('ProfileScreen', () => {
     await renderProfileRoute();
     const region = await screen.findByRole('region', { name: 'Finishing games' });
 
-    expect(region.textContent).toBe('Finishing gamesAbandoned1Timeout losses0Reconnects4 of 4');
+    expect(region.textContent).toBe('Finishing gamesStrikes1Reconnects4 of 4');
   });
 
   it('lists the other stats', async () => {
@@ -111,8 +111,7 @@ describe('ProfileScreen', () => {
       winRate: null,
       streak: null,
       longestWinStreak: 0,
-      abandoned: 0,
-      timeoutLosses: 0,
+      strikes: 0,
       drops: 0,
       reconnects: 0,
       medianTurnMs: null,

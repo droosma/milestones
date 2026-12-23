@@ -169,7 +169,7 @@ profile, plus code only for a new special rule.
   9. 1 set of 5 + 1 set of 2
   10. 1 set of 5 + 1 set of 3
 - Scoring: 1 to 9 are 5 points, 10 to 12 are 10, a Block is 15, a Wild is 25.
-- Live turn timer: 30 seconds. Expected length: 25 to 40 minutes.
+- Live turn timer: 60 seconds. Expected length: 25 to 40 minutes.
 
 ### Express
 
@@ -190,7 +190,7 @@ profile, plus code only for a new special rule.
 - Scoring: as Standard.
 - **Proposed**: once laid down, a run of pairs takes hits like a run: a card one
   below its lowest number or one above its highest.
-- Live turn timer: 20 seconds. Expected length: 10 to 15 minutes.
+- Live turn timer: 60 seconds. Expected length: 10 to 15 minutes.
 
 ### Flip
 
@@ -222,7 +222,7 @@ profile, plus code only for a new special rule.
   sees only the side in play of their own hand.
 - Scoring: on the side in play when the hand ends: 1 to 9 are 5 points, 10 to 12
   are 10, a Star is 20.
-- Live turn timer: 30 seconds. Expected length: 20 to 35 minutes.
+- Live turn timer: 60 seconds. Expected length: 20 to 35 minutes.
 
 ## 6. Turn timer, disconnects and leaving
 
@@ -230,24 +230,31 @@ Live games:
 
 - **Decided**: The cards are dealt when both players are connected. The
   reconnect rule and the turn timer count from the deal.
-- **Proposed**: When the turn timer runs out, the server draws from the draw pile
-  for the player and discards the card it drew. This is recorded as a timeout.
-- **Proposed**: Three timeouts in a row forfeit the game (_timeout forfeit_).
-- **Proposed**: A disconnected player has 60 seconds to reconnect, once per game,
-  and their turn timer pauses during that time. After that, the game is forfeit
-  (_abandon_). A connection lost because of a deploy gets the same 60 seconds,
-  but does not use up that one reconnect.
+- **Decided**: A turn has 60 seconds, in every mode. When they are over,
+  nothing happens by itself: no automatic move, no change of turn and no loss.
+  The player can still play, and then the game goes on without a penalty.
+- **Decided**: From that moment, and only while it is still that turn, the other
+  player may end the game. That player wins. The unresponsive player loses with
+  the end reason _timeout forfeit_, which counts as one **strike**. A move that
+  the player makes after the 60 seconds gives them 60 new seconds, and the other
+  player cannot end the game right after a move.
+- **Decided**: A disconnected player is a player who may not respond: their turn
+  keeps its 60 seconds, and they can come back at any time while the game
+  exists. A disconnect alone never ends a game. A connection lost because of a
+  deploy gives the player on turn 60 new seconds.
+- **Decided**: A game without any move for 24 hours ends without a result: it is
+  not saved, counts for nobody and frees the place of both players.
 
 Async games:
 
 - **Proposed**: Each turn has a deadline, chosen when the game is created: 8, 24
   or 72 hours (default 24). A reminder is sent when 75% of the time has passed.
-- **Proposed**: A missed deadline plays the same timeout move as in live games.
-  Three in a row forfeit the game.
+- **Proposed**: A missed deadline plays a timeout move for the player: draw from
+  the draw pile and discard that card. Three in a row forfeit the game.
 
 Both:
 
-- **Decided**: A resign, an abandon and a timeout forfeit each count as a loss.
+- **Decided**: A resign and a strike each count as a loss.
 - **Proposed**: **Resign** does not hurt reliability. Leaving silently (an abandon
   or a timeout forfeit) does: this is what "leaving the other player hanging"
   means.
@@ -324,7 +331,8 @@ game that was never dealt counts as nothing.
 
 - The number of games and the month the player joined
 - Per mode: games played, won and lost
-- Games abandoned, games lost by timeout forfeit and reconnects, as plain counts
+- Strikes (games lost by timeout forfeit or, under the earlier rule, abandon)
+  and reconnects, as plain counts
 - Median turn time, milestones per hand, average penalty points per hand and hits
   per game
 - Blocks played and received

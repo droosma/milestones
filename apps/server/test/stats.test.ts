@@ -58,8 +58,7 @@ describe('computeStats', () => {
       winRate: null,
       streak: null,
       longestWinStreak: 0,
-      abandoned: 0,
-      timeoutLosses: 0,
+      strikes: 0,
       drops: 0,
       reconnects: 0,
       medianTurnMs: null,
@@ -115,27 +114,15 @@ describe('computeStats', () => {
     ['is 0 without a win', [loss, loss], 0],
   ]);
 
-  field('abandoned', [
+  field('strikes', [
     [
-      'counts only lost games that were abandoned',
+      'counts the lost games that were abandoned or forfeited by the time',
       [
         game({ endReason: 'abandon' }),
         game({ endReason: 'abandon', won: true }),
         game({ endReason: 'timeout-forfeit' }),
-        game({ endReason: 'resign' }),
-      ],
-      1,
-    ],
-  ]);
-
-  field('timeoutLosses', [
-    [
-      'counts only lost games that timed out',
-      [
-        game({ endReason: 'timeout-forfeit' }),
-        game({ endReason: 'timeout-forfeit' }),
         game({ endReason: 'timeout-forfeit', won: true }),
-        game({ endReason: 'abandon' }),
+        game({ endReason: 'resign' }),
       ],
       2,
     ],

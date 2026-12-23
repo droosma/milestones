@@ -1,137 +1,271 @@
-import { runDurableObjectAlarm } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type PlayerIndex, faceOf, other } from '@milestones/engine';
-import { type ViewerEvent } from '@milestones/protocol';
+import { faceOf } from '@milestones/engine';
 
-import { KEEP_FINISHED_MS } from '../src/clock.js';
+import { CLAIM_QUIET_MS, IDLE_GAME_MS, KEEP_FINISHED_MS } from '../src/clock.js';
+import { RENEW_AFTER_MS, listOpenGames } from '../src/openGames.js';
+import { replay } from '../src/replay.js';
+import { getGame, listEvents } from '../src/storage.js';
 
-import { TURN_MS, dealtRoom, nextOf, readLog, readStorage, setClock } from './helpers.js';
+import {
+  type SignedIn,
+  START,
+  TURN_MS,
+  nextOf,
+  readLog,
+  readStorage,
+  rejoin,
+  runningRoom,
+  setClock,
+} from './helpers.js';
 
-type Room = Awaited<ReturnType<typeof dealtRoom>>;
+type Room = Awaited<ReturnType<typeof runningRoom>>;
 type Client = Room['creator'];
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Reads the `events` and the `state` that every change sends to a client. */
+/** Reads the `events` and the `state` that every move sends to a client. */
 async function nextChange(client: Client) {
   const { events } = await nextOf(client, 'events');
   const state = await nextOf(client, 'state');
   return { events, state };
 }
 
-/** Moves the clock past the turn deadline, fires the alarm and reads what
- *  both clients were sent. */
-async function expireTurn({ stub, creator, guest }: Room) {
-  const now = (await readStorage(stub)).game!.deadline! + 1;
-  setClock(now);
-  expect(await runDurableObjectAlarm(stub)).toBe(true);
-  const change = await nextChange(creator);
-  await nextChange(guest);
-  return { ...change, now };
+const claim = (client: Client) => client.send(JSON.stringify({ type: 'claimTimeout' }));
+
+/** Sends a move of the player on turn and returns what the other one sees. */
+async function move({ onTurn, waiting }: Room, intent: object) {
+  onTurn.client.send(JSON.stringify(intent));
+  await nextChange(onTurn.client);
+  return (await nextChange(waiting.client)).state;
 }
 
-const timeoutOf = (events: ViewerEvent[]) => events.find((event) => event.type === 'timedOut');
+const draw = (room: Room) => move(room, { type: 'draw', source: 'pile' });
+
+async function discard(room: Room) {
+  const { hand } = (await readStorage(room.stub)).game!.state.players[room.onTurn.seat];
+  const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
+  return move(room, { type: 'discard', cardId: card.id });
+}
+
+/** Claims and expects a refusal that changes nothing. */
+async function expectRefused(room: Room, client: Client, code: string) {
+  const before = await readStorage(room.stub);
+  claim(client);
+  expect(await nextOf(client, 'error')).toMatchObject({ code });
+  expect(await readStorage(room.stub)).toEqual(before);
+  expect(before.game!.state.status).toBe('playing');
+}
+
+async function expectForfeit(room: Room, client: Client) {
+  const { seat } = room.waiting;
+  const { events, state } = await nextChange(client);
+  expect(events).toEqual([{ type: 'gameEnded', winner: seat }]);
+  expect(state).toMatchObject({
+    view: { status: 'finished', winner: seat, endReason: 'timeout-forfeit' },
+    deadline: null,
+  });
+  expect(await nextOf(client, 'gameOver')).toMatchObject({
+    winner: seat,
+    endReason: 'timeout-forfeit',
+  });
+}
 
 describe('the live turn timer', () => {
-  it('starts with the deal', async () => {
-    setClock(1_900_000_000_000);
-    const { stub, creatorState, guestState } = await dealtRoom();
+  it('starts with the deal, and the alarm waits for a day without a move', async () => {
+    const { stub, creatorState, guestState } = await runningRoom();
 
-    const deadline = 1_900_000_000_000 + TURN_MS;
-    expect(creatorState).toMatchObject({ deadline, paused: false });
-    expect(guestState).toMatchObject({ deadline, paused: false });
-    expect((await readStorage(stub)).alarm).toBe(deadline);
+    expect(TURN_MS).toBe(60_000);
+    expect(creatorState.deadline).toBe(START + TURN_MS);
+    expect(guestState.deadline).toBe(START + TURN_MS);
+    expect((await readStorage(stub)).alarm).toBe(START + IDLE_GAME_MS);
   });
 
-  it('keeps the deadline within a turn, renews it for the next and clears it at the end', async () => {
-    setClock(1_900_000_000_000);
-    const room = await dealtRoom();
-    const current: PlayerIndex = room.creatorState.view.current;
-    const player = [room.creator, room.guest][current]!;
-    const read = async () => {
-      const change = await nextChange(player);
-      await nextChange(current === 0 ? room.guest : room.creator);
-      return change.state.deadline;
-    };
+  it('keeps the deadline within a turn and renews it for the next', async () => {
+    const room = await runningRoom();
 
-    setClock(1_900_000_005_000);
-    player.send(JSON.stringify({ type: 'draw', source: 'pile' }));
-    expect(await read()).toBe(1_900_000_000_000 + TURN_MS);
-
-    const { hand } = (await readStorage(room.stub)).game!.state.players[current];
-    const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
-    player.send(JSON.stringify({ type: 'discard', cardId: card.id }));
-    expect(await read()).toBe(1_900_000_005_000 + TURN_MS);
-    expect((await readStorage(room.stub)).alarm).toBe(1_900_000_005_000 + TURN_MS);
-
-    player.send(JSON.stringify({ type: 'resign' }));
-    expect(await read()).toBeNull();
-    // Once the game is saved, only the deletion of the room is left.
-    await vi.waitFor(async () =>
-      expect((await readStorage(room.stub)).alarm).toBe(1_900_000_005_000 + KEEP_FINISHED_MS),
-    );
+    setClock(START + 5_000);
+    expect((await draw(room)).deadline).toBe(START + TURN_MS);
+    expect((await discard(room)).deadline).toBe(START + 5_000 + TURN_MS);
+    expect((await readStorage(room.stub)).alarm).toBe(START + 5_000 + IDLE_GAME_MS);
   });
 
-  it('changes nothing when the alarm fires before the deadline', async () => {
-    const { stub } = await dealtRoom();
-    const before = await readStorage(stub);
+  it('changes nothing by itself when the time is over, and the player plays on', async () => {
+    const room = await runningRoom();
+    const before = await readStorage(room.stub);
 
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    setClock(START + 61_000);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
 
-    expect(await readStorage(stub)).toEqual(before);
+    expect(await readStorage(room.stub)).toEqual(before);
+    expect(await readLog(room.stub)).toMatchObject([{ type: 'deal' }]);
+    expect((await draw(room)).view).toMatchObject({ status: 'playing', step: 'play' });
+    expect((await discard(room)).deadline).toBe(START + 61_000 + TURN_MS);
   });
 
-  it('plays the timeout move when the turn runs out', async () => {
-    const room = await dealtRoom();
-    const current = room.creatorState.view.current;
+  it('tells a player who comes back after the time is over when it was', async () => {
+    const room = await runningRoom();
+    setClock(START + 10 * 60_000);
 
-    const { events, state, now } = await expireTurn(room);
+    const again = await rejoin(room.gameId, room.waiting.player);
 
-    expect(timeoutOf(events)).toEqual({ type: 'timedOut', player: current, count: 1 });
+    expect(again.state.deadline).toBe(START + TURN_MS);
+  });
+});
+
+describe('claimTimeout', () => {
+  it('is refused before the 60 seconds are over', async () => {
+    const room = await runningRoom();
+    setClock(START + 59_000);
+
+    await expectRefused(room, room.waiting.client, 'claim-too-early');
+  });
+
+  it('is refused on the own turn', async () => {
+    const room = await runningRoom();
+    setClock(START + 61_000);
+
+    await expectRefused(room, room.onTurn.client, 'claim-own-turn');
+  });
+
+  it('is refused after a move that came first and ended the turn', async () => {
+    const room = await runningRoom();
+    setClock(START + 61_000);
+    await draw(room);
+    const state = await discard(room);
+
+    // A discarded Block gives the same player the next turn, else it is the
+    // turn of the claimer now.
+    const code = state.view.current === room.waiting.seat ? 'claim-own-turn' : 'claim-too-early';
+    await expectRefused(room, room.waiting.client, code);
+  });
+
+  it('is refused after a late move, which gives 60 new seconds', async () => {
+    const room = await runningRoom();
+    setClock(START + 61_000);
+    expect((await draw(room)).deadline).toBe(START + 61_000 + TURN_MS);
+
+    await expectRefused(room, room.waiting.client, 'claim-too-early');
+
+    setClock(START + 61_000 + TURN_MS);
+    claim(room.waiting.client);
+    await expectForfeit(room, room.waiting.client);
+  });
+
+  it('is refused right after a move at the end of the time', async () => {
+    const room = await runningRoom();
+    setClock(START + 59_000);
+    expect((await draw(room)).deadline).toBe(START + 59_000 + CLAIM_QUIET_MS);
+
+    setClock(START + 61_000);
+    await expectRefused(room, room.waiting.client, 'claim-too-early');
+  });
+
+  it('is refused before the deal and after the end', async () => {
+    const room = await runningRoom();
+    room.onTurn.client.send(JSON.stringify({ type: 'resign' }));
+    await nextChange(room.waiting.client);
+    await nextOf(room.waiting.client, 'gameOver');
+
+    claim(room.waiting.client);
+
+    expect(await nextOf(room.waiting.client, 'error')).toMatchObject({ code: 'game-over' });
+  });
+
+  it('ends the game after 60 seconds with a win and a strike', async () => {
+    const room = await runningRoom();
+    setClock(START + 61_000);
+
+    claim(room.waiting.client);
+
+    await expectForfeit(room, room.waiting.client);
+    await expectForfeit(room, room.onTurn.client);
     expect((await readLog(room.stub)).at(-1)).toMatchObject({
-      type: 'timeout',
-      seat: current,
-      events: expect.arrayContaining([{ type: 'timedOut', player: current, count: 1 }]),
+      type: 'forfeit',
+      seat: room.onTurn.seat,
     });
-    // A discarded Block gives the same player the next turn.
-    const blocked = events.some((event) => event.type === 'turnSkipped');
-    expect(state.view).toMatchObject({
-      current: blocked ? current : other(current),
-      step: 'draw',
+    await vi.waitFor(async () => {
+      expect((await readStorage(room.stub)).alarm).toBe(START + 61_000 + KEEP_FINISHED_MS);
     });
-    expect(state.deadline).toBe(now + TURN_MS);
-    const stored = await readStorage(room.stub);
-    expect(stored.game!.deadline).toBe(now + TURN_MS);
-    expect(stored.alarm).toBe(now + TURN_MS);
+    const saved = await env.DB.prepare('SELECT end_reason, winner FROM games WHERE id = ?')
+      .bind(room.gameId)
+      .first();
+    expect(saved).toEqual({ end_reason: 'timeout-forfeit', winner: room.waiting.seat });
+    const rebuilt = await runInDurableObject(room.stub, async (_room, state) => {
+      const { seed, state: final } = (await getGame(state.storage))!;
+      const log = listEvents(state.storage).map((row) => row.entry);
+      return { replayed: replay('express', seed, log), final };
+    });
+    expect(rebuilt.replayed).toEqual({ ok: true, value: rebuilt.final });
   });
 
-  it('forfeits the game after three timeouts in a row by one seat', async () => {
-    const room = await dealtRoom();
-    let change = await expireTurn(room);
-    // At most five turns: the seats alternate unless a Block repeats one.
-    for (let turn = 1; turn < 5 && change.state.view.status === 'playing'; turn++) {
-      change = await expireTurn(room);
-    }
+  it('works while the other player is disconnected', async () => {
+    const room = await runningRoom();
+    room.onTurn.client.close();
+    await nextOf(room.waiting.client, 'state');
+    setClock(START + 61_000);
 
-    const last = timeoutOf(change.events)!;
-    expect(last).toMatchObject({ count: 3 });
-    const winner = other((last as Extract<ViewerEvent, { type: 'timedOut' }>).player);
-    expect(change.state).toMatchObject({
-      view: { status: 'finished', winner, endReason: 'timeout-forfeit' },
-      deadline: null,
+    claim(room.waiting.client);
+
+    await expectForfeit(room, room.waiting.client);
+  });
+});
+
+describe('a game without a move for 24 hours', () => {
+  const openOf = async ({ id }: SignedIn) =>
+    (await listOpenGames(env.DB, id, Date.now())).map((row) => row.gameId);
+
+  async function expectGone({ gameId, stub, players }: Room) {
+    await runInDurableObject(stub, async (_room, state) => {
+      expect((await state.storage.list()).size).toBe(0);
+      expect(await state.storage.getAlarm()).toBeNull();
     });
-    for (const client of [room.creator, room.guest]) {
-      expect(await nextOf(client, 'gameOver')).toMatchObject({
-        winner,
-        endReason: 'timeout-forfeit',
-      });
-    }
+    expect(
+      await env.DB.prepare('SELECT 1 FROM games WHERE id = ?').bind(gameId).first(),
+    ).toBeNull();
+    expect([await openOf(players[0]), await openOf(players[1])]).toEqual([[], []]);
+  }
+
+  it('is gone, saves nothing and frees both places', async () => {
+    const room = await runningRoom();
+    setClock(START + IDLE_GAME_MS - 1);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+    expect([await openOf(room.players[0]), await openOf(room.players[1])]).toEqual([
+      [room.gameId],
+      [room.gameId],
+    ]);
+
+    setClock(START + IDLE_GAME_MS);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+
+    expect(await room.waiting.client.next()).toMatchObject({ type: 'error', code: 'expired' });
+    await expectGone(room);
+  });
+
+  it.each(['claimTimeout', 'draw'])('ends before a %s that beats the alarm', async (type) => {
+    const room = await runningRoom();
+    setClock(START + IDLE_GAME_MS);
+
+    room.waiting.client.send(JSON.stringify({ type, source: 'pile' }));
+
+    expect(await room.waiting.client.next()).toMatchObject({ type: 'error', code: 'expired' });
+    await vi.waitFor(() => expectGone(room));
+  });
+
+  it('keeps the places of a game with moves for as long as the room', async () => {
+    const room = await runningRoom();
+    const later = START + RENEW_AFTER_MS + 1;
+    setClock(later);
+    await draw(room);
+
     await vi.waitFor(async () => {
-      const { room: stored, alarm } = await readStorage(room.stub);
-      expect(alarm).toBe(stored.ending!.endedAt + KEEP_FINISHED_MS);
+      setClock(later + IDLE_GAME_MS - 1);
+      expect(await openOf(room.players[0])).toEqual([room.gameId]);
+      expect(await openOf(room.players[1])).toEqual([room.gameId]);
     });
   });
 });

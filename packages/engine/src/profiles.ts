@@ -187,7 +187,7 @@ export const PROFILES: Record<ProfileId, GameProfile> = {
     handSize: 10,
     milestones: STANDARD_MILESTONES,
     scoring: STANDARD_AND_EXPRESS_SCORING,
-    turnSeconds: 30,
+    turnSeconds: 60,
   },
   express: {
     id: 'express',
@@ -195,7 +195,7 @@ export const PROFILES: Record<ProfileId, GameProfile> = {
     handSize: 5,
     milestones: EXPRESS_MILESTONES,
     scoring: STANDARD_AND_EXPRESS_SCORING,
-    turnSeconds: 20,
+    turnSeconds: 60,
   },
   flip: {
     id: 'flip',
@@ -203,7 +203,7 @@ export const PROFILES: Record<ProfileId, GameProfile> = {
     handSize: 10,
     milestones: FLIP_MILESTONES,
     scoring: FLIP_SCORING,
-    turnSeconds: 30,
+    turnSeconds: 60,
   },
 };
 

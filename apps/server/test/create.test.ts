@@ -31,8 +31,8 @@ describe('POST /api/games', () => {
       mode: 'express',
       createdAt: expect.any(Number),
       seats: [
-        { playerId: host.id, name: 'Ana', connected: false, graceUsed: false },
-        { playerId: null, name: null, connected: false, graceUsed: false },
+        { playerId: host.id, name: 'Ana', connected: false },
+        { playerId: null, name: null, connected: false },
       ],
       rematchOf: null,
       rematchVotes: [false, false],
@@ -110,7 +110,6 @@ describe('POST /api/games as a signed-in player', () => {
       playerId: player.id,
       name: 'Mira',
       connected: false,
-      graceUsed: false,
     });
   });
 
@@ -151,7 +150,6 @@ describe('GameRoom expiry alarm', () => {
         playerId: 'guest',
         name: 'Bo',
         connected: true,
-        graceUsed: false,
       };
       await putRoom(state.storage, room);
     });
@@ -170,8 +168,7 @@ describe('stored game', () => {
       seed: 'seed',
       seedHash: 'a1'.repeat(32),
       deadline: 1_800_000_000_000,
-      pausedRemaining: null,
-      graceDeadline: null,
+      movedAt: 1_800_000_000_000,
     };
 
     await runInDurableObject(stub, async (_room, state) => {

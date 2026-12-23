@@ -54,6 +54,11 @@ export const Resign = z.object({
   type: z.literal('resign'),
 });
 
+/** Ends the game because the player on turn did not respond in time. */
+export const ClaimTimeout = z.object({
+  type: z.literal('claimTimeout'),
+});
+
 /** Asks for a rematch from the result screen. */
 export const Rematch = z.object({
   type: z.literal('rematch'),
@@ -66,16 +71,20 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Hit,
   Discard,
   Resign,
+  ClaimTimeout,
   Rematch,
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
-/** The client messages that carry a game intent: everything except `join`
- *  and `rematch`, which the server handles itself. Every intent has the same
+/** The client messages that carry a game intent: everything except `join`,
+ *  `claimTimeout` and `rematch`, which the server handles itself. Every intent has the same
  *  shape as the engine `Action`; the type-level test in client.test.ts keeps
  *  the two in step. */
-export type Intent = Exclude<ClientMessage, { type: 'join' } | { type: 'rematch' }>;
+export type Intent = Exclude<
+  ClientMessage,
+  { type: 'join' } | { type: 'claimTimeout' } | { type: 'rematch' }
+>;
 
 /** Parses one raw WebSocket frame into a `ClientMessage`. `bad-json` when
  *  the frame is not valid JSON, `bad-message` when it is valid JSON but not

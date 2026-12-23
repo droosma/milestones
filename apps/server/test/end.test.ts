@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { faceOf } from '@milestones/engine';
 
+import { IDLE_GAME_MS } from '../src/clock.js';
 import type { Env } from '../src/env.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import { deletePlayer } from '../src/players.js';
@@ -274,7 +275,7 @@ describe('rematch', () => {
     }
     // The expiry alarm is replaced by the one of the first turn.
     const dealt = await readStorage(stubOf(rematchGameId));
-    expect(dealt.alarm).toBe(dealt.game!.deadline);
+    expect(dealt.alarm).toBe(dealt.game!.movedAt + IDLE_GAME_MS);
   });
 
   it('tells both seats of a single vote, and a returning player too', async () => {
