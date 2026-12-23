@@ -64,27 +64,6 @@ describe('createFakeAccountClient', () => {
     }
   });
 
-  it('ratings lists exactly the three modes', () => {
-    const modes = client.profileStats().ratings.map((rating) => rating.mode);
-    expect([...modes].sort()).toEqual(['express', 'flip', 'standard']);
-  });
-
-  it('profileStats() serves the sample reliability and stats of Profile.dc.html', () => {
-    const stats = client.profileStats();
-    expect(stats.reliability).toEqual({
-      abandoned: 1,
-      timeoutLosses: 0,
-      reconnects: '4 of 4',
-    });
-    expect(stats.stats.length).toBeGreaterThan(0);
-    const ratings = stats.ratings.map(({ mode, rating }) => ({ mode, rating }));
-    expect(ratings).toEqual([
-      { mode: 'express', rating: 1540 },
-      { mode: 'flip', rating: 1488 },
-      { mode: 'standard', rating: 1616 },
-    ]);
-  });
-
   it('inviteCode() returns the sample code of Buddies.dc.html', () => {
     expect(client.inviteCode()).toBe('K7Q2MX');
   });
@@ -104,17 +83,6 @@ describe('createFakeAccountClient', () => {
       mode: 'express',
       pace: 'async',
       detail: '24 h per turn · expires in 6 days',
-    });
-  });
-
-  it('finishedGames() serves the finished game of Games.dc.html', () => {
-    const games = client.finishedGames();
-    expect(games).toHaveLength(1);
-    expect(games[0]).toMatchObject({
-      opponent: { name: 'Mira K.' },
-      mode: 'standard',
-      won: true,
-      when: '2 days ago',
     });
   });
 });

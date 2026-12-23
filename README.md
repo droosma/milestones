@@ -13,13 +13,18 @@ each one a combination of sets and runs to lay down.
 
 ## How to play
 
+Today you sign in with Google and play a friend: create a game and send them the
+link. After the game, your stats and your games are on your profile.
+
+Planned (see [DESIGN.md](DESIGN.md)):
+
 - **Find an opponent**: get matched with a player of similar skill and pace,
   or play a bot if nobody is around.
 - **Challenge a buddy**: invite a friend with a link or a friend code, and
   play live or async (take turns whenever you like, with a deadline per turn).
 
-It is an installable web app (PWA) running on Cloudflare Workers and Durable
-Objects. See [DESIGN.md](DESIGN.md) for the rules, matchmaking and
+It is a web app running on Cloudflare Workers, Durable Objects and D1, and it is
+planned to be installable (PWA). See [DESIGN.md](DESIGN.md) for the rules, matchmaking and
 architecture.
 
 ## Run it locally

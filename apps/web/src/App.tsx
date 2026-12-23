@@ -75,7 +75,7 @@ export function App(): JSX.Element {
   const signedIn = state.status === 'signed-in';
   // A new player chooses a name before the first screen.
   const naming = state.status === 'signed-in' && !state.player.nameChosen;
-  // The fake account until the accounts goal wires a real client.
+  // Fake data for what has no server yet: buddies, invites and matchmaking.
   const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
   // script waits for this signal, so a route that never renders fails the run
