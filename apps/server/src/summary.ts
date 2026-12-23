@@ -54,7 +54,7 @@ export function summarize(
       continue;
     }
     if (entry.type === 'rejoin') {
-      seats[entry.seat].reconnects += 1;
+      seats[entry.seat].reconnects += entry.afterDeploy ? 0 : 1;
       // A player who comes back in this turn was away in it, also after a drop
       // in an earlier turn or before the deal, which the log does not have.
       dropped.add(entry.seat);

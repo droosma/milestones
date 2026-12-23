@@ -118,7 +118,7 @@ describe('rematch', () => {
           },
         }),
       };
-      Object.defineProperty(instance, 'env', { value: { GAME_ROOM: slow } });
+      Object.defineProperty(instance, 'env', { value: { ...real, GAME_ROOM: slow } });
     });
     await ask(room.creator, [room.creator, room.guest]);
 
@@ -268,7 +268,7 @@ describe('rematch', () => {
           },
         }),
       };
-      Object.defineProperty(instance, 'env', { value: { GAME_ROOM: slow } });
+      Object.defineProperty(instance, 'env', { value: { ...real, GAME_ROOM: slow } });
     });
     const again = await connectAs(room.gameId, room.players[1]);
 

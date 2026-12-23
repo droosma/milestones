@@ -6,6 +6,7 @@ declare global {
     interface Env {
       GAME_ROOM: DurableObjectNamespace<GameRoom>;
       DB: D1Database;
+      CF_VERSION: WorkerVersionMetadata;
       /** The address of the app, when it is not the address of the API. */
       APP_ORIGIN?: string;
       /** `true` allows `?dev=<name>` on a local host. Only the `dev` script sets it. */

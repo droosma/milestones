@@ -9,4 +9,5 @@ export type LogEntry =
   | { type: 'timeout'; seat: PlayerIndex; events: GameEvent[] }
   | { type: 'abandon'; seat: PlayerIndex; events: GameEvent[] }
   | { type: 'drop'; seat: PlayerIndex }
-  | { type: 'rejoin'; seat: PlayerIndex };
+  // `afterDeploy`: back after a deploy closed the socket, so not a reconnect.
+  | { type: 'rejoin'; seat: PlayerIndex; afterDeploy?: true };
