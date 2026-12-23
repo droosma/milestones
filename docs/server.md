@@ -292,7 +292,7 @@ The origin of the app is `APP_ORIGIN` when it is set, and the origin of the
 request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
-`PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`
+`PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`,
 `POST` and `DELETE /api/games/:id/rematch`, `POST /api/games/:id/friend` and
 `POST` and `DELETE /api/me/friends/:id`
 change something for the player, so their `Origin` header must equal the origin
