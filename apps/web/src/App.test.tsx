@@ -141,6 +141,18 @@ describe('App, signed out', () => {
     );
   });
 
+  it.each([
+    ['#/game/abc', '%23%2Fgame%2Fabc'],
+    ['https://evil.example', '%23%2F'],
+  ])('leads from a failed attempt for %s back to %s', async (returnTo, expected) => {
+    stubServer(false);
+    history.replaceState(null, '', `/#/signin?error=1&returnTo=${encodeURIComponent(returnTo)}`);
+    renderApp(createPlayerClient());
+    expect((await googleLink()).getAttribute('href')).toBe(
+      `/api/auth/google/start?returnTo=${expected}`,
+    );
+  });
+
   it('shows no error line on #/signin', async () => {
     stubServer(false);
     history.replaceState(null, '', '/#/signin');

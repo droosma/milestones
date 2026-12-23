@@ -52,7 +52,7 @@ describe('without previews', () => {
     expect(parseRoute('#/game/abc')).toEqual({ screen: 'game', gameId: 'abc' });
     expect(parseRoute('#/games')).toEqual({ screen: 'games' });
     expect(parseRoute('#/profile')).toEqual({ screen: 'profile' });
-    expect(parseRoute('#/signin')).toEqual({ screen: 'signin', failed: false });
+    expect(parseRoute('#/signin')).toEqual({ screen: 'signin', failed: false, returnTo: '#/' });
   });
 
   it('has the Play, Games and Stats tabs', async () => {

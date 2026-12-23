@@ -206,6 +206,21 @@ describe('callback', () => {
     expect(response.headers.get('Location')).toBe(`${ORIGIN}${location}`);
   });
 
+  it.each(['https://evil.example', '//evil.example', '/api/x'])(
+    'drops the returnTo %j of a cookie after a cancel',
+    async (returnTo) => {
+      const { attempt } = await start();
+      const value = encodeURIComponent(JSON.stringify({ ...attempt, returnTo }));
+
+      const response = await finishGoogle(
+        callback({ error: 'access_denied', state: attempt.state }, `__Host-oauth=${value}`),
+        configured,
+      );
+
+      expect(response.headers.get('Location')).toBe(`${ORIGIN}/#/signin?error=1`);
+    },
+  );
+
   type Attempt = Awaited<ReturnType<typeof start>>;
   type Refused = {
     query?: (state: string) => Record<string, string>;
@@ -256,7 +271,11 @@ describe('callback', () => {
     const response = await finishGoogle(request, configured, fetchToken);
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe(`${ORIGIN}/#/signin?error=1`);
+    // Without a readable cookie there is nowhere to return to.
+    const unreadable = reason === 'no sign-in cookie' || _case === 'a broken cookie';
+    expect(response.headers.get('Location')).toBe(
+      `${ORIGIN}/#/signin?error=1${unreadable ? '' : '&returnTo=%23%2Fgame%2Fabc'}`,
+    );
     expect(response.headers.getSetCookie()).toEqual([CLEARED]);
     expect(await count('sessions')).toBe(0);
     expect(await count('players')).toBe(0);

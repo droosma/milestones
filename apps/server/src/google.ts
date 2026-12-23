@@ -36,6 +36,9 @@ const Claims = z.object({
   given_name: z.string().optional(),
 });
 
+/** Only a hash route of our own page, so that this is no open redirect. */
+const hashRoute = (value: string | null) => (value?.startsWith('#/') ? value : '#/');
+
 /** Why a sign-in failed. The message is logged, so it never holds a secret. */
 class Refusal extends Error {}
 
@@ -59,8 +62,7 @@ export async function startGoogle(request: Request, env: Env): Promise<Response>
     state: randomValue(),
     nonce: randomValue(),
     verifier: randomValue(),
-    // Only a hash route of our own page, so that this is no open redirect.
-    returnTo: wanted?.startsWith('#/') ? wanted : '#/',
+    returnTo: hashRoute(wanted),
   };
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(attempt.verifier));
   const url = new URL(AUTHORIZE_URL);
@@ -86,6 +88,21 @@ function readAttempt(request: Request): z.infer<typeof Attempt> {
     throw new Refusal('no sign-in cookie');
   }
   return Attempt.parse(JSON.parse(decodeURIComponent(value)));
+}
+
+/** The sign-in screen that says the attempt failed. It keeps where the attempt
+ *  wanted to go, when the cookie still says so. */
+function failedLocation(request: Request): string {
+  const query = new URLSearchParams({ error: '1' });
+  try {
+    const returnTo = hashRoute(readAttempt(request).returnTo);
+    if (returnTo !== '#/') {
+      query.set('returnTo', returnTo);
+    }
+  } catch {
+    // No readable cookie: the next attempt leads to Home.
+  }
+  return `/#/signin?${query.toString()}`;
 }
 
 /**
@@ -171,6 +188,6 @@ export async function finishGoogle(
     // Only our own messages: another error can quote the token it failed on.
     const reason = error instanceof Refusal ? error.message : `unexpected ${(error as Error).name}`;
     console.warn(`Google sign-in failed: ${reason}`);
-    return redirect(new URL('/#/signin?error=1', appOrigin(request, env)).href, clearAttempt);
+    return redirect(new URL(failedLocation(request), appOrigin(request, env)).href, clearAttempt);
   }
 }

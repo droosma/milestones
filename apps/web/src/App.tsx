@@ -104,7 +104,7 @@ export function App(): JSX.Element {
       case 'signed-out':
         // The route stays, so signing in leads back to it.
         return route.screen === 'signin' ? (
-          <SignInScreen returnTo={formatRoute({ screen: 'home' })} failed={route.failed} />
+          <SignInScreen returnTo={route.returnTo} failed={route.failed} />
         ) : (
           <SignInScreen returnTo={formatRoute(route)} failed={false} />
         );
