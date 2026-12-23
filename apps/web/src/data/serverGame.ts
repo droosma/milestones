@@ -386,6 +386,12 @@ export function createServerGameClient(
             opponent: message.rematchVotes[other(game.you)],
           },
           rematchGameId: message.rematchGameId,
+          ...(message.rematchRefused && {
+            rematchRefused: {
+              reason: message.rematchRefused.reason,
+              player: message.rematchRefused.seat === game.you ? 'you' : 'opponent',
+            },
+          }),
           hands: progress.hands.map((hand) => ({
             you: hand[game.you],
             opponent: hand[other(game.you)],

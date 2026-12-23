@@ -3,7 +3,14 @@ import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
 
-import { type FairShuffle, type GameClient, createFakeGameClient, firstName } from '../data/game';
+import { TOO_MANY_GAMES } from '../data/friendGame';
+import {
+  type FairShuffle,
+  type GameClient,
+  type GameResult,
+  createFakeGameClient,
+  firstName,
+} from '../data/game';
 import { type ShuffleCheck, checkShuffle } from '../data/shuffle';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
@@ -87,6 +94,17 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
   return <ResultView client={client} />;
 }
 
+/** Why no rematch started. A deleted player is not named. */
+function refusalText(
+  { reason, player }: NonNullable<GameResult['rematchRefused']>,
+  opponentName: string,
+): string {
+  if (reason === 'player-gone') {
+    return player === 'you' ? 'Your account no longer exists' : 'Your opponent deleted the account';
+  }
+  return player === 'you' ? TOO_MANY_GAMES : `${opponentName} already has 5 open games`;
+}
+
 /** The result of a client's game, as docs/design/Result.dc.html draws it: the headline, the mode
  *  line, one row per player with the avatar, the milestone count and the
  *  total penalty points, the rating before and after with the change when the
@@ -121,6 +139,11 @@ export function ResultView({
   // again, so a player can retry.
   const { you: asked, opponent: opponentAsked } = result.rematchAsked;
   const waiting = asked && !opponentAsked;
+  const notice = result.rematchRefused
+    ? refusalText(result.rematchRefused, view.opponent.name)
+    : opponentAsked && !asked
+      ? `${view.opponent.name} asks for a rematch`
+      : null;
 
   return (
     <div className={styles.screen}>
@@ -196,7 +219,7 @@ export function ResultView({
       <div className={styles.spacer} />
 
       <p className={styles.rematchNotice} role="status">
-        {opponentAsked && !asked ? `${view.opponent.name} asks for a rematch` : null}
+        {notice}
       </p>
 
       <div className={styles.actions}>

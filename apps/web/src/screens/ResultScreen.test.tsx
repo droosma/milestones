@@ -88,6 +88,20 @@ describe('ResultScreen', () => {
     expect(screen.queryByRole('alert') !== null).toBe(seedHash !== null);
   });
 
+  it.each([
+    ['too-many-games', 'you', 'You already have 5 open games. Finish one first.'],
+    ['too-many-games', 'opponent', 'Mira K. already has 5 open games'],
+    ['player-gone', 'opponent', 'Your opponent deleted the account'],
+  ] as const)('says why no rematch started: %s, %s', (reason, player, text) => {
+    const fake = createFakeGameClient('standard-win');
+    const result = { ...fake.result()!, rematchRefused: { reason, player } };
+    render(<ResultView client={{ ...fake, result: () => result }} />);
+
+    expect(screen.getByRole('status').textContent).toBe(text);
+    const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Mira' });
+    expect(rematch.disabled).toBe(false);
+  });
+
   it('shows the waiting text on Rematch and stays on the screen', async () => {
     const user = userEvent.setup();
     render(<ResultScreen scene="standard-win" />);

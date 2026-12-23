@@ -195,7 +195,8 @@ export const ErrorMessage = z.object({
 });
 
 /** The end of the game. `seed` is the revealed shuffle seed. `rematchVotes`
- *  says per seat who asked for a rematch. `summary` holds the numbers of the
+ *  says per seat who asked for a rematch. `rematchRefused` is set only when the
+ *  server just refused one, with the seat that cannot start it. `summary` holds the numbers of the
  *  seat that receives the message, never those of the opponent. */
 export const GameOver = z.object({
   type: z.literal('gameOver'),
@@ -204,6 +205,9 @@ export const GameOver = z.object({
   seed: z.string(),
   rematchVotes: z.tuple([z.boolean(), z.boolean()]),
   rematchGameId: z.string().nullable(),
+  rematchRefused: z
+    .object({ reason: z.enum(['too-many-games', 'player-gone']), seat: PlayerIndex })
+    .optional(),
   summary: SeatSummary,
 });
 

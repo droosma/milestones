@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { faceOf } from '@milestones/engine';
 
 import type { Env } from '../src/env.js';
+import { MAX_OPEN_GAMES, addOpenGame, listOpenGames } from '../src/openGames.js';
+import { deletePlayer } from '../src/players.js';
 import { hashSeed } from '../src/shuffle.js';
 import { getRoom, putRoom } from '../src/storage.js';
 import {
@@ -338,6 +340,87 @@ describe('rematch', () => {
     const result = await nextOf(room.creator, 'gameOver');
     expect(await nextOf(room.guest, 'gameOver')).toEqual(result);
     expect((await readStorage(stubOf(result.rematchGameId!))).room.rematchOf).toBe(room.gameId);
+  });
+
+  /** Gives the player this many other open games. */
+  async function openGames(playerId: string, count: number) {
+    for (let i = 0; i < count; i++) {
+      const gameId = `${playerId}-${i}`;
+      await addOpenGame(env.DB, { gameId, playerId, mode: 'express', openedAt: Date.now() });
+    }
+  }
+
+  /** Both seats vote; checks that both are told the refusal and no room opened. */
+  async function expectRefused(
+    room: Awaited<ReturnType<typeof finishedRoom>>,
+    rematchRefused: { reason: string; seat: number },
+  ) {
+    await ask(room.creator, [room.creator, room.guest]);
+    for (const told of await ask(room.guest, [room.creator, room.guest])) {
+      expect(told).toMatchObject({
+        rematchVotes: [false, false],
+        rematchGameId: null,
+        rematchRefused,
+      });
+    }
+    const refused = await readStorage(room.stub);
+    expect(refused.room).toMatchObject({ rematchVotes: [false, false], rematchGameId: null });
+    expect(refused.room.ending!.rematchRetryAt).toBeNull();
+  }
+
+  it.each([0, 1] as const)('refuses when seat %i has 5 open games', async (seat) => {
+    const room = await finishedRoom();
+    await openGames(room.players[seat].id, MAX_OPEN_GAMES);
+
+    await expectRefused(room, { reason: 'too-many-games', seat });
+
+    for (const { id } of room.players) {
+      const games = await listOpenGames(env.DB, id, Date.now());
+      expect(games).toHaveLength(id === room.players[seat].id ? MAX_OPEN_GAMES : 0);
+    }
+  });
+
+  it('opens when both seats have 4 open games besides the finished one', async () => {
+    const room = await finishedRoom();
+    for (const { id } of room.players) {
+      await openGames(id, MAX_OPEN_GAMES - 1);
+      // The row of the finished game, as while its save is not done.
+      await addOpenGame(env.DB, {
+        gameId: room.gameId,
+        playerId: id,
+        mode: 'express',
+        openedAt: Date.now(),
+      });
+    }
+
+    expect(await agreeRematch(room)).not.toBeNull();
+  });
+
+  it.each([0, 1] as const)('refuses after the player of seat %i is deleted', async (seat) => {
+    const room = await finishedRoom();
+    await deletePlayer(env.DB, room.players[seat].id);
+
+    await expectRefused(room, { reason: 'player-gone', seat });
+  });
+
+  it('keeps the votes and retries while D1 cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const room = await finishedRoom();
+    await env.DB.exec('ALTER TABLE open_games RENAME TO open_games_gone');
+    try {
+      await ask(room.creator, [room.creator, room.guest]);
+      for (const told of await ask(room.guest, [room.creator, room.guest])) {
+        expect(told).toMatchObject({ rematchVotes: [true, true], rematchGameId: null });
+        expect(told).not.toHaveProperty('rematchRefused');
+      }
+    } finally {
+      await env.DB.exec('ALTER TABLE open_games_gone RENAME TO open_games');
+    }
+    const failed = await readStorage(room.stub);
+    vi.spyOn(Date, 'now').mockReturnValue(failed.room.ending!.rematchRetryAt!);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+
+    expect((await nextOf(room.creator, 'gameOver')).rematchGameId).not.toBeNull();
   });
 
   it('allows a new rematch after the linked one expired', async () => {

@@ -410,8 +410,14 @@ describe('game over', () => {
     expect(client.result()?.rematchAsked).toEqual({ you: true, opponent: false });
     socket().receive({ ...over, rematchVotes: [false, true] });
     expect(client.result()?.rematchAsked).toEqual({ you: false, opponent: true });
+    socket().receive({ ...over, rematchRefused: { reason: 'player-gone', seat: 1 } });
+    expect(client.result()?.rematchRefused).toEqual({
+      reason: 'player-gone',
+      player: 'opponent',
+    });
     socket().receive({ ...over, rematchVotes: [true, true], rematchGameId: 'g2' });
     expect(client.result()?.rematchGameId).toBe('g2');
+    expect(client.result()?.rematchRefused).toBeUndefined();
   });
 });
 

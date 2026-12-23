@@ -432,7 +432,8 @@ the name of the account; a player without a seat joins as the second player.
 - After the deal: the table. The lay-down sheet opens on the same route.
 - After the game: the result with the numbers of your seat and without a
   rating, because a game with a friend is unrated. **Rematch** sends `rematch`; when the server names
-  the new game, the tab opens it.
+  the new game, the tab opens it. When the server refuses the rematch, the
+  screen says why and **Rematch** is free again.
 
 ### Searching
 
