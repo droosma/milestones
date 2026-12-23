@@ -133,9 +133,62 @@ it('deals a new hand once the sheet of the last one is closed', () => {
       suddenDeath: false,
     },
   });
-  expect(copies()).toHaveLength(0);
+  // The discard that went out: your whole hand leaves for the pile.
+  expect(copies()).toHaveLength(view.you.hand.length);
   set({ handSummary: null });
   expect(copies()).toHaveLength(view.you.hand.length + view.opponent.handCount);
+});
+
+it('shows the lay down of the opponent that ends a hand', () => {
+  const { client, set } = testClient();
+  render(<Table client={client} />);
+  const view = client.view();
+  const score = { points: 0, total: 0, milestone: 1, advanced: false };
+  set({
+    handNumber: view.handNumber + 1,
+    handSummary: {
+      handNumber: view.handNumber,
+      wentOut: 'opponent',
+      byDiscard: false,
+      you: score,
+      opponent: score,
+      starter: 'you',
+      suddenDeath: false,
+    },
+  });
+  expect(copies()).toHaveLength(view.opponent.handCount);
+});
+
+it('lets the last move land when the result takes the place of the table', () => {
+  const { client } = testClient();
+  function Ending({ over }: { over: boolean }) {
+    const root = useRef<HTMLDivElement>(null);
+    useCardMotion(root, client);
+    useSyncExternalStore(client.subscribe, client.view);
+    return over ? (
+      <p>Result</p>
+    ) : (
+      <GameContext.Provider value={client}>
+        <div ref={root}>
+          <TableBody />
+        </div>
+      </GameContext.Provider>
+    );
+  }
+  const { rerender } = render(<Ending over={false} />);
+  act(() => client.draw('pile'));
+  rerender(<Ending over />);
+  expect(copies()).toHaveLength(1);
+});
+
+it('shows the old discard until the new card lands', () => {
+  const { client } = testClient();
+  render(<Table client={client} />);
+  act(() => client.draw('pile'));
+  act(() => client.discard(client.view().you.hand[0]!.id));
+  expect(document.querySelectorAll('[aria-hidden][inert] > span')).toHaveLength(1);
+  act(land);
+  expect(document.querySelectorAll('[aria-hidden][inert] > *')).toHaveLength(0);
 });
 
 describe('without motion', () => {

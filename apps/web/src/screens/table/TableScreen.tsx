@@ -96,7 +96,9 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
       />
     </div>
   ) : (
-    <div className={handStyles.meldArea}>Lay down your milestone to play cards here</div>
+    <div className={handStyles.meldArea} data-zone="melds" data-owner="you">
+      Lay down your milestone to play cards here
+    </div>
   );
 
   return (

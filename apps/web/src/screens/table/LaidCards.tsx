@@ -59,6 +59,7 @@ export function LaidCards(props: {
     <div
       className={styles.melds}
       data-zone="melds"
+      data-owner={owner === 'your' ? 'you' : 'opponent'}
       role="group"
       aria-label={props.label ?? 'Laid-down melds'}
     >

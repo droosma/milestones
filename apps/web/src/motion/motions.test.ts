@@ -168,3 +168,41 @@ it('names the picture anew only when a card moved', () => {
   expect(cardsOf({ ...base, lastEvent: 'Mira drew', secondsLeft: 1 })).toBe(cardsOf(base));
   expect(cardsOf({ ...base, side: 'wild' })).not.toBe(cardsOf(base));
 });
+
+describe('the other side of the opponent hand', () => {
+  /** A table whose opponent row shows the cards `row`, keyed by face. */
+  function shown(row: string[], discard: number[]): Picture {
+    const table = picture({ theirs: 0, discard });
+    const places = new Map(table.places);
+    row.forEach((face, index) => {
+      const rect = { left: index * 10, top: 0, width: 8, height: 12 };
+      places.set(`theirs-${face}`, { zone: 'theirs', rect });
+    });
+    const view = {
+      ...table.view,
+      opponent: { ...table.view.opponent, handCount: row.length },
+    };
+    return { view, places };
+  }
+
+  it('starts from the card that left the row, and closes the gap', () => {
+    const motions = motionsBetween(shown(['a', 'b', 'c'], [9]), shown(['a', 'c'], [9, 4]), false);
+    expect(motions).toContainEqual(
+      expect.objectContaining({ type: 'fly', key: 'card-4', back: 'theirs-b' }),
+    );
+    expect(motions.filter((motion) => motion.type === 'slide').map((motion) => motion.key)).toEqual(
+      ['theirs-c'],
+    );
+  });
+});
+
+it('takes a draw from the draw pile when a reshuffle shrinks the discard pile', () => {
+  const motions = motionsBetween(
+    picture({ theirs: 3, discard: [7, 8, 9] }),
+    picture({ theirs: 4, discard: [9] }),
+    false,
+  );
+  expect(motions.find((motion) => motion.key === 'theirs-3')).toMatchObject({
+    from: { left: 0, top: 100 },
+  });
+});

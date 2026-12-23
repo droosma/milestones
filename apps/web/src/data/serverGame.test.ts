@@ -627,3 +627,26 @@ describe('reconnect', () => {
     expect(sockets).toHaveLength(1);
   });
 });
+
+describe('the move that ended a hand', () => {
+  it('says whose melds the last hit joined', () => {
+    const client = seated();
+    socket().receive({
+      type: 'events',
+      events: [
+        { type: 'hit', player: 0, owner: 1, meldIndex: 0, cardId: 1 },
+        { type: 'wentOut', player: 0 },
+        {
+          type: 'handEnded',
+          handNumber: 1,
+          wentOut: 0,
+          penalties: [0, 5],
+          advanced: [true, false],
+        },
+        { type: 'handStarted', handNumber: 2, starter: 1 },
+      ],
+    });
+    socket().receive(state({ ...dealt(), handNumber: 2 }));
+    expect(client.view().handSummary).toMatchObject({ wentOut: 'you', meldOwner: 'opponent' });
+  });
+});

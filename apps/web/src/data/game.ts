@@ -198,6 +198,8 @@ export type HandSummary = {
   /** True when the discard went out; false after a lay down or a hit, which
    *  need no discard, and when nobody went out. */
   byDiscard: boolean;
+  /** Whose melds the hit that went out joined; else absent. */
+  meldOwner?: 'you' | 'opponent';
   you: HandScore;
   opponent: HandScore;
   /** Who starts the next hand. */

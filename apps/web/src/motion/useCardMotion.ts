@@ -9,8 +9,11 @@ import {
   type Motion,
   type Picture,
   type Place,
+  type Rect,
+  type Target,
   type Zone,
   cardsOf,
+  finalMove,
   motionsBetween,
 } from './motions';
 
@@ -20,6 +23,7 @@ const TURN_MS = 620;
 /** A picture of the table with the elements of its cards. */
 type Snapshot = {
   places: Picture['places'];
+  targets: NonNullable<Picture['targets']>;
   faces: ReadonlyMap<string, HTMLElement>;
 };
 
@@ -35,7 +39,21 @@ function look(root: HTMLElement, copy: boolean): Snapshot {
     places.set(key, { zone, rect: face.getBoundingClientRect() });
     faces.set(key, copy ? (face.cloneNode(true) as HTMLElement) : face);
   }
-  return { places, faces };
+  const targets = new Map<Target, Rect>();
+  for (const zone of root.querySelectorAll<HTMLElement>('[data-zone]')) {
+    const name =
+      zone.dataset.zone === 'melds'
+        ? zone.dataset.owner === 'you'
+          ? 'your-melds'
+          : 'their-melds'
+        : zone.dataset.zone === 'discard'
+          ? 'discard'
+          : null;
+    if (name !== null) {
+      targets.set(name, zone.getBoundingClientRect());
+    }
+  }
+  return { places, targets, faces };
 }
 
 /** False for a player who asked for less motion, in a hidden tab, and in a
@@ -73,11 +91,8 @@ function createStage() {
     animation.onfinish = stop;
   };
 
-  const fly = (
-    motion: Extract<Motion, { type: 'fly' }>,
-    face: HTMLElement,
-    back: HTMLElement | undefined,
-  ): void => {
+  /** A flyer on the layer at `rect`; the layer is made on first use. */
+  const place = (rect: Rect, tag: 'div' | 'span' = 'div'): HTMLElement => {
     if (layer === null) {
       layer = document.createElement('div');
       layer.className = styles.layer!;
@@ -85,16 +100,49 @@ function createStage() {
       layer.setAttribute('inert', '');
       document.body.append(layer);
     }
-    const { from, duration, delay } = motion;
-    const to = face.getBoundingClientRect();
-    const flyer = document.createElement('div');
+    const flyer = document.createElement(tag);
     flyer.className = styles.flyer!;
     Object.assign(flyer.style, {
-      left: `${to.left}px`,
-      top: `${to.top}px`,
-      width: `${to.width}px`,
-      height: `${to.height}px`,
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
     });
+    layer.append(flyer);
+    return flyer;
+  };
+
+  /** A card of the old table leaves for a place the new one has no card on. */
+  const leave = (motion: Extract<Motion, { type: 'leave' }>, face: HTMLElement): void => {
+    const { from, to, duration } = motion;
+    const flyer = place(from);
+    flyer.append(copyOf(face));
+    const x = to.left + to.width / 2 - (from.left + from.width / 2);
+    const y = to.top + to.height / 2 - (from.top + from.height / 2);
+    const flight = flyer.animate(
+      [
+        { transform: 'translate(0px,0px) scale(1)' },
+        { transform: `translate(${x}px,${y}px) scale(${to.width / from.width})` },
+      ],
+      { duration, easing: EASE_OUT, fill: 'both' },
+    );
+    track(flight, () => {
+      flyer.remove();
+    });
+  };
+
+  const fly = (
+    motion: Extract<Motion, { type: 'fly' }>,
+    face: HTMLElement,
+    back: HTMLElement | undefined,
+    under: HTMLElement | undefined,
+  ): void => {
+    const { from, duration, delay } = motion;
+    const to = face.getBoundingClientRect();
+    // The card that was on top shows until the new one lands on it.
+    const below = under === undefined ? null : place(to, 'span');
+    below?.append(copyOf(under!));
+    const flyer = place(to);
     flyer.append(copyOf(face));
     if (back !== undefined) {
       // The other card may have another size: centred, then scaled to fit.
@@ -106,7 +154,6 @@ function createStage() {
       other.style.transform = `rotateY(180deg) scale(${to.width / width})`;
       flyer.append(other);
     }
-    layer.append(flyer);
 
     const x = from.left + from.width / 2 - (to.left + to.width / 2);
     const y = from.top + from.height / 2 - (to.top + to.height / 2);
@@ -126,6 +173,7 @@ function createStage() {
     );
     track(flight, () => {
       flyer.remove();
+      below?.remove();
     });
     // The real card stays in its place and shows when the copy lands.
     track(face.animate([{ opacity: 0 }, { opacity: 0 }], { duration: duration + delay }));
@@ -139,13 +187,24 @@ function createStage() {
       }
     },
 
-    run(motions: readonly Motion[], before: Snapshot, after: Snapshot): void {
+    /** `after` is null for the move that ended a hand. Its flight stays above
+     *  the sheet of that hand. */
+    run(motions: readonly Motion[], before: Snapshot, after: Snapshot | null): void {
       for (const motion of motions) {
-        const face = after.faces.get(motion.key)!;
+        if (motion.type === 'leave') {
+          leave(motion, before.faces.get(motion.key)!);
+          continue;
+        }
+        const face = after!.faces.get(motion.key)!;
         if (motion.type === 'fly') {
-          fly(motion, face, motion.back === null ? undefined : before.faces.get(motion.back));
+          fly(
+            motion,
+            face,
+            motion.back === null ? undefined : before.faces.get(motion.back),
+            motion.under === null ? undefined : before.faces.get(motion.under),
+          );
         } else if (motion.type === 'slide') {
-          const to = after.places.get(motion.key)!.rect;
+          const to = after!.places.get(motion.key)!.rect;
           const offset = `${motion.from.left - to.left}px ${motion.from.top - to.top}px`;
           track(
             face.animate([{ translate: offset }, { translate: '0px 0px' }], {
@@ -164,6 +223,7 @@ function createStage() {
           );
         }
       }
+      layer?.classList.toggle(styles.over!, after === null);
     },
 
     remove(): void {
@@ -206,7 +266,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
   useLayoutEffect(() => {
     const was = shown.current?.client === client ? shown.current : null;
     if (root.current === null) {
-      stage.current!.stop();
+      // The result took the place of the table: the last move still lands.
       shown.current = null;
       return;
     }
@@ -221,7 +281,18 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
     shown.current = { client, view, cards, hand: covered ? was.hand : view.handNumber };
     const old = before.current;
     before.current = null;
-    if (was === null || covered || old === null || !motionAllowed()) {
+    if (was === null || old === null || !motionAllowed()) {
+      return;
+    }
+    if (covered) {
+      // Only the change that ended the hand: what follows lies under the sheet.
+      if (view.handSummary?.handNumber === was.view.handNumber) {
+        stage.current!.run(
+          finalMove({ view: was.view, places: old.places, targets: old.targets }, view),
+          old,
+          null,
+        );
+      }
       return;
     }
     const now = look(root.current, false);
