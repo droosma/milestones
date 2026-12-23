@@ -758,9 +758,9 @@ the sheet when it opens and Tab wraps inside it, so the dimmed table stays
 out of reach.
 
 The first group that is not complete is highlighted when the sheet opens. A
-tap or an Auto-arrange that completes the highlighted group moves the highlight to the next group that is not;
-a complete group picked by hand keeps the highlight, so it can take extra
-cards where the rules allow it.
+tap or an Auto-arrange that completes the highlighted group moves the
+highlight to the next group that is not; a complete group picked by hand keeps
+the highlight, so it can take extra cards where the rules allow it.
 
 The line at the top (`role="status"`) says where the milestone stands:
 
