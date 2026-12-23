@@ -501,6 +501,16 @@ describe('reconnect', () => {
     expect(client.view().lastEvent).toBe('Connection lost');
   });
 
+  it('gives up after 60 seconds when it never joined, as the game may be running', () => {
+    const client = start();
+    socket().drop();
+    vi.advanceTimersByTime(60_000);
+    const count = sockets.length;
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(count);
+    expect(client.view().lastEvent).toBe('Connection lost');
+  });
+
   it('keeps trying before the deal, where being away costs nothing', () => {
     const client = start();
     socket().open();

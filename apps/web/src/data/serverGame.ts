@@ -143,6 +143,7 @@ export function createServerGameClient(
 
   let socket: WebSocket;
   let joined = false; // the current socket holds a seat
+  let everJoined = false; // some socket of this client did
   let stopped = false; // closed for good: no more reconnects
   let retries = 0;
   let sessionChecked = false; // in this outage: asked, or about to be answered
@@ -300,6 +301,7 @@ export function createServerGameClient(
     switch (message.type) {
       case 'joined':
         joined = true;
+        everJoined = true;
         opponentName = message.opponentName;
         retries = 0;
         sessionChecked = false;
@@ -416,8 +418,10 @@ export function createServerGameClient(
         return;
       }
       connection = 'reconnecting';
-      // Before the deal nothing is lost by being away, so keep trying.
-      if (latest !== null) {
+      // Before the deal nothing is lost by being away, so keep trying. Only a
+      // seat without a state tells that: a client that never joined, say after
+      // a reload, may be missing from a running game.
+      if (!everJoined || latest !== null) {
         giveUpTimer ??= setTimeout(() => {
           errorText = 'Connection lost';
           stop();
