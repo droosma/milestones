@@ -5,7 +5,7 @@ import { canTakeDiscard, faceOf } from '@milestones/engine';
 import { type TableView, firstName, useGameView } from '../../data/game';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
-import { usableCards } from './usableCards';
+import { lastPair, usableCards } from './usableCards';
 
 /** True when the discard pile holds a top card that the engine lets you take. */
 export function discardTakable(view: TableView): boolean {
@@ -37,6 +37,9 @@ function stepText(view: TableView, timeIsUp: boolean): string {
     return canAdd
       ? 'Last card: add it to a highlighted meld or Discard it. Either one ends the hand'
       : 'Last card: tap it, then Discard to end the hand';
+  }
+  if (lastPair(view)) {
+    return 'Two cards left: add both to a highlighted meld to end the hand';
   }
   return canAdd
     ? 'Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn'

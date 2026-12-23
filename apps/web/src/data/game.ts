@@ -26,6 +26,7 @@ import {
   formMeld,
   getProfile,
   hit,
+  hitPair,
   ok,
   planMilestone,
 } from '@milestones/engine';
@@ -313,12 +314,14 @@ export type GameClient = {
    *  in step 'play' and once your milestone is down (DESIGN.md 4); a card
    *  that is not in your hand, or a meld that is not there, reports
    *  'unknown-card'. A hit that empties your hand goes out: the step is
-   *  'done', with no discard left to make. */
+   *  'done', with no discard left to make. `secondCardId` adds a pair to a
+   *  run of pairs, as the engine's `hitPair`. */
   hit(
     cardId: CardId,
     owner: PlayerIndex,
     meldIndex: number,
     end?: RunEnd,
+    secondCardId?: CardId,
   ): Result<void, HitError | 'wrong-step' | 'must-lay-down-first' | 'unknown-card'>;
   /** Resigns the game: it ends with the opponent as winner (DESIGN.md 6: a
    *  resign is a normal loss). Ignored when the game is already over. */
@@ -490,15 +493,16 @@ function fakeClient(scene: SceneData): GameClient {
       return ok(undefined);
     },
 
-    hit(cardId, owner, meldIndex, end) {
+    hit(cardId, owner, meldIndex, end, secondCardId) {
       if (state.step !== 'play') {
         return err('wrong-step');
       }
       if (!state.you.laidDown) {
         return err('must-lay-down-first');
       }
-      const handIndex = state.you.hand.findIndex((card) => card.id === cardId);
-      if (handIndex === -1) {
+      const card = state.you.hand.find((candidate) => candidate.id === cardId);
+      const second = state.you.hand.find((candidate) => candidate.id === secondCardId);
+      if (card === undefined || (secondCardId !== undefined && second === undefined)) {
         return err('unknown-card');
       }
       // The seat whose melds the card joins: 0 is you, 1 the opponent.
@@ -509,15 +513,17 @@ function fakeClient(scene: SceneData): GameClient {
         // reports 'unknown-card', like a card that is not in the hand.
         return err('unknown-card');
       }
-      const card = state.you.hand[handIndex]!;
-      const hitMeld = hit(meld, card, state.side, end);
+      const hitMeld =
+        second === undefined
+          ? hit(meld, card, state.side, end)
+          : hitPair(meld, [card, second], state.side);
       if (!hitMeld.ok) {
         return err(hitMeld.error);
       }
       // Replace the meld on its owner, then take the card out of the hand;
       // the two patches merge when you hit your own meld.
       const newMelds = ownerMelds.map((m, i) => (i === meldIndex ? hitMeld.value : m));
-      const hand = state.you.hand.filter((_, i) => i !== handIndex);
+      const hand = state.you.hand.filter((c) => c.id !== cardId && c.id !== secondCardId);
       if (owner === 0) {
         state.you = { ...state.you, hand, melds: newMelds };
       } else {

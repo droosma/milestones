@@ -1,6 +1,6 @@
 import { type JSX, useContext, useMemo, useState, useSyncExternalStore } from 'react';
 
-import { type CardId, type RunEnd, getProfile } from '@milestones/engine';
+import { type CardId, getProfile } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
 import { useSizes } from '../../ui/useSizes';
@@ -61,8 +61,12 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
     view.step === 'play' && view.you.laidDown && selectedCard !== null
       ? {
           card: selectedCard,
-          onHit: (meldIndex: number, end?: RunEnd) => {
-            const result = client?.hit(selectedCard.id, owner, meldIndex, end);
+          hand: view.you.hand,
+          onHit: (...[meldIndex, end, secondCardId]) => {
+            const result =
+              secondCardId === undefined
+                ? client?.hit(selectedCard.id, owner, meldIndex, end)
+                : client?.hit(selectedCard.id, owner, meldIndex, end, secondCardId);
             setHitError(result === undefined || result.ok ? null : result.error);
           },
         }

@@ -2,22 +2,27 @@ import { type JSX } from 'react';
 
 import {
   type Card as EngineCard,
+  type CardId,
   type LaidMeld,
+  type PairHit,
   type RunEnd,
   type Side,
   canHit,
   faceOf,
   hit,
+  pairHits,
 } from '@milestones/engine';
 
 import { Card } from '../../cards/Card';
 import { useSizes } from '../../ui/useSizes';
 import styles from './Table.module.css';
 
-/** The selected hand card that may hit, and what a tap on a target does. */
+/** The selected hand card that may hit, the hand it comes from, and what a tap
+ *  on a target does. `secondCardId` is the partner of a pair. */
 export type Hitting = {
   card: EngineCard;
-  onHit: (meldIndex: number, end?: RunEnd) => void;
+  hand: readonly EngineCard[];
+  onHit: (meldIndex: number, end?: RunEnd, secondCardId?: CardId) => void;
 };
 
 /** The targets the card has on a meld, as the engine answers: none, the meld
@@ -31,10 +36,16 @@ function hitEnds(meld: LaidMeld, card: EngineCard, side: Side): (RunEnd | undefi
   return low.ok && high.ok && low.value.start !== high.value.start ? ['low', 'high'] : [undefined];
 }
 
+/** What a pair target says it adds. */
+function pairText({ value, withWild }: PairHit): string {
+  return withWild ? `${value} + Wild` : `Both ${value}s`;
+}
+
 /** The laid-down melds of one player as small cards: one card per card the
  *  melds hold, in display order. With `hitting`, every meld the card may join
  *  is highlighted and tappable; `owner` names the melds' player in the names
- *  of those targets. */
+ *  of those targets. A run of pairs also has a target at each end where a
+ *  pair of the next number joins. */
 export function LaidCards(props: {
   melds: readonly LaidMeld[];
   side: Side;
@@ -51,12 +62,14 @@ export function LaidCards(props: {
           <Card key={card.id} face={faceOf(card, side)} side={side} width={width} />
         ));
         const ends = hitting === undefined ? [] : hitEnds(meld, hitting.card, side);
+        const pairs = hitting === undefined ? [] : pairHits(meld, hitting.card, hitting.hand, side);
         const key = meld.cards.map((card) => card.id).join();
         const name = `${owner} meld ${meldIndex + 1}`;
-        if (hitting === undefined || ends.length === 0) {
+        if (hitting === undefined || (ends.length === 0 && pairs.length === 0)) {
           return cards;
         }
-        if (ends.length === 1) {
+        // The meld itself as a target for the selected card alone.
+        const meldButton = (): JSX.Element => {
           return (
             <button
               key={key}
@@ -69,6 +82,34 @@ export function LaidCards(props: {
             >
               {cards}
             </button>
+          );
+        };
+        if (ends.length === 1 && pairs.length === 0) {
+          return meldButton();
+        }
+        const pairButton = (end: RunEnd): JSX.Element | null => {
+          const pair = pairs.find((candidate) => candidate.end === end);
+          return pair === undefined ? null : (
+            <button
+              type="button"
+              className={`${styles.hitEnd} ${styles.hitTarget}`}
+              aria-label={`Hit ${name}: ${pairText(pair)}`}
+              onClick={() => {
+                hitting.onHit(meldIndex, undefined, pair.partnerId);
+              }}
+            >
+              {pairText(pair)}
+            </button>
+          );
+        };
+        // Only a run of pairs has pair targets, and it has no single-card ends.
+        if (ends.length < 2) {
+          return (
+            <span key={key} className={styles.meldGroup}>
+              {pairButton('low')}
+              {ends.length === 1 ? meldButton() : cards}
+              {pairButton('high')}
+            </span>
           );
         }
         const endButton = (end: RunEnd): JSX.Element => (

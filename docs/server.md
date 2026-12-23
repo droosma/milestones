@@ -382,7 +382,7 @@ from the event log alone. They are stored in `game_players.summary`.
 | `hands`          | hands that were scored (`handEnded` events), the same for both seats       |
 | `milestones`     | scored hands in which the seat had laid down its milestone                 |
 | `penalty`        | the sum of the seat's penalty points over the scored hands                 |
-| `hits`           | `hit` events of the seat                                                   |
+| `hits`           | `hit` events of the seat; a pair is one hit                                |
 | `blocksPlayed`   | `blocked` events of the other seat                                         |
 | `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
 | `timeouts`       | `timeout` entries of the seat, which only old logs have                    |
@@ -676,20 +676,22 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 ### Client messages
 
-| `type`         | Fields                                 | Meaning                                            |
-| -------------- | -------------------------------------- | -------------------------------------------------- |
-| `join`         | none                                   | join a game, or reconnect to it                    |
-| `draw`         | `source`: `pile` or `discard`          | take the top card of that pile                     |
-| `layDown`      | `groups`: list of meld groups          | lay down the milestone                             |
-| `hit`          | `cardId`, `owner`, `meldIndex`, `end`? | add a hand card to a laid meld                     |
-| `discard`      | `cardId`: number                       | end the turn                                       |
-| `resign`       | none                                   | concede the game                                   |
-| `claimTimeout` | none                                   | end the game after the time of the opponent's turn |
-| `rematch`      | none                                   | ask for a rematch                                  |
+| `type`         | Fields                                                  | Meaning                                            |
+| -------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| `join`         | none                                                    | join a game, or reconnect to it                    |
+| `draw`         | `source`: `pile` or `discard`                           | take the top card of that pile                     |
+| `layDown`      | `groups`: list of meld groups                           | lay down the milestone                             |
+| `hit`          | `cardId`, `secondCardId`?, `owner`, `meldIndex`, `end`? | add a hand card, or a pair, to a laid meld         |
+| `discard`      | `cardId`: number                                        | end the turn                                       |
+| `resign`       | none                                                    | concede the game                                   |
+| `claimTimeout` | none                                                    | end the game after the time of the opponent's turn |
+| `rematch`      | none                                                    | ask for a rematch                                  |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
   `end` is `low` or `high`, for a hit at one end of a run.
+  `secondCardId` is the other card of a pair on a run of pairs. It is optional,
+  so an older page and stored move logs stay valid.
 
 ### Server messages
 
@@ -776,7 +778,7 @@ Each game event has its own `type`:
 | `drew`        | `player`, `source` (`pile` or `discard`), `cardId`                |
 | `reshuffled`  | `drawCount`                                                       |
 | `laidDown`    | `player`, `milestone`                                             |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId`                          |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId`?         |
 | `discarded`   | `player`, `cardId`                                                |
 | `flipped`     | `player`, `side`                                                  |
 | `blocked`     | `player`                                                          |

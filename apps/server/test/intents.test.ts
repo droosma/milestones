@@ -1,7 +1,7 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
-import { type PlayerIndex, createDeck, faceOf, other, viewFor } from '@milestones/engine';
+import { type PlayerIndex, createDeck, faceOf, formMeld, other, viewFor } from '@milestones/engine';
 
 import { getGame, putGame } from '../src/storage.js';
 import { connectAs, createRoom, dealtRoom, nextOf, readLog, readStorage } from './helpers.js';
@@ -88,6 +88,48 @@ describe('game intents', () => {
     expect((await readLog(stub)).slice(1)).toMatchObject([
       { type: 'move', seat: current, intent: layDown, events: [{ type: 'laidDown' }] },
       { type: 'move', seat: current, intent: hit, events: [{ type: 'hit', cardId: 16 }] },
+    ]);
+  });
+
+  it('adds a pair to a run of pairs, logs it and tells both players', async () => {
+    const { stub, player, opponent, current } = await turnRoom();
+    // Two 9s, 10s and 11s, and a card that stays.
+    const deck = createDeck('express');
+    const two = (value: number) => cardsOf(value).slice(0, 2);
+    const cardsOf = (value: number) =>
+      deck.filter((card) => {
+        const face = faceOf(card, 'color');
+        return face.kind === 'number' && face.value === value;
+      });
+    const laid = [...two(9), ...two(10)];
+    const [first, second] = two(11);
+    await runInDurableObject(stub, async (_room, state) => {
+      const game = (await getGame(state.storage))!;
+      game.state.step = 'play';
+      const run = formMeld({ kind: 'pairRun', size: 4 }, laid, 'color');
+      if (!run.ok) throw new Error(run.error);
+      Object.assign(game.state.players[current], {
+        laidDown: true,
+        melds: [run.value],
+        hand: [first!, second!, deck[0]!],
+      });
+      await putGame(state.storage, game);
+    });
+    const hit = {
+      type: 'hit',
+      cardId: first!.id,
+      secondCardId: second!.id,
+      owner: current,
+      meldIndex: 0,
+    };
+
+    player.send(JSON.stringify(hit));
+
+    const event = { type: 'hit', cardId: first!.id, secondCardId: second!.id };
+    expect((await nextMove(player)).events).toMatchObject([event]);
+    expect((await nextMove(opponent)).events).toMatchObject([event]);
+    expect((await readLog(stub)).slice(1)).toMatchObject([
+      { type: 'move', seat: current, intent: hit, events: [event] },
     ]);
   });
 

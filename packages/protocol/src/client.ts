@@ -34,10 +34,12 @@ export const LayDown = z.object({
 });
 
 /** Plays a card of the hand on one of the laid melds; `end` only applies
- *  to a run hit at its low or high end. */
+ *  to a run hit at its low or high end. `secondCardId` adds a pair. */
 export const Hit = z.object({
   type: z.literal('hit'),
   cardId: z.number(),
+  /** The other card of a pair on a run of pairs. */
+  secondCardId: z.number().optional(),
   owner: z.union([z.literal(0), z.literal(1)]),
   meldIndex: z.number().int().min(0),
   end: z.enum(['low', 'high']).optional(),

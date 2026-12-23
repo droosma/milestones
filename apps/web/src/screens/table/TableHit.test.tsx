@@ -124,8 +124,9 @@ describe('hitting a meld', () => {
 
   it.each([
     ['amber 10, can be used', 1],
-    ['wild, can be used', 1],
-    ['amber 11', 0],
+    // The wild joins alone, or with the 11 as a pair.
+    ['wild, can be used', 2],
+    ['amber 11, can be used', 1],
   ])('highlights a run of pairs for %s %i time(s)', async (name, count) => {
     const user = userEvent.setup();
     const deck = createDeck('express');

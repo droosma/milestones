@@ -84,6 +84,7 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     owner: PlayerIndex,
     meldIndex: z.number(),
     cardId: z.number(),
+    secondCardId: z.number().optional(),
   }),
   z.object({ type: z.literal('discarded'), player: PlayerIndex, cardId: z.number() }),
   z.object({ type: z.literal('flipped'), player: PlayerIndex, side: Side }),

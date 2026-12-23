@@ -545,18 +545,18 @@ behind `#/game/<id>`.
 
 The one interface every table screen reads:
 
-| Method                                | What it does                                                                                                                                                                                          |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `view()`                              | the current `TableView`, the same object until the next change                                                                                                                                        |
-| `subscribe(listener)`                 | registers a listener for the next change and returns the removal                                                                                                                                      |
-| `draw(source)`                        | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                     |
-| `discard(cardId)`                     | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                        |
-| `layDown(groups)`                     | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                             |
-| `hit(cardId, owner, meldIndex, end?)` | adds a hand card to a laid-down meld, yours (`owner` 0) or the opponent's (1), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
-| `resign()`                            | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                  |
-| `arrangement()`                       | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                               |
-| `result()`                            | the `GameResult` end state of the game, or null while the game runs                                                                                                                                   |
-| `closeHandSummary()`                  | drops `handSummary` from the view, on this device only                                                                                                                                                |
+| Method                                               | What it does                                                                                                                                                                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view()`                                             | the current `TableView`, the same object until the next change                                                                                                                                                                        |
+| `subscribe(listener)`                                | registers a listener for the next change and returns the removal                                                                                                                                                                      |
+| `draw(source)`                                       | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                                                     |
+| `discard(cardId)`                                    | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                                                        |
+| `layDown(groups)`                                    | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                                                             |
+| `hit(cardId, owner, meldIndex, end?, secondCardId?)` | adds a hand card, or with `secondCardId` a pair, to a laid-down meld, yours (`owner` 0) or the opponent's (1), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
+| `resign()`                                           | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                                                  |
+| `arrangement()`                                      | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                                                               |
+| `result()`                                           | the `GameResult` end state of the game, or null while the game runs                                                                                                                                                                   |
+| `closeHandSummary()`                                 | drops `handSummary` from the view, on this device only                                                                                                                                                                                |
 
 `createFakeGameClient(sceneId)` builds the fake client for a scene; an
 unknown scene id throws.
@@ -831,6 +831,13 @@ buttons pick the end. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
 melds take the card, and a tap calls `client.hit`. A refused hit shows its
 reason above the hand until you select a card. A hit that empties your hand
 goes out, with no discard.
+
+A run of pairs also gets a target at the end where a pair of the next number
+joins, when the selected card has a partner for it in the hand. Its text says
+what a tap adds: "Both 11s", or "11 + Wild" when only a wild can be the partner.
+The engine's `pairHits` picks the partner. Cards of such a pair are marked as
+usable. With two cards left that form such a pair, the step line says that
+adding both ends the hand.
 
 ### Resign
 

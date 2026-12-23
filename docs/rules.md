@@ -137,8 +137,10 @@ table — yours or your opponent's — if the card fits that meld.
 - **Run of pairs**: takes a card of a number that is already in it, any number
   of times — a third 10 joins 9, 9, 10, 10. A Wild always fits, as a card of
   one of those numbers. A single card of the next number below or above does
-  not fit: that number joins only as a pair, two cards at once. Adding a pair
-  follows in the next issue. A run that already holds a single card at an end,
+  not fit: that number joins only as a pair, two cards at once: two cards of
+  that number, or one of them and a Wild. So 11, 11 joins 9, 9, 10, 10. The
+  run never grows past 12 or below 1. Adding a pair counts as one hit, and
+  with your last two cards it ends the hand. A run that already holds a single card at an end,
   from the earlier rule, stays valid and that number counts as in the run.
 - A color run keeps one color: the added card's color must be free (a Wild) or
   equal to the run's color. A color group or color run that has no color yet
