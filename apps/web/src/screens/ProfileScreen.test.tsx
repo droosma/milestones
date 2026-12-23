@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '../App';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
+import { createFakeStatsClient, StatsProvider } from '../data/stats';
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { ProfileScreen } from './ProfileScreen';
 
@@ -21,7 +22,9 @@ async function renderProfileRoute(client = createFakePlayerClient()): Promise<vo
   history.replaceState(null, '', '/#/profile');
   render(
     <PlayerProvider client={client}>
-      <App />
+      <StatsProvider client={createFakeStatsClient()}>
+        <App />
+      </StatsProvider>
     </PlayerProvider>,
   );
   await screen.findByRole('heading', { level: 1, name: 'Alex R.' });
@@ -132,7 +135,9 @@ describe('ProfileScreen', () => {
     history.replaceState(null, '', '/#/profile');
     render(
       <PlayerProvider client={createFakePlayerClient()}>
-        <App />
+        <StatsProvider client={createFakeStatsClient()}>
+          <App />
+        </StatsProvider>
       </PlayerProvider>,
     );
     expect(await screen.findByRole('heading', { level: 1, name: 'Alex R.' })).toBeDefined();
