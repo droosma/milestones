@@ -7,6 +7,7 @@ import { type Presence, useAccount } from '../data/account';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { MODES, MODE_ORDER } from './modes';
+import dialog from '../ui/Dialog.module.css';
 import styles from './ChallengeSheet.module.css';
 
 /** The two paces a challenge can name (DESIGN.md section 7). */
@@ -152,17 +153,17 @@ export function ChallengeSheet(props: {
   }
 
   return (
-    <div className={styles.overlay}>
+    <div className={`${styles.overlay} ${dialog.overlay}`}>
       <section
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={TITLE_ID}
         tabIndex={-1}
-        className={styles.sheet}
+        className={`${styles.sheet} ${dialog.sheet}`}
         onKeyDown={onSheetKeyDown}
       >
-        <div className={styles.grabber} />
+        <div className={`${styles.grabber} ${dialog.handle}`} />
 
         <header className={styles.header}>
           <Avatar initials={buddy.initials} color={buddy.avatarColor} size={48} />
@@ -287,24 +288,26 @@ export function ChallengeSheet(props: {
           Buddy games are unrated. Your rating does not change.
         </p>
 
-        {sent ? (
-          <p className={styles.sentNote} role="status">
-            Challenge sent
-          </p>
-        ) : (
-          <button
-            type="button"
-            className={styles.sendButton}
-            onClick={() => {
-              // TODO: hand the challenge to the account layer once it can
-              // deliver one; until then the parent keeps the picked values.
-              props.onSend?.({ mode, pace, hours });
-              setSent(true);
-            }}
-          >
-            Send {summary} challenge
-          </button>
-        )}
+        <div className={dialog.footer}>
+          {sent ? (
+            <p className={styles.sentNote} role="status">
+              Challenge sent
+            </p>
+          ) : (
+            <button
+              type="button"
+              className={styles.sendButton}
+              onClick={() => {
+                // TODO: hand the challenge to the account layer once it can
+                // deliver one; until then the parent keeps the picked values.
+                props.onSend?.({ mode, pace, hours });
+                setSent(true);
+              }}
+            >
+              Send {summary} challenge
+            </button>
+          )}
+        </div>
       </section>
     </div>
   );

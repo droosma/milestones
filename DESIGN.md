@@ -474,6 +474,8 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
   Challenge and async games are hidden there and stay available in development.
 - **Proposed**: Phone-first, portrait, 390 px wide as the reference size. One
   thumb reaches every action: the hand and the action buttons sit at the bottom.
+- **Decided**: A wide window gets its own layout with larger cards that uses the
+  space. The phone layout stays the reference.
 - **Proposed**: The look: an ink-navy table (`#0F1B2A`), warm paper cards
   (`#FBF8F1`), and one gold accent (`#F2B544`) for primary actions and "your
   turn". Headings in Space Grotesk, body text in Inter.

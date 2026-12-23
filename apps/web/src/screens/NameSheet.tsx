@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { validName } from '../data/friendGame';
+import dialog from '../ui/Dialog.module.css';
 import styles from './NameSheet.module.css';
 
 const TITLE_ID = 'name-sheet-title';
@@ -33,7 +34,7 @@ export function NameSheet(props: {
 
   return (
     <div
-      className={styles.overlay}
+      className={`${styles.overlay} ${dialog.overlay}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           props.onClose?.();
@@ -44,7 +45,7 @@ export function NameSheet(props: {
         role="dialog"
         aria-modal="true"
         aria-labelledby={TITLE_ID}
-        className={styles.sheet}
+        className={`${styles.sheet} ${dialog.sheet}`}
         onSubmit={(event) => {
           event.preventDefault();
           if (name !== null && !saving) {
@@ -74,14 +75,16 @@ export function NameSheet(props: {
             Your name was not saved. Try again.
           </p>
         )}
-        <button type="submit" className={styles.submit} disabled={name === null || saving}>
-          Continue
-        </button>
-        {props.onClose !== undefined && (
-          <button type="button" className={styles.cancel} onClick={props.onClose}>
-            Cancel
+        <div className={dialog.footer}>
+          <button type="submit" className={styles.submit} disabled={name === null || saving}>
+            Continue
           </button>
-        )}
+          {props.onClose !== undefined && (
+            <button type="button" className={styles.cancel} onClick={props.onClose}>
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
     </div>
   );

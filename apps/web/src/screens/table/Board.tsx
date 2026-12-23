@@ -1,10 +1,11 @@
-import { type JSX, useContext } from 'react';
+import { type JSX, type ReactNode, useContext } from 'react';
 
 import { type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, initials, useGameView, firstName } from '../../data/game';
 import { Avatar } from '../../ui/Avatar';
+import { useSizes } from '../../ui/useSizes';
 import { MODES } from '../modes';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
@@ -26,10 +27,17 @@ function flippedSide(side: Side): Side {
  *  both piles around the turn timer and the milestone trail. Reads the view
  *  from the game client and draws the piles as buttons, enabled only in the
  *  draw step, and the line that says what to do. `hitting` makes the opponent's
- *  melds targets of a hit; `nudge` draws attention to the line. */
-export function Board(props: { hitting?: Hitting; nudge?: number }): JSX.Element {
+ *  melds targets of a hit; `nudge` draws attention to the line. On a wide
+ *  window `left` and `right` stand beside the piles. */
+export function Board(props: {
+  hitting?: Hitting;
+  nudge?: number;
+  left?: ReactNode;
+  right?: ReactNode;
+}): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
+  const sizes = useSizes();
   const canDraw = view.step === 'draw';
   const milestones = getProfile(view.mode).milestones;
   const opponentMilestone = milestones[view.opponent.milestone - 1];
@@ -88,39 +96,42 @@ export function Board(props: { hitting?: Hitting; nudge?: number }): JSX.Element
             >
               {Array.from({ length: view.opponent.handCount }, (_, index) => (
                 <span key={index} className={styles.backCard} aria-hidden="true">
-                  <Card face={null} width={18} />
+                  <Card face={null} width={sizes.back} />
                 </span>
               ))}
             </div>
           )}
         </div>
-        {opponentOtherSide.length > 0 && (
-          <>
-            <div className={styles.otherSideCaption}>
-              You can see the other side of {firstName(view.opponent.name)}'s hand
-            </div>
-            <div
-              className={styles.otherSideRow}
-              role="group"
-              aria-label={`The other side of ${view.opponent.name}'s hand`}
-            >
-              {opponentOtherSide.map((card) => (
-                <Card
-                  key={card.id}
-                  face={faceOf(card, flippedSide(view.side))}
-                  side={flippedSide(view.side)}
-                  width={28}
-                />
-              ))}
-            </div>
-          </>
-        )}
-        <LaidCards
-          melds={view.opponent.melds}
-          side={view.side}
-          owner={`${view.opponent.name}'s`}
-          hitting={props.hitting}
-        />
+        {/* Beside the opponent on a wide window; no box of its own on a phone. */}
+        <div className={styles.opponentSide}>
+          {opponentOtherSide.length > 0 && (
+            <>
+              <div className={styles.otherSideCaption}>
+                You can see the other side of {firstName(view.opponent.name)}'s hand
+              </div>
+              <div
+                className={styles.otherSideRow}
+                role="group"
+                aria-label={`The other side of ${view.opponent.name}'s hand`}
+              >
+                {opponentOtherSide.map((card) => (
+                  <Card
+                    key={card.id}
+                    face={faceOf(card, flippedSide(view.side))}
+                    side={flippedSide(view.side)}
+                    width={sizes.otherSide}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          <LaidCards
+            melds={view.opponent.melds}
+            side={view.side}
+            owner={`${view.opponent.name}'s`}
+            hitting={props.hitting}
+          />
+        </div>
         <MilestoneTrail
           label={`${view.opponent.name}'s milestones: ${view.opponent.milestone - 1} of ${milestones.length} done`}
           current={view.opponent.milestone}
@@ -128,50 +139,56 @@ export function Board(props: { hitting?: Hitting; nudge?: number }): JSX.Element
         />
       </section>
 
-      <section className={styles.piles} aria-label="Draw and discard piles">
-        <div className={styles.pileColumn}>
-          {/* Flip draws the other side of the top card face up under the
-              pile (docs/design/Flip.dc.html, DESIGN.md 5); every other mode
-              draws the card back. */}
-          <button
-            type="button"
-            className={styles.pileButton}
-            disabled={!canDraw}
-            aria-label={`Draw pile, ${view.drawCount} cards left`}
-            onClick={() => {
-              client?.draw('pile');
-            }}
-          >
-            <Card face={view.drawTopOtherSide} side={flippedSide(view.side)} width={64} />
-          </button>
-          <span className={styles.pileLabel}>
-            Draw · <span>{view.drawCount}</span>
-          </span>
-          {view.drawTopOtherSide !== null && (
-            <span className={styles.pileLabel}>other side shown</span>
-          )}
-        </div>
-        <TurnTimer />
-        <div className={styles.pileColumn}>
-          <button
-            type="button"
-            className={styles.pileButton}
-            disabled={!canDraw || !discardTakable(view)}
-            aria-label={
-              discardFace === null
-                ? 'Discard pile, empty'
-                : `Discard pile, top card ${cardLabel(discardFace)}`
-            }
-            onClick={() => {
-              client?.draw('discard');
-            }}
-          >
-            <Card face={discardFace} side={view.side} width={64} />
-          </button>
-          <span className={styles.pileLabel}>Discard</span>
-          {view.lastEvent !== null && <span className={styles.pileLabel}>{view.lastEvent}</span>}
-        </div>
-      </section>
+      <div className={styles.middle}>
+        {props.left !== undefined && <div className={styles.beside}>{props.left}</div>}
+
+        <section className={styles.piles} aria-label="Draw and discard piles">
+          <div className={styles.pileColumn}>
+            {/* Flip draws the other side of the top card face up under the
+                pile (docs/design/Flip.dc.html, DESIGN.md 5); every other mode
+                draws the card back. */}
+            <button
+              type="button"
+              className={styles.pileButton}
+              disabled={!canDraw}
+              aria-label={`Draw pile, ${view.drawCount} cards left`}
+              onClick={() => {
+                client?.draw('pile');
+              }}
+            >
+              <Card face={view.drawTopOtherSide} side={flippedSide(view.side)} width={sizes.pile} />
+            </button>
+            <span className={styles.pileLabel}>
+              Draw · <span>{view.drawCount}</span>
+            </span>
+            {view.drawTopOtherSide !== null && (
+              <span className={styles.pileLabel}>other side shown</span>
+            )}
+          </div>
+          <TurnTimer />
+          <div className={styles.pileColumn}>
+            <button
+              type="button"
+              className={styles.pileButton}
+              disabled={!canDraw || !discardTakable(view)}
+              aria-label={
+                discardFace === null
+                  ? 'Discard pile, empty'
+                  : `Discard pile, top card ${cardLabel(discardFace)}`
+              }
+              onClick={() => {
+                client?.draw('discard');
+              }}
+            >
+              <Card face={discardFace} side={view.side} width={sizes.pile} />
+            </button>
+            <span className={styles.pileLabel}>Discard</span>
+            {view.lastEvent !== null && <span className={styles.pileLabel}>{view.lastEvent}</span>}
+          </div>
+        </section>
+
+        {props.right !== undefined && <div className={styles.beside}>{props.right}</div>}
+      </div>
 
       <StepLine nudge={props.nudge} />
     </div>

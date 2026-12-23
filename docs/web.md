@@ -2,7 +2,9 @@
 
 The developer guide to `apps/web`, the React app that renders the Milestones
 screens. It is built with Vite and draws every screen at the reference phone
-size of 390 x 844 px, the size of the design canvas in `docs/design/`.
+size of 390 x 844 px, the size of the design canvas in `docs/design/`. In a
+wide window the game table and the dialogs have their own layout, see _Wide
+window_.
 
 ## Run it
 
@@ -208,6 +210,10 @@ The modules of the app shell:
   `navigate` and `useRoute`. See _Routes_.
 - `src/ui/AppFrame.tsx` — the phone frame: the content area and, with `tabs`,
   the bottom tab bar.
+- `src/ui/useSizes.ts` — whether the window is wide, and the card and timer
+  sizes. See _Wide window_.
+- `src/ui/Dialog.module.css` — what makes a sheet a centered dialog in a wide
+  window. See _Wide window_.
 - `src/ui/TabBar.tsx` — the bottom tab bar: Play, Games, Buddies, Stats.
 - `src/ui/Avatar.tsx` — the avatar circle every screen shares: the initials on
   a player's avatar colour, at one of the design sizes.
@@ -785,8 +791,9 @@ shows as selected.
 
 ### Hand
 
-`Hand.tsx`: the player's cards at 52 px, overlapping so a full hand of
-twelve fits the 390 px reference screen. The card drawn this turn
+`Hand.tsx`: the player's cards, 52 px on a phone, overlapping so a full hand
+of twelve fits the 390 px reference screen (for the wide window, see _Wide
+window_). The card drawn this turn
 (`drawnCardId`) is raised; tapping a card selects it and lifts it.
 
 ### Actions
@@ -1096,6 +1103,37 @@ opens:
 `SCREEN_TABS` maps each screen to its tab, so the bar highlights the tab of
 the current screen and a deep link highlights its tab too; every other screen
 highlights Play. The table route shows no tab bar.
+
+## Wide window
+
+A window at least 900 px wide and 640 px high is wide. Below that, everything
+draws as on the phone, which stays the reference. The script has the condition
+in `src/ui/useSizes.ts` (`WIDE_MIN_WIDTH`, `WIDE_MIN_HEIGHT`); every `@media`
+rule of the style sheets repeats it, and a test keeps them the same.
+
+`sizesFor(width, height)` gives the sizes, and `useSizes()` follows a resize.
+`Board`, `Hand`, `LaidCards`, `TimerRing` and `LayDownSheet` use it. The card
+widths grow with the height of the window up to 880 px, for example the hand
+from 72 to 112 px, and up to a quarter more on a large monitor. In a high,
+narrow window the hand stays small enough for twelve cards side by side.
+
+The game table (`GameScreen` and `TableScreen`) takes the window, up to
+1240 px wide and up to 1480 px on a large monitor, and does not scroll:
+
+1. the mode, hand number and points, with the menu;
+2. the opponent with their card backs, and on the right their laid-down cards,
+   in Flip also the other side of their hand;
+3. your milestone, the piles around the timer, and your laid-down cards;
+4. the line that says what to do, the hand and the buttons.
+
+Many laid-down cards wrap and scroll inside their own area. The milestone panel
+and the meld area stand beside the piles, so `TableScreen` passes them to
+`Board`: the order of the page and of the keyboard focus is the order on the
+screen.
+
+Lay down, the end of a hand, Resign, Change name, Delete account and Challenge
+are centered dialogs, 480 px wide and Lay down 760 px. Their buttons stay in
+sight while the rest scrolls. The other screens keep the phone column.
 
 ## Cards
 

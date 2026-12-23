@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { GameContext, type HandSummary, firstName, useGameView } from '../../data/game';
 import { useSheetFocus } from '../../ui/useSheetFocus';
+import dialog from '../../ui/Dialog.module.css';
 import styles from './HandEndSheet.module.css';
 
 /** The title and the line that explains it. */
@@ -36,7 +37,7 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
 
   return (
     <div
-      className={styles.overlay}
+      className={`${styles.overlay} ${dialog.overlay}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           close();
@@ -49,7 +50,7 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={styles.sheet}
+        className={`${styles.sheet} ${dialog.sheet}`}
         onKeyDown={sheet.onKeyDown}
       >
         <header>
@@ -87,9 +88,11 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
         <p className={styles.turn} role="status">
           {view.step === 'done' ? '' : 'It is your turn.'}
         </p>
-        <button type="button" className={styles.nextButton} onClick={close}>
-          Next hand
-        </button>
+        <div className={dialog.footer}>
+          <button type="button" className={styles.nextButton} onClick={close}>
+            Next hand
+          </button>
+        </div>
       </section>
     </div>
   );
