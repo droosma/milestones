@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,7 +42,10 @@ describe('without previews', () => {
   it.each(PREVIEW_HASHES)('opens Home for %s', async (hash) => {
     renderApp(hash);
     expect(await startButton()).toBeDefined();
-    expect(document.documentElement.dataset.route).toBe('#/');
+    // An effect marks the route, so it can run after the button appears.
+    await waitFor(() => {
+      expect(document.documentElement.dataset.route).toBe('#/');
+    });
   });
 
   it('keeps the game, games, profile and sign-in routes', () => {
