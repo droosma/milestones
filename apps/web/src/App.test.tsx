@@ -370,6 +370,23 @@ describe('App, session ended during an action', () => {
     expect(await screen.findByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
   });
 
+  it('shows the sign-in screen when a later session check gets the 401', async () => {
+    const me = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json(PLAYER));
+    me.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    me.mockImplementation(async (input) =>
+      new URL(input as string).pathname === '/api/auth/config'
+        ? Response.json({ dev: false })
+        : new Response('No', { status: 401 }),
+    );
+    vi.stubGlobal('fetch', me);
+    vi.stubGlobal('WebSocket', RefusedSocket);
+    await open('/#/game/abc');
+
+    expect(
+      await screen.findByRole('link', { name: 'Continue with Google' }, { timeout: 8000 }),
+    ).toBeDefined();
+  }, 10_000);
+
   it.each([
     ['a 500', async () => new Response('Oops', { status: 500 })],
     ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],

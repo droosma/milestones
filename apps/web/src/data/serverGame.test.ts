@@ -34,7 +34,7 @@ const NOW = new Date('2026-12-22T12:00:00Z').getTime();
 let sockets: FakeSocket[];
 const socket = (): FakeSocket => sockets[sockets.length - 1]!;
 
-function start(checkSession: () => void = () => {}) {
+function start(checkSession: () => Promise<boolean> = async () => true) {
   return createServerGameClient('g1', 'Ana', checkSession, (url) => {
     sockets.push(new FakeSocket(url));
     return socket() as unknown as WebSocket;
@@ -501,17 +501,17 @@ describe('reconnect', () => {
     expect(client.view().lastEvent).toBe('Connection lost');
   });
 
-  it('checks the session once per outage, after the third close without a join', () => {
-    const check = vi.fn();
+  it('checks the session once per outage, after the third close without a join', async () => {
+    const check = vi.fn(async () => true);
     start(check);
     for (const delay of [500, 1000]) {
       socket().drop();
-      vi.advanceTimersByTime(delay);
+      await vi.advanceTimersByTimeAsync(delay);
     }
     expect(check).not.toHaveBeenCalled();
     for (const delay of [2000, 4000, 5000]) {
       socket().drop();
-      vi.advanceTimersByTime(delay);
+      await vi.advanceTimersByTimeAsync(delay);
     }
     expect(check).toHaveBeenCalledOnce();
 
@@ -519,8 +519,33 @@ describe('reconnect', () => {
     socket().receive(joined);
     for (const delay of [500, 1000, 2000]) {
       socket().drop();
-      vi.advanceTimersByTime(delay);
+      await vi.advanceTimersByTimeAsync(delay);
     }
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks the session again on a later close until the server answers', async () => {
+    let answer: (answered: boolean) => void = () => {};
+    const check = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    start(check);
+    const drop = async (delay: number) => {
+      socket().drop();
+      await vi.advanceTimersByTimeAsync(delay);
+    };
+    for (const delay of [500, 1000, 2000, 4000]) {
+      await drop(delay);
+    }
+    // No second call while the first one is under way.
+    expect(check).toHaveBeenCalledOnce();
+
+    answer(false);
+    await vi.advanceTimersByTimeAsync(0);
+    await drop(5000);
+    expect(check).toHaveBeenCalledTimes(2);
+
+    answer(true);
+    await vi.advanceTimersByTimeAsync(0);
+    await drop(5000);
     expect(check).toHaveBeenCalledTimes(2);
   });
 
