@@ -1,36 +1,135 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
+import type { ProfileId } from '@milestones/engine';
+import type { PlayerStats } from '@milestones/protocol';
+
 import { useAccount } from '../data/account';
+import {
+  formatPenalty,
+  formatPerHand,
+  formatRate,
+  formatReconnects,
+  formatTurnTime,
+} from '../data/format';
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
+import { useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
 import { MODES } from './modes';
 import { NameSheet } from './NameSheet';
 import styles from './ProfileScreen.module.css';
 
+/** The order of the mode cards, as in docs/design/Profile.dc.html. */
+const MODE_ORDER: ProfileId[] = ['express', 'flip', 'standard'];
+
+const gameCount = (games: number): string => `${games} ${games === 1 ? 'game' : 'games'}`;
+
+const joinMonth = new Intl.DateTimeFormat('en-GB', { month: 'long' });
+
+const statRows = (stats: PlayerStats): [string, string][] => [
+  ['Median turn time', formatTurnTime(stats.medianTurnMs)],
+  ['Milestones per hand', formatPerHand(stats.milestonesPerHand)],
+  ['Avg penalty per hand', formatPenalty(stats.penaltyPerHand)],
+  // One decimal, as in the design; `–` when there is nothing to divide by.
+  ['Hits per game', stats.hitsPerGame?.toFixed(1) ?? '–'],
+  ['Blocks played / received', `${stats.blocksPlayed} / ${stats.blocksReceived}`],
+  [
+    'Win rate starting first / second',
+    `${formatRate(stats.winRateStarting)} / ${formatRate(stats.winRateSecond)}`,
+  ],
+  ['Longest win streak', String(stats.longestWinStreak)],
+];
+
+/** The mode cards, the finishing card and the stats list of a player with games. */
+function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
+  return (
+    <>
+      <section aria-label="Modes">
+        <ul className={styles.modes}>
+          {MODE_ORDER.map((mode) => (
+            <li className={styles.modeCard} key={mode}>
+              <div className={styles.modeName}>{MODES[mode].name}</div>
+              <div className={styles.modeRecord}>
+                {stats.modes[mode].wins} W · {stats.modes[mode].losses} L
+              </div>
+              <div className={styles.modeGames}>{gameCount(stats.modes[mode].games)}</div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={styles.finishing} aria-label="Finishing games">
+        <h2 className={styles.finishingLabel}>Finishing games</h2>
+        <div className={styles.finishingStats}>
+          <div>
+            <div className={styles.finishingStatLabel}>Abandoned</div>
+            <div className={styles.finishingStatValue}>{stats.abandoned}</div>
+          </div>
+          <div>
+            <div className={styles.finishingStatLabel}>Timeout losses</div>
+            <div className={styles.finishingStatValue}>{stats.timeoutLosses}</div>
+          </div>
+          <div>
+            <div className={styles.finishingStatLabel}>Reconnects</div>
+            <div className={styles.finishingStatValue}>
+              {formatReconnects(stats.reconnects, stats.drops)}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.stats} aria-label="Stats">
+        <ul className={styles.statsList}>
+          {statRows(stats).map(([label, value]) => (
+            <li className={styles.statRow} key={label}>
+              <span className={styles.statLabel}>{label}</span>
+              <span className={styles.statValue}>{value}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 /** The profile screen of docs/design/Profile.dc.html: the signed-in player
- *  with avatar and record line, one rating card per mode, the reliability
- *  card and the stats list. */
+ *  with avatar, games count and join month, one record card per mode, the
+ *  finishing games card and the stats list. */
 export function ProfileScreen(): JSX.Element {
-  const account = useAccount();
-  const me = account.me();
-  const stats = account.profileStats();
+  // `useStats()` loads on mount, so a new key is how "Try again" loads again.
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <Profile
+      key={attempt}
+      onRetry={() => {
+        setAttempt((count) => count + 1);
+      }}
+    />
+  );
+}
+
+function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
+  const { avatarColor } = useAccount().me();
+  const stats = useStats();
   const { state, rename, signOut } = usePlayer();
   const [renaming, setRenaming] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
-  // The name is the player's own; the rest is still the sample account.
-  const name = state.status === 'signed-in' ? state.player.name : me.name;
+  // Signed out shows the sign-in screen in place of this one.
+  const player = state.status === 'signed-in' ? state.player : null;
+  const name = player?.name ?? '';
 
   return (
     <div className={styles.screen}>
       <header className={styles.header}>
-        <Avatar initials={initials(name)} color={me.avatarColor} size={56} />
+        <Avatar initials={initials(name)} color={avatarColor} size={56} />
         <div className={styles.identity}>
           <h1 className={styles.name}>{name}</h1>
-          <p className={styles.meta}>
-            {me.gamesPlayed} games · since {me.since} · {me.region}
-          </p>
+          {stats.status === 'ready' && player !== null && (
+            <p className={styles.meta}>
+              {gameCount(stats.data.total.games)} · since {joinMonth.format(player.createdAt)}
+            </p>
+          )}
         </div>
         <div className={styles.actions}>
           <button
@@ -62,52 +161,27 @@ export function ProfileScreen(): JSX.Element {
         )}
       </header>
 
-      <section aria-label="Mode ratings">
-        <ul className={styles.ratings}>
-          {stats.ratings.map((rating) => (
-            <li className={styles.ratingCard} key={rating.mode}>
-              <div className={styles.ratingMode}>{MODES[rating.mode].name}</div>
-              <div className={styles.ratingValue}>{rating.rating}</div>
-              <div className={styles.ratingRecord}>{rating.record}</div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className={styles.reliability} aria-label="Reliability">
-        <div className={styles.reliabilityHead}>
-          <span className={styles.reliabilityLabel}>Reliability</span>
-          <span className={styles.reliabilityScore}>{me.reliability}</span>
+      {stats.status === 'loading' && (
+        <p className={styles.notice} role="status">
+          Loading your stats…
+        </p>
+      )}
+      {stats.status === 'failed' && (
+        <div className={styles.failed}>
+          <p className={styles.notice} role="alert">
+            Your stats did not load.
+          </p>
+          <button type="button" className={styles.action} onClick={onRetry}>
+            Try again
+          </button>
         </div>
-        <div className={styles.reliabilityTrack}>
-          <div className={styles.reliabilityFill} style={{ width: `${me.reliability}%` }} />
-        </div>
-        <div className={styles.reliabilityStats}>
-          <div>
-            <div className={styles.reliabilityStatLabel}>Abandoned</div>
-            <div className={styles.reliabilityStatValue}>{stats.reliability.abandoned}</div>
-          </div>
-          <div>
-            <div className={styles.reliabilityStatLabel}>Timeout losses</div>
-            <div className={styles.reliabilityStatValue}>{stats.reliability.timeoutLosses}</div>
-          </div>
-          <div>
-            <div className={styles.reliabilityStatLabel}>Reconnects</div>
-            <div className={styles.reliabilityStatValue}>{stats.reliability.reconnects}</div>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.stats} aria-label="Stats">
-        <ul className={styles.statsList}>
-          {stats.stats.map(([label, value]) => (
-            <li className={styles.statRow} key={label}>
-              <span className={styles.statLabel}>{label}</span>
-              <span className={styles.statValue}>{value}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      )}
+      {stats.status === 'ready' &&
+        (stats.data.total.games === 0 ? (
+          <p className={styles.notice}>Play your first game to see your stats.</p>
+        ) : (
+          <Numbers stats={stats.data} />
+        ))}
 
       {renaming && (
         <NameSheet
