@@ -242,7 +242,9 @@ export function LayDownSheet(props: {
     const candidates =
       lost === undefined
         ? next.map((_, offset) => (highlighted + 1 + offset) % next.length)
-        : [lost];
+        : isComplete(lost, groups[lost]!)
+          ? [lost]
+          : [];
     const open = candidates.find((index) => !isComplete(index, next[index]!));
     if (open !== undefined) {
       setHighlighted(open);

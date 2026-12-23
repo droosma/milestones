@@ -761,8 +761,8 @@ The first group that is not complete is highlighted when the sheet opens. A
 tap or an Auto-arrange that completes the highlighted group moves the
 highlight to the next group that is not; a complete group picked by hand keeps
 the highlight, so it can take extra cards where the rules allow it. When a card
-leaves another group and that group is no longer complete, the highlight moves
-from the complete group to it; an incomplete group keeps the highlight.
+leaves another complete group and opens it, the highlight moves from the
+complete group to that one; an incomplete group keeps the highlight.
 
 The line at the top (`role="status"`) says where the milestone stands:
 
