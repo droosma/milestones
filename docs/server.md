@@ -22,13 +22,76 @@ secret.
 `npm run dev` starts the server and the web app together. Vite proxies `/api`
 to port 8787.
 
+## Deploy
+
+The workflow `.github/workflows/deploy.yml` deploys, only when it is started by
+hand, and only from `main`. [deploy.md](deploy.md) tells the owner how to set it
+up and use it.
+
+### Deploy configuration
+
+`apps/server/wrangler.toml` is the configuration of local runs and tests.
+`apps/server/scripts/deploy-config.mjs` writes `wrangler.deploy.toml`, which git
+ignores, from it and adds:
+
+- `database_id`, from the variable `D1_DATABASE_ID`. The workflow finds the D1
+  database `milestones`, creates it when it is not there, and passes its id.
+- `[assets]`: the Worker serves the web app of `apps/web/dist`, and runs first
+  only for `/api/*`.
+
+It fails when `wrangler.toml` has no `[[d1_databases]]` table or names
+`DEV_SIGN_IN` or `APP_ORIGIN`. With `--check` it needs no database id;
+`npm run deploy:check` uses that for a dry run.
+
+The workflow reads four secrets from the GitHub environment `production`:
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`. The last two go to the Worker with the deploy
+(`--secrets-file`). The migrations run before the new code is live and stay when
+the deploy fails, so each one must also work with the old code.
+
+### Version binding
+
+`wrangler.toml` binds the
+[version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/)
+of the Worker as `CF_VERSION`. `CF_VERSION.id` changes with each deploy.
+[`GET /api/health`](#get-apihealth) shows it, and a room uses it to tell a
+[socket lost to a deploy](#disconnects-and-reconnects) from a drop.
+
+### Smoke test
+
+`node scripts/smoke.mjs <url>` checks a running site from the outside:
+
+| Check                                        | Passes when                                     |
+| -------------------------------------------- | ----------------------------------------------- |
+| `/ gives the app`                            | `200` with the page of the app                  |
+| `/api/health is ok`                          | `200` with `ok: true`                           |
+| `/api/me gives 401`                          | `401`                                           |
+| `/api/me?dev=Ana gives 401`                  | `401`: the dev player is closed                 |
+| `/api/auth/google/start redirects to Google` | `302` to Google, with the callback of this site |
+| `/api/auth/config says dev: false`           | `dev` is `false`                                |
+
+It repeats all checks every 2 seconds until they all pass or 60 seconds are up,
+prints one `ok` or `FAIL` line for each, and exits `1` when one failed and `2`
+without a URL. It does not compare the version id. The workflow runs it on the
+address that the deploy reports. On a local server the two dev player checks
+fail, as they should.
+
 ## HTTP routes
 
 Every other method and path answers `404`.
 
 ### `GET /api/health`
 
-Answers `200` with `{ "ok": true }`.
+The health check: whether this version of the server can work. It needs no
+sign-in. `apps/server/src/health.ts` answers:
+
+- `200` with `{ "ok": true, "version": string }` when D1 answers and has the
+  newest migration. `version` is the [version id](#version-binding).
+- `503` with `{ "ok": false, "failed": "database" }` otherwise. Only the log says
+  why.
+
+A new migration must also become `NEWEST_MIGRATION` in `health.ts`;
+`health.test.ts` fails when it does not.
 
 ### `POST /api/games`
 
