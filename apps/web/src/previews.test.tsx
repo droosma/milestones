@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
 import { createFakePlayerClient, PlayerProvider } from './data/player';
+import { createFakeStatsClient, StatsProvider } from './data/stats';
 import { parseRoute } from './router';
 
 // A production build: the app without its preview screens.
@@ -23,7 +24,9 @@ function renderApp(hash: string): void {
   history.replaceState(null, '', `/${hash}`);
   render(
     <PlayerProvider client={createFakePlayerClient()}>
-      <App />
+      <StatsProvider client={createFakeStatsClient()}>
+        <App />
+      </StatsProvider>
     </PlayerProvider>,
   );
 }

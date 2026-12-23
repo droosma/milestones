@@ -64,7 +64,6 @@ function sampleGames(now: number): MyGames {
   return {
     open: [
       { gameId: 'open-1', mode: 'standard', openedAt: now - 2 * HOUR_MS, opponent: 'Jonas V.' },
-      { gameId: 'open-2', mode: 'express', openedAt: now - 3 * HOUR_MS, opponent: 'Priya S.' },
     ],
     finished: [
       {
@@ -74,6 +73,22 @@ function sampleGames(now: number): MyGames {
         won: true,
         endReason: 'completed',
         opponent: 'Mira K.',
+      },
+      {
+        gameId: 'finished-2',
+        mode: 'express',
+        endedAt: now - 72 * HOUR_MS,
+        won: false,
+        endReason: 'timeout-forfeit',
+        opponent: 'Priya S.',
+      },
+      {
+        gameId: 'finished-3',
+        mode: 'flip',
+        endedAt: now - 96 * HOUR_MS,
+        won: true,
+        endReason: 'resign',
+        opponent: null,
       },
     ],
   };
