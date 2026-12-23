@@ -118,9 +118,10 @@ export type Player = {
   deleteAccount(): Promise<'deleted' | 'open-games' | 'signed-out'>;
   /** The server no longer knows this session: shows signed out, without a call. */
   expire(): void;
-  /** Asks the server once whether the session still stands, and shows signed
-   *  out when it does not. A failure changes nothing. Stable across renders. */
-  verify(): void;
+  /** Asks the server whether the session still stands, and shows signed out
+   *  when it does not. Resolves false, and changes nothing, when the server
+   *  gave no answer. Stable across renders. */
+  verify(): Promise<boolean>;
 };
 
 const PlayerContext = createContext<Player | null>(null);
@@ -164,14 +165,17 @@ export function PlayerProvider({
     };
   }, [client, attempt]);
 
-  const verify = useCallback(() => {
-    void client.me().then(
-      (player) => {
-        if (player === null) setState({ status: 'signed-out' });
-      },
-      () => {},
-    );
-  }, [client]);
+  const verify = useCallback(
+    () =>
+      client.me().then(
+        (player) => {
+          if (player === null) setState({ status: 'signed-out' });
+          return true;
+        },
+        () => false,
+      ),
+    [client],
+  );
 
   const value = useMemo<Player>(
     () => ({
