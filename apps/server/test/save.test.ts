@@ -16,6 +16,7 @@ import {
   createRoom,
   nextOf,
   readStorage,
+  rejoin,
   runningRoom,
   setClock,
 } from './helpers.js';
@@ -76,22 +77,30 @@ async function expectSaved(room: Room, winner: PlayerIndex, endReason: string) {
   }
 }
 
-/** Makes the next `failures` batches of the room on D1 fail, which `saveGame`
- *  uses once per attempt. */
-async function failSaves(stub: Room['stub'], failures: number) {
-  let left = failures;
+/** Replaces the database calls of the room, and keeps its rooms. */
+async function useDb(stub: Room['stub'], calls: (real: D1Database) => Partial<D1Database>) {
   await runInDurableObject(stub, (instance) => {
     const { env: real } = instance as unknown as { env: Env };
     const db = {
       prepare: (sql: string) => real.DB.prepare(sql),
-      batch: (statements: D1PreparedStatement[]) =>
-        left-- > 0 ? Promise.reject(new Error('D1 is down')) : real.DB.batch(statements),
+      batch: (statements: D1PreparedStatement[]) => real.DB.batch(statements),
+      ...calls(real.DB),
     };
     Object.defineProperty(instance, 'env', {
       value: { GAME_ROOM: real.GAME_ROOM, DB: db },
       configurable: true,
     });
   });
+}
+
+/** Makes the next `failures` batches of the room on D1 fail, which `saveGame`
+ *  uses once per attempt. */
+async function failSaves(stub: Room['stub'], failures: number) {
+  let left = failures;
+  await useDb(stub, (db) => ({
+    batch: <T>(statements: D1PreparedStatement[]) =>
+      left-- > 0 ? Promise.reject(new Error('D1 is down')) : db.batch<T>(statements),
+  }));
 }
 
 /** Replaces the rooms that the room can open, and keeps its database. */
@@ -222,6 +231,67 @@ describe('the save of a finished game', () => {
       ['could not save the game', room.gameId],
     ]);
   });
+
+  it('saves once when the open places cannot be freed at first', async () => {
+    quietly();
+    const room = await runningRoom();
+    let left = 1;
+    await useDb(room.stub, (db) => ({
+      prepare: (sql: string) => {
+        if (sql.startsWith('DELETE FROM open_games') && left-- > 0) {
+          throw new Error('D1 is down');
+        }
+        return db.prepare(sql);
+      },
+    }));
+    room.creator.send(resign);
+    await readEnd(room.creator);
+    await vi.waitFor(async () =>
+      expect((await readStorage(room.stub)).room.ending).toMatchObject({
+        saved: false,
+        saveAttempts: 1,
+      }),
+    );
+    expect(await savedRows(room.gameId)).toHaveLength(1);
+
+    await alarmAt(room.stub, START + 5_000);
+
+    await expectSaved(room, 1, 'resign');
+  });
+
+  it.each(['second drop', 'join after the window'] as const)(
+    'answers while a slow save of an abandon by a %s runs',
+    async (cause) => {
+      const room = await runningRoom();
+      await useDb(room.stub, (db) => ({
+        batch: async <T>(statements: D1PreparedStatement[]) => {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          return db.batch<T>(statements);
+        },
+      }));
+      room.guest.close();
+      await nextOf(room.creator, 'state');
+      if (cause === 'second drop') {
+        const back = await rejoin(room.gameId, room.players[1]);
+        await nextOf(room.creator, 'state');
+        back.close();
+      } else {
+        setClock(START + GRACE_MS);
+        const back = await connectAs(room.gameId, room.players[1]);
+        back.join();
+        await nextOf(back, 'joined');
+        await nextOf(back, 'state');
+        await nextOf(back, 'gameOver');
+      }
+      await readEnd(room.creator);
+
+      room.creator.send(rematch);
+      await nextOf(room.creator, 'gameOver');
+      expect(await savedRows(room.gameId)).toEqual([]);
+
+      await expectSaved(room, 0, 'abandon');
+    },
+  );
 
   it('saves after a restart between the end and the save', async () => {
     quietly();

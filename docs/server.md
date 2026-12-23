@@ -273,6 +273,9 @@ from the event log alone. They are stored in `game_players.summary`.
 | `reconnects`     | `rejoin` entries of the seat                                               |
 | `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
 
+A Block that starts the discard pile of a deal gives no `blocked` event, so the
+turn that it costs counts in neither field.
+
 A hand that is cut short by a resignation, a forfeit or an abandon is not
 scored. It does not count in `hands`, `milestones` or `penalty`, although
 `games.hands` includes it.
@@ -429,7 +432,7 @@ error. No route calls it.
 
 The change that ends a game stores `ending` in the room, with a save due in 5
 seconds, so a room that restarts still saves. The room then broadcasts the
-result and saves at once: `saveGame` writes the [database](#database) rows, and
+result and saves at once, without holding back other messages: `saveGame` writes the [database](#database) rows, and
 the game is removed from the [open games](#open-games).
 
 If either step fails, the room logs `could not save the game` with its id and
@@ -671,6 +674,7 @@ The end of the game.
 | `winner`        | player index                                          |
 | `endReason`     | `completed`, `resign`, `timeout-forfeit` or `abandon` |
 | `seed`          | string, the revealed shuffle seed                     |
+| `rematchVotes`  | two booleans: who asked for a rematch, by seat        |
 | `rematchGameId` | string or null                                        |
 
 ## Joining
@@ -771,8 +775,8 @@ then gets the final `state` and `gameOver`, with the winner, the end reason,
 the revealed seed and `rematchGameId: null`. A seat that joins after the end
 gets `joined`, the final `state` and `gameOver`.
 
-`rematch` is a vote, and it counts once per seat. A single vote sends nothing
-to either player. When both seats have voted, the room creates a new game room:
+`rematch` is a vote, and it counts once per seat. A first single vote sends both
+seats `gameOver` again, with `rematchVotes`. When both seats have voted, the room creates a new game room:
 
 - the same mode, and the same players and names in the same seats,
 - `rematchOf` set to the id of the finished game.
