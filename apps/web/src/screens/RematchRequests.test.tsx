@@ -154,18 +154,20 @@ describe('RematchRequests', () => {
     expect(screen.queryByText('Ana wants a rematch')).toBeNull();
   });
 
-  it('does not load while the page is hidden, and loads at once when it is back', async () => {
+  it('loads rarely while the page is hidden, and at once when it is back', async () => {
     const games = vi.fn(async () => NONE);
     await renderScreen(client({ games }));
 
     setVisibility('hidden');
-    await pass(60_000);
+    await pass(29_000);
     expect(games).toHaveBeenCalledTimes(1);
+    await pass(31_000);
+    expect(games).toHaveBeenCalledTimes(3);
 
     games.mockResolvedValue(asking('Ana'));
     setVisibility('visible');
     await pass();
-    expect(games).toHaveBeenCalledTimes(2);
+    expect(games).toHaveBeenCalledTimes(4);
     expect(screen.getByText('Ana wants a rematch')).toBeDefined();
   });
 

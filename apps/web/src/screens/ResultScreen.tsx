@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
 import { getProfile } from '@milestones/engine';
+import type { MyGames } from '@milestones/protocol';
 
 import { strikeText } from '../data/format';
 import { TOO_MANY_GAMES } from '../data/friendGame';
@@ -13,12 +14,13 @@ import {
   firstName,
 } from '../data/game';
 import { type ShuffleCheck, checkShuffle } from '../data/shuffle';
-import { useMyGames } from '../data/stats';
+import { type Loaded, useMyGames } from '../data/stats';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
 import { MODES } from './modes';
+import { RematchRequests } from './RematchRequests';
 import styles from './ResultScreen.module.css';
 
 /** The rating change with its sign: "+14" when the game added rating
@@ -101,8 +103,15 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
 
 /** Add friend for the opponent of the game. The list of finished games says
  *  what they are; a game it does not list offers to ask. */
-function ResultFriend({ gameId, opponent }: { gameId: string; opponent: string }) {
-  const games = useMyGames();
+function ResultFriend({
+  games,
+  gameId,
+  opponent,
+}: {
+  games: Loaded<MyGames>;
+  gameId: string;
+  opponent: string;
+}) {
   if (games.status === 'loading') return null;
   const game =
     games.status === 'ready'
@@ -135,17 +144,29 @@ function refusalText(
  *  game has one, the KPI tiles, the fair shuffle line and the two ways out: Home, and
  *  Rematch, which waits until both players accept. Either player sees that
  *  the other one has not answered or has asked. */
-export function ResultView({
-  client,
-  offline = false,
-  gameId,
-}: {
+export function ResultView(props: ResultProps): JSX.Element {
+  // Only a game on the server loads the games, for its friend and the invites.
+  return props.gameId === undefined ? <Result {...props} /> : <ServerResult {...props} />;
+}
+
+function ServerResult(props: ResultProps): JSX.Element {
+  return <Result {...props} games={useMyGames()} />;
+}
+
+type ResultProps = {
   client: GameClient;
   /** The game on the server, whose opponent can be added as a friend. */
   gameId?: string;
   /** True while a rematch request cannot be sent. */
   offline?: boolean;
-}): JSX.Element {
+};
+
+function Result({
+  client,
+  offline = false,
+  gameId,
+  games,
+}: ResultProps & { games?: Loaded<MyGames> }): JSX.Element {
   // Every change of a client makes a new view, also one of the result only.
   const view = useSyncExternalStore(client.subscribe, client.view);
   const result = client.result();
@@ -182,6 +203,8 @@ export function ResultView({
 
   return (
     <div className={styles.screen}>
+      {games !== undefined && <RematchRequests games={games} invitesOnly />}
+
       <section className={styles.headline}>
         <div className={styles.trophy} data-anchor="cup">
           <svg
@@ -232,8 +255,8 @@ export function ResultView({
         ))}
       </section>
 
-      {gameId !== undefined && !bot && (
-        <ResultFriend gameId={gameId} opponent={view.opponent.name} />
+      {games !== undefined && gameId !== undefined && !bot && (
+        <ResultFriend games={games} gameId={gameId} opponent={view.opponent.name} />
       )}
 
       {result.rating !== null && (

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
+import type { FriendItem } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import { formatRate, formatStreak } from '../data/format';
@@ -9,12 +10,13 @@ import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGam
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
-import { useMyGames, useStats } from '../data/stats';
+import { useMyGames, useStats, useStatsClient } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { useSizes } from '../ui/useSizes';
+import { FriendChoice } from './FriendChoice';
 import { MODES, MODE_ORDER } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
@@ -51,6 +53,7 @@ export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
   const { wide } = useSizes();
+  const client = useStatsClient();
   const { state, expire } = usePlayer();
   const name = state.status === 'signed-in' ? state.player.name : '';
   const stats = useStats();
@@ -86,6 +89,28 @@ export function HomeScreen(): JSX.Element {
     };
   }, []);
 
+  // The friends to choose from; `failed` when they did not load.
+  const [choice, setChoice] = useState<FriendItem[] | 'failed' | null>(null);
+
+  /** Opens the choice of friends, or goes on to the link without any. */
+  const playFriend = async (): Promise<void> => {
+    setCreating(true);
+    setFailure(null);
+    const loaded = await client.friends().catch(() => 'failed' as const);
+    if (!mounted.current) {
+      return;
+    }
+    if (loaded === null) {
+      expire();
+    } else if (loaded !== 'failed' && loaded.friends.length === 0) {
+      await play();
+    } else {
+      setCreating(false);
+      setChoice(loaded === 'failed' ? loaded : loaded.friends);
+    }
+  };
+
+  /** Creates a game for a friend with the link, or one against the bot. */
   const play = async (opponent?: 'bot'): Promise<void> => {
     setCreating(true);
     setFailure(null);
@@ -104,6 +129,13 @@ export function HomeScreen(): JSX.Element {
     }
     navigate({ screen: 'game', gameId: created.gameId });
   };
+
+  const failureText =
+    failure === null
+      ? null
+      : failure === 'too-many-games'
+        ? TOO_MANY_GAMES
+        : 'Could not create the game. Try again.';
 
   const modes = (
     <section className={styles.modes} aria-label="Choose a mode">
@@ -239,7 +271,7 @@ export function HomeScreen(): JSX.Element {
               className={previews ? styles.halfButton : styles.findButton}
               disabled={creating}
               onClick={() => {
-                void play();
+                void playFriend();
               }}
             >
               Play a friend
@@ -255,11 +287,9 @@ export function HomeScreen(): JSX.Element {
               Play the bot
             </button>
           </div>
-          {failure !== null && (
+          {choice === null && failureText !== null && (
             <p className={styles.error} role="alert">
-              {failure === 'too-many-games'
-                ? TOO_MANY_GAMES
-                : 'Could not create the game. Try again.'}
+              {failureText}
             </p>
           )}
           {previews && (
@@ -277,6 +307,22 @@ export function HomeScreen(): JSX.Element {
       </div>
 
       {wide && modes}
+
+      {choice !== null && (
+        <FriendChoice
+          mode={selectedId}
+          friends={choice}
+          busy={creating}
+          error={failureText}
+          onShareLink={() => {
+            void play();
+          }}
+          onClose={() => {
+            setChoice(null);
+            setFailure(null);
+          }}
+        />
+      )}
     </div>
   );
 }

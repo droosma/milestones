@@ -6,6 +6,9 @@ import { PlayerName } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 
+/** The limit of open games (DESIGN.md 2). */
+export const MAX_OPEN_GAMES = 5;
+
 /** What a player at the limit of open games reads. */
 export const TOO_MANY_GAMES = 'You already have 5 open games. Finish one first.';
 

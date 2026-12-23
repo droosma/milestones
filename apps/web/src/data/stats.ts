@@ -1,6 +1,7 @@
 // The stats and the games of the signed-in player: the client seam, its real and
 // fake implementations, and the hooks that load them for a screen.
 
+import type { ProfileId } from '@milestones/engine';
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MyFriends, MyGames, PlayerStats } from '@milestones/protocol';
@@ -14,6 +15,7 @@ import {
   askFriend,
   removeFriend,
 } from './friends';
+import { type EndInviteResult, type SendInviteResult, endInvite, sendInvite } from './invite';
 import { usePlayer } from './player';
 import { type AcceptResult, type DeclineResult, acceptRematch, declineRematch } from './rematch';
 
@@ -22,6 +24,9 @@ export interface StatsClient {
   games(): Promise<MyGames | null>; // the same
   acceptRematch(gameId: string): Promise<AcceptResult>;
   declineRematch(gameId: string): Promise<DeclineResult>;
+  sendInvite(mode: ProfileId, friendshipId: string): Promise<SendInviteResult>;
+  /** Declines an invite to a game, or takes it back. */
+  endInvite(gameId: string): Promise<EndInviteResult>;
   friends(): Promise<MyFriends | null>; // as `games()`
   askFriend(gameId: string): Promise<AskResult>;
   acceptFriend(id: string): Promise<AcceptFriendResult>;
@@ -46,6 +51,8 @@ export function createStatsClient(): StatsClient {
     games: () => load('/api/me/games', MyGames),
     acceptRematch,
     declineRematch,
+    sendInvite,
+    endInvite,
     friends: () => load('/api/me/friends', MyFriends),
     askFriend,
     acceptFriend,
@@ -151,6 +158,8 @@ export function createFakeStatsClient(): StatsClient {
     games: async () => sampleGames(Date.now()),
     acceptRematch: async () => ({ ok: true, gameId: 'open-1' }),
     declineRematch: async () => 'declined',
+    sendInvite: async () => ({ ok: true, gameId: 'open-1' }),
+    endInvite: async () => 'ended',
     friends: async () => ({ friends: SAMPLE_FRIENDS, requests: SAMPLE_REQUESTS }),
     askFriend: async () => ({ ok: true, friend: 'asked' }),
     acceptFriend: async () => ({ ok: true }),
@@ -213,8 +222,19 @@ export const useFriends = (): Loaded<MyFriends> => useLoaded(loadFriends);
 /** How often a visible screen loads the games again. */
 export const GAMES_REFRESH_MS = 10_000;
 
+/** How often a hidden page loads them, for the title of its browser tab. */
+export const HIDDEN_REFRESH_MS = 30_000;
+
+/** "(1) Milestones" while an invite or a rematch request waits. */
+export function tabTitle({ invites, rematches }: MyGames): string {
+  const waiting = invites.length + rematches.length;
+  return waiting === 0 ? 'Milestones' : `(${waiting}) Milestones`;
+}
+
 /** The games of the player, loaded on mount, every `GAMES_REFRESH_MS` while
- *  the page is visible and at once when it becomes visible again. Loading again
+ *  the page is visible, every `HIDDEN_REFRESH_MS` while it is hidden and at
+ *  once when it becomes visible again. Each answer sets the title of the
+ *  browser tab. Loading again
  *  keeps what is shown until the answer, and also when it fails. A new
  *  `attempt` tries a failed first load again, through `loading`. */
 export function useMyGames(attempt = 0): Loaded<MyGames> {
@@ -237,7 +257,10 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
           if (!newer()) return;
           shown = request;
           if (data === null) expire();
-          else setState({ status: 'ready', data });
+          else {
+            document.title = tabTitle(data);
+            setState({ status: 'ready', data });
+          }
         },
         () => {
           if (!newer()) return;
@@ -247,9 +270,9 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
     };
     const follow = () => {
       clearInterval(timer);
-      if (document.visibilityState === 'hidden') return;
-      load();
-      timer = setInterval(load, GAMES_REFRESH_MS);
+      const hidden = document.visibilityState === 'hidden';
+      if (!hidden) load();
+      timer = setInterval(load, hidden ? HIDDEN_REFRESH_MS : GAMES_REFRESH_MS);
     };
 
     setState((current) => (current.status === 'failed' ? { status: 'loading' } : current));

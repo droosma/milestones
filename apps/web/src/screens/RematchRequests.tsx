@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import type { ProfileId } from '@milestones/engine';
 import type { MyGames } from '@milestones/protocol';
 
-import { TOO_MANY_GAMES } from '../data/friendGame';
+import { MAX_OPEN_GAMES, TOO_MANY_GAMES } from '../data/friendGame';
 import { limitText } from '../data/friends';
 import { usePlayer } from '../data/player';
 import { type AcceptResult, readyRematches } from '../data/rematch';
@@ -64,11 +64,18 @@ function Request(props: {
   );
 }
 
-/** The rematch requests that wait for the player, the accepted rematches of
- *  their own that they have not opened and then the friend requests, from the
- *  games of the screen. The region stays in the page while empty, so that a new
- *  request is announced. */
-export function RematchRequests({ games }: { games: Loaded<MyGames> }): JSX.Element {
+/** The invites to a game, the rematch requests that wait for the player, the
+ *  accepted rematches of their own that they have not opened and then the friend
+ *  requests, from the games of the screen. With `invitesOnly`, only the
+ *  invites. The region stays in the page while empty, so that a new request is
+ *  announced. */
+export function RematchRequests({
+  games,
+  invitesOnly = false,
+}: {
+  games: Loaded<MyGames>;
+  invitesOnly?: boolean;
+}): JSX.Element {
   const client = useStatsClient();
   const { state, expire } = usePlayer();
   const [busy, setBusy] = useState(false);
@@ -85,12 +92,43 @@ export function RematchRequests({ games }: { games: Loaded<MyGames> }): JSX.Elem
   }, []);
 
   const data = games.status === 'ready' ? games.data : null;
+  const invites = data?.invites.filter((invite) => !answered.includes(invite.gameId)) ?? [];
+  // The others do not show on a screen for invites.
+  const rest = invitesOnly ? null : data;
   const playerId = state.status === 'signed-in' ? state.player.id : '';
   // A later request of the same game has another end.
   const idOf = (request: MyGames['rematches'][number]) => `${request.gameId}:${request.endsAt}`;
-  const requests = data?.rematches.filter((request) => !answered.includes(idOf(request))) ?? [];
-  const ready = data === null ? [] : readyRematches(playerId, data);
-  const friends = data?.friendRequests.filter(({ id }) => !answered.includes(id)) ?? [];
+  const requests = rest?.rematches.filter((request) => !answered.includes(idOf(request))) ?? [];
+  const ready = rest === null ? [] : readyRematches(playerId, rest);
+  const friends = rest?.friendRequests.filter(({ id }) => !answered.includes(id)) ?? [];
+
+  // The game page takes the seat; the server has the last word.
+  function join({ gameId, endsAt }: MyGames['invites'][number]): void {
+    setMessage(null);
+    if (endsAt <= Date.now()) {
+      setMessage('This invite is over');
+      setAnswered((ids) => [...ids, gameId]);
+    } else if ((data?.open.length ?? 0) >= MAX_OPEN_GAMES) {
+      setMessage(TOO_MANY_GAMES);
+    } else {
+      navigate({ screen: 'game', gameId });
+    }
+  }
+
+  async function turnDown({ gameId }: MyGames['invites'][number]): Promise<void> {
+    setBusy(true);
+    setMessage(null);
+    const result = await client.endInvite(gameId);
+    if (!mounted.current) return;
+    setBusy(false);
+    if (result === 'signed-out') {
+      expire();
+    } else if (result === 'failed') {
+      setMessage(NOT_SENT);
+    } else {
+      setAnswered((ids) => [...ids, gameId]);
+    }
+  }
 
   async function accept(request: MyGames['rematches'][number]): Promise<void> {
     setBusy(true);
@@ -168,6 +206,20 @@ export function RematchRequests({ games }: { games: Loaded<MyGames> }): JSX.Elem
 
   return (
     <div className={styles.requests} role="status">
+      {invites.map((invite) => (
+        <Request
+          key={invite.gameId}
+          text={`${invite.opponent} invites you`}
+          mode={invite.mode}
+          busy={busy}
+          onPlay={() => {
+            join(invite);
+          }}
+          onDecline={() => {
+            void turnDown(invite);
+          }}
+        />
+      ))}
       {requests.map((request) => (
         <Request
           key={idOf(request)}

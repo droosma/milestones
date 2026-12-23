@@ -99,6 +99,13 @@ export function App(): JSX.Element {
       document.documentElement.dataset.route = formatRoute(route);
     }
   }, [route, loading]);
+  // Nothing waits for a player who is signed out.
+  const signedOut = state.status === 'signed-out';
+  useEffect(() => {
+    if (signedOut) {
+      document.title = 'Milestones';
+    }
+  }, [signedOut]);
   // A signed-in player has nothing to do on the sign-in route.
   const leaveSignIn = signedIn && route.screen === 'signin';
   useEffect(() => {

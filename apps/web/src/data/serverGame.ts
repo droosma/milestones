@@ -51,7 +51,13 @@ const CLOSES_BEFORE_SESSION_CHECK = 3;
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
 /** The errors no retry can fix. */
-const FATAL_ERRORS: readonly ErrorCode[] = ['room-full', 'too-many-games', 'expired'];
+const FATAL_ERRORS: readonly ErrorCode[] = [
+  'room-full',
+  'too-many-games',
+  'expired',
+  'invite-declined',
+  'invite-expired',
+];
 /** `WebSocket.OPEN`, also for a fake socket in a test. */
 const OPEN = 1;
 
@@ -229,6 +235,8 @@ export type ServerGameClient = GameClient & {
   /** True for a game against the bot, as far as this tab knows before the
    *  server answers. */
   againstBot(): boolean;
+  /** The error that turned this client away for good, or null. */
+  refusal(): ErrorCode | null;
   close(): void;
 };
 
@@ -267,6 +275,7 @@ export function createServerGameClient(
   const closedHands = closedHandStore(playerId, gameId);
   let closedHand = closedHands.read();
   let errorText: string | null = null;
+  let refusal: ErrorCode | null = null;
   let drawnCardId: CardId | null = null;
   let block: TableView['block'];
   let sawPlay = false; // some state showed the game in play
@@ -474,6 +483,7 @@ export function createServerGameClient(
           closedHands.remove();
         }
         if (FATAL_ERRORS.includes(message.code)) {
+          refusal = message.code;
           stop();
         }
         break;
@@ -693,6 +703,7 @@ export function createServerGameClient(
     waitingFor: () => opponentName,
 
     againstBot: () => bot,
+    refusal: () => refusal,
 
     rematch() {
       if (result !== null) {

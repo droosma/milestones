@@ -53,7 +53,8 @@ This starts the server (`wrangler dev`, port 8787, see
 origin. Ctrl-C stops both.
 
 1. Open the app, sign in (see _Sign-in_), confirm your name the first time,
-   pick a mode and press **Play a friend**.
+   pick a mode and press **Play a friend**, and **Share a link** when the app
+   asks whom to play.
 2. Send the friend the link of the waiting screen, `#/game/<id>`.
 3. The friend opens it, signs in and takes the second seat. The server deals,
    and both see the table.
@@ -62,8 +63,8 @@ See _Play a friend_ for the screens of the game route.
 
 To play both seats on one machine, use the two test players, one per tab:
 
-1. In the first tab, press **Play as Ana**, then **Play a friend**, and copy
-   the link.
+1. In the first tab, press **Play as Ana**, then **Play a friend** (and
+   **Share a link** when Ana has friends), and copy the link.
 2. Paste the link into a new tab and press **Play as Ben**. The tab opens the
    game, and the server deals.
 
@@ -159,6 +160,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.handOrder`                      | `localStorage`   | the order of the hand, `number` or `color`       |
 | `milestones.motion`                         | `localStorage`   | `off` once the player turned motion off          |
 | `milestones.bot.<gameId>`                   | `sessionStorage` | that the game is one against the bot             |
+| `milestones.invite.<playerId>`              | `localStorage`   | the last [invites](#invites) the player sent     |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,
@@ -381,7 +383,9 @@ player. `stats()` and `games()` of a `StatsClient` answer null when signed out
 (HTTP 401) and throw on any other failure, and so does `friends()`.
 `acceptRematch(gameId)` and `declineRematch(gameId)` answer a
 [rematch request](#rematch-requests); `askFriend(gameId)`, `acceptFriend(id)`
-and `removeFriend(id)` of `src/data/friends.ts` are for [friends](#friends):
+and `removeFriend(id)` of `src/data/friends.ts` are for [friends](#friends);
+`sendInvite(mode, friendshipId)` and `endInvite(gameId)` of `src/data/invite.ts`
+are for [invites](#invites):
 
 | Method      | What it returns                                               |
 | ----------- | ------------------------------------------------------------- |
@@ -399,10 +403,41 @@ screenshots. `src/main.tsx` picks one and puts it in `StatsProvider`.
 data. A null answer calls `expire()`, which shows the sign-in screen.
 
 `useMyGames()` also loads again every 10 seconds (`GAMES_REFRESH_MS`) while the
-page is visible, and at once when it becomes visible again. It does not load
-while the page is hidden, and Home, Games and Stats are not open during a game.
-The result of a game on the server loads them too, for [Add friend](#friends).
+page is visible, every 30 seconds (`HIDDEN_REFRESH_MS`) while it is hidden, and
+at once when it becomes visible again. Home, Games, Stats and Friends load them,
+and so does a game on the server: its waiting page, its table and its result.
 Loading again keeps what is shown, also when it fails.
+
+Each answer sets the title of the browser tab: "(1) Milestones" while an invite
+or a rematch request waits, with their number, else "Milestones".
+
+### Invites
+
+A player invites a friend to a live game without a link (see [server.md](server.md),
+_Game invites_).
+
+**Sending.** **Play a friend** on Home opens `src/screens/FriendChoice.tsx` for
+the selected mode: the friends by name, each with **Invite**, and **Share a
+link** for everybody else. Without friends it goes on to the link at once. On
+Friends, **Invite** asks for the mode. `src/data/useInvite.ts` sends the invite
+and opens the waiting page. When none goes out, the screen says why: 5 open
+games, a friendship that ended, or an open invite of that friend.
+
+**Waiting.** The waiting page says "Waiting for <name>.", "<name> sees your
+invite in Milestones.", the time left and **Cancel**, and shows no link. A No
+reads "<name> cannot play now" and the end of the time "<name> did not answer",
+both with **Invite <name> again** and **Home**. The server does not say whom a
+game waits for, so `src/data/invite.ts` remembers the sent invites in
+`localStorage`. In another browser the game shows the waiting screen with the
+link, which nobody but the friend can use.
+
+**Receiving.** An invite shows first in the region of the
+[rematch requests](#rematch-requests) on Home, Games and Stats, alone in that
+region on Friends and on the result of a game on the server: "<name> invites
+you", the mode, **Play** and **No thanks**. **Play** opens the game, whose page
+takes the seat. With 5 open games it says so and keeps the invite. On the table
+of a running game an invite is one line above the header, "<name> invites you ·
+<mode>", without buttons.
 
 ### Rematch requests
 
@@ -443,6 +478,7 @@ friends", **Accept** and **No thanks**. At a limit the request stays, and the
 screen says who is at it.
 
 `src/screens/FriendsScreen.tsx`, the Friends tab, lists the friends by name.
+**Invite** asks for the mode and sends an [invite](#invites).
 **Remove friend** asks once: **Remove** ends the friendship, **Keep** does not.
 Without friends it says "Add a friend after a game: tap Add friend on the
 result."
@@ -530,8 +566,9 @@ previews, some of these are gone (see _Hidden screens_).
   `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
 - **Challenge a buddy** opens Buddies, a preview.
-- **Play a friend** creates a game of the selected mode on the server and opens
-  it.
+- **Play a friend** offers the friends to [invite](#invites). Without friends,
+  and with **Share a link**, it creates a game of the selected mode on the server
+  and opens it.
 - **Play the bot**, beside it, does the same for a game against the bot. See
   _Play the bot_. With previews, **Find <mode> opponent** has a row of its own
   above the two.
@@ -565,7 +602,7 @@ view has `opponent.bot`. Everything that differs follows from it:
 
 ### Play a friend
 
-`src/data/friendGame.ts` holds the create request. **Play a friend** sends
+`src/data/friendGame.ts` holds the create request of the link. It sends
 `POST /api/games` with the mode only and opens `#/game/<gameId>`. The server
 gives the seat to the signed-in player, under the name of the account.
 
@@ -576,7 +613,9 @@ have 5 open games. Finish one first."
 `src/screens/GameScreen.tsx` is that route. It creates the server client with
 the name of the account; a player without a seat joins as the second player.
 
-- Before the deal, while the other seat is empty: **Waiting for your friend**,
+- Before the deal of an [invite](#invites) this browser sent: the wait for that
+  friend.
+- Else before the deal, while the other seat is empty: **Waiting for your friend**,
   the game link and **Copy**. When the other player is in the game but not
   connected: **Waiting for** their name, and the game starts when they are back. A
   refused join shows the reason instead.

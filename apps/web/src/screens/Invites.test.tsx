@@ -1,0 +1,358 @@
+import { newGame, viewFor } from '@milestones/engine';
+import type { MyFriends, MyGames, ServerMessage } from '@milestones/protocol';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { TOO_MANY_GAMES } from '../data/friendGame';
+import { INVITE_TTL_MS, rememberInvite, sentInvite } from '../data/invite';
+import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
+import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
+import { FriendsScreen } from './FriendsScreen';
+import { GameScreen } from './GameScreen';
+import { GamesScreen } from './GamesScreen';
+import { HomeScreen } from './HomeScreen';
+import { ProfileScreen } from './ProfileScreen';
+import { ResultScreen } from './ResultScreen';
+
+const PLAYER = createFakeAccountClient().me().id;
+
+const NONE: MyGames = { open: [], finished: [], rematches: [], friendRequests: [], invites: [] };
+
+const invite = (): MyGames['invites'][number] => ({
+  gameId: 'inv',
+  mode: 'flip',
+  opponent: 'Ana',
+  endsAt: Date.now() + 60_000,
+});
+
+const invited = (): MyGames => ({ ...NONE, invites: [invite()] });
+
+const open = (count: number): MyGames['open'] =>
+  Array.from({ length: count }, (_, index) => ({
+    gameId: `open-${index}`,
+    mode: 'flip',
+    openedAt: Date.now(),
+    opponent: 'Cas',
+  }));
+
+const BEN: MyFriends = { friends: [{ id: 'f1', name: 'Ben' }], requests: [] };
+
+function client(overrides: Partial<StatsClient> = {}): StatsClient {
+  return {
+    ...createFakeStatsClient(),
+    games: async () => NONE,
+    friends: async () => BEN,
+    ...overrides,
+  };
+}
+
+class FakeSocket extends EventTarget {
+  readyState = 1;
+  send(): void {}
+  close(): void {
+    this.readyState = 3;
+  }
+  receive(message: ServerMessage): void {
+    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
+  }
+}
+
+let socket: FakeSocket;
+const factory = (): WebSocket => {
+  socket = new FakeSocket();
+  return socket as unknown as WebSocket;
+};
+
+function SignedIn({ children }: { children: React.ReactNode }) {
+  return usePlayer().state.status === 'signed-in' ? children : null;
+}
+
+/** Lets the pending answers arrive and moves the clock on. */
+const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function show(element: React.ReactNode, stats: StatsClient): Promise<void> {
+  render(
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={stats}>
+        <AccountProvider client={createFakeAccountClient()}>
+          <SignedIn>{element}</SignedIn>
+        </AccountProvider>
+      </StatsProvider>
+    </PlayerProvider>,
+  );
+  await pass();
+}
+
+const press = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await pass();
+};
+
+const game = (stats: StatsClient) =>
+  show(<GameScreen gameId="g1" playerId={PLAYER} name="Alex" socketFactory={factory} />, stats);
+
+const sent = (endsAt = Date.now() + INVITE_TTL_MS) =>
+  rememberInvite(PLAYER, {
+    gameId: 'g1',
+    friendshipId: 'f1',
+    name: 'Ben',
+    mode: 'flip',
+    endsAt,
+  });
+
+const receive = async (message: ServerMessage) => {
+  await act(async () => {
+    socket.receive(message);
+  });
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', '/');
+  document.title = '';
+});
+
+describe('the choice behind Play a friend', () => {
+  it('lists the friends and invites one to the selected mode', async () => {
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await show(<HomeScreen />, client({ sendInvite }));
+
+    await press('Play a friend');
+    const sheet = screen.getByRole('dialog', { name: 'Play Express with a friend' });
+    expect(within(sheet).getByText('Ben')).toBeDefined();
+    expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
+    await press('Invite Ben');
+
+    expect(sendInvite).toHaveBeenCalledWith('express', 'f1');
+    expect(window.location.hash).toBe('#/game/g1');
+    expect(sentInvite(PLAYER, 'g1')).toMatchObject({ name: 'Ben', mode: 'express' });
+  });
+
+  it.each([
+    ['without friends', 201, '#/game/linked'],
+    ['with Share a link', 201, '#/game/linked'],
+  ])('creates a game for the link %s', async (how, status, hash) => {
+    const fetch = vi.fn(async () => Response.json({ gameId: 'linked' }, { status }));
+    vi.stubGlobal('fetch', fetch);
+    const friends = how === 'without friends' ? { friends: [], requests: [] } : BEN;
+    await show(<HomeScreen />, client({ friends: async () => friends }));
+
+    await press('Play a friend');
+    if (how === 'with Share a link') await press('Share a link');
+
+    expect(window.location.hash).toBe(hash);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/games'),
+      expect.objectContaining({ body: JSON.stringify({ mode: 'express' }) }),
+    );
+  });
+
+  it.each([
+    [{ reason: 'too-many-games' }, TOO_MANY_GAMES],
+    [{ reason: 'not-a-friend' }, 'Ben is not your friend anymore'],
+    [{ reason: 'failed' }, 'Could not send the invite. Try again.'],
+  ] as const)('says why no invite went out: %o', async (result, text) => {
+    await show(<HomeScreen />, client({ sendInvite: async () => ({ ok: false, ...result }) }));
+
+    await press('Play a friend');
+    await press('Invite Ben');
+
+    expect(screen.getByRole('alert').textContent).toBe(text);
+    expect(window.location.hash).toBe('');
+  });
+
+  it.each([
+    ['says that the friend asked first', invited(), ''],
+    ['opens the own open invite', NONE, '#/game/inv'],
+  ])('with an open invite, %s', async (_, games, hash) => {
+    const sendInvite = async () => ({
+      ok: false as const,
+      reason: 'already-invited' as const,
+      gameId: 'inv',
+    });
+    await show(<HomeScreen />, client({ sendInvite, games: async () => games }));
+
+    await press('Play a friend');
+    await press('Invite Ben');
+
+    expect(window.location.hash).toBe(hash);
+    expect(screen.queryByText('Ben invites you already. Answer that invite first.') !== null).toBe(
+      hash === '',
+    );
+  });
+});
+
+describe('Friends', () => {
+  it('asks for the mode and invites', async () => {
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await show(<FriendsScreen />, client({ sendInvite }));
+
+    await press('Invite Ben');
+    await press('Standard');
+
+    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1');
+    expect(window.location.hash).toBe('#/game/g1');
+  });
+});
+
+describe('an invite that waits', () => {
+  const screens: [string, React.ReactNode][] = [
+    ['Home', <HomeScreen />],
+    ['Games', <GamesScreen />],
+    ['Stats', <ProfileScreen />],
+    ['Friends', <FriendsScreen />],
+    ['the result', <ResultScreen scene="standard-win" />],
+  ];
+
+  it.each(screens)('shows on %s, and Play opens the game', async (_, element) => {
+    await show(element, client({ games: async () => invited() }));
+
+    const region = screen.getByText('Ana invites you').closest('[role="status"]') as HTMLElement;
+    expect(region.textContent).toContain('Flip');
+    expect(within(region).getByRole('button', { name: 'No thanks' })).toBeDefined();
+    fireEvent.click(within(region).getByRole('button', { name: 'Play' }));
+
+    expect(window.location.hash).toBe('#/game/inv');
+  });
+
+  it('comes before rematch and friend requests', async () => {
+    const games: MyGames = {
+      ...invited(),
+      rematches: [{ ...invite(), gameId: 'done', opponent: 'Cas' }],
+      friendRequests: [{ id: 'r', name: 'Dee' }],
+    };
+    await show(<HomeScreen />, client({ games: async () => games }));
+
+    const region = screen.getByText('Ana invites you').closest('[role="status"]');
+    expect(region?.textContent).toMatch(
+      /Ana invites you.*Cas wants a rematch.*Dee wants to be friends/,
+    );
+  });
+
+  it('goes away on No thanks', async () => {
+    const endInvite = vi.fn(async () => 'ended' as const);
+    await show(<HomeScreen />, client({ games: async () => invited(), endInvite }));
+
+    await press('No thanks');
+
+    expect(endInvite).toHaveBeenCalledWith('inv');
+    expect(screen.queryByText('Ana invites you')).toBeNull();
+  });
+
+  it('stays at the limit of open games, and says so', async () => {
+    await show(<HomeScreen />, client({ games: async () => ({ ...invited(), open: open(5) }) }));
+
+    await press('Play');
+
+    expect(screen.getByText(TOO_MANY_GAMES)).toBeDefined();
+    expect(screen.getByText('Ana invites you')).toBeDefined();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('counts in the title of the tab, with the rematch requests', async () => {
+    const games = vi.fn(async (): Promise<MyGames> => invited());
+    await show(<HomeScreen />, client({ games }));
+    expect(document.title).toBe('(1) Milestones');
+
+    games.mockResolvedValue({ ...invited(), rematches: [invite()] });
+    await pass(10_000);
+    expect(document.title).toBe('(2) Milestones');
+
+    games.mockResolvedValue(NONE);
+    await pass(10_000);
+    expect(document.title).toBe('Milestones');
+  });
+
+  it('is one line in a running game, without buttons', async () => {
+    await game(client({ games: async () => invited() }));
+    await receive({
+      type: 'state',
+      view: viewFor(newGame('standard', 'seed', 0), 0),
+      seats: [
+        { name: 'Alex', connected: true },
+        { name: 'Cas', connected: true },
+      ],
+      deadline: null,
+      seedHash: null,
+    });
+    await pass();
+
+    const line = screen.getByText('Ana invites you · Flip');
+    expect(within(line).queryByRole('button')).toBeNull();
+    expect(document.title).toBe('(1) Milestones');
+  });
+});
+
+describe('the wait for an invited friend', () => {
+  it('names the friend and counts down, without a link', async () => {
+    sent();
+    await game(client());
+
+    expect(screen.getByRole('heading').textContent).toBe('Waiting for Ben.');
+    expect(screen.getByText('Ben sees your invite in Milestones.')).toBeDefined();
+    expect(screen.getByText('10:00 left')).toBeDefined();
+    await pass(61_000);
+    expect(screen.getByText('8:59 left')).toBeDefined();
+    expect(screen.queryByText(/#\/game\//)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+  });
+
+  it('takes the invite back on Cancel', async () => {
+    sent();
+    const endInvite = vi.fn(async () => 'ended' as const);
+    await game(client({ endInvite }));
+
+    await press('Cancel');
+
+    expect(endInvite).toHaveBeenCalledWith('g1');
+    expect(window.location.hash).toBe('#/');
+    expect(sentInvite(PLAYER, 'g1')).toBeNull();
+  });
+
+  it('says when Cancel was not sent', async () => {
+    sent();
+    await game(client({ endInvite: async () => 'failed' }));
+
+    await press('Cancel');
+
+    expect(screen.getByText('Could not cancel. Try again.')).toBeDefined();
+  });
+
+  it.each([
+    ['invite-declined', 'Ben cannot play now'],
+    ['invite-expired', 'Ben did not answer'],
+  ] as const)('after %s says so, and invites again', async (code, text) => {
+    sent();
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g2' }));
+    await game(client({ sendInvite }));
+
+    await receive({ type: 'error', code, message: 'server text' });
+
+    expect(screen.getByRole('alert').textContent).toBe(text);
+    expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
+    await press('Invite Ben again');
+    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1');
+    expect(window.location.hash).toBe('#/game/g2');
+  });
+
+  it.each([
+    [60_000, 'Ben cannot play now'],
+    [-1, 'Ben did not answer'],
+  ])('tells from the time left (%i ms) why the room is gone', async (left, text) => {
+    sent(Date.now() + left);
+    await game(client());
+
+    await receive({ type: 'error', code: 'expired', message: 'This game no longer exists' });
+
+    expect(screen.getByRole('alert').textContent).toBe(text);
+  });
+});

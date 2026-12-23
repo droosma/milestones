@@ -1,0 +1,98 @@
+/* The choice behind Play a friend: a bottom sheet like the name sheet. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-overlay);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 390px;
+  max-height: 90%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 20px 18px;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: 24px 24px 0 0;
+  background: var(--color-card);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 21px;
+}
+
+.note {
+  margin: 0;
+  font-size: 14px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.invite,
+.link {
+  font-family: var(--font-body);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.invite {
+  flex-shrink: 0;
+  height: 42px;
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: 14px;
+}
+
+.footer {
+  flex-shrink: 0;
+}
+
+.link {
+  flex-shrink: 0;
+  height: 50px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.invite:disabled,
+.link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -5,18 +5,24 @@ import type { FriendItem } from '@milestones/protocol';
 
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
-import { useFriends, useStatsClient } from '../data/stats';
+import { useFriends, useMyGames, useStatsClient } from '../data/stats';
+import { useInvite } from '../data/useInvite';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
 import styles from './FriendsScreen.module.css';
+import { MODES, MODE_ORDER } from './modes';
+import { RematchRequests } from './RematchRequests';
 
-/** The friends screen of `#/friends`: the friends by name, each with Remove
- *  friend, which asks once. */
+/** The friends screen of `#/friends`: the invites to a game, then the friends
+ *  by name, each with Invite, which asks for the mode, and Remove friend, which
+ *  asks once. */
 export function FriendsScreen(): JSX.Element {
   // `useFriends()` loads on mount, so a new key is how "Try again" loads again.
   const [attempt, setAttempt] = useState(0);
+  const games = useMyGames();
   return (
     <div className={styles.screen}>
+      <RematchRequests games={games} invitesOnly />
       <header className={styles.header}>
         <h1 className={styles.title}>Friends</h1>
       </header>
@@ -75,6 +81,8 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const { invite, busy: inviting, message } = useInvite();
 
   async function remove(): Promise<void> {
     setBusy(true);
@@ -94,21 +102,66 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
         }
         title={friend.name}
         subtitle="Friend"
-        trailing={
-          !asking && (
-            <button
-              type="button"
-              className={styles.button}
-              aria-label={`Remove friend ${friend.name}`}
-              onClick={() => {
-                setAsking(true);
-              }}
-            >
-              Remove friend
-            </button>
-          )
-        }
       />
+      {!asking && !choosing && (
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={`Invite ${friend.name}`}
+            onClick={() => {
+              setChoosing(true);
+            }}
+          >
+            Invite
+          </button>
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={`Remove friend ${friend.name}`}
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            Remove friend
+          </button>
+        </div>
+      )}
+      {choosing && (
+        <div className={styles.confirm} role="group" aria-label={`Invite ${friend.name}`}>
+          <p className={styles.question}>Which mode?</p>
+          <div className={styles.actions}>
+            {MODE_ORDER.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={styles.button}
+                disabled={inviting}
+                onClick={() => {
+                  void invite(friend, mode);
+                }}
+              >
+                {MODES[mode].name}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={styles.button}
+            disabled={inviting}
+            onClick={() => {
+              setChoosing(false);
+            }}
+          >
+            Back
+          </button>
+          {message !== null && (
+            <p className={styles.question} role="alert">
+              {message}
+            </p>
+          )}
+        </div>
+      )}
       {asking && (
         <div className={styles.confirm} role="group" aria-label={`Remove ${friend.name}`}>
           <p className={styles.question}>Remove {friend.name} from your friends?</p>
