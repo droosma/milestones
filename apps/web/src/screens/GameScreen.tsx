@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { GameContext } from '../data/game';
 import { usePlayer } from '../data/player';
+import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
@@ -43,6 +44,23 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const result = client.result();
   const rematchGameId = result?.rematchGameId ?? null;
   const [sheetOpen, setSheetOpen] = useState(false);
+  const { state } = usePlayer();
+  const playerId = state.status === 'signed-in' ? state.player.id : null;
+  // Home says "ready for the rematch" for a game the player has not seen.
+  const asked = result !== null && result.rematchAsked.you && rematchGameId === null;
+
+  const dealt = client.dealt();
+  useEffect(() => {
+    if (dealt && playerId !== null) {
+      rememberOpened(playerId, gameId);
+    }
+  }, [dealt, playerId, gameId]);
+
+  useEffect(() => {
+    if (asked && playerId !== null) {
+      rememberAsked(playerId, gameId);
+    }
+  }, [asked, playerId, gameId]);
   const canLayDown = view.step === 'play' && !view.you.laidDown;
 
   useEffect(() => {

@@ -103,7 +103,9 @@ function refusalText(
     return player === 'you' ? 'Your account no longer exists' : 'Your opponent deleted the account';
   }
   if (reason === 'declined') {
-    return player === 'you' ? 'You declined the rematch' : `${opponentName} declined the rematch`;
+    return player === 'you'
+      ? 'You declined the rematch'
+      : `${opponentName} does not want a rematch now`;
   }
   return player === 'you' ? TOO_MANY_GAMES : `${opponentName} already has 5 open games`;
 }
@@ -146,7 +148,9 @@ export function ResultView({
     ? refusalText(result.rematchRefused, view.opponent.name)
     : opponentAsked && !asked
       ? `${view.opponent.name} asks for a rematch`
-      : null;
+      : waiting
+        ? `${view.opponent.name} sees your request when they open Milestones`
+        : null;
 
   return (
     <div className={styles.screen}>

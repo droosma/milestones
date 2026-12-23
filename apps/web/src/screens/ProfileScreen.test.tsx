@@ -135,7 +135,8 @@ describe('ProfileScreen', () => {
   it('says that the stats are loading', async () => {
     await renderProfileRoute({ stats: statsClient(() => new Promise(() => {})) });
 
-    expect(screen.getByRole('status').textContent).toBe('Loading your stats…');
+    // The rematch requests have a status region of their own.
+    expect(screen.getByText('Loading your stats…').getAttribute('role')).toBe('status');
     expect(screen.queryByRole('region', { name: 'Stats' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeDefined();
   });

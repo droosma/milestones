@@ -7,10 +7,13 @@ import { MyGames, PlayerStats } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 import { usePlayer } from './player';
+import { type AcceptResult, type DeclineResult, acceptRematch, declineRematch } from './rematch';
 
 export interface StatsClient {
   stats(): Promise<PlayerStats | null>; // null: signed out; throws: failed
   games(): Promise<MyGames | null>; // the same
+  acceptRematch(gameId: string): Promise<AcceptResult>;
+  declineRematch(gameId: string): Promise<DeclineResult>;
 }
 
 export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: T };
@@ -28,6 +31,8 @@ export function createStatsClient(): StatsClient {
   return {
     stats: () => load('/api/me/stats', PlayerStats),
     games: () => load('/api/me/games', MyGames),
+    acceptRematch,
+    declineRematch,
   };
 }
 
@@ -91,8 +96,14 @@ function sampleGames(now: number): MyGames {
         opponent: null,
       },
     ],
-    // The screens that show and answer these requests follow in #438.
-    rematches: [],
+    rematches: [
+      {
+        gameId: 'finished-1',
+        mode: 'standard',
+        opponent: 'Mira K.',
+        endsAt: now + 9 * 60 * 1000,
+      },
+    ],
   };
 }
 
@@ -101,6 +112,8 @@ export function createFakeStatsClient(): StatsClient {
   return {
     stats: async () => SAMPLE_STATS,
     games: async () => sampleGames(Date.now()),
+    acceptRematch: async () => ({ ok: true, gameId: 'open-1' }),
+    declineRematch: async () => 'declined',
   };
 }
 
@@ -110,13 +123,18 @@ export function StatsProvider({ client, children }: { client: StatsClient; child
   return createElement(StatsContext.Provider, { value: client }, children);
 }
 
-/** Loads on every mount, so that opening a screen shows fresh data. A session
- *  the server no longer knows signs the player out. */
-function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<T> {
+export function useStatsClient(): StatsClient {
   const client = useContext(StatsContext);
   if (!client) {
     throw new Error('useStats() and useMyGames() must be used within a StatsProvider');
   }
+  return client;
+}
+
+/** Loads on every mount, so that opening a screen shows fresh data. A session
+ *  the server no longer knows signs the player out. */
+function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<T> {
+  const client = useStatsClient();
   const { expire } = usePlayer();
   const [state, setState] = useState<Loaded<T>>({ status: 'loading' });
 
@@ -142,7 +160,61 @@ function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<
 }
 
 const loadStats = (client: StatsClient) => client.stats();
-const loadGames = (client: StatsClient) => client.games();
 
 export const useStats = (): Loaded<PlayerStats> => useLoaded(loadStats);
-export const useMyGames = (): Loaded<MyGames> => useLoaded(loadGames);
+
+/** How often a visible screen loads the games again. */
+export const GAMES_REFRESH_MS = 10_000;
+
+/** The games of the player, loaded on mount, every `GAMES_REFRESH_MS` while
+ *  the page is visible and at once when it becomes visible again. Loading again
+ *  keeps what is shown until the answer, and also when it fails. A new
+ *  `attempt` tries a failed first load again, through `loading`. */
+export function useMyGames(attempt = 0): Loaded<MyGames> {
+  const client = useStatsClient();
+  const { expire } = usePlayer();
+  const [state, setState] = useState<Loaded<MyGames>>({ status: 'loading' });
+
+  useEffect(() => {
+    let mounted = true;
+    // Answers can overtake each other: an older one never replaces a newer one.
+    let sent = 0;
+    let shown = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
+
+    const load = () => {
+      const request = ++sent;
+      const newer = () => mounted && request > shown;
+      void client.games().then(
+        (data) => {
+          if (!newer()) return;
+          shown = request;
+          if (data === null) expire();
+          else setState({ status: 'ready', data });
+        },
+        () => {
+          if (!newer()) return;
+          setState((current) => (current.status === 'ready' ? current : { status: 'failed' }));
+        },
+      );
+    };
+    const follow = () => {
+      clearInterval(timer);
+      if (document.visibilityState === 'hidden') return;
+      load();
+      timer = setInterval(load, GAMES_REFRESH_MS);
+    };
+
+    setState((current) => (current.status === 'failed' ? { status: 'loading' } : current));
+    follow();
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', follow);
+    };
+    // `expire` is new after each change of the player, which must not load again.
+  }, [client, attempt]);
+
+  return state;
+}

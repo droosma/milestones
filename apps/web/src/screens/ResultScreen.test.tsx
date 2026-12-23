@@ -92,7 +92,7 @@ describe('ResultScreen', () => {
     ['too-many-games', 'you', 'You already have 5 open games. Finish one first.'],
     ['too-many-games', 'opponent', 'Mira K. already has 5 open games'],
     ['player-gone', 'opponent', 'Your opponent deleted the account'],
-    ['declined', 'opponent', 'Mira K. declined the rematch'],
+    ['declined', 'opponent', 'Mira K. does not want a rematch now'],
   ] as const)('says why no rematch started: %s, %s', (reason, player, text) => {
     const fake = createFakeGameClient('standard-win');
     const result = { ...fake.result()!, rematchRefused: { reason, player } };
@@ -110,7 +110,9 @@ describe('ResultScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Rematch Mira' }));
 
     expect(screen.getByText('Waiting for Mira K.…')).toBeDefined();
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.getByRole('status').textContent).toBe(
+      'Mira K. sees your request when they open Milestones',
+    );
     expect(window.location.hash).toBe(''); // stayed: both players must accept
   });
 

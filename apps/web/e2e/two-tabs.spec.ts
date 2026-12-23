@@ -4,7 +4,7 @@ const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getB
 const drawPile = (page: Page) => page.getByRole('button', { name: /^Draw pile/ });
 const discardPile = (page: Page) => page.getByRole('button', { name: /^Discard pile/ });
 
-test('two tabs of one browser sign in, share a game and finish it', async ({
+test('two tabs of one browser sign in, share a game, finish it and play a rematch', async ({
   context,
 }, testInfo) => {
   // One context, as when one person plays against himself: the tabs share the
@@ -68,4 +68,20 @@ test('two tabs of one browser sign in, share a game and finish it', async ({
   await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
   await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
   await expect(ben.getByRole('heading', { name: 'Ana wins' })).toBeVisible();
+
+  // Ben leaves; the request of Ana reaches him on Home.
+  await ben.getByRole('button', { name: 'Home' }).click();
+  await ana.getByRole('button', { name: 'Rematch Ben' }).click();
+  await expect(ana.getByText('Ben sees your request when they open Milestones')).toBeVisible();
+  // The newest first: the local database can hold requests of earlier runs.
+  await expect(ben.getByText('Ana wants a rematch').first()).toBeVisible({ timeout: 15_000 });
+  await ana.screenshot({ path: testInfo.outputPath('ana-waiting.png') });
+  await ben.screenshot({ path: testInfo.outputPath('ben-home-request.png') });
+  await ben.getByRole('status').getByRole('button', { name: 'Play' }).first().click();
+
+  for (const page of [ana, ben]) {
+    await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+  }
+  expect(ana.url()).toBe(ben.url());
+  expect(ben.url()).not.toBe(link);
 });

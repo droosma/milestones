@@ -8,12 +8,14 @@ import { formatRate, formatStreak } from '../data/format';
 import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGame';
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
+import { readyRematches } from '../data/rematch';
 import { useMyGames, useStats } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { MODES, MODE_ORDER } from './modes';
+import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
 
 type BannerProps = { count: number | null; text: string; onClick: () => void };
@@ -52,7 +54,16 @@ export function HomeScreen(): JSX.Element {
   const stats = useStats();
   const totals = stats.status === 'ready' ? stats.data : null;
   const myGames = useMyGames();
-  const openGames = myGames.status === 'ready' ? myGames.data.open : [];
+  const playerId = state.status === 'signed-in' ? state.player.id : '';
+  // A rematch that waits shows at the top, so the banner leaves it out.
+  const ready =
+    myGames.status === 'ready'
+      ? readyRematches(playerId, myGames.data).map((game) => game.gameId)
+      : [];
+  const openGames =
+    myGames.status === 'ready'
+      ? myGames.data.open.filter((game) => !ready.includes(game.gameId))
+      : [];
   const [openGame] = openGames;
   const asyncGames = account.asyncGames();
   const yourTurn = asyncGames.filter((game) => game.yourTurn).length;
@@ -94,6 +105,8 @@ export function HomeScreen(): JSX.Element {
 
   return (
     <div className={styles.screen}>
+      <RematchRequests games={myGames} />
+
       <header className={styles.header}>
         <div className={styles.brand}>
           <BrandMark size={26} />

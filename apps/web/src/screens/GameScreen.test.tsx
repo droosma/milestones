@@ -281,7 +281,34 @@ describe('GameScreen', () => {
 
     const waiting = screen.getByRole<HTMLButtonElement>('button', { name: 'Waiting for Ben…' });
     expect(waiting.disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Ben sees your request when they open Milestones',
+    );
+  });
+
+  it('frees Rematch when the server ends a request without an answer', () => {
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    join();
+    server(state, gameOver(null, [true, false]));
+    server(gameOver(null, [false, false]));
+
+    const rematch = screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch Ben' });
+    expect(rematch.disabled).toBe(false);
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('remembers the game it asked a rematch of and the games it saw dealt', async () => {
+    renderInPlayer(<GameScreen gameId="g1" name="Ana" socketFactory={factory} />);
+    await act(async () => {}); // the player loads
+    join();
+    server(state, gameOver(null, [true, false]));
+
+    const stored = Object.keys(localStorage).filter((key) => key.startsWith('milestones.rematch.'));
+    expect(stored).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(stored[0]!)!)).toMatchObject({
+      asked: [{ gameId: 'g1' }],
+      opened: ['g1'],
+    });
   });
 
   it('lets a player retry when both asked and no rematch opened', () => {
