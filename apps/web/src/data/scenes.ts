@@ -291,9 +291,7 @@ function standardWin(): SceneData {
       ],
       // The rating history of the Accounts and stats goal, as sample values:
       // the game added the 14 points to 1602.
-      ratingBefore: 1602,
-      ratingAfter: 1616,
-      ratingChange: 14,
+      rating: { before: 1602, after: 1616, change: 14 },
       // The six KPI tiles of the design, derived from the game record by the
       // Accounts and stats goal later (DESIGN.md section 9).
       kpis: [

@@ -415,6 +415,35 @@ describe('game over', () => {
   });
 });
 
+describe('result numbers', () => {
+  function over(summary: Partial<(typeof gameOver)['summary']>) {
+    const client = seated();
+    socket().receive({ ...gameOver, summary: { ...gameOver.summary, ...summary } });
+    return client.result();
+  }
+
+  it('gives the four tiles of your seat and no rating', () => {
+    const result = over({
+      milestones: 3,
+      hits: 7,
+      blocksPlayed: 2,
+      turnMs: [4000, 5000, 9600],
+    });
+
+    expect(result?.rating).toBeNull();
+    expect(result?.kpis).toEqual([
+      { label: 'Avg turn', value: '6.2 s' },
+      { label: 'Milestones', value: '3' },
+      { label: 'Hits', value: '7' },
+      { label: 'Blocks played', value: '2' },
+    ]);
+  });
+
+  it('shows no average turn without a finished turn', () => {
+    expect(over({ turnMs: [] })?.kpis[0]).toEqual({ label: 'Avg turn', value: '–' });
+  });
+});
+
 describe('seed hash', () => {
   const atDeal = 'a1'.repeat(32);
 

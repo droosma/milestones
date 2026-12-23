@@ -89,18 +89,15 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
 
 /** The result of a client's game, as docs/design/Result.dc.html draws it: the headline, the mode
  *  line, one row per player with the avatar, the milestone count and the
- *  total penalty points, the rating before and after with the change, the
- *  six KPI tiles, the fair shuffle line and the two ways out: Home, and
+ *  total penalty points, the rating before and after with the change when the
+ *  game has one, the KPI tiles, the fair shuffle line and the two ways out: Home, and
  *  Rematch, which waits until both players accept. Either player sees that
  *  the other one has not answered or has asked. */
 export function ResultView({
   client,
-  unrated = false,
   offline = false,
 }: {
   client: GameClient;
-  /** A game with a friend is unrated: no rating and no KPI tiles. */
-  unrated?: boolean;
   /** True while a rematch request cannot be sent. */
   offline?: boolean;
 }): JSX.Element {
@@ -171,27 +168,27 @@ export function ResultView({
         ))}
       </section>
 
-      {!unrated && (
-        <>
-          <section className={styles.rating} aria-label="Rating">
-            <div>
-              <div className={styles.ratingLabel}>{MODES[view.mode].name} rating</div>
-              <div className={styles.ratingValue}>
-                {result.ratingBefore} → {result.ratingAfter}
-              </div>
+      {result.rating !== null && (
+        <section className={styles.rating} aria-label="Rating">
+          <div>
+            <div className={styles.ratingLabel}>{MODES[view.mode].name} rating</div>
+            <div className={styles.ratingValue}>
+              {result.rating.before} → {result.rating.after}
             </div>
-            <span className={styles.ratingDelta}>{formatRatingChange(result.ratingChange)}</span>
-          </section>
+          </div>
+          <span className={styles.ratingDelta}>{formatRatingChange(result.rating.change)}</span>
+        </section>
+      )}
 
-          <section className={styles.kpis} aria-label="Key stats">
-            {result.kpis.map((kpi) => (
-              <div className={styles.kpi} key={kpi.label}>
-                <div className={styles.kpiLabel}>{kpi.label}</div>
-                <div className={styles.kpiValue}>{kpi.value}</div>
-              </div>
-            ))}
-          </section>
-        </>
+      {result.kpis.length > 0 && (
+        <section className={styles.kpis} aria-label="Key stats">
+          {result.kpis.map((kpi) => (
+            <div className={styles.kpi} key={kpi.label}>
+              <div className={styles.kpiLabel}>{kpi.label}</div>
+              <div className={styles.kpiValue}>{kpi.value}</div>
+            </div>
+          ))}
+        </section>
       )}
 
       <ShuffleLine {...result.fairShuffle} />

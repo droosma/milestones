@@ -677,7 +677,7 @@ describe('result()', () => {
     expect(result?.winner).toBe('you');
     expect(result?.hands).toHaveLength(9);
     expect(result?.minutes).toBe(31);
-    expect(result?.ratingChange).toBe(14);
+    expect(result?.rating?.change).toBe(14);
     // The hand totals are the penalty points both players carry.
     const view = client.view();
     const youTotal = result?.hands.reduce((sum, hand) => sum + hand.you, 0);
@@ -700,8 +700,8 @@ describe('result()', () => {
       points: opponentTotal,
     });
     // The rating before and after differ by the change.
-    expect(result?.ratingBefore).toBe(1602);
-    expect(result!.ratingAfter).toBe(result!.ratingBefore + result!.ratingChange);
+    expect(result?.rating?.before).toBe(1602);
+    expect(result!.rating!.after).toBe(result!.rating!.before + result!.rating!.change);
     // The six KPI tiles and the fair shuffle proof of the design.
     expect(result?.kpis).toHaveLength(6);
     expect(result?.kpis.map((kpi) => kpi.label)).toEqual([
