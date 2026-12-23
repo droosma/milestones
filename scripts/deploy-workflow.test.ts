@@ -106,6 +106,11 @@ describe('the Deploy workflow', () => {
     expect(workflow).toMatch(/^on: workflow_dispatch$/m);
   });
 
+  it('runs only from main, with the secrets of production', () => {
+    expect(workflow).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
+    expect(workflow).toMatch(/^ {4}environment: production$/m);
+  });
+
   it('uses a secret only as the environment variable of the same name', () => {
     const uses = workflow.split('\n').filter((line) => /secrets\.[A-Z]/.test(line));
 

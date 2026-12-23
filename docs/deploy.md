@@ -46,11 +46,19 @@ do nothing.
    If Cloudflare asks you for a name when you first open the page, enter it
    there. See
    [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
+4. Rename your account. Cloudflare calls a new account
+   `<your email address>'s Account`, and a failed deploy can print that name in
+   the log, which anyone can read when the repository is public. Open
+   [Configurations](https://dash.cloudflare.com/?to=/:account/configurations),
+   select **Change Name** for **Account Name**, enter a name without your email
+   address and select **Save**. See
+   [Account name](https://developers.cloudflare.com/fundamentals/account/create-account/).
 
 Your site will be at `https://milestones.<your-name>.workers.dev`. Write this
 address down. The rest of the guide calls it `<site>`.
 
-**Check:** **Workers & Pages** shows your name under **Your subdomain**.
+**Check:** **Workers & Pages** shows your name under **Your subdomain**, and
+**Configurations** shows an account name without your email address.
 
 ## 2. Create the API token and find the account id
 
