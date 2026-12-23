@@ -71,6 +71,7 @@ function Table(): JSX.Element {
 function renderTable(starter: 0 | 1, seconds: number, connected = true): void {
   client = createServerGameClient(
     'g1',
+    'p1',
     'Ana',
     async () => true,
     () => (socket = new FakeSocket()) as unknown as WebSocket,

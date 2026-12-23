@@ -35,7 +35,7 @@ let sockets: FakeSocket[];
 const socket = (): FakeSocket => sockets[sockets.length - 1]!;
 
 function start(checkSession: () => Promise<boolean> = async () => true) {
-  return createServerGameClient('g1', 'Ana', checkSession, (url) => {
+  return createServerGameClient('g1', 'p1', 'Ana', checkSession, (url) => {
     sockets.push(new FakeSocket(url));
     return socket() as unknown as WebSocket;
   });

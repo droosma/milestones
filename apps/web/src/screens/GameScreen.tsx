@@ -15,10 +15,12 @@ import tableStyles from './table/Table.module.css';
 type SocketFactory = (url: string) => WebSocket;
 
 /** A game on the server (`#/game/<id>`): the waiting screen until the deal,
- *  then the table, then the result. `name` is that of the signed-in account.
+ *  then the table, then the result. `playerId` and `name` are those of the signed-in
+ *  account.
  *  `socketFactory` lets a test pass a fake socket. */
 export function GameScreen(props: {
   gameId: string;
+  playerId: string;
   name: string;
   socketFactory?: SocketFactory;
 }): JSX.Element {
@@ -28,12 +30,18 @@ export function GameScreen(props: {
 
   // An effect, not a memo: the client opens a socket, which must be closed.
   useEffect(() => {
-    const created = createServerGameClient(props.gameId, props.name, verify, props.socketFactory);
+    const created = createServerGameClient(
+      props.gameId,
+      props.playerId,
+      props.name,
+      verify,
+      props.socketFactory,
+    );
     setClient(created);
     return () => {
       created.close();
     };
-  }, [props.gameId, props.name, verify, props.socketFactory]);
+  }, [props.gameId, props.playerId, props.name, verify, props.socketFactory]);
 
   return client === null ? <></> : <Game gameId={props.gameId} client={client} />;
 }

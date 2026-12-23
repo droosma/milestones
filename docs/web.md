@@ -149,10 +149,11 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 
 ### What the browser keeps
 
-| Key                            | Storage          | What it holds                                    |
-| ------------------------------ | ---------------- | ------------------------------------------------ |
-| `milestones.dev`               | `sessionStorage` | the test player of this tab, in development only |
-| `milestones.progress.<gameId>` | `sessionStorage` | the seed hash of the deal, for the result        |
+| Key                                         | Storage          | What it holds                                    |
+| ------------------------------------------- | ---------------- | ------------------------------------------------ |
+| `milestones.dev`                            | `sessionStorage` | the test player of this tab, in development only |
+| `milestones.progress.<gameId>`              | `sessionStorage` | the seed hash of the deal, for the result        |
+| `milestones.closedHand.<playerId>.<gameId>` | `localStorage`   | the hand whose end sheet the player closed       |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,
@@ -556,7 +557,7 @@ unknown scene id throws.
 
 ### createServerGameClient
 
-`createServerGameClient(gameId, name, socketFactory?)` builds the client of one
+`createServerGameClient(gameId, playerId, name, checkSession, socketFactory?)` builds the client of one
 game on the server. It opens a WebSocket to `/api/games/<gameId>` and speaks
 the messages of `@milestones/protocol` (see [server.md](server.md)). A test
 passes a fake socket as `socketFactory`. The server is authoritative:
@@ -574,9 +575,11 @@ passes a fake socket as `socketFactory`. The server is authoritative:
   milestones from that state; the app counts nothing. A `state` with
   `lastHandEnd`, sent on a join, sets it too, so it comes back after a reload
   or a reconnect. `closeHandSummary` keeps the number of the closed hand in
-  `sessionStorage` under `milestones.closedHand.<gameId>`, and that hand does
-  not show again. With blocked storage the game goes on, and a reload can show
-  a closed sheet again.
+  `localStorage` under `milestones.closedHand.<playerId>.<gameId>`, and that
+  hand does not show again, also in a new tab. The entry is removed once the
+  client gets `gameOver` or `expired`, so it stays until the player opens an
+  ended game. With blocked storage the game goes on, and a reload can show a
+  closed sheet again.
 - `result()` is set by `gameOver`. It has no rating. Its four KPI tiles come
   from the `summary` of the message: **Avg turn** (the mean of `turnMs`, shown
   by `formatTurnTime`), **Milestones**, **Hits** and **Blocks played**.
