@@ -166,6 +166,36 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
   };
 }
 
+/** Which hand of a game the player closed the sheet of. It is in `localStorage`,
+ *  so it also holds in a new tab, and goes when the game ends. Blocked storage
+ *  keeps it in memory only. */
+function closedHandStore(playerId: string, gameId: string) {
+  const key = `milestones.closedHand.${playerId}.${gameId}`;
+  return {
+    read(): number {
+      try {
+        return Number(localStorage.getItem(key));
+      } catch {
+        return 0;
+      }
+    },
+    write(handNumber: number): void {
+      try {
+        localStorage.setItem(key, String(handNumber));
+      } catch {
+        // Kept in memory only.
+      }
+    },
+    remove(): void {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Blocked storage holds nothing to remove.
+      }
+    },
+  };
+}
+
 /** `sessionStorage` can be blocked and then throws: the game goes on without
  *  what it would have kept over a reload. */
 function readStored(key: string): string | null {
@@ -201,6 +231,7 @@ export type ServerGameClient = GameClient & {
  *  resolves false when the server gave no answer. `socketFactory` lets a test pass a fake socket. */
 export function createServerGameClient(
   gameId: string,
+  playerId: string,
   name: string,
   checkSession: () => Promise<boolean>,
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
@@ -224,8 +255,8 @@ export function createServerGameClient(
   // From the live events, or from the state of a join, after a reload or a
   // reconnect. Which hand the player closed is stored, so it stays closed.
   let endedHand: EndedHand | null = null;
-  const closedHandKey = `milestones.closedHand.${gameId}`;
-  let closedHand = Number(readStored(closedHandKey));
+  const closedHands = closedHandStore(playerId, gameId);
+  let closedHand = closedHands.read();
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
   let secondsLeft = 0;
@@ -415,11 +446,15 @@ export function createServerGameClient(
         break;
       case 'error':
         errorText = message.code === 'too-many-games' ? TOO_MANY_GAMES : message.message;
+        if (message.code === 'expired') {
+          closedHands.remove();
+        }
         if (FATAL_ERRORS.includes(message.code)) {
           stop();
         }
         break;
       case 'gameOver': {
+        closedHands.remove(); // also on a join of a game that ended meanwhile
         if (latest === null) {
           return; // the server sends the final state first
         }
@@ -602,7 +637,7 @@ export function createServerGameClient(
     closeHandSummary() {
       if (endedHand !== null) {
         closedHand = endedHand.event.handNumber;
-        writeStored(closedHandKey, String(closedHand));
+        closedHands.write(closedHand);
       }
       notify();
     },

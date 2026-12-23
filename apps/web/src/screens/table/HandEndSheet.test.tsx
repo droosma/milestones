@@ -59,10 +59,10 @@ function server(...messages: ServerMessage[]): void {
 }
 
 /** The table of hand 1 of a game on the server. */
-function seated(): void {
+function seated(playerId = 'p1'): void {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
-      <GameScreen gameId="g1" name="Ana" socketFactory={factory} />
+      <GameScreen gameId="g1" playerId={playerId} name="Ana" socketFactory={factory} />
     </PlayerProvider>,
   );
   server({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Ben Berg' }, stateOf(dealt));
@@ -237,8 +237,8 @@ describe('the sheet after a hand', () => {
   });
 
   /** A new page, or a new socket, that joins the running game. */
-  function joins(view = nextHand, lastHandEnd?: ViewerEvent[]): void {
-    seated();
+  function joins(view = nextHand, lastHandEnd?: ViewerEvent[], playerId?: string): void {
+    seated(playerId);
     server({ ...stateOf(view), ...(lastHandEnd && { lastHandEnd }) } as ServerMessage);
   }
 
@@ -274,12 +274,81 @@ describe('the sheet after a hand', () => {
     seated();
     endHand(1, [hit(1)]);
     await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
-    expect(sessionStorage.getItem('milestones.closedHand.g1')).toBe('1');
     cleanup();
 
     joins(nextHand, handEnd());
 
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  const closedKey = 'milestones.closedHand.p1.g1';
+
+  /** Hand 1 ends and the player closes the sheet; then the page goes. */
+  async function closesAndLeaves(): Promise<void> {
+    seated();
+    endHand(1, [hit(1)]);
+    await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+    cleanup();
+    // A new tab starts with an empty `sessionStorage`.
+    sessionStorage.clear();
+  }
+
+  it('stays closed in a new tab, and a later hand still shows', async () => {
+    await closesAndLeaves();
+
+    joins(nextHand, handEnd());
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    server({
+      ...stateOf({ ...nextHand, handNumber: 3 }),
+      lastHandEnd: handEnd(2),
+    } as ServerMessage);
+    expect(within(sheet()).getByText('Hand 2 ended')).toBeDefined();
+  });
+
+  it('still shows to another player of the same browser', async () => {
+    await closesAndLeaves();
+
+    joins(nextHand, handEnd(), 'p2');
+
+    expect(screen.getByRole('dialog')).toBeDefined();
+  });
+
+  const gameOver: ServerMessage = {
+    type: 'gameOver',
+    winner: 1,
+    endReason: 'resign',
+    rematchVotes: [false, false],
+    rematchGameId: null,
+    seed: 'seed',
+    handPenalties: [[45, 0]],
+    startedAt: 0,
+    endedAt: 60_000,
+    summary: {
+      hands: 1,
+      milestones: 0,
+      penalty: 45,
+      hits: 0,
+      blocksPlayed: 0,
+      blocksReceived: 0,
+      timeouts: 0,
+      drops: 0,
+      reconnects: 0,
+      turnMs: [],
+    },
+  };
+
+  it.each([
+    ['its end', gameOver],
+    ['that it is gone', { type: 'error', code: 'expired', message: 'Expired' } as const],
+  ])('forgets the closed hand when a later join learns of %s', async (_, message) => {
+    await closesAndLeaves();
+    expect(localStorage.getItem(closedKey)).toBe('1');
+
+    seated();
+    server(message);
+
+    expect(localStorage.getItem(closedKey)).toBeNull();
   });
 
   it('does not show the live hand end again on a join', async () => {
@@ -323,11 +392,14 @@ describe('the sheet after a hand', () => {
       return key === 'milestones.dev' ? getItem.call(this, key) : blocked();
     });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked);
     joins(nextHand, handEnd());
 
     await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
-
     expect(screen.queryByRole('dialog')).toBeNull();
+
+    server(gameOver);
+    expect(screen.getByRole('button', { name: /rematch/i })).toBeDefined();
   });
 
   it.each([

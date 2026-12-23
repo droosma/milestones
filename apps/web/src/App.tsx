@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 
 import { type Route, formatRoute, navigate, redirect, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
-import { usePlayer } from './data/player';
+import { type SignedInPlayer, usePlayer } from './data/player';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
 import { GameScreen } from './screens/GameScreen';
@@ -23,7 +23,7 @@ import type { TabId } from './ui/TabBar';
 
 /** The screen a route opens. Every screen has its own branch, so a new route
  *  screen without a screen here is a type error. */
-function screenFor(route: Route, playerName: string): JSX.Element {
+function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
   switch (route.screen) {
     case 'home':
       return <HomeScreen />;
@@ -48,7 +48,14 @@ function screenFor(route: Route, playerName: string): JSX.Element {
       return <></>;
     case 'game':
       // The key drops the state of the old game when a rematch opens the next.
-      return <GameScreen key={route.gameId} gameId={route.gameId} name={playerName} />;
+      return (
+        <GameScreen
+          key={route.gameId}
+          gameId={route.gameId}
+          playerId={player.id}
+          name={player.name}
+        />
+      );
   }
 }
 
@@ -112,7 +119,7 @@ export function App(): JSX.Element {
       case 'signed-in':
         // The route stays, so saving the name leads on to it.
         return state.player.nameChosen ? (
-          screenFor(route, state.player.name)
+          screenFor(route, state.player)
         ) : (
           <NameSheet
             initial={state.player.name}
