@@ -7,6 +7,7 @@ import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { TOO_MANY_GAMES } from '../data/friendGame';
 import { INVITE_TTL_MS, rememberInvite, sentInvite } from '../data/invite';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
+import { raceSwitch } from '../data/race';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { FriendsScreen } from './FriendsScreen';
 import { GameScreen } from './GameScreen';
@@ -125,6 +126,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  raceSwitch.set(false);
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -199,6 +201,44 @@ describe('the choice behind Play a friend', () => {
     expect(screen.queryByText('Ben invites you already. Answer that invite first.') !== null).toBe(
       hash === '',
     );
+  });
+});
+
+describe('an open invite that keeps its own race option', () => {
+  const sendInvite = async () => ({
+    ok: false as const,
+    reason: 'already-invited' as const,
+    gameId: 'inv',
+  });
+
+  it.each([
+    ['remembered', false, true],
+    ['remembered', true, false],
+    ['listed', false, true],
+    ['listed', true, false],
+  ])('from the %s invite: race %s, switch %s', async (source, race, switched) => {
+    raceSwitch.set(switched);
+    const own = { ...(race && { race: true as const }) };
+    const endsAt = Date.now() + 60_000;
+    if (source === 'remembered') {
+      rememberInvite(PLAYER, {
+        gameId: 'inv',
+        friendshipId: 'f1',
+        name: 'Ben',
+        mode: 'express',
+        endsAt,
+        ...own,
+      });
+    }
+    const listed = { ...open(1)[0]!, gameId: 'inv', endsAt, ...own };
+    const games = source === 'listed' ? { ...NONE, open: [listed] } : NONE;
+    await show(<HomeScreen />, client({ sendInvite, games: async () => games }));
+
+    await press('Play a friend');
+    await press('Invite Ben');
+
+    expect(window.location.hash).toBe('#/game/inv');
+    expect(sentInvite(PLAYER, 'inv')?.race === true).toBe(race);
   });
 });
 

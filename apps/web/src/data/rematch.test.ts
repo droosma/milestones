@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { acceptRematch, declineRematch } from './rematch';
+import type { MyGames } from '@milestones/protocol';
+
+import { acceptRematch, declineRematch, readyRematches, rememberAsked } from './rematch';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,5 +51,48 @@ describe('declineRematch', () => {
 
     expect(await declineRematch('g1')).toBe(result);
     expect(fetch).toHaveBeenCalledWith(url, { method: 'DELETE' });
+  });
+});
+
+describe('readyRematches', () => {
+  it.each([
+    [true, false, []],
+    [false, true, []],
+    [true, true, ['g2']],
+    [false, false, ['g2']],
+  ])('after a game with race %s, open game with race %s', (done, opened, ready) => {
+    localStorage.clear();
+    rememberAsked('p1', 'g1');
+    const games: MyGames = {
+      finished: [
+        {
+          gameId: 'g1',
+          mode: 'express',
+          endedAt: 1,
+          won: true,
+          endReason: 'completed',
+          opponent: 'Ben',
+          friend: 'friend',
+          ...(done && { race: true as const }),
+        },
+      ],
+      open: [
+        {
+          gameId: 'g2',
+          mode: 'express',
+          openedAt: 2,
+          opponent: 'Ben',
+          pace: 'live',
+          yourTurn: false,
+          endsAt: null,
+          ...(opened && { race: true as const }),
+        },
+      ],
+      rematches: [],
+      friendRequests: [],
+      invites: [],
+    };
+
+    expect(readyRematches('p1', games).map((game) => game.gameId)).toEqual(ready);
   });
 });

@@ -287,6 +287,25 @@ describe('the waiting page', () => {
     server({ type: 'joined', seat: 0, gameId: 'g1', opponentName: null, race: true });
     expect(screen.getByText('Race')).toBeDefined();
   });
+
+  it.each([
+    [true, 'Join my Milestones race: '],
+    [false, ''],
+  ])('copies a link that tells the friend of a race, race %s', async (race, lead) => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    game();
+    await waitFor(() => expect(socket).toBeDefined());
+    server({
+      type: 'joined',
+      seat: 0,
+      gameId: 'g1',
+      opponentName: null,
+      ...(race && { race: true }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledWith(`${lead}${location.origin}/#/game/g1`);
+  });
 });
 
 describe('the table of a race', () => {
@@ -315,6 +334,18 @@ describe('the table of a race', () => {
         'You are done. The hand ends when Ben lays down too, or when one of you has no cards left.',
       ),
     ).toBeDefined();
+  });
+
+  it('says how to end your own turn after your lay down', async () => {
+    const view = viewOf(true);
+    await seated({
+      ...view,
+      current: 0,
+      step: 'play',
+      players: [{ ...view.players[0]!, laidDown: true }, view.players[1]!],
+    });
+    expect(screen.getByText(/Discard/, { selector: 'p span' })).toBeDefined();
+    expect(screen.queryByText(/You are done/)).toBeNull();
   });
 });
 

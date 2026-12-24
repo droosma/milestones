@@ -708,6 +708,11 @@ the result use it. The view and the lists carry the option. The waiting page
 takes the mode from the list of open games or the remembered invite, and says
 "Race" while it knows neither.
 
+Whoever opens a game link is dealt in at once, so **Copy** of a race puts
+"Join my Milestones race: <link>" on the clipboard. A normal game copies the
+link alone. After your lay down, the step line says that you are done while the
+other player is on turn. On your own turn it says how to end the turn.
+
 A race shows no points:
 
 - The table header counts the milestones done, "You 3 · Ben 4".
