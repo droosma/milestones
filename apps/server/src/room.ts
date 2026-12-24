@@ -114,6 +114,8 @@ export type OpponentBody = { playerId: string };
 type Attachment = {
   player: { id: string; name: string };
   seat: PlayerIndex | null;
+  /** True while the page of this socket is hidden. */
+  hidden?: boolean;
 };
 
 const ERROR_TEXT = {
@@ -516,6 +518,11 @@ export class GameRoom extends DurableObject<Env> {
       }
       if (parsed.value.type === 'react') {
         await this.react(seat, parsed.value.reaction);
+        return;
+      }
+      if (parsed.value.type === 'visibility') {
+        const { hidden } = parsed.value;
+        ws.serializeAttachment({ player, seat, hidden } satisfies Attachment);
         return;
       }
       if (parsed.value.type === 'claimTimeout') {
@@ -1099,7 +1106,7 @@ export class GameRoom extends DurableObject<Env> {
       ...(isAsync(room) && {
         pace: 'relaxed' as const,
         present: [
-          ...this.joinedSockets().map(({ seat }) => room.seats[seat].playerId!),
+          ...this.visibleSockets().map(({ seat }) => room.seats[seat].playerId!),
           ...(answeredBy === undefined ? [] : [answeredBy]),
         ],
       }),
@@ -1335,7 +1342,7 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Tells the player on turn of a relaxed game, unless they have it open or
+  /** Tells the player on turn of a relaxed game, unless they see it or
    *  are one of `present`, who are about to. */
   private tellTurn(
     room: Room,
@@ -1348,7 +1355,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!isAsync(room) || !playerId || !from || deadline === null || present.includes(playerId)) {
       return;
     }
-    if (this.joinedSockets().some((joined) => joined.seat === seat)) {
+    if (this.visibleSockets().some((joined) => joined.seat === seat)) {
       return;
     }
     const { gameId } = room;
@@ -1504,6 +1511,11 @@ export class GameRoom extends DurableObject<Env> {
         ? [{ socket, seat }]
         : [];
     });
+  }
+
+  /** The joined sockets whose page is not hidden. */
+  private visibleSockets(): { socket: WebSocket; seat: PlayerIndex }[] {
+    return this.joinedSockets().filter(({ socket }) => !attachmentOf(socket).hidden);
   }
 
   /** Sends every joined socket its own view, after the events that led to it.

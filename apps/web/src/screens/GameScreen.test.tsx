@@ -10,9 +10,15 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
+import { closeTurnNotification } from '../data/push';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { GameScreen } from './GameScreen';
+
+vi.mock('../data/push', async (actual) => ({
+  ...(await actual<typeof import('../data/push')>()),
+  closeTurnNotification: vi.fn(async () => {}),
+}));
 
 class FakeSocket extends EventTarget {
   readyState = 0;
@@ -193,6 +199,29 @@ describe('GameScreen', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(socket().sent).toEqual([{ type: 'join' }]);
+  });
+
+  it('closes the turn notification of the game only while the page is visible', () => {
+    const close = vi.mocked(closeTurnNotification);
+    close.mockClear();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    renderInPlayer(<GameScreen gameId="g1" playerId="p1" name="Ben" socketFactory={factory} />);
+    const change = () => {
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    };
+    change();
+    expect(close).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue('visible');
+    change();
+    expect(close).toHaveBeenCalledExactlyOnceWith('g1');
+
+    cleanup();
+    renderInPlayer(<GameScreen gameId="g2" playerId="p1" name="Ben" socketFactory={factory} />);
+    expect(close).toHaveBeenLastCalledWith('g2');
+    visibility.mockRestore();
   });
 
   it('shows the link while waiting and Copy writes it to the clipboard', async () => {

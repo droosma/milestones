@@ -181,6 +181,40 @@ describe('state', () => {
   });
 });
 
+describe('visibility', () => {
+  const sentVisibility = () =>
+    socket().sent.filter((message) => (message as { type: string }).type === 'visibility');
+
+  it('tells the server of a relaxed game when the page is hidden and shown', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const client = start();
+    socket().open();
+    socket().receive({ ...joined, relaxed: true } as ServerMessage);
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(sentVisibility()).toEqual([
+      { type: 'visibility', hidden: true },
+      { type: 'visibility', hidden: false },
+    ]);
+
+    client.close();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(sentVisibility()).toHaveLength(2);
+    visibility.mockRestore();
+  });
+
+  it('says nothing in a live game', () => {
+    const client = start();
+    socket().open();
+    socket().receive(joined);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(sentVisibility()).toEqual([]);
+    client.close();
+  });
+});
+
 describe('intents', () => {
   it('sends draw and resign, and ignores a call in the wrong step', () => {
     const client = seated();

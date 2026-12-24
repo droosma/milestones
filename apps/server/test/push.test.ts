@@ -1,4 +1,4 @@
-import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
+import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -506,7 +506,7 @@ describe('your turn', () => {
     // Ana is told at the deal when she starts; Bo, who accepted, is not.
     if (current === 0) await vi.waitFor(() => expect(sent).toHaveLength(2));
     sent.length = 0;
-    return { gameId, stub, room, sent, devices, onTurn, waiting };
+    return { gameId, stub, room, sent, devices, onTurn, waiting, ana, bo };
   }
 
   type Game = Awaited<ReturnType<typeof relaxed>>;
@@ -636,6 +636,107 @@ describe('your turn', () => {
     await alarmAt(game, START + RELAXED_TURN_MS - HOUR);
 
     expect(game.sent).toEqual([]);
+  });
+
+  /** Waits until the room knows that a page is hidden. */
+  async function hide({ stub }: Pick<Game, 'stub'>, client: Client) {
+    client.send(JSON.stringify({ type: 'visibility', hidden: true }));
+    await vi.waitFor(() =>
+      runInDurableObject(stub, (_room, ctx) => {
+        expect(ctx.getWebSockets().map((ws) => ws.deserializeAttachment().hidden)).toContain(true);
+      }),
+    );
+  }
+
+  it('tells the player whose open page is hidden', async () => {
+    const game = await relaxed();
+    const first = await sit(game, game.onTurn);
+    const second = await sit(game, game.waiting);
+    await nextOf(first, 'state');
+    await hide(game, second);
+
+    await playTurn(game, first);
+
+    await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+    expect((await messageTo(game, game.waiting, game.sent[0]!)).tag).toBe(`turn:${game.gameId}`);
+  });
+
+  describe('at the deal of a rematch', () => {
+    /** The seat that starts each deal from here on: 0 is Ana. */
+    function startWith(seat: 0 | 1) {
+      const random = crypto.getRandomValues.bind(crypto);
+      vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+        const bytes = random(array as Uint8Array<ArrayBuffer>);
+        if (bytes.length === 1) bytes[0] = seat;
+        return array;
+      });
+    }
+
+    /** Ana resigns and asks for a rematch; Bo is away. */
+    async function asked(starter: 0 | 1) {
+      const game = await relaxed();
+      const client = await sit(game, game.ana);
+      client.send(JSON.stringify({ type: 'resign' }));
+      for (const type of ['events', 'state', 'gameOver'] as const) await nextOf(client, type);
+      client.send(JSON.stringify({ type: 'rematch' }));
+      await nextOf(client, 'gameOver');
+      // The request to Bo.
+      await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+      game.sent.length = 0;
+      startWith(starter);
+      return { game, client };
+    }
+
+    /** Bo accepts, without opening the old game. Returns the id of the new one. */
+    async function accept(game: Game) {
+      const response = await call('POST', `/api/games/${game.gameId}/rematch`, game.bo);
+      expect(response.status).toBe(200);
+      return (await response.json<{ gameId: string }>()).gameId;
+    }
+
+    async function leave(game: Game, client: Client) {
+      client.close();
+      await vi.waitFor(async () =>
+        expect((await readStorage(game.stub)).room.seats[0].connected).toBe(false),
+      );
+    }
+
+    it('tells a starter who voted earlier and left', async () => {
+      const { game, client } = await asked(0);
+      await leave(game, client);
+
+      const gameId = await accept(game);
+
+      await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+      expect((await messageTo(game, game.ana, game.sent[0]!)).tag).toBe(`turn:${gameId}`);
+    });
+
+    it('says nothing to a starter who is still in the old room', async () => {
+      const { game } = await asked(0);
+
+      await accept(game);
+
+      await onlySends(game, game.ana);
+    });
+
+    it('tells a starter whose page of the old room is hidden', async () => {
+      const { game, client } = await asked(0);
+      await hide(game, client);
+
+      const gameId = await accept(game);
+
+      await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+      expect((await messageTo(game, game.ana, game.sent[0]!)).tag).toBe(`turn:${gameId}`);
+    });
+
+    it('says nothing to a starter who just answered', async () => {
+      const { game, client } = await asked(1);
+      await leave(game, client);
+
+      await accept(game);
+
+      await onlySends(game, game.bo);
+    });
   });
 
   it('is not said in a game against the bot', async () => {

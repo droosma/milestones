@@ -249,7 +249,8 @@ earlier one. The app closes those whose request no longer waits when it loads
 the games, and the worker closes expired ones when the next one comes: a browser
 allows no silent push to do it. A turn notification (`turn:<gameId>`) sounds
 again when it replaces an earlier one, and is silent from 22:00 to 8:00 by the
-clock of the device. Opening the game closes it. The worker runs in a production build only, so
+clock of the device. Opening the game closes it. A relaxed game tells the server
+when its page is hidden, so the player hears of the turn then too. The worker runs in a production build only, so
 `npm run dev` offers no notifications.
 
 ## Layout

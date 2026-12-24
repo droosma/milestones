@@ -77,6 +77,13 @@ export const React = z.object({
   reaction: ReactionId,
 });
 
+/** Says whether the page of the player is hidden: a hidden page does not count
+ *  as having the game open, so the player hears of their turn. */
+export const Visibility = z.object({
+  type: z.literal('visibility'),
+  hidden: z.boolean(),
+});
+
 export const ClientMessage = z.discriminatedUnion('type', [
   Join,
   Draw,
@@ -87,17 +94,22 @@ export const ClientMessage = z.discriminatedUnion('type', [
   ClaimTimeout,
   Rematch,
   React,
+  Visibility,
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
 /** The client messages that carry a game intent: everything except `join`,
- *  `claimTimeout`, `rematch` and `react`, which the server handles itself. Every intent has the same
+ *  `claimTimeout`, `rematch`, `react` and `visibility`, which the server handles itself. Every intent has the same
  *  shape as the engine `Action`; the type-level test in client.test.ts keeps
  *  the two in step. */
 export type Intent = Exclude<
   ClientMessage,
-  { type: 'join' } | { type: 'claimTimeout' } | { type: 'rematch' } | { type: 'react' }
+  | { type: 'join' }
+  | { type: 'claimTimeout' }
+  | { type: 'rematch' }
+  | { type: 'react' }
+  | { type: 'visibility' }
 >;
 
 /** Parses one raw WebSocket frame into a `ClientMessage`. `bad-json` when

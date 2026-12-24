@@ -438,7 +438,16 @@ export function createServerGameClient(
     return true;
   }
 
+  /** A relaxed game notifies a player who does not see it. */
+  function sayVisibility(): void {
+    if (relaxed && joined && socket.readyState === OPEN) {
+      const hidden = document.visibilityState === 'hidden';
+      socket.send(JSON.stringify({ type: 'visibility', hidden } satisfies ClientMessage));
+    }
+  }
+
   function stop(): void {
+    document.removeEventListener('visibilitychange', sayVisibility);
     stopped = true;
     joined = false;
     connection = 'reconnecting'; // the seam has no other state for "not connected"
@@ -459,6 +468,8 @@ export function createServerGameClient(
           bot = true;
           rememberBotGame(gameId);
         }
+        // A new socket counts as visible until it says otherwise.
+        if (document.visibilityState === 'hidden') sayVisibility();
         retries = 0;
         sessionChecked = false;
         clearTimeout(giveUpTimer);
@@ -640,6 +651,7 @@ export function createServerGameClient(
     });
   }
 
+  document.addEventListener('visibilitychange', sayVisibility);
   connect();
 
   return {

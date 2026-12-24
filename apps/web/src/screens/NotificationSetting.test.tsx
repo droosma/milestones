@@ -139,6 +139,19 @@ describe('NotificationSetting', () => {
     await waitFor(() => expect(calls.at(-1)).toMatchObject(['PUT', { turns: true }]));
   });
 
+  it('keeps "Your turn" off for each player who turned it off', async () => {
+    browser('default');
+    const calls = server();
+    localStorage.setItem('milestones.push.noturns.someone-else', '1');
+    shownIn(<NotificationSetting />);
+    await userEvent.click(await screen.findByRole('button', { name: ON }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Your turn' }));
+    await waitFor(() => expect(calls.at(-1)).toMatchObject(['PUT', { turns: false }]));
+
+    expect(localStorage.getItem('milestones.push.noturns.someone-else')).toBe('1');
+    expect(localStorage.getItem(`milestones.push.noturns.${playerId}`)).toBe('1');
+  });
+
   it('closes the notification of a turn of the game that is opened only', async () => {
     const { shown } = browser('granted');
     const [opened, another] = [vi.fn(), vi.fn()];
