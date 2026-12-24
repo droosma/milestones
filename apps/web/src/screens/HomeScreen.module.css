@@ -370,3 +370,63 @@
     font-size: 15px;
   }
 }
+
+/* A phone window lower than 780 px (ui/useSizes.ts), down to 360 x 640:
+   everything closer together, and the modes without their descriptions, so that
+   the race switch and the buttons stay in view. */
+.screen[data-short] {
+  gap: 6px;
+  padding: 6px 16px;
+}
+
+.screen[data-short] .playerCard {
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.screen[data-short] .welcome,
+.screen[data-short] .modeDescription {
+  display: none;
+}
+
+.screen[data-short] .playerName {
+  font-size: 17px;
+}
+
+.screen[data-short] .stat {
+  padding: 4px 8px;
+}
+
+.screen[data-short] .statValue {
+  font-size: 15px;
+}
+
+.screen[data-short] .modes {
+  gap: 6px;
+}
+
+.screen[data-short] .mode,
+.screen[data-short] .modeSelected {
+  min-height: 44px;
+  padding: 4px 10px;
+}
+
+.screen[data-short] .modeIcon,
+.screen[data-short] .modeIconActive {
+  width: 32px;
+  height: 32px;
+}
+
+.screen[data-short] .banner {
+  padding: 8px 12px;
+}
+
+.screen[data-short] .findButton,
+.screen[data-short] .friendButton,
+.screen[data-short] .halfButton {
+  height: 48px;
+}
+
+.screen[data-short] .actions {
+  gap: 2px;
+}

@@ -189,7 +189,7 @@ describe.each([
     const sentAt = Date.now();
     await press('Invite Ben');
 
-    expect(sendInvite).toHaveBeenCalledWith('express', 'f1', pace);
+    expect(sendInvite).toHaveBeenCalledWith('express', 'f1', pace, false);
     expect(sentInvite(PLAYER, 'g1')).toMatchObject({ pace, endsAt: sentAt + ttl });
     expect(screen.getByRole('heading', { name: 'Waiting for Ben.' })).toBeDefined();
     expect(screen.getByText(pace === 'live' ? '10:00 left' : '7 days left')).toBeDefined();

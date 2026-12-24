@@ -93,7 +93,7 @@ export function rememberOpened(playerId: string, gameId: string): void {
 }
 
 /** The open games that are a rematch the player asked for and has not seen: a
- *  game against the same opponent, in the same mode, opened after the end of
+ *  game against the same opponent, in the same mode and race option, opened after the end of
  *  the finished game. Both times are of the server. */
 export function readyRematches(playerId: string, games: MyGames): OpenGameItem[] {
   const { asked, opened } = read(playerId);
@@ -109,6 +109,7 @@ export function readyRematches(playerId: string, games: MyGames): OpenGameItem[]
           done.opponent !== null &&
           done.opponent === game.opponent &&
           done.mode === game.mode &&
+          done.race === game.race &&
           game.openedAt >= done.endedAt,
       ),
   );

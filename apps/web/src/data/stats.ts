@@ -40,7 +40,12 @@ export interface StatsClient {
   games(): Promise<MyGames | null>; // the same
   acceptRematch(gameId: string): Promise<AcceptResult>;
   declineRematch(gameId: string): Promise<DeclineResult>;
-  sendInvite(mode: ProfileId, friendshipId: string, pace: Pace): Promise<SendInviteResult>;
+  sendInvite(
+    mode: ProfileId,
+    friendshipId: string,
+    pace: Pace,
+    race?: boolean,
+  ): Promise<SendInviteResult>;
   /** Declines an invite to a game, or takes it back. */
   endInvite(gameId: string): Promise<EndInviteResult>;
   friends(): Promise<MyFriends | null>; // as `games()`

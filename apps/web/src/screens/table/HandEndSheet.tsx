@@ -10,6 +10,9 @@ import { ReactionButton } from './ReactionButton';
 
 /** The title and the line that explains it. */
 function howItEnded(summary: HandSummary, opponent: string): [string, string] {
+  if (summary.bothLaidDown) {
+    return ['Both laid down', 'You have both laid down, so the hand is over.'];
+  }
   if (summary.wentOut === null) {
     return ['The draw pile ran out', 'No cards were left to draw, so the hand is over.'];
   }
@@ -71,12 +74,14 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
             // Sudden death sends a player who laid down back to the last milestone.
             const next = score.advanced && !summary.suddenDeath ? 'next' : 'again';
             return (
-              <li key={player} className={styles.player}>
+              <li key={player} className={styles.player} data-anchor={`milestone-${player}`}>
                 <span className={styles.name}>{player === 'you' ? 'You' : opponent}</span>
-                <span>
-                  +<CountUp to={score.points} /> points ·{' '}
-                  <CountUp to={score.total} from={score.total - score.points} /> total
-                </span>
+                {!view.race && (
+                  <span>
+                    +<CountUp to={score.points} /> points ·{' '}
+                    <CountUp to={score.total} from={score.total - score.points} /> total
+                  </span>
+                )}
                 <span className={styles.milestone}>
                   Milestone {score.milestone} {next}
                 </span>

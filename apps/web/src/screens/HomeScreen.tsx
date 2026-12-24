@@ -16,6 +16,7 @@ import {
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
+import { raceSwitch } from '../data/race';
 import { splitOpenGames } from '../data/relaxed';
 import { useMyGames, useStats, useStatsClient } from '../data/stats';
 import { previewsEnabled } from '../previews';
@@ -25,7 +26,8 @@ import { BrandMark } from '../ui/BrandMark';
 import { useSizes } from '../ui/useSizes';
 import { FriendChoice } from './FriendChoice';
 import { LevelSheet } from './LevelSheet';
-import { LEVELS, MODES, MODE_ORDER } from './modes';
+import { LEVELS, MODES, MODE_ORDER, modeName } from './modes';
+import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
 
@@ -59,7 +61,7 @@ function Banner({ text, onClick }: BannerProps): JSX.Element {
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
-  const { wide } = useSizes();
+  const { wide, compact } = useSizes();
   const client = useStatsClient();
   const { state, expire } = usePlayer();
   const name = state.status === 'signed-in' ? state.player.name : '';
@@ -81,6 +83,7 @@ export function HomeScreen(): JSX.Element {
   // The design mock of Home.dc.html opens with Express selected.
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const selected = MODES[selectedId];
+  const race = raceSwitch.use();
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<Exclude<
     Extract<CreateResult, { ok: false }>['reason'],
@@ -121,7 +124,7 @@ export function HomeScreen(): JSX.Element {
   const play = async (botLevel?: BotLevel, pace?: Pace): Promise<void> => {
     setCreating(true);
     setFailure(null);
-    const created = await createGame(selectedId, botLevel, pace);
+    const created = await createGame(selectedId, botLevel, pace, race);
     if (!mounted.current) {
       return;
     }
@@ -185,13 +188,14 @@ export function HomeScreen(): JSX.Element {
               </svg>
             </span>
             <span className={styles.modeText}>
-              <span className={styles.modeName}>{mode.name}</span>
+              <span className={styles.modeName}>{modeName(id, race)}</span>
               <span className={styles.modeDescription}>{mode.description}</span>
             </span>
             <span className={styles.modeLength}>{mode.typicalLength}</span>
           </button>
         );
       })}
+      <RaceSwitch />
     </section>
   );
 
@@ -199,7 +203,7 @@ export function HomeScreen(): JSX.Element {
   // the buttons. The order in the page, and so of the keyboard focus, follows
   // the eye.
   return (
-    <div className={styles.screen}>
+    <div className={styles.screen} data-short={compact > 0 || undefined}>
       <RematchRequests games={myGames} />
 
       <header className={styles.header}>
@@ -340,6 +344,7 @@ export function HomeScreen(): JSX.Element {
       {choice !== null && (
         <FriendChoice
           mode={selectedId}
+          race={race}
           friends={choice}
           busy={creating}
           error={failureText}

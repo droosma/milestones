@@ -36,6 +36,10 @@ export const MODES: Record<ProfileId, Mode> = {
   },
 };
 
+/** The name of a mode as a game of it is named, with the race option. */
+export const modeName = (mode: ProfileId, race?: boolean): string =>
+  race ? `${MODES[mode].name} · Race` : MODES[mode].name;
+
 /** The order the mode cards appear in on Home. */
 export const MODE_ORDER: readonly ProfileId[] = ['express', 'flip', 'standard'];
 

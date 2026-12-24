@@ -63,18 +63,26 @@ export function rememberBotLevel(level: BotLevel): void {
 
 /** Creates a game with the signed-in player in the first seat. With a `level`
  *  the opponent is the bot of that level, and the server deals at once. Without
- *  one the second seat is for whoever opens the link, at `pace`. */
+ *  one the second seat is for whoever opens the link, at `pace`. With `race`
+ *  the game is a race. */
 export async function createGame(
   mode: ProfileId,
   level?: BotLevel,
   pace?: Pace,
+  race?: boolean,
 ): Promise<CreateResult> {
   const opponent = level && 'bot';
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, opponent, level, ...(pace === 'relaxed' && { pace }) }),
+      body: JSON.stringify({
+        mode,
+        opponent,
+        level,
+        ...(pace === 'relaxed' && { pace }),
+        ...(race && { race }),
+      }),
     });
     if (isSignedOut(response)) {
       return { ok: false, reason: 'signed-out' };

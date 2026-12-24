@@ -6,8 +6,9 @@ import type { TableView } from '../data/game';
 export type Player = 'you' | 'opponent';
 
 export type Moment =
-  | { type: 'laid-down'; who: 'you'; milestone: number }
-  | { type: 'laid-down'; who: 'opponent' }
+  // `endsHand`: the lay down ended the hand, so it shows on the sheet.
+  | { type: 'laid-down'; who: 'you'; milestone: number; endsHand?: true }
+  | { type: 'laid-down'; who: 'opponent'; endsHand?: true }
   | { type: 'blocked'; who: Player }
   | { type: 'your-turn' }
   | { type: 'hand-end' };
@@ -22,6 +23,18 @@ export function momentsBetween(was: TableView, view: TableView): Moment[] {
     view.handSummary !== null && was.handSummary?.handNumber !== view.handSummary.handNumber;
   if (ended) {
     moments.push({ type: 'hand-end' });
+  }
+  // In a race a lay down can end the hand: the next view has no trace of it but
+  // the summary.
+  const summary = view.handSummary;
+  if (ended && view.race && summary!.handNumber === was.handNumber) {
+    if (!was.you.laidDown && summary!.you.advanced && !was.you.tookBack) {
+      const milestone = was.you.progress.milestone;
+      moments.push({ type: 'laid-down', who: 'you', milestone, endsHand: true });
+    }
+    if (!was.opponent.laidDown && summary!.opponent.advanced && !was.opponent.tookBack) {
+      moments.push({ type: 'laid-down', who: 'opponent', endsHand: true });
+    }
   }
   if (was.handNumber === view.handNumber) {
     // A lay down after a take back was celebrated already in this hand.

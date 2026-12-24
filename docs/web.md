@@ -178,6 +178,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.handOrder`                      | `localStorage`   | the order of the hand, `number` or `color`       |
 | `milestones.motion`                         | `localStorage`   | `off` once the player turned motion off          |
 | `milestones.sound`                          | `localStorage`   | `off` once the player turned sound off           |
+| `milestones.race`                           | `localStorage`   | `on` while the race switch is on                 |
 | `milestones.bot.<gameId>`                   | `sessionStorage` | that the game is one against the bot             |
 | `milestones.invite.<playerId>`              | `localStorage`   | the last [invites](#invites) the player sent     |
 | `milestones.botLevel`                       | `localStorage`   | the level of the bot the player chose            |
@@ -692,6 +693,30 @@ The screens read `me()` on Home (the avatar color only), Searching, Match found
 and Profile (the avatar color only), `opponentFor(mode)` on Match found,
 `buddies()`, `buddyRequests()` and `inviteCode()` on Buddies and `buddies()` on
 the Challenge sheet.
+
+## Race
+
+A race (DESIGN.md section 4) is an option of a game. The **Race** switch
+(`src/screens/RaceSwitch.tsx`) stands below the modes on Home and in the invite
+of Friends. It is off at first and stored on this device
+(`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
+`race: true` when it is on.
+
+`modeName(mode, race)` in `src/screens/modes.ts` names a game, "Express · Race".
+Home, the invites and rematch requests, the waiting page, Games, the table and
+the result use it. The view and the lists carry the option. The waiting page
+takes the mode from the list of open games or the remembered invite, and says
+"Race" while it knows neither.
+
+A race shows no points:
+
+- The table header counts the milestones done, "You 3 · Ben 4".
+- After your lay down the step line says that you are done, except in the draw
+  step and when the time of the other player is over.
+- The hand-end sheet is titled "Both laid down" when the second lay down ended
+  the hand, and lists only the next milestones.
+- A lay down that ends the hand is celebrated over that sheet.
+- The result says "You win the race!" or names the winner of the race.
 
 ## Find a game
 
@@ -1673,6 +1698,11 @@ opponent's hand in Flip is one row that overlaps when there is no room. The
 lay-down sheet keeps its title and buttons in sight and scrolls the groups and
 the hand. The sheet after a hand and the result page keep their buttons in
 sight too.
+
+Home marks itself `data-short` in a phone window lower than 780 px. It then
+draws everything closer together and leaves out "Welcome back" and the
+descriptions of the modes, so that the race switch, the buttons and the tab bar
+fit 360 x 640.
 
 Test a change of the table at 390 x 664, 360 x 640, 412 x 732 and
 390 x 844 px, in Express, Standard and Flip, before and after laying down.

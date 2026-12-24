@@ -222,6 +222,8 @@ export type HandSummary = {
   starter: 'you' | 'opponent';
   /** The next hand is a sudden-death hand on the last milestone. */
   suddenDeath: boolean;
+  /** In a race, the second lay down ended the hand. */
+  bothLaidDown?: true;
 };
 
 /** Everything one table screen renders. Never mutated: every change to the
@@ -255,6 +257,8 @@ export type TableView = {
   lastEvent: string | null; // e.g. "Mira flipped it"
   /** A game with a friend at your own pace (DESIGN.md 6): turns of days. */
   relaxed?: true;
+  /** A race: the first through all milestones wins, without points. */
+  race?: true;
   /** In such a game, what the opponent did while you were away. */
   recap?: string;
   /** The hand that just ended, until `closeHandSummary`; else null. */

@@ -12,7 +12,7 @@ import dialog from '../ui/Dialog.module.css';
 import { PresenceMark } from '../ui/PresenceMark';
 import { useSheetFocus } from '../ui/useSheetFocus';
 import styles from './FriendChoice.module.css';
-import { MODES } from './modes';
+import { modeName } from './modes';
 import { PaceChoice } from './PaceChoice';
 
 const TITLE_ID = 'friend-choice-title';
@@ -22,6 +22,7 @@ const TITLE_ID = 'friend-choice-title';
  *  a game of `mode`, and the link for everybody else. */
 export function FriendChoice(props: {
   mode: ProfileId;
+  race: boolean;
   friends: ListedFriend[] | 'failed';
   /** True while the game for the link is created. */
   busy: boolean;
@@ -59,7 +60,7 @@ export function FriendChoice(props: {
         onKeyDown={onKeyDown}
       >
         <h2 id={TITLE_ID} className={styles.title}>
-          Play {MODES[props.mode].name} with a friend
+          Play {modeName(props.mode, props.race)} with a friend
         </h2>
         <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
         {friends === 'failed' ? (
@@ -92,7 +93,7 @@ export function FriendChoice(props: {
                   aria-label={`Invite ${friend.name}`}
                   disabled={busy}
                   onClick={() => {
-                    void invite(friend, props.mode, pace);
+                    void invite(friend, props.mode, pace, props.race);
                   }}
                 >
                   Invite

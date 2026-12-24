@@ -193,6 +193,7 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
     opponent: score(other(game.you)),
     starter: who(starter),
     suddenDeath: game.suddenDeath,
+    ...(event.reason === 'both-laid-down' && { bothLaidDown: true as const }),
   };
 }
 
@@ -258,6 +259,8 @@ export type ServerGameClient = GameClient & {
   joined(): boolean;
   /** True for a game over several days with a person, once the server said so. */
   severalDays(): boolean;
+  /** True for a race, once the server said so. */
+  race(): boolean;
   /** The error that turned this client away for good, or null. */
   refusal(): ErrorCode | null;
   /** Sends a quick reaction; while disconnected it is lost. */
@@ -297,6 +300,7 @@ export function createServerGameClient(
   let opponentName: string | null = null; // from `joined`
   let bot = isBotGame(gameId); // confirmed by `joined`
   let relaxed = false; // said by `joined`
+  let race = false; // said by `joined`
   let recap: string | null = null; // from the state of a join, until the next move
   let events: GameEvent[] = []; // of the last change
   // From the live events, or from the state of a join, after a reload or a
@@ -407,6 +411,7 @@ export function createServerGameClient(
       deadline: latest.deadline,
       paused: false,
       ...(relaxed && { relaxed: true as const }),
+      ...(game.race && { race: true as const }),
       ...(recap !== null && { recap }),
       side: game.side,
       you: {
@@ -484,6 +489,7 @@ export function createServerGameClient(
         everJoined = true;
         opponentName = message.opponentName;
         relaxed = message.relaxed === true;
+        race = message.race === true;
         if (message.opponentBot) {
           bot = true;
           rememberBotGame(gameId);
@@ -836,6 +842,7 @@ export function createServerGameClient(
     againstBot: () => bot,
     joined: () => everJoined,
     severalDays: () => relaxed,
+    race: () => race,
     refusal: () => refusal,
 
     rematch() {
