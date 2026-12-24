@@ -63,7 +63,7 @@ describe('ProfileScreen', () => {
       window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
     });
 
-    expect(screen.getByRole('button', { name: 'Install on this phone' })).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Install on this phone' })).toBeDefined();
     act(() => {
       window.dispatchEvent(new Event('appinstalled'));
     });
