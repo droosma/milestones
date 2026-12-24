@@ -9,8 +9,8 @@ import { apiUrl } from './api';
 
 /** The player who turned notifications on in this browser. */
 const PLAYER_KEY = 'milestones.push';
-/** The player who turned "Your turn" off in this browser. */
-const NO_TURNS_KEY = 'milestones.push.noturns';
+/** Set while a player has "Your turn" off in this browser; one per player. */
+const noTurnsKey = (playerId: string): string => `milestones.push.noturns.${playerId}`;
 /** Set once notifications were offered after a first friend. */
 export const PUSH_OFFERED_KEY = 'milestones.push.offered';
 
@@ -46,7 +46,8 @@ function madeFor(current: PushSubscription, key: string): boolean {
   return used !== null && new Uint8Array(used).join() === bytes(key).join();
 }
 
-const wantsTurns = (playerId: string): boolean => localStorage.getItem(NO_TURNS_KEY) !== playerId;
+const wantsTurns = (playerId: string): boolean =>
+  localStorage.getItem(noTurnsKey(playerId)) === null;
 
 /** Stores the subscription on the server, with what the device wants. */
 const put = (made: PushSubscription, playerId: string): Promise<void> =>
@@ -123,8 +124,8 @@ async function changeTurns(turns: boolean, playerId: string): Promise<PushState>
   const current = await subscription();
   if (!current) return 'off';
   const keep = (on: boolean): void => {
-    if (on) localStorage.removeItem(NO_TURNS_KEY);
-    else localStorage.setItem(NO_TURNS_KEY, playerId);
+    if (on) localStorage.removeItem(noTurnsKey(playerId));
+    else localStorage.setItem(noTurnsKey(playerId), '1');
   };
   keep(turns);
   try {

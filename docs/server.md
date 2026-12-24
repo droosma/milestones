@@ -380,9 +380,11 @@ session that turned it on, with the account, and when the push service answers
 
 "Your turn" goes only to devices stored with `turns` not `false`
 (`migrations/0011_push_turns.sql`), and only when the player on turn has no
-joined socket in that room. Nor is a player told at a deal that they caused and
-are about to see: the friend who accepts an invite, and at a rematch whoever is
-in the old room or just answered. The room keeps the time of the reminder
+joined socket in that room with a visible page. A client of a relaxed game says
+with `visibility` when its page is hidden or shown again, so a tab in the
+background or a locked phone does not count. Nor is a player told at a deal that they caused and
+are about to see: the friend who accepts an invite, and at a rematch whoever
+sees the old room or just answered. The room keeps the time of the reminder
 (`remindAt`) and its alarm sends it once. Games against the bot and live games
 send neither.
 
@@ -946,6 +948,7 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 | `claimTimeout` | none                                                    | end the game after the time of the opponent's turn |
 | `rematch`      | none                                                    | ask for a rematch                                  |
 | `react`        | `reaction`: id of a [quick reaction](#quick-reactions)  | send a reaction to both players                    |
+| `visibility`   | `hidden`: whether the page is hidden                    | a hidden page does not have the game open          |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
