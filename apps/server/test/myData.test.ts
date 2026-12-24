@@ -150,6 +150,7 @@ describe('GET /api/me/stats and /api/me/games', () => {
         opponent: null,
         pace: 'live',
         yourTurn: false,
+        waits: 'link',
         endsAt: null,
       },
     ]);
