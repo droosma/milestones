@@ -1129,8 +1129,9 @@ join, yours or the opponent's, becomes a button ("Hit your meld 1", "Hit Mira's
 meld 2"). Where the two ends of a run give different runs, **Low** and **High**
 buttons pick the end, and name the number the Wild takes there ("Low · 5",
 "High · 8"). A Wild in a laid-down run shows its number, small and in gold, and
-is named "wild as 8"; `runNumbers.ts` reads it from the start and end of the
-meld. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
+is named "wild as 8"; `runNumbers.ts` reads it from the meld: from the start in a
+run, and from the cards around the Wild in a run of pairs, where a number can be
+there more than twice. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
 melds take the card, and a tap calls `client.hit`. A refused hit shows its
 reason above the hand until you select a card. A hit that empties your hand
 goes out, with no discard.

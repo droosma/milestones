@@ -10,7 +10,8 @@ import { type Card, createDeck, faceOf } from '@milestones/engine';
 import { type GameClient, GameContext, createFakeGameClient } from '../../data/game';
 import { SCENES } from '../../data/scenes';
 import { LayDownSheet } from './LayDownSheet';
-import { TableBody } from './TableScreen';
+import styles from './LayDownSheet.module.css';
+import { TableBody, TableScreen } from './TableScreen';
 
 const deck = createDeck('express');
 
@@ -74,6 +75,7 @@ const laidOut = () =>
 afterEach(() => {
   cleanup();
   delete SCENES['wild-run'];
+  vi.unstubAllGlobals();
 });
 
 describe('choosing the number of a wild', () => {
@@ -157,6 +159,20 @@ describe('choosing the number of a wild', () => {
 
     await user.click(screen.getByRole('button', { name: 'Change' }));
     expect(pressed('6 7 8 9')).toBe(true);
+  });
+
+  it('keeps the buttons below the scrolling part on a small phone', () => {
+    vi.stubGlobal('innerWidth', 360);
+    vi.stubGlobal('innerHeight', 640);
+    clientWith([6, 7, 8, null, 2], 4);
+    render(<TableScreen scene="wild-run" sheet="laydown" />);
+    // The phone styles of the sheet scroll its body only (LayDownSheet.module.css).
+    expect(screen.getByRole('dialog').closest('[data-phone]')).not.toBeNull();
+    const body = choice('6 7 8 9').closest(`.${styles.body}`);
+    expect(body).not.toBeNull();
+    for (const name of ['Auto-arrange', 'Lay down']) {
+      expect(body!.contains(sheet().getByRole('button', { name }))).toBe(false);
+    }
   });
 
   it('asks about the wilds of a run of pairs', () => {
