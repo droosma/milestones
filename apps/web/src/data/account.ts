@@ -1,6 +1,5 @@
 import { createContext, createElement, useContext } from 'react';
 import type { ReactNode } from 'react';
-import type { ProfileId } from '@milestones/engine';
 
 export type PlayerCard = {
   id: string;
@@ -42,8 +41,6 @@ export interface AccountClient {
   buddies(): Buddy[];
   buddyRequests(): BuddyRequest[];
   inviteCode(): string;
-  /** The fake match for a mode, until real matchmaking exists. */
-  opponentFor(mode: ProfileId): PlayerCard;
 }
 
 /** The signed-in player: Home.dc.html and Profile.dc.html. */
@@ -149,60 +146,9 @@ const BUDDIES: Buddy[] = [
   },
 ];
 
-/** Fictional opponents for the fake match, one per mode. */
-const OPPONENTS: Record<ProfileId, PlayerCard> = {
-  standard: {
-    id: 'nora',
-    name: 'Nora B.',
-    initials: 'NB',
-    avatarColor: '#5C3A44',
-    rating: 1588,
-    reliability: 93,
-    pace: 'Fast',
-    games: 176,
-  },
-  express: {
-    id: 'tomas',
-    name: 'Tomas W.',
-    initials: 'TW',
-    avatarColor: '#3A4A2E',
-    rating: 1512,
-    reliability: 95,
-    pace: 'Fast',
-    games: 143,
-  },
-  flip: {
-    id: 'ines',
-    name: 'Ines C.',
-    initials: 'IC',
-    avatarColor: '#2E3A5C',
-    rating: 1467,
-    reliability: 90,
-    pace: 'Steady',
-    games: 88,
-  },
-};
-
-/** The fake thresholds of the Matching-on panel of Searching.dc.html, with
- *  the widening rules of DESIGN.md section 8: the skill window grows with the
- *  wait, pace is dropped after 20 seconds and region after 40. They sit next
- *  to the fake account client so real matchmaking can replace them later. */
-export const MATCHING_CRITERIA_RULES = {
-  /** The starting skill window: the rating ± this. */
-  skillWindow: 120,
-  /** The window grows by this many rating points… */
-  skillWindowStep: 20,
-  /** …every this many seconds waited. */
-  skillWindowStepSeconds: 10,
-  /** DESIGN.md section 8: pace is ignored after this many seconds. */
-  paceDroppedAt: 20,
-  /** DESIGN.md section 8: region is ignored after this many seconds. */
-  regionDroppedAt: 40,
-} as const;
-
 /**
  * The fake account client. It serves the sample data of what has no server yet:
- * buddies and matchmaking (DESIGN.md section 13).
+ * buddies (DESIGN.md section 13).
  */
 export function createFakeAccountClient(): AccountClient {
   return {
@@ -210,7 +156,6 @@ export function createFakeAccountClient(): AccountClient {
     buddies: () => BUDDIES,
     buddyRequests: () => [{ from: SAM }],
     inviteCode: () => 'K7Q2MX',
-    opponentFor: (mode: ProfileId) => OPPONENTS[mode],
   };
 }
 

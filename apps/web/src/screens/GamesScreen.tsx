@@ -19,6 +19,7 @@ import { GameName } from './GameName';
 import styles from './GamesScreen.module.css';
 import { LEVELS, modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
+import { Searches, useFollowedSearches } from './Searches';
 
 /** How a finished game names an ending other than a normal one. An abandon, the
  *  end of an older rule, gave a strike too. */
@@ -271,6 +272,10 @@ function GameLists({
 export function GamesScreen(): JSX.Element {
   const [attempt, setAttempt] = useState(0);
   const myGames = useMyGames(attempt);
+  const searches = useFollowedSearches(myGames);
+  const reload = (): void => {
+    setAttempt((count) => count + 1);
+  };
 
   return (
     <div className={styles.screen}>
@@ -280,12 +285,9 @@ export function GamesScreen(): JSX.Element {
         <h1 className={styles.title}>My games</h1>
       </header>
 
-      <RealGames
-        games={myGames}
-        onReload={() => {
-          setAttempt((count) => count + 1);
-        }}
-      />
+      <Searches followed={searches} onChanged={reload} />
+
+      <RealGames games={myGames} onReload={reload} />
     </div>
   );
 }

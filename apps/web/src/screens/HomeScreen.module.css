@@ -232,9 +232,9 @@
   cursor: pointer;
 }
 
-.friendButton,
 .halfButton {
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
   height: 54px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-gold);
@@ -245,12 +245,6 @@
   font-weight: 600;
   font-size: 15px;
   cursor: pointer;
-}
-
-/* The two ways side by side when finding an opponent has a row of its own. */
-.halfButton {
-  flex: 1;
-  min-width: 0;
 }
 
 .levelButton {
@@ -360,7 +354,6 @@
     font-size: 20px;
   }
 
-  .friendButton,
   .halfButton {
     height: 62px;
     padding: 0 var(--space-4);
@@ -428,9 +421,14 @@
 }
 
 .screen[data-short] .findButton,
-.screen[data-short] .friendButton,
 .screen[data-short] .halfButton {
   height: 48px;
+}
+
+/* The news of a search takes the place of the player card, so that the buttons
+   and the tabs stay in view. */
+.screen[data-short][data-searching] .playerCard {
+  display: none;
 }
 
 .screen[data-short] .actions {

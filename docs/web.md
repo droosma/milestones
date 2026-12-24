@@ -271,7 +271,8 @@ earlier one. The app closes those whose request no longer waits when it loads
 the games, and the worker closes expired ones when the next one comes: a browser
 allows no silent push to do it. A turn notification (`turn:<gameId>`) sounds
 again when it replaces an earlier one, and is silent from 22:00 to 8:00 by the
-clock of the device. Opening the game closes it. A relaxed game tells the server
+clock of the device. Opening the game closes it. The news of a found opponent (`match:<gameId>`) stays
+while the game is open and not yet seen. A relaxed game tells the server
 when its page is hidden, so the player hears of the turn then too. The worker runs in a production build only, so
 `npm run dev` offers no notifications.
 
@@ -324,11 +325,11 @@ The modules of the app shell:
   `StarMark`, `BlockMark` and `FlipMark`. See _Cards_.
 - `src/screens/HomeScreen.tsx` — the home screen of `#/`: the player card,
   the mode picker and the ways to start a game. See _Find a game_.
-- `src/screens/SearchingScreen.tsx` — the searching screen of `#/searching`:
-  the wait timer, the Matching-on panel, the bot offer and Cancel. See _Find a game_.
-- `src/screens/MatchFoundScreen.tsx` — the match found screen of `#/match`:
-  the two players, the coin toss and the way to the table. See _Find a
-  game_.
+- `src/screens/FindOpponent.tsx`, `src/screens/Searches.tsx` — the question
+  before a search for a stranger, and the searches on Home and Games. See
+  _Find an opponent_.
+- `src/screens/Block.tsx`, `src/screens/Blocked.tsx` — blocking an opponent, and
+  the list on Friends. See _Block_.
 - `src/screens/modes.ts` — the three launch modes as screen data: `MODES`,
   `MODE_ORDER` and the `Mode` type.
 - `src/screens/ProfileScreen.tsx` — the profile screen of `#/profile`: the
@@ -399,8 +400,6 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | Name        | Hash                                  | Parameters                                                                                                                                                                                                                                                                          |
 | ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `home`      | `#/`                                  | none                                                                                                                                                                                                                                                                                |
-| `searching` | `#/searching?mode=<mode>&hold=1`      | `mode`: a game profile, `standard`, `express` or `flip`. `hold`: optional, `1` keeps the screen searching instead of opening match, for screenshots and design review. An unknown mode opens home.                                                                                  |
-| `match`     | `#/match?mode=<mode>`                 | `mode`: as `searching`. An unknown mode opens home.                                                                                                                                                                                                                                 |
 | `table`     | `#/table?scene=<scene>&sheet=<sheet>` | `scene`: required, a scene id. `sheet`: optional, `laydown` opens the lay-down sheet. A missing scene opens home.                                                                                                                                                                   |
 | `laydown`   | `#/table?scene=<scene>&sheet=laydown` | `scene`: required, a scene id. A screenshot entry that shares the `table` route: it captures the lay-down sheet over the table.                                                                                                                                                     |
 | `flip`      | `#/table?scene=flip-wild`             | none beyond the scene id. A screenshot entry that shares the `table` route: it captures the Flip table of the `flip-wild` scene on the wild side.                                                                                                                                   |
@@ -435,11 +434,11 @@ Some screens still run on made-up data. `previewsEnabled()` of
 `src/previews.ts` is true in a development build (`npm run dev`, `dev:fake` and
 the screenshots) and false in a production build. Without previews:
 
-- The hashes of `searching`, `match`, `buddies` (the Challenge sheet too),
+- The hashes of `buddies` (the Challenge sheet too),
   `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
   its table and result, is not affected.
-- Home has no **Find <mode> opponent** and no **Challenge a buddy**. **Play a
-  friend** and **Play the bot** are the ways to start a game.
+- Home has no **Challenge a buddy**. **Find an opponent**, **Play a friend** and
+  **Play the bot** are the ways to start a game.
 
 ## Stats client
 
@@ -450,7 +449,9 @@ player. `stats()` and `games()` of a `StatsClient` answer null when signed out
 [rematch request](#rematch-requests); `askFriend(gameId)`, `acceptFriend(id)`
 and `removeFriend(id)` of `src/data/friends.ts` are for [friends](#friends);
 `sendInvite(mode, friendshipId)` and `endInvite(gameId)` of `src/data/invite.ts`
-are for [invites](#invites):
+are for [invites](#invites). `search`, `stopSearch`, `block`, `blocks` and
+`unblock`, of `src/data/search.ts`, are for [finding an
+opponent](#find-an-opponent) and [blocking](#block):
 
 | Method      | What it returns                                               |
 | ----------- | ------------------------------------------------------------- |
@@ -687,25 +688,19 @@ numbers and games of the player come from the _Stats client_.
   in `AccountProvider`.
 - `createFakeAccountClient()` — the fake client. It serves the sample data
   of the account screens in `docs/design/`: one signed-in player, fictional
-  buddies and one opponent per mode. Buddies and matchmaking have
-  no server yet (DESIGN.md section 13).
-- `MATCHING_CRITERIA_RULES` — the fake thresholds of the Matching-on panel of
-  the searching screen: the skill window and its growth, and the seconds after
-  which pace and region are dropped. They sit next to the fake client so real
-  matchmaking can replace them. See _Find a game_.
+  buddies. Buddies have no server yet
+  (DESIGN.md section 13).
 
 ### AccountClient
 
-| Method              | What it returns                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `me()`              | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, pace, games, win rate, streak, games played, region |
-| `buddies()`         | the buddy list as `Buddy[]`: presence, status and the record against you                                                                |
-| `buddyRequests()`   | the incoming buddy requests as `BuddyRequest[]`, one player each                                                                        |
-| `inviteCode()`      | the invite code the player shares, a string                                                                                             |
-| `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard` — rating, reliability, pace and games — one per profile id                                 |
+| Method            | What it returns                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `me()`            | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, pace, games, win rate, streak, games played, region |
+| `buddies()`       | the buddy list as `Buddy[]`: presence, status and the record against you                                                                |
+| `buddyRequests()` | the incoming buddy requests as `BuddyRequest[]`, one player each                                                                        |
+| `inviteCode()`    | the invite code the player shares, a string                                                                                             |
 
-The screens read `me()` on Home (the avatar color only), Searching, Match found
-and Profile (the avatar color only), `opponentFor(mode)` on Match found,
+The screens read `me()` on Home and Profile (the avatar color only) and
 `buddies()`, `buddyRequests()` and `inviteCode()` on Buddies and `buddies()` on
 the Challenge sheet.
 
@@ -760,9 +755,8 @@ finished games list the game, such as the one who made it, never sees the page.
 
 ## Find a game
 
-The three screens from the mode pick to the table: Home (`#/`), Searching
-(`#/searching`) and Match found (`#/match`). They read the account with
-`useAccount`, look modes up in `MODES` from `src/screens/modes.ts` and move
+The way from the mode pick to the table starts on Home (`#/`). It reads the
+account with `useAccount`, looks modes up in `MODES` from `src/screens/modes.ts` and moves
 with `navigate` from `src/router.ts`.
 
 ### Home
@@ -776,21 +770,22 @@ previews, some of these are gone (see _Hidden screens_).
   The avatar color comes from `account.me()`.
 - The mode picker lists the three launch modes in `MODE_ORDER` (Express,
   Flip, Standard), each with its description and typical length. Express is
-  selected by default, the mode the design mock opens with; the find button
-  names the selected mode.
+  selected by default, the mode the design mock opens with.
 - The banners follow the open games of `useMyGames()`. Each
   [relaxed game](#relaxed-games) that waits for you has its own. Of the other
   open games, with one, "Back to your game with <opponent>" ("Back to your game"
   without a name) opens it, and with more, "You have N open games" opens
   `#/games`.
-- **Find <mode> opponent** opens Searching with the selected mode.
+- **Find an opponent** asks first, then searches for a stranger. See
+  _Find an opponent_.
 - **Challenge a buddy** opens Buddies, a preview.
 - **Play a friend** always opens the choice of the pace and the friends to
   [invite](#invites). **Share a link** creates a game of the selected mode and
   pace on the server and opens it.
 - **Play the bot**, beside it, does the same for a game against the bot. See
-  _Play the bot_. With previews, **Find <mode> opponent** has a row of its own
-  above the two.
+  _Play the bot_. **Find an opponent** has a row of its own above the two.
+- In a low window (see _Low phone windows_) the player card makes room while
+  there is news of a search.
 
 ### Play the bot
 
@@ -854,54 +849,41 @@ the name of the account; a player without a seat joins as the second player.
   the new game, the tab opens it. When the server refuses the rematch, the
   screen says why and **Rematch** is free again.
 
-### Searching
+### Find an opponent
 
-`src/screens/SearchingScreen.tsx`, the design of
-`docs/design/Searching.dc.html`: the header with the mode name and its hand
-size on the left and the player region on the right, the pulsing search
-indicator with your avatar, the Matching-on panel, the time waited counting
-up each second as m:ss (`formatWaited`) and Cancel, which opens Home and ends
-the search.
+A search for a stranger to play an Anytime game (DESIGN.md section 8), of the
+selected mode and with the switch **Race**. The sheet of
+`src/screens/FindOpponent.tsx` says first what happens, with **Search** and
+**Cancel**. While notifications of this device are `off`, it also offers **Turn
+on notifications**, once per visit of the tab.
 
-- `FAKE_MATCH_SECONDS` (4): after this many seconds the fake match is found
-  and the screen opens Match found with the same mode. It stands in for real
-  matchmaking until the Matchmaker exists (DESIGN.md section 13).
-- `BOT_OFFER_SECONDS` (90): after this the design offers a game against a
-  bot; the button is disabled, the bot is a later goal. The bot hint names
-  the same time, formatted with `formatWaited`, so the copy follows the
-  constant.
-- `hold`, the route parameter `hold=1`, keeps the screen searching instead of
-  opening Match found. The screenshot route uses it, so the capture shows
-  the searching screen.
-- The Matching-on panel lists the four criteria rows of the design — Skill,
-  Reliability, Pace and Region — from `matchingCriteria(waited, me)`. The
-  fake thresholds live in `MATCHING_CRITERIA_RULES` in `src/data/account.ts`,
-  next to the fake account client, so real matchmaking can replace them
-  later (DESIGN.md section 8): the skill window starts at the rating ± 120
-  and grows by 20 every 10 s waited, shown as "Widening"; Reliability is
-  always "Matched"; Pace is "Matched" until 0:20 and "Dropped at 0:20"
-  after; Region reads "Until 0:40" until 0:40 and "Dropped at 0:40" after.
+**Search** sends `POST /api/search`. When somebody was waiting, the game opens at
+once. Otherwise the search waits and `src/screens/Searches.tsx` shows it on Home
+and Games:
 
-### Match found
+| News                                                   | Buttons                         |
+| ------------------------------------------------------ | ------------------------------- |
+| Looking for an opponent · Express · Anytime            | **Stop**                        |
+| Your game against Mia has started                      | **Play**                        |
+| Nobody wanted to play Express this week. Search again? | **Search again**, **No thanks** |
 
-`src/screens/MatchFoundScreen.tsx`, the design of
-`docs/design/MatchFound.dc.html`: the two player cards — you from
-`account.me()`, the opponent from `account.opponentFor(mode)` — the coin
-toss, the deal of the first hand and the way to the table.
+A search that does not start says why in the sheet: the limit of 5 open games,
+which counts waiting searches too, or "Could not search. Try again."
 
-- `fakeCoinToss(mode)` decides who starts hand 1 until the server tosses the
-  coin (DESIGN.md section 2, step 6): Standard and Flip start with you,
-  Express starts with the opponent.
-- Each player card shows the design's three rows — Reliability, Pace and
-  Games — from `me()` and the opponent.
-- Under the result, the coin-toss subtitle names who starts hand 2: the
-  starting player alternates each hand (DESIGN.md section 2, step 6).
-- The coin flips for 1.2 s and then the result shows. Reduced motion
-  (`prefers-reduced-motion`) shows the result at once.
-- The deal bar shows the hand size of the mode, from the engine profile
-  (`getProfile(mode).handSize`).
-- **To the table** opens the table route: the `flip-wild` scene for Flip,
-  `standard-hand3` for the other two modes.
+The server lists only the searches that wait. So this browser remembers them
+(`milestones.search.<playerId>`, `src/data/search.ts`). `followSearches` reads
+what became of one that is gone: a new Anytime game of its mode that the player
+has not seen is the found one; after 7 days without one, nobody came; else it was
+stopped elsewhere and is forgotten.
+
+Games against a stranger look like other Anytime games.
+
+### Block
+
+A game against a person has **Block <name>** in the menu of the table and on the
+result. It asks once: "You will not meet <name> again, and <name> is not told."
+The Friends screen lists **Blocked**, only when there is one, each with
+**Unblock**.
 
 ## Game data
 
@@ -1257,7 +1239,8 @@ adding both ends the hand.
 **Sound** (see _Sounds_) and the entry **Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
 playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
 calls `client.resign()`; the result follows. Against the bot the menu also has
-a line that the game can be left and waits, and **Home**.
+a line that the game can be left and waits, and **Home**. Against a person it
+has **Block <name>** (see _Block_).
 
 ### Quick reactions
 
@@ -1545,7 +1528,7 @@ row per player — the avatar with the initials, the milestone count ("10 of 10
 milestones") and the total penalty points — the rating before and after the
 game ("1602 → 1616") with the change and its sign ("+14") when the result has a
 rating, the KPI tiles of the result and the shuffle check line. Below the
-player rows, **Add friend** (see _Friends_). Two ways out: **Home** opens
+player rows, **Add friend** (see _Friends_) and **Block <name>** (see _Block_). Two ways out: **Home** opens
 Home, and **Rematch <first name>** only asks — the game restarts when both
 players accept, so the button turns into "Waiting for <opponent>…".
 
@@ -1781,18 +1764,18 @@ sight while the rest scrolls.
 The screens around the game use the window too, with text and buttons about 15
 percent larger than on a phone. The sizes are in the style sheet of each screen.
 
-| Screen                  | Wide layout                                                 |
-| ----------------------- | ----------------------------------------------------------- |
-| Tab bar                 | at the top, each icon beside its text                       |
-| Home, 1000 px           | the name and rematch requests over two columns: the player, |
-|                         | open games and the buttons, then the modes                  |
-| Stats, 960 px           | two columns: the player, the modes and the finishing        |
-|                         | numbers, then the stats list                                |
-| Games, Friends, 760 px  | one column                                                  |
-| Result, 640 px          | one centered column, the buttons right below the numbers    |
-| Sign in, loading,       | one centered group                                          |
-| unreachable, waiting    |                                                             |
-| Cards, Searching, Match | the phone column                                            |
+| Screen                 | Wide layout                                                 |
+| ---------------------- | ----------------------------------------------------------- |
+| Tab bar                | at the top, each icon beside its text                       |
+| Home, 1000 px          | the name and rematch requests over two columns: the player, |
+|                        | open games and the buttons, then the modes                  |
+| Stats, 960 px          | two columns: the player, the modes and the finishing        |
+|                        | numbers, then the stats list                                |
+| Games, Friends, 760 px | one column                                                  |
+| Result, 640 px         | one centered column, the buttons right below the numbers    |
+| Sign in, loading,      | one centered group                                          |
+| unreachable, waiting   |                                                             |
+| Cards                  | the phone column                                            |
 
 `AppFrame`, `HomeScreen` and `ProfileScreen` also change the order of the page,
 so that the order of the keyboard focus is the order on the screen.
@@ -1886,9 +1869,7 @@ npm run screenshots -w apps/web -- --out <dir> [--only <name,name>] [--size <wid
 A run starts the Vite dev server on a free port, opens Chromium and gives
 every route a fresh page. It waits for the app to mark the route on
 `<html data-route>` and for the fonts to load, and fails the run when a route
-answers with an HTTP error or throws while rendering. A route with an in-app
-animation waits for it to settle first: `match` waits 1.5 s after the route
-commits, so the capture shows the coin toss result. It then writes:
+answers with an HTTP error or throws while rendering. It then writes:
 
 - `<name>.png` — one screenshot per captured route, named after the route.
 - `manifest.json` — `{ "entries": [{ "name": "...", "after": "<name>.png" }] }`,
@@ -1925,4 +1906,5 @@ in several, and a run does not touch the data of `npm run dev`. `WEB_PORT` and
 never takes a server that already runs. `scripts/dev-ports.mjs` reads both
 variables for `npm run dev` too, where the defaults are 5173 and 8787. Install
 the browser once with `npx playwright install chromium`. The test is not part of
-`npm test` or CI.
+`npm test` or CI. In another test two new players find each other with **Find an
+opponent**, and one blocks and unblocks the other.

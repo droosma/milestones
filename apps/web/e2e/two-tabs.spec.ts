@@ -315,12 +315,85 @@ test('Home of a small phone has the race switch and all buttons in view', async 
     page.getByRole('button', { name: /^Flip/ }),
     page.getByRole('button', { name: /^Standard/ }),
     page.getByRole('switch', { name: 'Race' }),
+    page.getByRole('button', { name: 'Find an opponent' }),
     page.getByRole('button', { name: 'Play a friend' }),
     page.getByRole('button', { name: 'Play the bot' }),
   ]) {
     await expect(control).toBeInViewport({ ratio: 1 });
   }
   await page.screenshot({ path: testInfo.outputPath('home-360.png') });
+});
+
+test('two players find each other', async ({ context }, testInfo) => {
+  // New names each run: below the limit of open games.
+  const run = Date.now() % 1_000_000;
+  const open = async (name: string) => {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.evaluate((player) => sessionStorage.setItem('milestones.dev', player), name);
+    await page.reload();
+    return page;
+  };
+  /** The screen at three sizes, with `control` in view at each. */
+  const shots = async (page: Page, name: string, control: Locator) => {
+    for (const [width, height] of [
+      [360, 640],
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(control).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+
+  const gia = await open(`Gia${run}`);
+  const find = gia.getByRole('button', { name: 'Find an opponent' });
+  await shots(gia, 'find-home', gia.getByRole('button', { name: 'Play the bot' }));
+  await find.click();
+  const question = gia.getByRole('dialog');
+  await shots(gia, 'find-question', question.getByRole('button', { name: 'Cancel' }));
+  await question.getByRole('button', { name: 'Search' }).click();
+  await expect(gia.getByText('Looking for an opponent · Express · Anytime')).toBeVisible();
+  await shots(gia, 'find-waiting', gia.getByRole('button', { name: 'Play the bot' }));
+
+  const hal = await open(`Hal${run}`);
+  await hal.getByRole('button', { name: 'Find an opponent' }).click();
+  await hal.getByRole('dialog').getByRole('button', { name: 'Search' }).click();
+  await expect(hal.getByRole('heading', { name: 'Express · Anytime · Hand 1' })).toBeVisible();
+
+  await expect(gia.getByText(`Your game against Hal${run} has started`)).toBeVisible({
+    timeout: 15_000,
+  });
+  await shots(gia, 'find-found', gia.getByRole('button', { name: 'Play the bot' }));
+  await gia.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(gia.getByRole('heading', { name: 'Express · Anytime · Hand 1' })).toBeVisible();
+  expect(gia.url()).toBe(hal.url());
+
+  await gia.getByRole('button', { name: 'Game menu' }).click();
+  const block = gia.getByRole('button', { name: `Block Hal${run}` });
+  await shots(gia, 'find-menu', block);
+  await block.click();
+  await shots(gia, 'find-block', gia.getByRole('dialog').getByRole('button', { name: 'Cancel' }));
+  await gia
+    .getByRole('dialog')
+    .getByRole('button', { name: `Block Hal${run}` })
+    .click();
+
+  await resign(hal);
+  await expect(gia.getByRole('heading', { name: 'You win!' })).toBeVisible();
+  await expect(gia.getByRole('button', { name: `Block Hal${run}` })).toBeVisible();
+  await shots(gia, 'find-result', gia.getByRole('button', { name: `Rematch Hal${run}` }));
+  await gia.getByRole('button', { name: 'Home' }).click();
+  await gia.getByRole('button', { name: 'Friends' }).click();
+  const unblock = gia.getByRole('button', { name: `Unblock Hal${run}` });
+  await shots(gia, 'find-blocked', unblock);
+  await unblock.click();
+  await expect(gia.getByRole('heading', { name: 'Blocked' })).toBeHidden();
 });
 
 test('a friend is added by a link', async ({ context }, testInfo) => {

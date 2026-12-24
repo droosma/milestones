@@ -82,24 +82,10 @@ describe('App', () => {
     ).toBeDefined();
   });
 
-  it('renders the match found screen on the match route', async () => {
-    history.replaceState(null, '', '/#/match?mode=express');
-    renderApp();
-    expect(await screen.findByText('Express · opponent found')).toBeDefined();
-  });
-
   it('renders the card gallery on the cards route', async () => {
     history.replaceState(null, '', '/#/cards');
     renderApp();
     expect(await screen.findByRole('heading', { level: 1, name: 'Card faces' })).toBeDefined();
-  });
-
-  it('renders the searching screen on the searching route', async () => {
-    history.replaceState(null, '', '/#/searching?mode=standard&hold=1');
-    renderApp();
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Looking for an opponent' }),
-    ).toBeDefined();
   });
 
   it('renders the buddies screen on the buddies route', async () => {

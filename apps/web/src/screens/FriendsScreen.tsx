@@ -12,6 +12,7 @@ import { useInvite } from '../data/useInvite';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
 import { PresenceMark } from '../ui/PresenceMark';
+import { Blocked } from './Blocked';
 import styles from './FriendsScreen.module.css';
 import { InviteFriend } from './InviteFriend';
 import { MODE_ORDER, modeName } from './modes';
@@ -40,6 +41,7 @@ export function FriendsScreen(): JSX.Element {
           setAttempt((count) => count + 1);
         }}
       />
+      <Blocked />
       <NotificationSetting />
     </div>
   );

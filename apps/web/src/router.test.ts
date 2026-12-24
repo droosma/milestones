@@ -14,26 +14,6 @@ describe('parseRoute', () => {
     expect(parseRoute('#/')).toEqual({ screen: 'home' });
   });
 
-  it('parses searching with a valid mode', () => {
-    expect(parseRoute('#/searching?mode=express')).toEqual({
-      screen: 'searching',
-      mode: 'express',
-      hold: false,
-    });
-  });
-
-  it('parses searching with hold', () => {
-    expect(parseRoute('#/searching?mode=standard&hold=1')).toEqual({
-      screen: 'searching',
-      mode: 'standard',
-      hold: true,
-    });
-  });
-
-  it('opens home for an unknown mode', () => {
-    expect(parseRoute('#/searching?mode=nope')).toEqual({ screen: 'home' });
-  });
-
   it('parses table with scene and sheet', () => {
     expect(parseRoute('#/table?scene=flip-wild&sheet=laydown')).toEqual({
       screen: 'table',
@@ -72,15 +52,6 @@ describe('formatRoute', () => {
       '#/table?scene=standard-hand3',
     );
   });
-
-  it('formats the searching route with hold=1 only when hold is set', () => {
-    expect(formatRoute({ screen: 'searching', mode: 'flip', hold: false })).toBe(
-      '#/searching?mode=flip',
-    );
-    expect(formatRoute({ screen: 'searching', mode: 'flip', hold: true })).toBe(
-      '#/searching?mode=flip&hold=1',
-    );
-  });
 });
 
 describe('a game link', () => {
@@ -116,8 +87,6 @@ describe('ROUTES', () => {
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual([
       'home',
-      'searching',
-      'match',
       'table',
       'laydown',
       'flip',
@@ -137,8 +106,6 @@ describe('ROUTES', () => {
     expect(new Set(screens)).toEqual(
       new Set([
         'home',
-        'searching',
-        'match',
         'table',
         'result',
         'cards',

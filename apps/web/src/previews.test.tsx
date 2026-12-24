@@ -11,8 +11,6 @@ import { parseRoute } from './router';
 vi.mock('./previews', () => ({ previewsEnabled: () => false }));
 
 const PREVIEW_HASHES = [
-  '#/searching?mode=standard&hold=1',
-  '#/match?mode=express',
   '#/buddies',
   '#/buddies?challenge=mira',
   '#/table?scene=standard-hand3',
@@ -76,10 +74,10 @@ describe('without previews', () => {
     expect(location.hash).toBe('#/friends');
   });
 
-  it('has one start button on Home and no banner', async () => {
+  it('can find an opponent on Home, which has no preview button', async () => {
     renderApp('#/');
     await startButton();
-    expect(screen.queryByRole('button', { name: /opponent/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Find an opponent' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Challenge a buddy' })).toBeNull();
     expect(screen.queryByText(/async games/)).toBeNull();
   });

@@ -30,6 +30,8 @@ import { LevelSheet } from './LevelSheet';
 import { LEVELS, MODES, MODE_ORDER, modeName } from './modes';
 import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
+import { Searches, useFollowedSearches } from './Searches';
+import { FindOpponent } from './FindOpponent';
 import styles from './HomeScreen.module.css';
 
 type BannerProps = {
@@ -69,8 +71,8 @@ function Banner({ text, game, onClick }: BannerProps): JSX.Element {
 /** The home screen of docs/design/Home.dc.html: the signed-in player and their
  *  totals, the mode picker, the banners and the ways to start a game. A banner
  *  leads to each relaxed game that waits for you, and one back to the other
- *  open games. Without previews, the ways to start are to play a friend and to
- *  play the bot. */
+ *  open games. The ways to start are to find an opponent, to play a friend and
+ *  to play the bot. */
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
@@ -80,22 +82,32 @@ export function HomeScreen(): JSX.Element {
   const name = state.status === 'signed-in' ? state.player.name : '';
   const stats = useStats();
   const totals = stats.status === 'ready' ? stats.data : null;
-  const myGames = useMyGames();
+  // A new value loads the games again, after a search started or stopped.
+  const [reload, setReload] = useState(0);
+  const myGames = useMyGames(reload);
+  const searches = useFollowedSearches(myGames);
+  const loadAgain = (): void => {
+    setReload((count) => count + 1);
+  };
+  const [finding, setFinding] = useState(false);
   const playerId = state.status === 'signed-in' ? state.player.id : '';
   // A rematch that waits shows at the top, so the banner leaves it out.
   const ready =
     myGames.status === 'ready'
       ? readyRematches(playerId, myGames.data).map((game) => game.gameId)
       : [];
+  // A found game has its own notice.
+  const found = searches.found.map(({ game }) => game.gameId);
   // The relaxed games that wait for you have a banner each.
   const { yourTurn, waiting, other } = splitOpenGames(
     myGames.status === 'ready' ? myGames.data.open : [],
   );
-  const openGames = [...other, ...waiting].filter((game) => !ready.includes(game.gameId));
+  const openGames = [...other, ...waiting].filter(
+    (game) => !ready.includes(game.gameId) && !found.includes(game.gameId),
+  );
   const [openGame] = openGames;
   // The design mock of Home.dc.html opens with Express selected.
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
-  const selected = MODES[selectedId];
   const race = raceSwitch.use();
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<Exclude<
@@ -216,7 +228,11 @@ export function HomeScreen(): JSX.Element {
   // the buttons. The order in the page, and so of the keyboard focus, follows
   // the eye.
   return (
-    <div className={styles.screen} data-short={compact > 0 || undefined}>
+    <div
+      className={styles.screen}
+      data-short={compact > 0 || undefined}
+      data-searching={searches.kept.length > 0 || undefined}
+    >
       <RematchRequests games={myGames} />
 
       <header className={styles.header}>
@@ -251,16 +267,20 @@ export function HomeScreen(): JSX.Element {
 
         {!wide && modes}
 
-        {yourTurn.map((game) => (
-          <Banner
-            key={game.gameId}
-            text={`Your turn against ${game.opponent ?? 'Deleted player'}`}
-            game={game}
-            onClick={() => {
-              navigate({ screen: 'game', gameId: game.gameId });
-            }}
-          />
-        ))}
+        <Searches followed={searches} onChanged={loadAgain} />
+
+        {yourTurn
+          .filter((game) => !found.includes(game.gameId))
+          .map((game) => (
+            <Banner
+              key={game.gameId}
+              text={`Your turn against ${game.opponent ?? 'Deleted player'}`}
+              game={game}
+              onClick={() => {
+                navigate({ screen: 'game', gameId: game.gameId });
+              }}
+            />
+          ))}
 
         {openGame === undefined ? null : openGames.length === 1 ? (
           <Banner
@@ -285,23 +305,22 @@ export function HomeScreen(): JSX.Element {
         )}
 
         <div className={styles.actions}>
-          {previews && (
-            <div className={styles.startRow}>
-              <button
-                type="button"
-                className={styles.findButton}
-                onClick={() => {
-                  navigate({ screen: 'searching', mode: selectedId, hold: false });
-                }}
-              >
-                Find {selected.name} opponent
-              </button>
-            </div>
-          )}
           <div className={styles.startRow}>
             <button
               type="button"
-              className={previews ? styles.halfButton : styles.findButton}
+              className={styles.findButton}
+              disabled={creating}
+              onClick={() => {
+                setFinding(true);
+              }}
+            >
+              Find an opponent
+            </button>
+          </div>
+          <div className={styles.startRow}>
+            <button
+              type="button"
+              className={styles.halfButton}
               disabled={creating}
               onClick={() => {
                 void playFriend();
@@ -311,7 +330,7 @@ export function HomeScreen(): JSX.Element {
             </button>
             <button
               type="button"
-              className={previews ? styles.halfButton : styles.friendButton}
+              className={styles.halfButton}
               disabled={creating}
               onClick={() => {
                 if (level === null) {
@@ -377,6 +396,20 @@ export function HomeScreen(): JSX.Element {
           onClose={() => {
             setChoice(null);
             setFailure(null);
+          }}
+        />
+      )}
+
+      {finding && (
+        <FindOpponent
+          mode={selectedId}
+          race={race}
+          onWaiting={() => {
+            setFinding(false);
+            loadAgain();
+          }}
+          onClose={() => {
+            setFinding(false);
           }}
         />
       )}

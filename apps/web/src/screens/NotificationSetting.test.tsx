@@ -254,6 +254,8 @@ describe('NotificationSetting', () => {
     shown.push({ tag: 'turn:theirs', close: played }, { tag: 'turn:mine', close: yours });
     const news = vi.fn();
     shown.push({ tag: 'friends:f2', close: news });
+    const [found, seen] = [vi.fn(), vi.fn()];
+    shown.push({ tag: 'match:mine', close: found }, { tag: 'match:gone', close: seen });
 
     await closeOverNotifications({
       open: [
@@ -270,6 +272,8 @@ describe('NotificationSetting', () => {
     expect(played).toHaveBeenCalled();
     expect(yours).not.toHaveBeenCalled();
     expect(news).not.toHaveBeenCalled();
+    expect(found).not.toHaveBeenCalled();
+    expect(seen).toHaveBeenCalled();
   });
 });
 

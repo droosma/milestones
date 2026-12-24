@@ -1,0 +1,166 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { MyGames, OpenGameItem, SearchItem } from '@milestones/protocol';
+
+import { rememberOpened } from './rematch';
+import {
+  SEARCH_TTL_MS,
+  blockPlayer,
+  followSearches,
+  loadBlocks,
+  rememberSearch,
+  searchOpponent,
+  stopSearch,
+  unblockPlayer,
+} from './search';
+
+const NOW = 2_000_000_000_000;
+const ASKED = NOW - 1000;
+const SEARCH: SearchItem = { mode: 'express', endsAt: ASKED + SEARCH_TTL_MS };
+
+const GAME: OpenGameItem = {
+  gameId: 'g1',
+  mode: 'express',
+  openedAt: ASKED + 500,
+  opponent: 'Mia',
+  pace: 'relaxed',
+  yourTurn: false,
+  endsAt: null,
+};
+
+const games = (change: Partial<MyGames> = {}): MyGames => ({
+  open: [],
+  finished: [],
+  rematches: [],
+  friendRequests: [],
+  invites: [],
+  searches: [],
+  ...change,
+});
+
+function server(status: number, body: unknown = null) {
+  const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+    status === 204 ? new Response(null, { status }) : Response.json(body, { status }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+describe('followSearches', () => {
+  const follow = (data: MyGames, now = NOW) => followSearches('me', data, now);
+
+  it('keeps what the server lists, also a search of another device', () => {
+    expect(follow(games({ searches: [SEARCH] })).kept).toEqual([SEARCH]);
+  });
+
+  it('finds the game of a search until the player saw it', () => {
+    rememberSearch('me', SEARCH);
+    expect(follow(games({ open: [GAME] })).found).toEqual([{ search: SEARCH, game: GAME }]);
+    rememberOpened('me', 'g1');
+    expect(follow(games({ open: [GAME] }))).toEqual({ kept: [], found: [], missed: [] });
+    expect(follow(games({ open: [GAME] }), SEARCH.endsAt + 1).missed).toEqual([]);
+  });
+
+  it.each<[string, Partial<OpenGameItem>]>([
+    ['of another mode', { mode: 'flip' }],
+    ['that is a race', { race: true }],
+    ['that is live', { pace: 'live' }],
+    ['against the bot', { bot: true }],
+    ['that waits for a friend', { waits: 'link' }],
+    ['that is older than the search', { openedAt: ASKED - 1 }],
+  ])('does not take a game %s for the found one', (_, change) => {
+    rememberSearch('me', SEARCH);
+    expect(follow(games({ open: [{ ...GAME, ...change }] })).found).toEqual([]);
+  });
+
+  it('says that nobody came only after the search ran out', () => {
+    rememberSearch('me', SEARCH);
+    // Stopped on another device.
+    expect(follow(games()).kept).toEqual([]);
+    expect(follow(games(), SEARCH.endsAt).missed).toEqual([SEARCH]);
+  });
+
+  it('does not say so when the game is over already', () => {
+    rememberSearch('me', SEARCH);
+    const finished = [
+      {
+        gameId: 'g1',
+        mode: 'express' as const,
+        endedAt: ASKED + 600,
+        won: true,
+        endReason: 'resign' as const,
+        opponent: 'Mia',
+        friend: 'none' as const,
+        pace: 'relaxed' as const,
+      },
+    ];
+    expect(follow(games({ finished }), SEARCH.endsAt).missed).toEqual([]);
+  });
+});
+
+describe('the requests', () => {
+  it('searches with the mode and the race option', async () => {
+    const fetch = server(201, { state: 'matched', gameId: 'g1' });
+    expect(await searchOpponent('express', true)).toEqual({
+      ok: true,
+      reply: { state: 'matched', gameId: 'g1' },
+    });
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+      mode: 'express',
+      race: true,
+    });
+  });
+
+  it.each([
+    [401, 'signed-out'],
+    [409, 'too-many-games'],
+    [503, 'failed'],
+  ])('names a search answered with %s %s', async (status, reason) => {
+    server(status, { error: 'x' });
+    expect(await searchOpponent('express')).toEqual({ ok: false, reason });
+  });
+
+  it.each([
+    [204, 'stopped'],
+    [404, 'gone'],
+    [401, 'signed-out'],
+    [500, 'failed'],
+  ])('names a stop answered with %s %s', async (status, result) => {
+    server(status);
+    expect(await stopSearch('express')).toBe(result);
+  });
+
+  it.each([
+    [204, null, 'blocked'],
+    [409, { error: 'player-gone' }, 'player-gone'],
+    [409, { error: 'too-many-blocks' }, 'too-many-blocks'],
+    [401, null, 'signed-out'],
+    [404, null, 'failed'],
+  ])('names a block answered with %s %o %s', async (status, body, result) => {
+    server(status, body);
+    expect(await blockPlayer('g1')).toBe(result);
+  });
+
+  it.each([
+    [204, 'unblocked'],
+    [404, 'unblocked'],
+    [401, 'signed-out'],
+    [500, 'failed'],
+  ])('names an unblock answered with %s %s', async (status, result) => {
+    server(status);
+    expect(await unblockPlayer('b1')).toBe(result);
+  });
+
+  it('lists the blocked players', async () => {
+    const blocks = [{ id: 'b1', name: 'Mia', blockedAt: 1 }];
+    server(200, { blocks });
+    expect(await loadBlocks()).toEqual({ blocks });
+    server(500);
+    await expect(loadBlocks()).rejects.toThrow('500');
+  });
+});

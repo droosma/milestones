@@ -1,10 +1,12 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
-import { GameContext } from '../../data/game';
+import { GameContext, firstName } from '../../data/game';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
+import { BlockContext } from '../../data/search';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
+import { BlockSheet } from '../Block';
 import { AnytimeTag } from '../GameName';
 import styles from './TableMenu.module.css';
 
@@ -66,7 +68,10 @@ export function TableMenu(props: {
   const client = useContext(GameContext);
   const reactions = useContext(ReactionContext) !== null;
   const reactionsHidden = useReactionsHidden();
-  const [open, setOpen] = useState<'menu' | 'confirm' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
+  const blockGameId = useContext(BlockContext);
+  const [blocked, setBlocked] = useState(false);
+  const name = client === null ? '' : firstName(client.view().opponent.name);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const close = (): void => {
@@ -133,6 +138,20 @@ export function TableMenu(props: {
               {reactionsHidden ? 'Show reactions' : 'Hide reactions'}
             </button>
           )}
+          {blockGameId !== null &&
+            (blocked ? (
+              <p className={styles.note}>{name} is blocked</p>
+            ) : (
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  setOpen('block');
+                }}
+              >
+                Block {name}
+              </button>
+            ))}
           <button
             type="button"
             className={styles.menuItem}
@@ -143,6 +162,17 @@ export function TableMenu(props: {
             Resign
           </button>
         </div>
+      )}
+      {open === 'block' && blockGameId !== null && (
+        <BlockSheet
+          gameId={blockGameId}
+          name={name}
+          onBlocked={() => {
+            setBlocked(true);
+            close();
+          }}
+          onClose={close}
+        />
       )}
       {open === 'confirm' && (
         <ResignSheet
