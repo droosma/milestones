@@ -250,8 +250,9 @@ describe('Play the bot', () => {
     await user.click(screen.getByRole('button', { name: 'Home' }));
     await user.click(await screen.findByRole('button', { name: 'Back to your game with Milo' }));
 
-    await vi.waitFor(() => expect(sockets.length).toBe(2));
-    expect(screen.getByText('Opening your game…')).toBeDefined();
+    // The socket is there before the screen of the new game shows.
+    expect(await screen.findByText('Opening your game…')).toBeDefined();
+    expect(sockets.length).toBe(2);
     join();
     server(state());
     expect(await screen.findByRole('region', { name: 'Opponent Milo' })).toBeDefined();
@@ -283,8 +284,9 @@ describe('Play the bot', () => {
     server(gameOver(0, 'g2', [true, true]));
 
     expect(window.location.hash).toBe('#/game/g2');
-    await vi.waitFor(() => expect(sockets.length).toBe(2));
-    expect(screen.getByText('Opening your game…')).toBeDefined();
+    // The socket is there before the screen of the new game shows.
+    expect(await screen.findByText('Opening your game…')).toBeDefined();
+    expect(sockets.length).toBe(2);
   });
 
   it('is listed in Games with whose turn it is, and without Add friend', async () => {
