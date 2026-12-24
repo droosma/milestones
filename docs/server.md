@@ -175,6 +175,8 @@ and follows the [origin rule](#origin-rule). Answers:
 - `401` or `403` as `POST /api/games` does.
 - `404` when there is no dealt game of that id with a seat for the caller.
 - `409` with `{ "error": "player-gone" }` when the other account is gone.
+- `409` with `{ "error": "blocked" }` when the caller [blocked](#get-apimeblocks)
+  the other player. No request is stored.
 - `409` with `{ "error": "too-many-friends" | "too-many-requests", "player": "you" | "opponent" }`
   at a [limit](#friends).
 
@@ -269,6 +271,18 @@ A block ends the friendship, the requests of the blocked player and the open
 invite between the two. Nothing tells the blocked player: a new request from
 them is stored as declined and reads as asked, their rematch request is not
 shown, and a [friend link](#friend-link) between the two answers `404`.
+
+### `GET /api/me/blocks`
+
+`200` with `{ "blocks": [{ "id", "name", "blockedAt" }] }`, newest first, and
+`Cache-Control: no-store`; `401` when nobody is signed in. `id` names the block,
+not the blocked player, `name` is the name that player has now and `blockedAt`
+is in epoch milliseconds. A block of a deleted account is gone.
+
+### `DELETE /api/me/blocks/:id`
+
+Takes back the block with that id. It follows the [origin rule](#origin-rule).
+Answers `204`, or `404` when the caller has no such block.
 
 ### `GET /api/me`
 
@@ -542,7 +556,9 @@ request otherwise. `npm run dev` sets it to the address of Vite,
 `POST /api/games/:id/friend`,
 the changes under `/api/me/friend-links`,
 `POST /api/friend-link/open` and `accept`, and
-`POST` and `DELETE /api/me/friends/:id`
+`POST` and `DELETE /api/me/friends/:id`,
+`POST` and `DELETE /api/search`, `POST` and `DELETE /api/me/blocks` and
+`DELETE /api/me/blocks/:id`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
 this rule:
@@ -619,7 +635,7 @@ Players, sessions, friendships, game invites, open games and finished games live
 | `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                                  | one row per pair of [friends or request](#friends)                                 |
 | `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                              | one row per [friend link](#friend-link)                                            |
 | `searches`           | `player_id`, `mode`, `race`, `asked_at`, `struck`, `game_id`                                                                                       | one row per waiting [search](#searches); `game_id` is set only while it is matched |
-| `blocks`             | `blocker_id`, `blocked_id`, `created_at`                                                                                                           | one row per blocked player                                                         |
+| `blocks`             | `id`, `blocker_id`, `blocked_id`, `created_at`                                                                                                     | one row per blocked player                                                         |
 | `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                                     | the wrong codes of a player in the hour                                            |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the

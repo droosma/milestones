@@ -4,7 +4,7 @@ import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MyFriends, MyGames, SearchReply } from '@milestones/protocol';
+import { MyBlocks, MyFriends, MyGames, SearchReply } from '@milestones/protocol';
 
 import { MAX_BLOCKS, addBlock } from '../src/blocks.js';
 import { SEARCH_TTL_MS } from '../src/clock.js';
@@ -83,6 +83,9 @@ const players = (...names: string[]) => Promise.all(names.map((name) => signIn(n
 
 const block = (player: SignedIn, gameId: string, method = 'POST') =>
   call(method, '/api/me/blocks', player, { gameId });
+
+const blocksOf = async (player: SignedIn) =>
+  MyBlocks.parse(await (await call('GET', '/api/me/blocks', player)).json()).blocks;
 
 /** Two players who got a game through a search. */
 async function strangers() {
@@ -383,6 +386,28 @@ describe('a search', () => {
     expect(text).not.toContain(bo!.id);
     expect(text).not.toContain('presence');
   });
+
+  it('gives no player id and no online mark to the stranger in the room', async () => {
+    const { ana, bo, gameId } = await strangers();
+    const first = await connectAs(gameId, ana);
+    first.join();
+    await nextOf(first, 'joined');
+    const second = await connectAs(gameId, bo);
+    second.join();
+    await nextOf(second, 'joined');
+    await nextOf(second, 'state');
+    await nextOf(first, 'state');
+    first.send(JSON.stringify({ type: 'resign' }));
+    for (const client of [first, second]) {
+      await vi.waitFor(() => expect(client.frames.join()).toContain('"gameOver"'));
+      const text = client.frames.join();
+      expect(text).not.toContain(ana.id);
+      expect(text).not.toContain(bo.id);
+      expect(text).not.toMatch(/presence|online|in-game/i);
+    }
+    first.close();
+    second.close();
+  });
 });
 
 describe('strikes', () => {
@@ -485,6 +510,67 @@ describe('a block', () => {
     }
   });
 
+  it('is listed newest first with the current name and no player id', async () => {
+    const { ana, bo, gameId } = await strangers();
+    const [cas] = await players('Cas');
+    await addBlock(env.DB, ana.id, cas!.id, now);
+    advance(1000);
+    await block(ana, gameId);
+    await call('PATCH', '/api/me', bo, { name: 'Bodil' });
+
+    const response = await call('GET', '/api/me/blocks', ana);
+
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const text = await response.text();
+    expect(text).not.toContain(bo.id);
+    expect(text).not.toContain(cas!.id);
+    expect(MyBlocks.parse(JSON.parse(text)).blocks).toMatchObject([
+      { name: 'Bodil', blockedAt: now },
+      { name: 'Cas', blockedAt: now - 1000 },
+    ]);
+    expect(await blocksOf(bo)).toEqual([]);
+  });
+
+  it('can be taken back by its id, only by the blocker', async () => {
+    const { ana, bo, gameId } = await strangers();
+    await block(ana, gameId);
+    const id = (await blocksOf(ana))[0]!.id;
+    await waits(bo);
+    await waits(ana);
+    const path = `/api/me/blocks/${id}`;
+
+    expect((await call('DELETE', path, bo)).status).toBe(404);
+    expect(await blocksOf(ana)).toHaveLength(1);
+    expect((await call('DELETE', path, ana)).status).toBe(204);
+    expect((await call('DELETE', path, ana)).status).toBe(404);
+    await runDurableObjectAlarm(matchmaker());
+
+    expect(await blocksOf(ana)).toEqual([]);
+    expect(await openIds(ana)).toHaveLength(2);
+  });
+
+  it('leaves the list when the blocked account is deleted', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await addBlock(env.DB, ana!.id, bo!.id, now);
+    expect(await blocksOf(ana!)).toHaveLength(1);
+
+    expect((await call('DELETE', '/api/me', bo!)).status).toBe(204);
+
+    expect(await blocksOf(ana!)).toEqual([]);
+  });
+
+  it('refuses a friend request of the blocker', async () => {
+    const { ana, gameId } = await strangers();
+    await block(ana, gameId);
+
+    const asked = await call('POST', `/api/games/${gameId}/friend`, ana);
+
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toEqual({ error: 'blocked' });
+    const rows = env.DB.prepare('SELECT * FROM friendships WHERE asker_id = ?').bind(ana.id);
+    expect((await rows.all()).results).toEqual([]);
+  });
+
   /** Ends the game of the two, and lets `player` ask for a rematch. */
   async function askForRematch(gameId: string, player: SignedIn) {
     const client = await connectAs(gameId, player);
@@ -564,7 +650,8 @@ describe('a block', () => {
       .bind(ana.id, MAX_BLOCKS)
       .run();
     await env.DB.prepare(
-      `INSERT INTO blocks SELECT ?1, id, 0 FROM players WHERE id LIKE 'blocked-%'`,
+      `INSERT INTO blocks (blocker_id, blocked_id, created_at)
+         SELECT ?1, id, 0 FROM players WHERE id LIKE 'blocked-%'`,
     )
       .bind(ana.id)
       .run();
@@ -573,5 +660,11 @@ describe('a block', () => {
 
     expect(reply.status).toBe(409);
     expect(await reply.json()).toEqual({ error: 'too-many-blocks' });
+
+    // The list holds them all, so one can be taken back to make room.
+    const blocks = await blocksOf(ana);
+    expect(blocks).toHaveLength(MAX_BLOCKS);
+    expect((await call('DELETE', `/api/me/blocks/${blocks[0]!.id}`, ana)).status).toBe(204);
+    expect((await block(ana, gameId)).status).toBe(204);
   });
 });

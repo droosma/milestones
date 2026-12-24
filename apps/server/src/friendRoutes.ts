@@ -52,6 +52,7 @@ export async function postGameFriend(
   const result = await askFriend(env.DB, player.id, opponentId, Date.now(), (friendshipId) => {
     ctx.waitUntil(notify(env, opponentId, { kind: 'friend', from: player.name, friendshipId }));
   });
+  if (result === 'blocked') return Response.json({ error: 'blocked' }, { status: 409 });
   return typeof result === 'string'
     ? Response.json({ friend: result } satisfies FriendAsked)
     : Response.json(result, { status: 409 });
