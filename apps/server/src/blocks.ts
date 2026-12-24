@@ -8,6 +8,14 @@ export const blockedPair = (a: string, b: string) =>
   `EXISTS (SELECT 1 FROM blocks WHERE (blocker_id = ${a} AND blocked_id = ${b})
      OR (blocker_id = ${b} AND blocked_id = ${a}))`;
 
+export async function isBlockedPair(db: D1Database, a: string, b: string) {
+  const row = await db
+    .prepare(`SELECT 1 WHERE ${blockedPair('?1', '?2')}`)
+    .bind(a, b)
+    .first();
+  return row !== null;
+}
+
 export async function hasBlocked(db: D1Database, blocker: string, blocked: string) {
   const row = await db
     .prepare('SELECT 1 FROM blocks WHERE blocker_id = ? AND blocked_id = ?')

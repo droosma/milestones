@@ -9,7 +9,7 @@ import {
   type MyFriendLinks,
 } from '@milestones/protocol';
 
-import { hasBlocked } from './blocks.js';
+import { isBlockedPair } from './blocks.js';
 import type { Env } from './env.js';
 import {
   extendFriendLink,
@@ -98,8 +98,8 @@ async function linkOf(request: Request, env: Env, player: Player) {
   const link = await findFriendLink(env.DB, player.id, body.data.code, Date.now());
   if (link === 'limited') return refused(429, { error: 'too-many-tries' });
   if (link === 'not-found') return notFound();
-  // To a blocked player the link does not work.
-  return (await hasBlocked(env.DB, link.ownerId, player.id)) ? notFound() : link;
+  // The link does not work between two players when one blocked the other.
+  return (await isBlockedPair(env.DB, link.ownerId, player.id)) ? notFound() : link;
 }
 
 /** `POST /api/friend-link/open`: what the page behind the link shows. A POST,
