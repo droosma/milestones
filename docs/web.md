@@ -1510,8 +1510,9 @@ Friends. The table route shows no tab bar.
 The browser bars of a phone leave about 640 to 740 px of the 844 px reference
 height. Below the wide layout the game table is exactly as high as the visible
 window (`100dvh`) and the page does not scroll. The instruction line with the
-sort button, the hand and the two action buttons stay at the bottom, above the
-safe area of the phone. The part above takes what is left.
+sort button, the hand and the two action buttons stay at the bottom. The
+viewport keeps its default `viewport-fit`, so the browser itself keeps the page
+inside the safe area of the phone. The part above takes what is left.
 
 `sizesFor` in `src/ui/useSizes.ts` gives the step, and `TableFrame` marks the
 table with it for the style sheets:
