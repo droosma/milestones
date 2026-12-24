@@ -80,3 +80,24 @@ describe('a join of a running game', () => {
     expect(back.state.lastHandEnd).toEqual(last.events);
   });
 });
+
+describe('the parts of the points', () => {
+  it('are sent to both players, add up and come back on a join, without cards', async () => {
+    const room = await runningRoom();
+    const { gameId, onTurn, waiting } = room;
+    const live = await goOut(room, onTurn);
+    const other = await nextOf(waiting.client, 'events');
+
+    const ended = live.events.find((event) => event.type === 'handEnded')!;
+    expect(other.events.find((event) => event.type === 'handEnded')).toEqual(ended);
+    for (const seat of [0, 1] as const) {
+      const parts = ended.parts![seat];
+      expect(parts.reduce((sum, p) => sum + p.count * p.value, 0)).toBe(ended.penalties[seat]);
+      for (const part of parts) {
+        expect(Object.keys(part).sort()).toEqual(['count', 'kind', 'value']);
+      }
+    }
+    const back = await rejoin(gameId, waiting.player);
+    expect(back.state.lastHandEnd).toEqual(live.events);
+  });
+});

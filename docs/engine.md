@@ -26,13 +26,14 @@ rules built it.
 
 From `cards.ts`.
 
-| Function                                                   | What it does                                                                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createDeck(deck: DeckId): Card[]`                         | Builds an unshuffled deck: `'classic'` (108), `'express'` (54) or `'flip'` (104 double-sided cards). Card ids run from 0 in a fixed order. |
-| `faceOf(card: Card, side: Side): Face`                     | The face in play: `card.front` for `'color'`, `card.back` for `'wild'` (falling back to the front when there is no back).                  |
-| `penaltyPoints(face: Face, scoring: ScoringTable): number` | Penalty for a face left in hand: `low` for numbers 1–9, `high` for 10–12, `wild` for any wild face, `block` for a block.                   |
-| `isNumber(face: Face): face is NumberFace`                 | Type guard for number faces.                                                                                                               |
-| `faceLabel(face: Face): string`                            | Short label for logs and tests: `"amber-7"`, `"any-7"`, `"wild"`, `"amber-wild"`, `"block"`.                                               |
+| Function                                                                   | What it does                                                                                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDeck(deck: DeckId): Card[]`                                         | Builds an unshuffled deck: `'classic'` (108), `'express'` (54) or `'flip'` (104 double-sided cards). Card ids run from 0 in a fixed order.        |
+| `faceOf(card: Card, side: Side): Face`                                     | The face in play: `card.front` for `'color'`, `card.back` for `'wild'` (falling back to the front when there is no back).                         |
+| `penaltyParts(faces: readonly Face[], scoring: ScoringTable): PointPart[]` | How the penalty of `faces` is made up: one `{ kind, count, value }` per kind that is there (`low`, `high`, `wild`, `block`), highest value first. |
+| `penaltyPoints(face: Face, scoring: ScoringTable): number`                 | Penalty for a face left in hand: `low` for numbers 1–9, `high` for 10–12, `wild` for any wild face, `block` for a block.                          |
+| `isNumber(face: Face): face is NumberFace`                                 | Type guard for number faces.                                                                                                                      |
+| `faceLabel(face: Face): string`                                            | Short label for logs and tests: `"amber-7"`, `"any-7"`, `"wild"`, `"amber-wild"`, `"block"`.                                                      |
 
 Key types: `Color` (`'amber' | 'teal' | 'violet' | 'coral'`; the `COLORS`
 constant lists the four), `Side` (`'color' | 'wild'`), `Face` (`NumberFace`
@@ -372,22 +373,22 @@ unions are listed in _Melds_ and _Hits_.
 
 Every `GameEvent`:
 
-| Event         | Fields                                                     | When it is emitted                                                                                                       |
-| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `drew`        | `player`, `source`, `cardId`                               | A card was drawn from the pile or the discard pile.                                                                      |
-| `reshuffled`  | `drawCount`                                                | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.             |
-| `laidDown`    | `player`, `milestone`                                      | The player laid down the milestone; `milestone` is the player's milestone index.                                         |
-| `tookBack`    | `player`                                                   | The player took back the lay down of this turn.                                                                          |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId?`  | A card, or a pair, joined a meld on the table.                                                                           |
-| `discarded`   | `player`, `cardId`                                         | A card went to the discard pile.                                                                                         |
-| `flipped`     | `player`, `side`                                           | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                         |
-| `blocked`     | `player`                                                   | The player loses the next turn: the opponent of the one who discarded the Block.                                         |
-| `turnSkipped` | `player`                                                   | The player's turn was skipped.                                                                                           |
-| `wentOut`     | `player`                                                   | The player has no cards left; the hand is over.                                                                          |
-| `handEnded`   | `handNumber`, `wentOut`, `reason`, `penalties`, `advanced` | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances.     |
-| `handStarted` | `handNumber`, `starter`                                    | The next hand was dealt: the new hand number and its starter.                                                            |
-| `timedOut`    | `player`, `count`                                          | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).                  |
-| `gameEnded`   | `winner`                                                   | The game ended and `winner` won: a completed final milestone, a resign, a timeout forfeit or an abandon (see _Winning_). |
+| Event         | Fields                                                               | When it is emitted                                                                                                                         |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `drew`        | `player`, `source`, `cardId`                                         | A card was drawn from the pile or the discard pile.                                                                                        |
+| `reshuffled`  | `drawCount`                                                          | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.                               |
+| `laidDown`    | `player`, `milestone`                                                | The player laid down the milestone; `milestone` is the player's milestone index.                                                           |
+| `tookBack`    | `player`                                                             | The player took back the lay down of this turn.                                                                                            |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId?`            | A card, or a pair, joined a meld on the table.                                                                                             |
+| `discarded`   | `player`, `cardId`                                                   | A card went to the discard pile.                                                                                                           |
+| `flipped`     | `player`, `side`                                                     | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                                           |
+| `blocked`     | `player`                                                             | The player loses the next turn: the opponent of the one who discarded the Block.                                                           |
+| `turnSkipped` | `player`                                                             | The player's turn was skipped.                                                                                                             |
+| `wentOut`     | `player`                                                             | The player has no cards left; the hand is over.                                                                                            |
+| `handEnded`   | `handNumber`, `wentOut`, `reason`, `penalties`, `advanced`, `parts`? | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand, how they are made up and who advances. |
+| `handStarted` | `handNumber`, `starter`                                              | The next hand was dealt: the new hand number and its starter.                                                                              |
+| `timedOut`    | `player`, `count`                                                    | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).                                    |
+| `gameEnded`   | `winner`                                                             | The game ended and `winner` won: a completed final milestone, a resign, a timeout forfeit or an abandon (see _Winning_).                   |
 
 ### An example of a turn
 
@@ -433,8 +434,10 @@ never mutate their input.
 What `endHand` does, in order:
 
 1. Each player's hand is worth the penalty points of the cards left in hand on
-   the side in play (`faceOf` + `penaltyPoints`, with the profile's scoring
-   table). The player who went out has an empty hand and scores 0.
+   the side in play (`faceOf` + `penaltyParts`, with the profile's scoring
+   table). The player who went out has an empty hand and scores 0. The
+   `parts` of `handEnded` are the `penaltyParts` of each hand, by player index;
+   the points are the sum of `count * value` over them. A race has no `parts`.
 2. The hand points are added to each player's penalty total, and a player who
    laid down this hand advances to the next milestone; a player who did not
    repeats it.

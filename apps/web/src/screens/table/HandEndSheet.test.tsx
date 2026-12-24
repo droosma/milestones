@@ -421,3 +421,93 @@ describe('the sheet after a hand', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+/** The end of hand 1 with `parts`, on the table of `mode`. */
+function endWithParts(
+  parts: Extract<ViewerEvent, { type: 'handEnded' }>['parts'],
+  mode: 'standard' | 'flip' = 'standard',
+  race = false,
+): void {
+  seated();
+  const view: PlayerView = { ...nextHand, profileId: mode, ...(race && { race: true as const }) };
+  server(
+    {
+      type: 'events',
+      events: [
+        { ...ended(null), ...(parts && { parts }) } as ViewerEvent,
+        { type: 'handStarted', handNumber: 2, starter: 1 },
+      ],
+    },
+    stateOf(view),
+  );
+}
+
+const tableRows = (): (string | null)[] =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .map((row) => row.textContent);
+
+describe('how the points are made up', () => {
+  it('shows the parts of one and of more cards', () => {
+    endWithParts([
+      [
+        { kind: 'wild', count: 1, value: 25 },
+        { kind: 'block', count: 2, value: 15 },
+        { kind: 'high', count: 2, value: 10 },
+        { kind: 'low', count: 3, value: 5 },
+      ],
+      [],
+    ]);
+
+    expect(rows()[0]).toContain(
+      '1 wild × 25 + 2 blocks × 15 + 2 high (10 to 12) × 10 + 3 low (1 to 9) × 5 = 45',
+    );
+    expect(rows()[1]).toContain('No cards left, no points');
+  });
+
+  it.each([
+    [1, '1 star × 20 = 45'],
+    [2, '2 stars × 20 = 45'],
+  ])('names %i Flip wild a star', (count, text) => {
+    endWithParts([[{ kind: 'wild', count, value: 20 }], []], 'flip');
+
+    expect(rows()[0]).toContain(text);
+  });
+
+  it.each([
+    ['standard', ['Low card (1 to 9)5', 'High card (10 to 12)10', 'Block15', 'Wild25']],
+    ['flip', ['Low card (1 to 9)5', 'High card (10 to 12)10', 'Star20']],
+  ] as const)('opens the values of %s', async (mode, expected) => {
+    endWithParts([[], []], mode);
+
+    await userEvent.click(within(sheet()).getByText('How points work'));
+
+    expect(tableRows()).toEqual(expected);
+  });
+
+  it('has the same table in the game menu, during a hand', async () => {
+    seated();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Game menu' }));
+    await userEvent.click(screen.getByText('How points work'));
+
+    expect(tableRows()).toContain('Wild25');
+  });
+
+  it('shows only the total of a hand stored without the parts', () => {
+    endWithParts(undefined);
+
+    expect(rows()[0]).toContain('+45 points');
+    expect(rows()[0]).not.toContain('×');
+    expect(sheet().textContent).not.toContain('How points work');
+  });
+
+  it('shows none of it in a race, also not in the menu', async () => {
+    endWithParts(undefined, 'standard', true);
+
+    expect(sheet().textContent).not.toContain('points');
+    await userEvent.click(screen.getByRole('button', { name: 'Next hand' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Game menu' }));
+    expect(screen.queryByText('How points work')).toBeNull();
+  });
+});

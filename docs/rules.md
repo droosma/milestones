@@ -251,6 +251,11 @@ The scoring table is part of the mode's profile:
 
 The Flip deck has no Blocks, so its Block score never applies.
 
+After a hand the game shows how the points of each player are made up: how many
+cards of each kind were left, never which cards. The values of the mode can be
+looked up at any time from the table menu. A race has no points, so it shows
+neither.
+
 ## Winning
 
 The game ends when a player completes the final milestone:

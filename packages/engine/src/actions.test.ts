@@ -95,6 +95,7 @@ describe('applyAction draw', () => {
         reason: 'no-cards',
         penalties: [expect.any(Number), expect.any(Number)],
         advanced: [false, false],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: other(state.handStarter) },
     ]);
@@ -188,6 +189,7 @@ describe('applyAction discard', () => {
         reason: 'went-out',
         penalties: [0, expect.any(Number)],
         advanced: [false, false],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);

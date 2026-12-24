@@ -186,6 +186,7 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
     total: game.players[seat].penalty,
     milestone: game.players[seat].milestone + 1,
     advanced: event.advanced[seat],
+    ...(event.parts && { parts: event.parts[seat] }),
   });
   return {
     handNumber: event.handNumber,

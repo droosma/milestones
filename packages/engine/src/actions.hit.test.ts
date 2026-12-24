@@ -265,6 +265,7 @@ describe('applyAction hit', () => {
         reason: 'went-out',
         penalties: [0, expect.any(Number)],
         advanced: [true, false],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
@@ -394,6 +395,7 @@ describe('applyAction hit', () => {
         reason: 'went-out',
         penalties: [0, 15],
         advanced: [true, true],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);

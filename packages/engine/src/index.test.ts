@@ -20,6 +20,7 @@ describe('the package entry point', () => {
       'COLORS',
       'createDeck',
       'faceOf',
+      'penaltyParts',
       'penaltyPoints',
       'isNumber',
       'faceLabel',

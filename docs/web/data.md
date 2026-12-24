@@ -129,7 +129,7 @@ passes a fake socket as `socketFactory`. The server is authoritative:
 - `lastEvent` describes the last event, or holds the text of the last error.
 - `handSummary` is set when the events of a change hold `handEnded` and
   `handStarted`, once the state of the next hand is here (see [Hand-end
-  sheet](table.md#hand-end-sheet)). The points and who advances come from the event, the totals and
+  sheet](table.md#hand-end-sheet)). The points, their parts and who advances come from the event, the totals and
   milestones from that state; the app counts nothing. A `state` with
   `lastHandEnd`, sent on a join, sets it too, so it comes back after a reload
   or a reconnect. `closeHandSummary` keeps the number of the closed hand in

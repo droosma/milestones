@@ -141,19 +141,45 @@ export function faceOf(card: Card, side: Side): Face {
   return card.front;
 }
 
+/** The kinds of the scoring table. */
+export type PointKind = keyof ScoringTable;
+
+/** The cards of one kind among those left in a hand: how many, and the points
+ *  each of them counts. */
+export type PointPart = { kind: PointKind; count: number; value: number };
+
 /** low: numbers 1-9, high: numbers 10-12, wild: any wild face, block: a block. */
-export function penaltyPoints(face: Face, scoring: ScoringTable): number {
+function pointKind(face: Face): PointKind {
   switch (face.kind) {
     case 'number': {
-      return face.value <= 9 ? scoring.low : scoring.high;
+      return face.value <= 9 ? 'low' : 'high';
     }
     case 'wild': {
-      return scoring.wild;
+      return 'wild';
     }
     case 'block': {
-      return scoring.block;
+      return 'block';
     }
   }
+}
+
+/** Penalty for a face left in hand: the value of its kind in `scoring`. */
+export function penaltyPoints(face: Face, scoring: ScoringTable): number {
+  return scoring[pointKind(face)];
+}
+
+/** How the penalty points of `faces` are made up: one part per kind that is
+ *  there, the highest value first. The sum of `count * value` over the parts is
+ *  the penalty. */
+export function penaltyParts(faces: readonly Face[], scoring: ScoringTable): PointPart[] {
+  const counts = new Map<PointKind, number>();
+  for (const face of faces) {
+    const kind = pointKind(face);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([kind, count]) => ({ kind, count, value: scoring[kind] }))
+    .sort((a, b) => b.value - a.value);
 }
 
 export function isNumber(face: Face): face is NumberFace {

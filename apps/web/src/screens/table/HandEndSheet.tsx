@@ -6,6 +6,7 @@ import { CountUp } from '../../motion/CountUp';
 import { useSheetFocus } from '../../ui/useSheetFocus';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './HandEndSheet.module.css';
+import { PointsHelp, pointsLine } from './points';
 import { ReactionButton } from './ReactionButton';
 
 /** The title and the line that explains it. */
@@ -82,6 +83,11 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
                     <CountUp to={score.total} from={score.total - score.points} /> total
                   </span>
                 )}
+                {!view.race && score.parts !== undefined && (
+                  <span className={styles.parts}>
+                    {pointsLine(score.parts, score.points, view.mode)}
+                  </span>
+                )}
                 <span className={styles.milestone}>
                   Milestone {score.milestone} {next}
                 </span>
@@ -89,6 +95,9 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
             );
           })}
         </ul>
+        {!view.race && summary.you.parts !== undefined && (
+          <PointsHelp mode={view.mode} className={styles.help} />
+        )}
         {summary.suddenDeath && (
           <p className={styles.line}>Sudden death: both play the last milestone.</p>
         )}

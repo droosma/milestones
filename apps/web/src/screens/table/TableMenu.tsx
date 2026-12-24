@@ -8,6 +8,7 @@ import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
 import { BlockSheet, useBlocked } from '../Block';
 import { AnytimeTag } from '../GameName';
+import { PointsHelp } from './points';
 import styles from './TableMenu.module.css';
 
 const TITLE_ID = 'resign-sheet-title';
@@ -72,6 +73,8 @@ export function TableMenu(props: {
   const blockGameId = useContext(BlockContext);
   const [blocked, markBlocked] = useBlocked(blockGameId);
   const name = client === null ? '' : firstName(client.view().opponent.name);
+  // A race has no points.
+  const pointsMode = client === null || client.view().race ? null : client.view().mode;
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const close = (): void => {
@@ -125,6 +128,7 @@ export function TableMenu(props: {
               </button>
             </>
           )}
+          {pointsMode !== null && <PointsHelp mode={pointsMode} className={styles.points} />}
           <SoundSwitch className={`${styles.menuItem} ${styles.switch}`} track={styles.track!} />
           {reactions && (
             <button

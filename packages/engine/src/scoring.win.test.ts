@@ -44,6 +44,7 @@ describe('endHand winning', () => {
         reason: 'went-out',
         penalties: [0, expect.any(Number)],
         advanced: [true, false],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'gameEnded', winner: 0 },
     ]);
@@ -85,6 +86,7 @@ describe('endHand winning', () => {
         reason: 'went-out',
         penalties: [0, 5],
         advanced: [true, true],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'gameEnded', winner: 0 },
     ]);
@@ -128,6 +130,7 @@ describe('endHand winning', () => {
         reason: 'went-out',
         penalties: [0, 5],
         advanced: [true, true],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
@@ -167,6 +170,7 @@ describe('endHand winning', () => {
         reason: 'went-out',
         penalties: [5, 0],
         advanced: [false, true],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'gameEnded', winner: 1 },
     ]);
