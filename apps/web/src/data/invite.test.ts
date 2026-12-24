@@ -20,11 +20,11 @@ describe('sendInvite', () => {
   it('posts the friendship and returns the new game', async () => {
     const fetch = stubFetch(() => Response.json({ gameId: 'g1' }));
 
-    expect(await sendInvite('classic', 'f1')).toEqual({ ok: true, gameId: 'g1' });
+    expect(await sendInvite('flip', 'f1')).toEqual({ ok: true, gameId: 'g1' });
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'classic', friendshipId: 'f1' }),
+      body: JSON.stringify({ mode: 'flip', friendshipId: 'f1' }),
     });
   });
 
@@ -41,7 +41,7 @@ describe('sendInvite', () => {
   ])('reads HTTP %i %o', async (status, body, result) => {
     stubFetch(() => Response.json(body, { status }));
 
-    expect(await sendInvite('classic', 'f1')).toEqual(result);
+    expect(await sendInvite('flip', 'f1')).toEqual(result);
   });
 
   // The server always says in JSON why it refuses. Without that, the reason is
@@ -49,13 +49,13 @@ describe('sendInvite', () => {
   it('fails on a 409 with a body that is not JSON', async () => {
     stubFetch(() => new Response('Conflict', { status: 409 }));
 
-    expect(await sendInvite('classic', 'f1')).toEqual({ ok: false, reason: 'failed' });
+    expect(await sendInvite('flip', 'f1')).toEqual({ ok: false, reason: 'failed' });
   });
 
   it('fails without a network', async () => {
     stubFetch(offline);
 
-    expect(await sendInvite('classic', 'f1')).toEqual({ ok: false, reason: 'failed' });
+    expect(await sendInvite('flip', 'f1')).toEqual({ ok: false, reason: 'failed' });
   });
 });
 
