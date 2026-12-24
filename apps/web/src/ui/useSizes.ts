@@ -78,6 +78,12 @@ export function sizesFor(width: number, height: number): Sizes {
   };
 }
 
+/** Whether the table is drawn compact. Flip is so at every phone height: it
+ *  also shows the other side of the opponent's hand. */
+export function isCompactTable(sizes: Sizes, flip: boolean): boolean {
+  return !sizes.wide && (sizes.compact > 0 || flip);
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('resize', onChange);
   return () => {
