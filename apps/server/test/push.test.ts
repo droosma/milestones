@@ -502,7 +502,7 @@ describe('of a found opponent', () => {
       );
     await vi.waitFor(async () =>
       expect(await found()).toContainEqual({
-        body: 'Opponent found: a game of Express against Bo',
+        body: 'Opponent found: a game of Express · Anytime against Bo',
         tag: `match:${gameId}`,
       }),
     );
