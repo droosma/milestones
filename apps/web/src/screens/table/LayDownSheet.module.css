@@ -315,6 +315,11 @@
     font-size: 14px;
   }
 
+  /* Inside the footer, the empty notice cancels the footer's gap. */
+  .notice:empty {
+    margin-top: calc(-1 * var(--space-3));
+  }
+
   .groupCards {
     gap: 8px;
   }

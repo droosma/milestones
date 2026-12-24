@@ -489,6 +489,10 @@ describe('LayDownSheet', () => {
     const runGroup = screen.getByRole('group', { name: 'Run of 4' });
     expect(within(runGroup).getByRole('button', { name: 'teal 9' })).toBeDefined();
     expect(notice()).toContain('Auto-arrange found no way');
+    // It stands with the buttons, outside the part that holds the hand and scrolls.
+    const footer = screen.getAllByRole('status')[1]!.parentElement!;
+    expect(within(footer).getByRole('button', { name: 'Auto-arrange' })).toBeDefined();
+    expect(within(footer).queryByRole('group', { name: 'Your hand' })).toBeNull();
 
     await user.click(within(runGroup).getByRole('button', { name: 'teal 9' }));
     expect(notice()).toBe('');
