@@ -534,7 +534,7 @@ describe('a block', () => {
   it('can be taken back by its id, only by the blocker', async () => {
     const { ana, bo, gameId } = await strangers();
     await block(ana, gameId);
-    const [{ id }] = (await blocksOf(ana)) as [{ id: string }];
+    const id = (await blocksOf(ana))[0]!.id;
     await waits(bo);
     await waits(ana);
     const path = `/api/me/blocks/${id}`;
