@@ -23,6 +23,23 @@ export const inviteTtlMs = (pace: Room['pace']) =>
 /** How long a search for an opponent waits. */
 export const SEARCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** How long a live search waits for a stranger before the bot takes the seat. */
+export const LIVE_BOT_AFTER_MS = 60_000;
+
+/** How long a live search of a player with strikes, or for such a player, waits
+ *  until everybody can be matched with them. */
+export const LIVE_STRUCK_WAIT_MS = 20_000;
+
+/** How long the players of a live match have to join its game. */
+export const LIVE_JOIN_MS = 15_000;
+
+/** How long after its time for the bot a live search without a socket is kept:
+ *  its page can connect again after a restart. */
+export const LIVE_RESUME_MS = 60_000;
+
+/** How long the matchmaker waits to try a live match again after a failure. */
+export const LIVE_RETRY_MS = 5000;
+
 /** How long a room waits to try again after D1 did not take the end of an
  *  invite. */
 export const INVITE_RETRY_MS = 5000;
