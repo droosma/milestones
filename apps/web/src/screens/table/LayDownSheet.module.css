@@ -252,7 +252,6 @@
 [data-phone] .sheet {
   max-height: 100dvh;
   overflow: hidden;
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
 }
 
 [data-phone] .body {
