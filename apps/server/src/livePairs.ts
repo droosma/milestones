@@ -70,9 +70,9 @@ export function choose<T extends LiveSearch>(searches: readonly T[], now: number
 
 /** When time alone next changes the choice for this search, after `now`. */
 export function nextChange(
-  { askedAt, struck }: LiveSearch | { askedAt: number; struck: boolean },
+  { askedAt, struck }: Pick<LiveSearch, 'askedAt' | 'struck'>,
   now: number,
-) {
+): number {
   const open = askedAt + LIVE_STRUCK_WAIT_MS;
   return struck && open > now ? open : askedAt + LIVE_BOT_AFTER_MS;
 }
