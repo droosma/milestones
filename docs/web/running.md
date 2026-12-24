@@ -165,9 +165,9 @@ The modules of the app shell:
   `LaidCards.tsx`, `TableMenu.tsx`, `ConnectionBanner.tsx`,
   `MilestonePanel.tsx`, `MilestoneTrail.tsx`, `FlipStatus.tsx`,
   `TurnTimer.tsx`, `TimerRing.tsx`, `handOrder.ts`, `useCardDrag.ts`). See
-  [Table](table.md#table).
+  [Table](table.md#table) and [Hand](hand.md#hand).
 - `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
-  [Table](table.md#table).
+  [Result](result.md#result).
 - `src/motion/` — the cards that travel on the table and the celebrations. See
   [Card motion](motion.md#card-motion) and [Celebrations](motion.md#celebrations).
 - `src/sound/` — the sounds of a game and their switch. See [Sounds](motion.md#sounds).

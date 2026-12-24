@@ -1,6 +1,6 @@
 # Milestones web app: the result
 
-### Result
+## Result
 
 `src/screens/ResultScreen.tsx`, the design of `docs/design/Result.dc.html`:
 its `ResultView` reads `view()` and `result()` from a client: the scene's
@@ -24,8 +24,8 @@ the request ends after 10 minutes, the server clears the vote and **Rematch** is
 free again.
 
 On the game route the result is unrated: no rating, and the four KPI tiles of
-_createServerGameClient_. **Rematch** sends the request to the server and is disabled while you are not
-connected.
+[createServerGameClient](data.md#createservergameclient). **Rematch** sends the
+request to the server and is disabled while you are not connected.
 
 The shuffle check (`src/data/shuffle.ts`) hashes the revealed seed with Web
 Crypto in the browser and compares it with the `seedHash` of the deal. While it

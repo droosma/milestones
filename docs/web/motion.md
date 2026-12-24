@@ -1,6 +1,6 @@
 # Milestones web app: motion, celebrations and sounds
 
-### Card motion
+## Card motion
 
 Cards travel on the table instead of jumping. `motions.ts` of `src/motion/`
 holds pure functions: given the view and the card positions before and after a
@@ -46,7 +46,7 @@ The rules of all motion:
 
 Selecting a card lifts it smoothly (`Card.module.css`).
 
-### Celebrations
+## Celebrations
 
 The big moments of a game are felt. `useCardMotion` asks `momentsBetween`
 (`src/motion/moments.ts`) what a change of the view brought, and
@@ -85,7 +85,7 @@ The switch **Motion and vibration** on [Profile](account.md#profile) turns all m
 off on this device (`src/motion/preference.ts`). With it off, or with
 `prefers-reduced-motion`, nothing moves or vibrates.
 
-### Sounds
+## Sounds
 
 Short, soft sounds follow the moments of the motion. They are tones and noise
 made with the Web Audio API, so there is no audio file and the
