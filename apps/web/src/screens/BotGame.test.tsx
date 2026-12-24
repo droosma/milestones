@@ -89,6 +89,7 @@ const NO_GAMES: MyGames = {
   rematches: [],
   friendRequests: [],
   invites: [],
+  searches: [],
 };
 
 const botOpen: MyGames = {

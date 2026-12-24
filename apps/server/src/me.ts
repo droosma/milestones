@@ -13,6 +13,7 @@ import { listOpenGameItems, listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { VISIBLE_HEADER, setShowOnline, signOfLife } from './presence.js';
 import { listRematchItems } from './rematchInvites.js';
+import { listSearches } from './searches.js';
 import { endSession } from './sessions.js';
 import { computeStats } from './stats.js';
 
@@ -39,8 +40,8 @@ export async function getMyStats(env: Env, player: Player): Promise<Response> {
   return uncached(computeStats(await listStatsRows(env.DB, player.id)));
 }
 
-/** `GET /api/me/games`: the open games, the last finished ones and the rematch
- *  requests, friend requests and invites that wait for this player. From a
+/** `GET /api/me/games`: the open games, the searches, the last finished ones and
+ *  the rematch requests, friend requests and invites that wait for this player. From a
  *  visible page it is a sign of life too. */
 export async function getMyGames(request: Request, env: Env, player: Player): Promise<Response> {
   if (request.headers.has(VISIBLE_HEADER)) {
@@ -51,14 +52,16 @@ export async function getMyGames(request: Request, env: Env, player: Player): Pr
       console.error('could not store the sign of life', error);
     }
   }
-  const [open, finished, rematches, friendRequests, invites] = await Promise.all([
+  const [open, finished, rematches, friendRequests, invites, searches] = await Promise.all([
     listOpenGameItems(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
     listRematchItems(env.DB, player.id, Date.now()),
     listFriendRequests(env.DB, player.id),
     listInviteItems(env.DB, player.id, Date.now()),
+    listSearches(env.DB, player.id, Date.now()),
   ]);
-  return uncached({ open, finished, rematches, friendRequests, invites } satisfies MyGames);
+  const games = { open, finished, rematches, friendRequests, invites, searches };
+  return uncached(games satisfies MyGames);
 }
 
 /** `PATCH /api/me`: the player chooses a name, or whether friends see that

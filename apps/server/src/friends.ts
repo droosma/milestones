@@ -4,6 +4,8 @@
 
 import type { FriendItem, FriendLimit, MyFriends } from '@milestones/protocol';
 
+import { blockedPair, hasBlocked } from './blocks.js';
+
 export const MAX_FRIENDS = 100;
 /** The most open requests that a player can have sent, and also the most that
  *  can wait for them. */
@@ -113,6 +115,19 @@ export async function askFriend(
   /** Called with the id of a new request, not for a repeat of one. */
   onAsked?: (friendshipId: string) => void,
 ): Promise<'asked' | 'friend' | FriendLimit> {
+  // Who was blocked is not told: the request reads like one that got a No.
+  if (await hasBlocked(db, askedId, askerId)) {
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO friendships (id, asker_id, asked_id, asked_at, state)
+         VALUES (?, ?, ?, ?, 'declined')`,
+      )
+      .bind(crypto.randomUUID(), askerId, askedId, askedAt)
+      .run();
+    return 'asked';
+  }
+  // Nor does asking somebody you blocked reach them.
+  if (await hasBlocked(db, askerId, askedId)) return 'asked';
   let row = await pairRow(db, askerId, askedId);
   if (!row) {
     const id = crypto.randomUUID();
@@ -163,6 +178,7 @@ export async function befriendByLink(
          SELECT ?1, ?2, ?3, ?4, 'friends'
          WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
            AND EXISTS (SELECT 1 FROM friend_links WHERE code_hash = ?6 AND ends_at > ?4)
+           AND NOT ${blockedPair('?2', '?3')}
          ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'`,
       )
       .bind(crypto.randomUUID(), ownerId, playerId, now, MAX_FRIENDS, codeHash),

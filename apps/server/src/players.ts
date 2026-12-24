@@ -129,6 +129,9 @@ export async function deletePlayer(db: D1Database, id: string): Promise<void> {
       'DELETE FROM sessions WHERE player_id = ?',
       'DELETE FROM identities WHERE player_id = ?',
       'DELETE FROM open_games WHERE player_id = ?',
+      'DELETE FROM searches WHERE player_id = ?',
+      'DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1',
+      'UPDATE players SET last_stranger_id = NULL WHERE last_stranger_id = ?',
       'DELETE FROM players WHERE id = ?',
     ].map((sql) => db.prepare(sql).bind(id)),
   );

@@ -34,6 +34,7 @@ const gamesWith = (...finished: FinishedGameItem[]): MyGames => ({
   rematches: [],
   friendRequests: [],
   invites: [],
+  searches: [],
 });
 
 function SignedIn({ children }: { children: React.ReactNode }) {

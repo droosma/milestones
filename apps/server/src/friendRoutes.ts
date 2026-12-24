@@ -16,7 +16,7 @@ const notFound = () => new Response('Not found', { status: 404 });
 /** The other player of the game: from the saved game, which outlives its room,
  *  else from the room. Null when their account is gone, undefined when the
  *  player has no seat in a dealt game of that id. */
-async function opponentOf(
+export async function opponentOf(
   env: Env,
   gameId: string,
   playerId: string,

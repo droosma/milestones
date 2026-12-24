@@ -20,6 +20,9 @@ export const RELAXED_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const inviteTtlMs = (pace: Room['pace']) =>
   pace === 'relaxed' ? RELAXED_INVITE_TTL_MS : INVITE_TTL_MS;
 
+/** How long a search for an opponent waits. */
+export const SEARCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** How long a room waits to try again after D1 did not take the end of an
  *  invite. */
 export const INVITE_RETRY_MS = 5000;

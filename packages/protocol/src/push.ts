@@ -33,8 +33,8 @@ export const PushUnsubscribeBody = PushSubscriptionBody.pick({ endpoint: true })
 /** What a notification carries, encrypted, to the service worker. */
 export const PushMessage = z.object({
   body: z.string(),
-  /** `invite:<gameId>`, `rematch:<gameId>`, `friend:<friendshipId>`,
-   *  `friends:<friendshipId>` or `turn:<gameId>`: the same request or game
+  /** `invite:<gameId>`, `rematch:<gameId>`, `match:<gameId>`,
+   *  `friend:<friendshipId>`, `friends:<friendshipId>` or `turn:<gameId>`: the same request or game
    *  replaces its notification, and the app closes it once it is over. The
    *  news of a new friend (`friends:`) is never over. */
   tag: z.string(),

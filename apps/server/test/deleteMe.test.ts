@@ -2,6 +2,7 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { addBlock } from '../src/blocks.js';
 import { makeFriendLink, findFriendLink } from '../src/friendLinks.js';
 import { askFriend } from '../src/friends.js';
 import { addGameInvite } from '../src/gameInvites.js';
@@ -10,6 +11,7 @@ import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
 import { addSubscription } from '../src/push.js';
 import { putRematchInvite } from '../src/rematchInvites.js';
+import { rememberStrangers, startSearch } from '../src/searches.js';
 import { createSession } from '../src/sessions.js';
 import { ORIGIN, START, type SignedIn, signIn } from './helpers.js';
 
@@ -78,6 +80,18 @@ async function accountWithData() {
   const opponent = await signIn('Bo');
   await save(crypto.randomUUID(), phone, opponent);
   await openGame(`old-${player.id}`, phone, Date.now() - 2 * DAY);
+  await makeFriendLink(env.DB, player.id, Date.now());
+  await findFriendLink(env.DB, player.id, 'wrong', Date.now());
+  const device = { endpoint: `https://push.example.net/${name}`, keys: { p256dh: 'k', auth: 'a' } };
+  await addSubscription(env.DB, player.id, device, null, Date.now());
+  // A search, a block in each direction and the mark of the last stranger.
+  const key = { playerId: player.id, mode: 'express', race: false } as const;
+  await startSearch(env.DB, key, false, 'unused', Date.now());
+  await addBlock(env.DB, player.id, opponent.id, Date.now() - DAY);
+  await addBlock(env.DB, opponent.id, player.id, Date.now() - DAY);
+  await rememberStrangers(env.DB, player.id, opponent.id);
+  const friend = await signIn('Cas');
+  await askFriend(env.DB, player.id, friend.id, Date.now());
   for (const [askerId, askedId] of [
     [player.id, opponent.id],
     [opponent.id, player.id],
@@ -85,11 +99,6 @@ async function accountWithData() {
     const row = { gameId: crypto.randomUUID(), askerId, askedId };
     await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
   }
-  await askFriend(env.DB, player.id, opponent.id, Date.now());
-  await makeFriendLink(env.DB, player.id, Date.now());
-  await findFriendLink(env.DB, player.id, 'wrong', Date.now());
-  const device = { endpoint: `https://push.example.net/${name}`, keys: { p256dh: 'k', auth: 'a' } };
-  await addSubscription(env.DB, player.id, device, null, Date.now());
   // An invite to a game whose room is gone already.
   const invite = { gameId: env.GAME_ROOM.newUniqueId().toString(), mode: 'express' } as const;
   await addGameInvite(env.DB, {
@@ -114,6 +123,7 @@ describe('DELETE /api/me', () => {
     const after = await dump();
     expect(Object.keys(after).sort()).toEqual(
       [
+        'blocks',
         'friend_link_misses',
         'friend_links',
         'friendships',
@@ -125,6 +135,7 @@ describe('DELETE /api/me', () => {
         'players',
         'push_subscriptions',
         'rematch_invites',
+        'searches',
         'sessions',
       ].sort(),
     );

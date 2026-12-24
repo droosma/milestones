@@ -237,6 +237,57 @@ Ends the session of the cookie and answers `204` with a `Set-Cookie` that clears
 it, also when there is no session. Answers `403` when the request breaks the
 [origin rule](#origin-rule).
 
+### `POST /api/search`
+
+Searches for a stranger for an Anytime game. The body is
+`{ "mode": string, "race"?: boolean }`; it follows the
+[origin rule](#origin-rule). Answers:
+
+- `201` with `{ "state": "matched", "gameId": string }`: somebody was waiting,
+  and the game is [dealt](#relaxed-games).
+- `202` with `{ "state": "waiting", "endsAt": number }`. A repeat keeps the first
+  search, and matches it when somebody fits by now.
+- `400` for another body, `401` or `403` as `POST /api/games` does.
+- `409` with `{ "error": "too-many-games" }` at the
+  [limit of open games](#open-games), of which each search is one.
+- `503` with `{ "error": "unavailable" }` when D1 or the new room fails.
+
+### `DELETE /api/search`
+
+Stops the search of the same body. `204`, or `404` when there is none, also once
+it found a game.
+
+### `POST /api/me/blocks` and `DELETE /api/me/blocks`
+
+Blocks the other player of a game, or takes that back. The body is
+`{ "gameId": string }`: a dealt game of the caller. Both follow the
+[origin rule](#origin-rule). Answers `204`; `404` without such a game; `409` with
+`{ "error": "player-gone" }`, or `{ "error": "too-many-blocks" }` above 200;
+`503` when D1 cannot end an [invite](#game-invites) between the two.
+
+A block ends the friendship, the requests of the blocked player and the open
+invite between the two. Nothing tells the blocked player: a new request from
+them is stored as declined and reads as asked, their rematch request is not
+shown, and a [friend link](#friend-link) between the two answers `404`.
+
+## Searches
+
+`src/searches.ts` and `src/matchmaker.ts`. A waiting search is a row of
+`searches`. A match is one D1 transaction: it takes the other search, removes
+both and adds both [open games](#open-games), so two requests at the same moment
+cannot give a player two games or lose one. Then the room is created with both
+seats, the longer waiting player first, and dealt at once. When the room cannot
+be set up, the open games go and the searches wait again. Whoever did not ask
+gets the notification of a found opponent.
+
+The other search has the same mode and race, is of another player and of nobody
+in a block with them. The last stranger comes last, then a player of the other
+kind (with or without strikes), then the longest waiting one goes first. Whether
+a player has strikes (3 or more in their last 20 games against people) is stored
+when the search starts; the two kinds meet once the one with strikes waited 24
+hours. The one `Matchmaker` Durable Object has an alarm for that moment, which
+matches every waiting search that can be matched.
+
 ### `GET /api/me`
 
 The signed-in player, from the [session](#sessions) cookie or the
@@ -266,7 +317,10 @@ The numbers of the signed-in player, computed from their saved games. Answers:
 The games of the signed-in player. Answers:
 
 - `200` with `{ "open": [...], "finished": [...], "rematches": [...],
-"friendRequests": [...], "invites": [...] }` and `Cache-Control: no-store`.
+"friendRequests": [...], "invites": [...], "searches": [...] }` and
+  `Cache-Control: no-store`.
+  - `searches`: `{ "mode", "race"?, "endsAt" }` for each waiting
+    [search](#searches), newest first.
   - A [race](#race) has `"race": true` in `open`, `finished`, `rematches` and
     `invites`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
@@ -388,7 +442,7 @@ Deletes the account of the signed-in player. It takes no body. Answers:
   for the player by [invite](#game-invites). The account stays.
 
 In one transaction it removes the player, their identities, sessions, open
-games, and the invites, rematch requests, friend requests and friendships from or to them, and their friend links.
+games, searches and blocks, and the invites, rematch requests, friend requests and friendships from or to them, and their friend links.
 Before that, each game that waits for the player by invite ends as if they
 declined. The finished games stay for the
 opponents: the player's `player_id` in
@@ -451,14 +505,15 @@ player who turned it on last. It is removed on turn off, on sign out of the
 session that turned it on, with the account, and when the push service answers
 `404` or `410`.
 
-| Message          | Sent when                              | Kept by the push service |
-| ---------------- | -------------------------------------- | ------------------------ |
-| Invite to a game | `POST /api/games` invited a friend     | as long as the invite    |
-| Rematch request  | the first vote for a rematch is stored | 10 minutes               |
-| Friend request   | a new request is stored, not a repeat  | 28 days                  |
-| New friend       | somebody accepted the friend link      | 28 days                  |
-| Your turn        | a turn of a relaxed game starts        | until the turn is over   |
-| Reminder of it   | 12 hours of the turn are left          | until the turn is over   |
+| Message          | Sent when                                   | Kept by the push service |
+| ---------------- | ------------------------------------------- | ------------------------ |
+| Found opponent   | a [search](#searches) of theirs made a game | 3 days                   |
+| Invite to a game | `POST /api/games` invited a friend          | as long as the invite    |
+| Rematch request  | the first vote for a rematch is stored      | 10 minutes               |
+| Friend request   | a new request is stored, not a repeat       | 28 days                  |
+| New friend       | somebody accepted the friend link           | 28 days                  |
+| Your turn        | a turn of a relaxed game starts             | until the turn is over   |
+| Reminder of it   | 12 hours of the turn are left               | until the turn is over   |
 
 "Your turn" goes only to devices stored with `turns` not `false`
 (`migrations/0011_push_turns.sql`), and only when the player on turn has no
@@ -551,19 +606,21 @@ expired one, so a session whose cookie never comes back does not stay.
 Players, sessions, friendships, game invites, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table                | Columns                                                                                                                                            | Holds                                                                             |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`                                                                                | one row per player                                                                |
-| `identities`         | `provider`, `subject`, `player_id`                                                                                                                 | who signs in as a player; `provider` is `google` or `dev`                         |
-| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                                 | one row per [session](#sessions)                                                  |
-| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`                                      | one row per seated player of an [open game](#open-games)                          |
-| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level`, `race` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
-| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                                       | one row per seat of a finished game; `player_id` is NULL when the account is gone |
-| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `race`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
-| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`, `race`                                                                           | one row per open [invite](#game-invites)                                          |
-| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                                  | one row per pair of [friends or request](#friends)                                |
-| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                              | one row per [friend link](#friend-link)                                           |
-| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                                     | the wrong codes of a player in the hour                                           |
+| Table                | Columns                                                                                                                                            | Holds                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`, `last_stranger_id`                                                            | one row per player                                                                 |
+| `identities`         | `provider`, `subject`, `player_id`                                                                                                                 | who signs in as a player; `provider` is `google` or `dev`                          |
+| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                                 | one row per [session](#sessions)                                                   |
+| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`                                      | one row per seated player of an [open game](#open-games)                           |
+| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level`, `race` | one row per finished game; `log` is the event log as gzip-compressed JSON          |
+| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                                       | one row per seat of a finished game; `player_id` is NULL when the account is gone  |
+| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `race`                                                                                      | one row per open [rematch request](#rematch-requests)                              |
+| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`, `race`                                                                           | one row per open [invite](#game-invites)                                           |
+| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                                  | one row per pair of [friends or request](#friends)                                 |
+| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                              | one row per [friend link](#friend-link)                                            |
+| `searches`           | `player_id`, `mode`, `race`, `asked_at`, `struck`, `game_id`                                                                                       | one row per waiting [search](#searches); `game_id` is set only while it is matched |
+| `blocks`             | `blocker_id`, `blocked_id`, `created_at`                                                                                                           | one row per blocked player                                                         |
+| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                                     | the wrong codes of a player in the hour                                            |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore
@@ -688,6 +745,7 @@ A signed-in player has at most 5 open games. The D1 table `open_games` holds
 one row for each seated player of each game. `apps/server/src/openGames.ts` is
 its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
 
+- Each waiting [search](#searches) counts as one of the 5 too.
 - A row is added before the player gets the room or the seat: by
   `POST /api/games` for the creator, by the room for the player of a new seat,
   and by a finished room for both players of its rematch. One `INSERT` counts
