@@ -7,7 +7,7 @@
 import { type ActionError, type GameEvent, applyAction } from './actions.js';
 import { type CardId } from './cards.js';
 import { type Result, err, ok } from './result.js';
-import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
+import { type GameState, type PlayerIndex, duelOpponent } from './state.js';
 
 /** Timeouts in a row that forfeited a game under the older rule. */
 export const TIMEOUTS_TO_FORFEIT = 3;
@@ -28,7 +28,7 @@ export function applyTimeoutForfeit(
     return err('game-over');
   }
 
-  const winner = other(state.current);
+  const winner = duelOpponent(state.current, state.players.length);
   return ok({
     state: {
       ...state,
@@ -140,14 +140,14 @@ function countTimeout(
   }
 
   const count = before.players[player]!.timeoutsInARow + 1;
-  const players = withTimeoutCount(next.players, player, count);
+  const players = next.players.with(player, { ...next.players[player]!, timeoutsInARow: count });
   const timedOut: GameEvent[] = [...events, { type: 'timedOut', player, count }];
 
   if (count < TIMEOUTS_TO_FORFEIT) {
     return ok({ state: { ...next, players }, events: timedOut });
   }
 
-  const winner = other(player);
+  const winner = duelOpponent(player, next.players.length);
   return ok({
     state: {
       ...next,
@@ -159,14 +159,4 @@ function countTimeout(
     },
     events: [...timedOut, { type: 'gameEnded', winner }],
   });
-}
-
-/** Returns the players array with `player`'s timeout streak set to `count`. */
-function withTimeoutCount(
-  players: [PlayerState, PlayerState],
-  player: PlayerIndex,
-  count: number,
-): [PlayerState, PlayerState] {
-  const updated = { ...players[player]!, timeoutsInARow: count };
-  return player === 0 ? [updated, players[1]!] : [players[0]!, updated];
 }

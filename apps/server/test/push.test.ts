@@ -2,7 +2,7 @@ import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { faceOf, other } from '@milestones/engine';
+import { faceOf, duelOpponent } from '@milestones/engine';
 import { PushConfig, PushMessage } from '@milestones/protocol';
 
 import { INVITE_TTL_MS, RELAXED_TURN_MS, REMATCH_TTL_MS, REMIND_BEFORE_MS } from '../src/clock.js';
@@ -271,8 +271,8 @@ describe('each kind of message', () => {
   /** Ends the game, so that a rematch can be asked. */
   async function resigned() {
     const room = await dealtRoom();
-    const device = await subscribed(room.players[1]);
-    await subscribed(room.players[0]);
+    const device = await subscribed(room.players[1]!);
+    await subscribed(room.players[0]!);
     const sent = pushService();
     room.creator.send(JSON.stringify({ type: 'resign' }));
     for (const type of ['events', 'state', 'gameOver'] as const) {
@@ -310,7 +310,7 @@ describe('each kind of message', () => {
       expect(row).not.toBeNull();
     });
     // A later message to the same player is the only one.
-    await call('POST', `/api/games/${room.gameId}/friend`, room.players[0]);
+    await call('POST', `/api/games/${room.gameId}/friend`, room.players[0]!);
 
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect((await decrypt(device, sent[0]!.body)).tag).toMatch(/^friend:/);
@@ -318,9 +318,9 @@ describe('each kind of message', () => {
 
   it('tells a player of a new friend request, once', async () => {
     const room = await dealtRoom();
-    const device = await subscribed(room.players[1]);
+    const device = await subscribed(room.players[1]!);
     const sent = pushService();
-    const ask = () => call('POST', `/api/games/${room.gameId}/friend`, room.players[0]);
+    const ask = () => call('POST', `/api/games/${room.gameId}/friend`, room.players[0]!);
 
     expect((await ask()).status).toBe(200);
     expect((await ask()).status).toBe(200);
@@ -569,8 +569,8 @@ describe('your turn', () => {
     const { room, game } = await readStorage(stub);
     const current = game!.state.current;
     const seats = [ana, bo] as const;
-    const onTurn = seats[current];
-    const waiting = seats[other(current)];
+    const onTurn = seats[current as 0 | 1];
+    const waiting = seats[duelOpponent(current, 2) as 0 | 1];
     // Ana is told at the deal when she starts; Bo, who accepted, is not.
     if (current === 0) await vi.waitFor(() => expect(sent).toHaveLength(2));
     sent.length = 0;
@@ -594,7 +594,7 @@ describe('your turn', () => {
     await nextOf(client, 'state');
     const { game } = await readStorage(stub);
     const { players, current } = game!.state;
-    const card = players[current].hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
+    const card = players[current]!.hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
     client.send(JSON.stringify({ type: 'discard', cardId: card.id }));
     await nextOf(client, 'events');
     await nextOf(client, 'state');
@@ -787,7 +787,7 @@ describe('your turn', () => {
     async function leave(game: Game, client: Client) {
       client.close();
       await vi.waitFor(async () =>
-        expect((await readStorage(game.stub)).room.seats[0].connected).toBe(false),
+        expect((await readStorage(game.stub)).room.seats[0]!.connected).toBe(false),
       );
     }
 

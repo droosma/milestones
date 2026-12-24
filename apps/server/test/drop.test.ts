@@ -7,7 +7,7 @@ import type { PlayerIndex } from '@milestones/engine';
 import { IDLE_GAME_MS, JOIN_TIMEOUT_MS } from '../src/clock.js';
 import { listOpenGames } from '../src/openGames.js';
 import { listEvents } from '../src/storage.js';
-import { summarize } from '../src/summary.js';
+import { summarize as summarizeSeats } from '../src/summary.js';
 import {
   type SignedIn,
   START,
@@ -22,6 +22,10 @@ import {
   setClock,
   signIn,
 } from './helpers.js';
+import type { SeatSummary } from '@milestones/protocol';
+
+const summarize = (log: Parameters<typeof summarizeSeats>[0]) =>
+  summarizeSeats(log, 2) as [SeatSummary, SeatSummary];
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -56,7 +60,7 @@ describe('a dropped connection', () => {
       { at: START + 2_000, entry: { type: 'rejoin', seat } },
       { at: START + 3_000, entry: { type: 'drop', seat } },
     ]);
-    expect(summarize(rows)[seat]).toMatchObject({ drops: 2, reconnects: 1 });
+    expect(summarize(rows)[seat as 0 | 1]).toMatchObject({ drops: 2, reconnects: 1 });
     expect((await readStorage(stub)).game!.state.status).toBe('playing');
   });
 
@@ -72,7 +76,7 @@ describe('a dropped connection', () => {
 
       const state = await nextOf(stayed.client, 'state');
       expect(state.deadline).toBe(START + TURN_MS);
-      expect(state.seats[room[who].seat].connected).toBe(false);
+      expect(state.seats[room[who].seat]!.connected).toBe(false);
       expect((await readStorage(stub)).alarm).toBe(START + IDLE_GAME_MS);
     },
   );
@@ -85,7 +89,7 @@ describe('a dropped connection', () => {
     setClock(START + 10 * 60_000);
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     const again = await rejoin(gameId, onTurn.player);
-    expect((await nextOf(waiting.client, 'state')).seats[onTurn.seat].connected).toBe(true);
+    expect((await nextOf(waiting.client, 'state')).seats[onTurn.seat]!.connected).toBe(true);
     again.send(JSON.stringify({ type: 'draw', source: 'pile' }));
     await nextOf(again, 'events');
 
@@ -133,7 +137,7 @@ describe('before the deal', () => {
     await nextOf(creator, 'joined');
     creator.close();
     await vi.waitFor(async () => {
-      expect((await readStorage(room.stub)).room.seats[0].connected).toBe(false);
+      expect((await readStorage(room.stub)).room.seats[0]!.connected).toBe(false);
     });
     return room;
   }
@@ -172,7 +176,7 @@ describe('before the deal', () => {
     const guest = await join(gameId, bo);
     guest.close();
     await vi.waitFor(async () => {
-      expect((await readStorage(stub)).room.seats[1].connected).toBe(false);
+      expect((await readStorage(stub)).room.seats[1]!.connected).toBe(false);
     });
 
     const creator = await join(gameId, host);

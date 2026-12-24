@@ -42,10 +42,10 @@ async function finishedRoom() {
 async function askedRoom() {
   const room = await finishedRoom();
   room.guest.close();
-  expect((await nextOf(room.creator, 'state')).seats[1].connected).toBe(false);
+  expect((await nextOf(room.creator, 'state')).seats[1]!.connected).toBe(false);
   room.creator.send(rematch);
   expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([true, false]);
-  await shown(room.players[1]);
+  await shown(room.players[1]!);
   return room;
 }
 
@@ -102,7 +102,7 @@ describe('a rematch request for a player who left', () => {
 
   it('also accepts a vote on a socket of the finished game', async () => {
     const room = await askedRoom();
-    const again = await connectAs(room.gameId, room.players[1]);
+    const again = await connectAs(room.gameId, room.players[1]!);
     again.join();
     for (const type of ['joined', 'state', 'gameOver'] as const) {
       await nextOf(again, type);
@@ -111,12 +111,12 @@ describe('a rematch request for a player who left', () => {
     again.send(rematch);
 
     expect((await nextOf(again, 'gameOver')).rematchGameId).not.toBeNull();
-    expect(await rematchesOf(room.players[1])).toEqual([]);
+    expect(await rematchesOf(room.players[1]!)).toEqual([]);
   });
 
   it('tells the waiting player of a decline, and both can ask again', async () => {
     const room = await askedRoom();
-    const guest = room.players[1];
+    const guest = room.players[1]!;
 
     expect((await answer('DELETE', room.gameId, guest)).status).toBe(204);
 
@@ -133,7 +133,7 @@ describe('a rematch request for a player who left', () => {
 
   it('ends after 10 minutes, and a new one can be sent', async () => {
     const room = await askedRoom();
-    const guest = room.players[1];
+    const guest = room.players[1]!;
     expect((await readStorage(room.stub)).alarm).toBe(START + REMATCH_TTL_MS);
 
     setClock(START + REMATCH_TTL_MS);
@@ -153,23 +153,23 @@ describe('a rematch request for a player who left', () => {
     const room = await askedRoom();
     setClock(START + REMATCH_TTL_MS);
 
-    const response = await answer('POST', room.gameId, room.players[1]);
+    const response = await answer('POST', room.gameId, room.players[1]!);
 
     expect(response.status).toBe(404);
     expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([false, false]);
     expect((await readStorage(room.stub)).room.rematchVotes).toEqual([false, false]);
-    expect(await openIds(room.players[0])).toEqual([]);
+    expect(await openIds(room.players[0]!)).toEqual([]);
   });
 
   it('tells the waiting player when a late join ends the request', async () => {
     const room = await askedRoom();
     setClock(START + REMATCH_TTL_MS);
 
-    const again = await connectAs(room.gameId, room.players[1]);
+    const again = await connectAs(room.gameId, room.players[1]!);
     again.join();
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
-    expect((await nextOf(room.creator, 'state')).seats[1].connected).toBe(true);
+    expect((await nextOf(room.creator, 'state')).seats[1]!.connected).toBe(true);
 
     for (const client of [room.creator, again]) {
       expect((await nextOf(client, 'gameOver')).rematchVotes).toEqual([false, false]);
@@ -182,37 +182,37 @@ describe('a rematch request for a player who left', () => {
     const room = await askedRoom();
     await env.DB.exec('ALTER TABLE open_games RENAME TO open_games_gone');
     try {
-      expect((await answer('POST', room.gameId, room.players[1])).status).toBe(503);
+      expect((await answer('POST', room.gameId, room.players[1]!)).status).toBe(503);
     } finally {
       await env.DB.exec('ALTER TABLE open_games_gone RENAME TO open_games');
     }
     expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([true, true]);
-    expect(await rematchesOf(room.players[1])).toHaveLength(1);
+    expect(await rematchesOf(room.players[1]!)).toHaveLength(1);
     return room;
   }
 
   it('can be declined after an accept that failed', async () => {
     const room = await failedAccept();
 
-    expect((await answer('DELETE', room.gameId, room.players[1])).status).toBe(204);
+    expect((await answer('DELETE', room.gameId, room.players[1]!)).status).toBe(204);
 
     expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([false, false]);
-    expect(await rematchesOf(room.players[1])).toEqual([]);
+    expect(await rematchesOf(room.players[1]!)).toEqual([]);
   });
 
   it('ends after 10 minutes also after an accept that failed', async () => {
     const room = await failedAccept();
     setClock(START + REMATCH_TTL_MS);
 
-    expect((await answer('POST', room.gameId, room.players[1])).status).toBe(404);
+    expect((await answer('POST', room.gameId, room.players[1]!)).status).toBe(404);
 
     expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([false, false]);
-    expect(await openIds(room.players[0])).toEqual([]);
+    expect(await openIds(room.players[0]!)).toEqual([]);
   });
 
   it('refuses an accept at the limit and tells the waiting player', async () => {
     const room = await askedRoom();
-    const guest = room.players[1];
+    const guest = room.players[1]!;
     for (let i = 0; i < 5; i++) {
       const row = { gameId: `${guest.id}-${i}`, playerId: guest.id, openedAt: START };
       await claimOpenGame(env.DB, { ...row, mode: 'express' });

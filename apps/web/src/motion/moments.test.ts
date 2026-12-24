@@ -7,7 +7,7 @@ const base = createFakeGameClient('standard-hand3').view();
 const view = (patch: Partial<TableView> = {}): TableView => ({ ...base, ...patch });
 const laid = view({
   you: { ...base.you, laidDown: true },
-  opponent: { ...base.opponent, laidDown: true },
+  opponents: [{ ...base.opponents[0]!, laidDown: true }],
 });
 const score = { points: 5, total: 30, milestone: 3, advanced: false };
 const summary: HandSummary = {
@@ -15,14 +15,14 @@ const summary: HandSummary = {
   wentOut: 'you',
   byDiscard: true,
   you: score,
-  opponent: score,
+  opponents: [score],
   starter: 'you',
   suddenDeath: false,
 };
 
 describe('momentsBetween', () => {
   it('names your lay down with its milestone, and the one of the opponent', () => {
-    const before = view({ opponent: { ...base.opponent, laidDown: false } });
+    const before = view({ opponents: [{ ...base.opponents[0]!, laidDown: false }] });
     expect(momentsBetween(before, laid)).toEqual([
       { type: 'laid-down', who: 'you', milestone: base.you.progress.milestone },
       { type: 'laid-down', who: 'opponent' },

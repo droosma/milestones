@@ -95,7 +95,7 @@ describe('parseClientMessage', () => {
   });
 
   it.each([
-    ['a hit by a third player', { type: 'hit', cardId: 7, owner: 2, meldIndex: 0 }],
+    ['a hit by a seventh player', { type: 'hit', cardId: 7, owner: 6, meldIndex: 0 }],
     [
       'a hit with an unknown run end',
       { type: 'hit', cardId: 7, owner: 0, meldIndex: 0, end: 'top' },

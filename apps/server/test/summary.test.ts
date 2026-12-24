@@ -11,7 +11,11 @@ import {
 import type { Intent } from '@milestones/protocol';
 
 import type { LogEntry } from '../src/log.js';
-import { recordOf, summarize } from '../src/summary.js';
+import { recordOf, summarize as summarizeSeats } from '../src/summary.js';
+import type { SeatSummary } from '@milestones/protocol';
+
+const summarize = (log: Parameters<typeof summarizeSeats>[0]) =>
+  summarizeSeats(log, 2) as [SeatSummary, SeatSummary];
 
 type Logged = { at: number; entry: LogEntry };
 

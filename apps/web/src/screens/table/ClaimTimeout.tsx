@@ -1,6 +1,6 @@
 import { type JSX, useContext, useId, useState } from 'react';
 
-import { GameContext, firstName, useGameView } from '../../data/game';
+import { onlyOpponent, GameContext, firstName, useGameView } from '../../data/game';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
 
@@ -12,7 +12,7 @@ export function ClaimTimeout(): JSX.Element | null {
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
   // Without your own connection the claim cannot be sent.
   return view.step === 'done' && timeIsUp && view.connection.you === 'connected' ? (
-    <Offer opponent={firstName(view.opponent.name)} />
+    <Offer opponent={firstName(onlyOpponent(view.opponents).name)} />
   ) : null;
 }
 

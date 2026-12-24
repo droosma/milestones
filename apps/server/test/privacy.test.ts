@@ -9,7 +9,7 @@ import {
   type PlayerIndex,
   chooseAction,
   newGame,
-  other,
+  duelOpponent,
   viewFor,
 } from '@milestones/engine';
 import type { Intent, ServerMessage, ViewerEvent } from '@milestones/protocol';
@@ -32,7 +32,7 @@ describe('eventsFor', () => {
   });
 
   it.each(SEATS)('drops the card id of the opponent pile draw for seat %i', (viewer) => {
-    const opponent = other(viewer);
+    const opponent = duelOpponent(viewer, 2);
 
     expect(eventsFor([draw(opponent, 'pile')], viewer)).toStrictEqual([
       { type: 'drew', player: opponent, source: 'pile' },
@@ -40,7 +40,11 @@ describe('eventsFor', () => {
   });
 
   it.each(SEATS)('keeps the own pile draw and every discard draw for seat %i', (viewer) => {
-    const events = [draw(viewer, 'pile'), draw(viewer, 'discard'), draw(other(viewer), 'discard')];
+    const events = [
+      draw(viewer, 'pile'),
+      draw(viewer, 'discard'),
+      draw(duelOpponent(viewer, 2), 'discard'),
+    ];
 
     expect(eventsFor(events, viewer)).toStrictEqual(events);
   });
@@ -96,9 +100,9 @@ function leaks(
   viewer: PlayerIndex,
   seen: ReadonlySet<CardId>,
 ): CardId[] {
-  const own = new Set(ids(state.players[viewer].hand));
+  const own = new Set(ids(state.players[viewer]!.hand));
   const hidden = new Set(
-    [...ids(state.players[other(viewer)].hand), ...ids(state.drawPile)].filter(
+    [...ids(state.players[duelOpponent(viewer, 2)]!.hand), ...ids(state.drawPile)].filter(
       (id) => !seen.has(id) && !own.has(id),
     ),
   );
@@ -139,7 +143,7 @@ describe('privacy over a full hand', () => {
       const actor = state.current;
       const intent = chooseAction(views[actor]!) as Intent;
       shownBy(intent).forEach((id) => seen.add(id));
-      clients[actor].send(JSON.stringify(intent));
+      clients[actor as 0 | 1].send(JSON.stringify(intent));
 
       const before = state;
       const messages: ServerMessage[][] = [];
@@ -155,8 +159,8 @@ describe('privacy over a full hand', () => {
       // pile before it. The state shows what follows: after the hand ends that
       // is a new deal of the same card ids, with only its discard top seen.
       const shown = new Set(seen);
-      const drawn = ids(state.players[actor].hand).filter(
-        (id) => !ids(before.players[actor].hand).includes(id),
+      const drawn = ids(state.players[actor]!.hand).filter(
+        (id) => !ids(before.players[actor]!.hand).includes(id),
       );
       const known = new Set([...shown, ...drawn]);
       if (state.handNumber !== before.handNumber) {

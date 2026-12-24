@@ -157,7 +157,7 @@ describe('asking the player of a game', () => {
     expect((await ask(waiting.gameId, waiting.host)).status).toBe(404);
     expect((await ask('nonsense', ana)).status).toBe(404);
     expect((await ask(env.GAME_ROOM.newUniqueId().toString(), bo)).status).toBe(404);
-    expect((await friendsOf(room.players[0])).requests).toEqual([]);
+    expect((await friendsOf(room.players[0]!)).requests).toEqual([]);
   });
 });
 

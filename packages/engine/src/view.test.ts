@@ -18,7 +18,7 @@ import { type LaidMeld, formMeld } from './melds.js';
 import { type ProfileId } from './profiles.js';
 import { type Result } from './result.js';
 import { type RngState, nextFloat, nextInt, seedRng } from './rng.js';
-import { type GameState, type PlayerIndex, newGame, other } from './state.js';
+import { type GameState, type PlayerIndex, newGame, duelOpponent } from './state.js';
 import { viewFor } from './view.js';
 
 const PROFILE_IDS: ProfileId[] = ['standard', 'express', 'flip'];
@@ -365,7 +365,7 @@ describe.each(PROFILE_IDS)('%s', (profileId) => {
         // No card id of the opponent hand appears in the view, unless it is
         // also in a meld or the discard top.
         const allowed = publicCardIds(state);
-        for (const card of state.players[other(viewer)]!.hand) {
+        for (const card of state.players[duelOpponent(viewer, 2)]!.hand) {
           if (!allowed.has(card.id)) {
             expect(viewIds.has(card.id), `state ${index}: opponent card ${card.id}`).toBe(false);
           }

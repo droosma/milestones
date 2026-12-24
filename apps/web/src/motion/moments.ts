@@ -2,6 +2,7 @@
 // view before and after. What shows for it is in celebrate.ts.
 
 import type { TableView } from '../data/game';
+import { onlyOpponent } from '../data/game';
 
 export type Player = 'you' | 'opponent';
 
@@ -32,7 +33,11 @@ export function momentsBetween(was: TableView, view: TableView): Moment[] {
       const milestone = was.you.progress.milestone;
       moments.push({ type: 'laid-down', who: 'you', milestone, endsHand: true });
     }
-    if (!was.opponent.laidDown && summary!.opponent.advanced && !was.opponent.tookBack) {
+    if (
+      !onlyOpponent(was.opponents).laidDown &&
+      onlyOpponent(summary!.opponents).advanced &&
+      !onlyOpponent(was.opponents).tookBack
+    ) {
       moments.push({ type: 'laid-down', who: 'opponent', endsHand: true });
     }
   }
@@ -41,7 +46,11 @@ export function momentsBetween(was: TableView, view: TableView): Moment[] {
     if (!was.you.laidDown && view.you.laidDown && !view.you.tookBack) {
       moments.push({ type: 'laid-down', who: 'you', milestone: view.you.progress.milestone });
     }
-    if (!was.opponent.laidDown && view.opponent.laidDown && !view.opponent.tookBack) {
+    if (
+      !onlyOpponent(was.opponents).laidDown &&
+      onlyOpponent(view.opponents).laidDown &&
+      !onlyOpponent(view.opponents).tookBack
+    ) {
       moments.push({ type: 'laid-down', who: 'opponent' });
     }
     if (view.block !== undefined && view.block.count !== was.block?.count) {

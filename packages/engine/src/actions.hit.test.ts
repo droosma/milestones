@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type GameEvent, applyAction } from './actions.js';
 import { type Card, type CardId, faceOf } from './cards.js';
-import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
+import { type GameState, type PlayerIndex, allCardIds, newGame, duelOpponent } from './state.js';
 import { deckIds, giveHand, layDownSetup, sorted, unwrap } from './test-helpers.js';
 
 /** Reorders the piles so a scripted draw is never a Block and the hand does
@@ -149,7 +149,12 @@ describe('applyAction hit', () => {
     // The laid-down check comes first: the opponent has no melds either, but
     // the error is about the acting player, not about the meld.
     expect(
-      applyAction(edited, player, { type: 'hit', cardId, owner: other(player), meldIndex: 0 }),
+      applyAction(edited, player, {
+        type: 'hit',
+        cardId,
+        owner: duelOpponent(player, 2),
+        meldIndex: 0,
+      }),
     ).toEqual({ ok: false, error: 'must-lay-down-first' });
   });
 
@@ -400,5 +405,22 @@ describe('applyAction hit', () => {
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
     expect(sorted(allCardIds(end.state))).toEqual(sorted(deckIds('standard')));
+  });
+});
+
+describe('a hit on a seat that is not at the table', () => {
+  it('finds no meld', () => {
+    const state = newGame('express', 'seats', 0);
+    const laid: GameState = {
+      ...state,
+      current: 0,
+      step: 'play',
+      players: state.players.map((player) => ({ ...player, laidDown: true })),
+    };
+    const cardId = laid.players[0]!.hand[0]!.id;
+    expect(applyAction(laid, 0, { type: 'hit', cardId, owner: 2, meldIndex: 0 })).toEqual({
+      ok: false,
+      error: 'no-such-meld',
+    });
   });
 });

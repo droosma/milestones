@@ -15,7 +15,9 @@ import {
   type GameState,
   type PlayerIndex,
   type PlayerState,
-  other,
+  duelOpponent,
+  nextSeat,
+  otherSeats,
 } from './state.js';
 
 /** One group of cards laid down at once: a set, or a run with an optional start. */
@@ -64,11 +66,11 @@ export type GameEvent =
       handNumber: number;
       wentOut: PlayerIndex | null;
       reason: HandEndReason;
-      penalties: [number, number]; // points each player scores this hand
-      advanced: [boolean, boolean]; // who laid down and advances
+      penalties: number[]; // by seat: the points scored this hand
+      advanced: boolean[]; // by seat: who laid down and advances
       // how the penalties are made up, per player; absent in a race, and in a
       // hand logged before the server kept it
-      parts?: [PointPart[], PointPart[]];
+      parts?: PointPart[][];
     }
   | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }
   | { type: 'timedOut'; player: PlayerIndex; count: number } // timeouts this player has in a row
@@ -170,7 +172,7 @@ function endByResign(
   state: GameState,
   resigning: PlayerIndex,
 ): { state: GameState; events: GameEvent[] } {
-  const winner = other(resigning);
+  const winner = duelOpponent(resigning, state.players.length);
   return {
     state: {
       ...state,
@@ -300,8 +302,9 @@ function applyDiscard(
 
   const face = faceOf(card, state.side);
 
-  // A Block that is not the last card makes the opponent lose their next
+  // A Block that is not the last card makes the next player lose their next
   // turn: with two players the same player takes another turn straight away.
+  const next = nextSeat(player, state.players.length);
   const blocked = face.kind === 'block';
 
   // Flip (DESIGN.md 5): a discarded card that shows a flip mark switches the
@@ -318,8 +321,8 @@ function applyDiscard(
 
   const events: GameEvent[] = [{ type: 'discarded', player, cardId: card.id }];
   if (blocked) {
-    events.push({ type: 'blocked', player: other(player) });
-    events.push({ type: 'turnSkipped', player: other(player) });
+    events.push({ type: 'blocked', player: next });
+    events.push({ type: 'turnSkipped', player: next });
   }
   if (flips) {
     events.push({ type: 'flipped', player, side });
@@ -335,7 +338,7 @@ function applyDiscard(
       drawPile: flips ? [...state.drawPile].reverse() : state.drawPile,
       side,
       step: 'draw',
-      current: blocked ? state.current : other(player),
+      current: blocked ? nextSeat(next, state.players.length) : next,
       drawnCardId: null,
     },
     events,
@@ -420,7 +423,7 @@ function applyLayDown(
 
   const beforeLayDown: BeforeLayDown = {
     hand,
-    melds: [state.players[0]!.melds, state.players[1]!.melds],
+    melds: state.players.map((seat) => seat.melds),
     groups: groups.map((group) => [...group.cardIds]),
   };
   return ok({
@@ -435,12 +438,13 @@ function endsRace(state: GameState, player: PlayerIndex): boolean {
   const last = getProfile(state.profileId).milestones.length - 1;
   return (
     state.race === true &&
-    (state.players[other(player)]!.laidDown || state.players[player]!.milestone === last)
+    (otherSeats(player, state.players.length).some((seat) => state.players[seat]!.laidDown) ||
+      state.players[player]!.milestone === last)
   );
 }
 
 /** Puts the table back to just before the lay down of this turn: the hand of
- *  the player and the melds of both, so cards added since come back too. */
+ *  the player and the melds of all, so cards added since come back too. */
 function applyTakeBack(
   state: GameState,
   player: PlayerIndex,
@@ -450,18 +454,10 @@ function applyTakeBack(
     return err('nothing-to-take-back');
   }
   const table = withoutBeforeLayDown(state);
-  const mine = { ...table.players[player]!, hand: before.hand, laidDown: false };
-  const theirs = table.players[other(player)]!;
-  const players: GameState['players'] =
-    player === 0
-      ? [
-          { ...mine, melds: before.melds[0] },
-          { ...theirs, melds: before.melds[1] },
-        ]
-      : [
-          { ...theirs, melds: before.melds[0] },
-          { ...mine, melds: before.melds[1] },
-        ];
+  const players = table.players.map((seat, index) => ({
+    ...(index === player ? { ...seat, hand: before.hand, laidDown: false } : seat),
+    melds: before.melds[index]!,
+  }));
   return ok({ state: { ...table, players }, events: [{ type: 'tookBack', player }] });
 }
 
@@ -510,7 +506,8 @@ function applyHit(
     return err('duplicate-card');
   }
 
-  const ownerMelds = state.players[owner]!.melds;
+  // A client names the owner, so the seat may not be at this table.
+  const ownerMelds = state.players[owner]?.melds ?? [];
   const meld = ownerMelds[meldIndex];
   if (meld === undefined) {
     return err('no-such-meld');
@@ -576,7 +573,7 @@ function withoutBeforeLayDown(state: GameState): GameState {
 }
 
 /** Returns the players array with `player`'s hand replaced by a copy of `hand`. */
-function withHand(state: GameState, player: PlayerIndex, hand: Card[]): [PlayerState, PlayerState] {
+function withHand(state: GameState, player: PlayerIndex, hand: Card[]): PlayerState[] {
   return withPlayer(state, player, { hand });
 }
 
@@ -586,7 +583,6 @@ function withPlayer(
   state: GameState,
   player: PlayerIndex,
   patch: Partial<PlayerState>,
-): [PlayerState, PlayerState] {
-  const updated = { ...state.players[player]!, ...patch };
-  return player === 0 ? [updated, state.players[1]!] : [state.players[0]!, updated];
+): PlayerState[] {
+  return state.players.with(player, { ...state.players[player]!, ...patch });
 }

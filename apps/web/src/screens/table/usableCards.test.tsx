@@ -65,7 +65,7 @@ function clientFor(setup: Setup): GameClient {
       melds: setup.yours ?? [],
       laidDown: setup.yours !== undefined,
     },
-    opponent: { ...base.opponent, melds: setup.theirs ?? [] },
+    opponents: [{ ...base.opponents[0]!, melds: setup.theirs ?? [] }],
     scriptedDraws: [num(1, 'amber')],
     arrangement: setup.arrangement?.map((group) => group.map((card) => card.id)) ?? null,
   });

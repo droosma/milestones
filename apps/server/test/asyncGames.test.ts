@@ -3,7 +3,7 @@ import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type PlayerIndex, faceOf, other } from '@milestones/engine';
+import { type PlayerIndex, faceOf, duelOpponent } from '@milestones/engine';
 import { MyGames } from '@milestones/protocol';
 
 import { RELAXED_IDLE_GAME_MS, RELAXED_INVITE_TTL_MS, RELAXED_TURN_MS } from '../src/clock.js';
@@ -119,7 +119,7 @@ async function turn(game: Game) {
   const seat = await onTurn(game);
   const client = await sit(game, seatOf(game, seat));
   await send(client, { type: 'draw', source: 'pile' });
-  const { hand } = (await readStorage(game.stub)).game!.state.players[seat];
+  const { hand } = (await readStorage(game.stub)).game!.state.players[seat]!;
   const card = hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
   await send(client, { type: 'discard', cardId: card.id });
   client.close();
@@ -255,7 +255,7 @@ describe('a relaxed link', () => {
     await visit(gameId, ana);
 
     await vi.waitFor(async () => {
-      expect((await readStorage(stub)).room.seats[0].connected).toBe(false);
+      expect((await readStorage(stub)).room.seats[0]!.connected).toBe(false);
     });
     expect((await readStorage(stub)).alarm).toBe(endsAt);
     expect((await gamesOf(ana)).open).toMatchObject([
@@ -264,7 +264,7 @@ describe('a relaxed link', () => {
     // Your own link, again: the same seat.
     advance(DAY);
     await visit(gameId, ana);
-    expect((await readStorage(stub)).room.seats[1].playerId).toBeNull();
+    expect((await readStorage(stub)).room.seats[1]!.playerId).toBeNull();
   });
 
   it('starts when the other one joins after 6 days, and the seat is then taken', async () => {
@@ -281,7 +281,7 @@ describe('a relaxed link', () => {
     const late = await connectAs(gameId, await signIn('Cas'));
     late.join();
     expect(await nextOf(late, 'error')).toMatchObject({ code: 'room-full' });
-    expect((await readStorage(stub)).room.seats[1].playerId).toBe(bo.id);
+    expect((await readStorage(stub)).room.seats[1]!.playerId).toBe(bo.id);
   });
 
   it('does not work after 8 days, also when the alarm is late', async () => {
@@ -414,7 +414,7 @@ describe('a relaxed game', () => {
     const game = await dealt();
     const seat = await onTurn(game);
     const mover = await sit(game, seatOf(game, seat));
-    const watcher = await sit(game, seatOf(game, other(seat)));
+    const watcher = await sit(game, seatOf(game, duelOpponent(seat, 2)));
     // The other one sees that the mover is there, and the mover the watcher.
     await nextOf(mover, 'state');
 
@@ -444,7 +444,7 @@ describe('a relaxed game', () => {
     const game = await dealt();
     const seat = await onTurn(game);
     advance(RELAXED_TURN_MS - 1);
-    const client = await sit(game, seatOf(game, other(seat)));
+    const client = await sit(game, seatOf(game, duelOpponent(seat, 2)));
     client.send(JSON.stringify({ type: 'claimTimeout' }));
     expect(await nextOf(client, 'error')).toMatchObject({ code: 'claim-too-early' });
 
@@ -496,7 +496,7 @@ describe('a relaxed game', () => {
     const seat = await onTurn(game);
     const client = await sit(game, seatOf(game, seat)).catch(() => undefined);
     await send(client!, { type: 'draw', source: 'pile' });
-    const { hand } = (await readStorage(game.stub)).game!.state.players[seat];
+    const { hand } = (await readStorage(game.stub)).game!.state.players[seat]!;
     const card = hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
     await send(client!, { type: 'discard', cardId: card.id });
     await vi.waitFor(async () => {
@@ -590,7 +590,7 @@ describe('coming back to a relaxed game', () => {
     await send(client, { type: 'discard', cardId: KEPT });
     client.close();
 
-    const back = await sit(game, seatOf(game, other(first)));
+    const back = await sit(game, seatOf(game, duelOpponent(first, 2)));
 
     expect(back.state.lastMoves!.map(({ type }) => type)).toEqual(['laidDown', 'discarded']);
   });

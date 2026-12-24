@@ -42,7 +42,7 @@ function clientWith(values: (number | null)[], arranged: number): GameClient {
       mode: 'express',
       step: 'play',
       you: { ...scene.you, milestone: 6, hand },
-      opponent: { ...scene.opponent, melds: [] },
+      opponents: [{ ...scene.opponents[0]!, melds: [] }],
       arrangement: [hand.slice(0, arranged).map((card) => card.id)],
     };
   };

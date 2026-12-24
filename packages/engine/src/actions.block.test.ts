@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyAction } from './actions.js';
 import { type Card, faceOf } from './cards.js';
-import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
+import { type GameState, type PlayerIndex, allCardIds, newGame, duelOpponent } from './state.js';
 import { deckIds, sorted, unwrap, withEmptyPile } from './test-helpers.js';
 
 const isBlock = (card: Card, state: GameState): boolean =>
@@ -32,7 +32,7 @@ function placeBlockInHand(
     const rest = own.filter((_, i) => i !== ownIndex);
     return { state: { ...state, players: setHand(state, player, [...rest, block]) }, block };
   }
-  const foe = other(player);
+  const foe = duelOpponent(player, 2);
   const foeIndex = state.players[foe]!.hand.findIndex((card) => isBlock(card, state));
   if (foeIndex !== -1) {
     const block = state.players[foe]!.hand[foeIndex]!;

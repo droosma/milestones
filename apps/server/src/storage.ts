@@ -37,11 +37,11 @@ export type Room = {
   // then. Absent before that, in rematch rooms and in rooms written before this
   // field: it counts from `createdAt`.
   waitingSince?: number;
-  seats: [Seat, Seat];
+  seats: Seat[];
   // The friend who the second seat is kept for; absent in a game by link.
   invitedId?: string;
   rematchOf: string | null;
-  rematchVotes: [boolean, boolean];
+  rematchVotes: boolean[]; // by seat
   rematchGameId: string | null;
   // The time of the first rematch vote; absent before it and in rooms with a
   // vote written before this field.
@@ -51,7 +51,7 @@ export type Room = {
   ending?: Ending;
   // The numbers of each seat, set by the change that finishes the game; rooms
   // finished before this field lack it.
-  summaries?: [SeatSummary, SeatSummary];
+  summaries?: SeatSummary[]; // by seat
   // Set with `summaries`; rooms finished before this field lack it.
   record?: GameRecord;
 };

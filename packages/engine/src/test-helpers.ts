@@ -7,7 +7,7 @@ import { type Card, type CardId, type Color, type Face, createDeck, faceLabel } 
 import { type MeldKind, type MeldRequirement } from './melds.js';
 import { type ProfileId, PROFILES } from './profiles.js';
 import { type Result } from './result.js';
-import { type GameState, type PlayerIndex, other } from './state.js';
+import { type GameState, type PlayerIndex, duelOpponent } from './state.js';
 
 let idCounter = 0;
 
@@ -78,7 +78,7 @@ export function unwrap<T, E>(result: Result<T, E>): T {
  *  up go to the draw pile, so every card of the deck stays in the game.
  *  `player` becomes the current player. */
 export function giveHand(state: GameState, player: PlayerIndex, handIds: CardId[]): GameState {
-  const foe = other(player);
+  const foe = duelOpponent(player, state.players.length);
   const hand = state.players[player]!.hand;
   const pile = [...state.drawPile];
   const discard = [...state.discardPile];
@@ -129,16 +129,9 @@ export function giveHand(state: GameState, player: PlayerIndex, handIds: CardId[
     }
   }
 
-  const players: GameState['players'] =
-    player === 0
-      ? [
-          { ...state.players[0]!, hand: newHand },
-          { ...state.players[1]!, hand: foeHand },
-        ]
-      : [
-          { ...state.players[0]!, hand: foeHand },
-          { ...state.players[1]!, hand: newHand },
-        ];
+  const players = state.players
+    .with(player, { ...state.players[player]!, hand: newHand })
+    .with(foe, { ...state.players[foe]!, hand: foeHand });
   return {
     ...state,
     players,
@@ -170,9 +163,9 @@ export function layDownSetup(
   milestoneIndex = 0,
 ): GameState {
   const withHand = giveHand(state, player, handIds);
-  const players: GameState['players'] =
-    player === 0
-      ? [{ ...withHand.players[0]!, milestone: milestoneIndex }, withHand.players[1]!]
-      : [withHand.players[0]!, { ...withHand.players[1]!, milestone: milestoneIndex }];
+  const players = withHand.players.with(player, {
+    ...withHand.players[player]!,
+    milestone: milestoneIndex,
+  });
   return { ...withHand, players, step: 'play', drawnCardId: null };
 }

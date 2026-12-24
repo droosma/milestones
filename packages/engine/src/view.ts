@@ -12,7 +12,7 @@
 import { type CardId, type Color, type Face, type Side, faceLabel, faceOf } from './cards.js';
 import { type LaidMeld } from './melds.js';
 import { type ProfileId, getProfile } from './profiles.js';
-import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
+import { type GameState, type PlayerIndex, type PlayerState, duelOpponent } from './state.js';
 
 /** A card the player may see: its id and its face. The face is the side in
  *  play for your hand and the discard top, and the face that lies up on the
@@ -56,9 +56,11 @@ export type PlayerView = {
   you: PlayerIndex;
   side: Side;
   hand: VisibleCard[]; // your cards, side in play only
-  opponentOtherSide: Face[] | null; // Flip: the other side of the opponent's hand; else null
+  // Flip: the other side of the opponent's hand; else null. It holds one hand,
+  // so it is for a duel.
+  opponentOtherSide: Face[] | null;
   drawTopOtherSide: Face | null; // Flip: the other side of the draw pile's top card; else null
-  players: [PublicPlayer, PublicPlayer];
+  players: PublicPlayer[]; // by seat
   discardTop: VisibleCard | null; // side in play
   discardCount: number;
   drawCount: number;
@@ -151,7 +153,9 @@ export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
   // Flip: the other side of the opponent's hand, faces only (no ids), in a
   // fixed order that does not reveal the hand order.
   const opponentOtherSide: Face[] | null = flip
-    ? state.players[other(player)]!.hand.map((card) => faceOf(card, seen)).sort(byFaceLabel)
+    ? state.players[duelOpponent(player, state.players.length)]!.hand.map((card) =>
+        faceOf(card, seen),
+      ).sort(byFaceLabel)
     : null;
 
   // Flip: the other side of the draw pile's top card. The pile's order and
@@ -182,7 +186,7 @@ export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
     })),
     opponentOtherSide,
     drawTopOtherSide,
-    players: [publicPlayer(state.players[0]!), publicPlayer(state.players[1]!)],
+    players: state.players.map(publicPlayer),
     discardTop,
     discardCount: state.discardPile.length,
     drawCount: state.drawPile.length,

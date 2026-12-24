@@ -102,7 +102,7 @@ describe('the lay down of this turn', () => {
     await user.click(sheet.getByRole('button', { name: 'Lay down' }));
 
     expect(client.view().you.takeBack!.added).toEqual([]);
-    expect(client.view().opponent.melds).toEqual(before.opponent.melds);
+    expect(client.view().opponents[0]!.melds).toEqual(before.opponents[0]!.melds);
   });
 
   it('cannot change after the discard', async () => {

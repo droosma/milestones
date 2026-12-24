@@ -3,7 +3,7 @@ import { type CSSProperties, type JSX, type ReactNode, useContext } from 'react'
 import { type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
-import { GameContext, initials, useGameView, firstName } from '../../data/game';
+import { onlyOpponent, GameContext, initials, useGameView, firstName } from '../../data/game';
 import { ReactionContext } from '../../data/reactions';
 import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
@@ -44,15 +44,16 @@ export function Board(props: {
   right?: ReactNode;
 }): JSX.Element {
   const view = useGameView();
+  const opponent = onlyOpponent(view.opponents);
   const client = useContext(GameContext);
   const reactions = useContext(ReactionContext) !== null;
   const sizes = useSizes();
   const canDraw = view.step === 'draw';
   const milestones = getProfile(view.mode).milestones;
-  const opponentMilestone = milestones[view.opponent.milestone - 1];
+  const opponentMilestone = milestones[opponent.milestone - 1];
   const discardFace = view.discardTop === null ? null : faceOf(view.discardTop, view.side);
   const flip = getProfile(view.mode).deck === 'flip';
-  const opponentOtherSide = view.opponent.otherSide;
+  const opponentOtherSide = opponent.otherSide;
   const otherFaces = opponentOtherSide.map((card) => faceOf(card, flippedSide(view.side)));
   // The ids of this row only count places, so motion follows a card by its face.
   const otherKeys = otherFaces.map((face) => JSON.stringify(face));
@@ -74,12 +75,12 @@ export function Board(props: {
           </h1>
           <p className={styles.headerPoints}>
             {view.race
-              ? `You ${view.you.milestone - 1} · ${firstName(view.opponent.name)} ${view.opponent.milestone - 1}`
-              : `You ${view.you.points} pts · ${firstName(view.opponent.name)} ${view.opponent.points} pts`}
+              ? `You ${view.you.milestone - 1} · ${firstName(opponent.name)} ${opponent.milestone - 1}`
+              : `You ${view.you.points} pts · ${firstName(opponent.name)} ${opponent.points} pts`}
           </p>
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
-        <TableMenu leavable={view.opponent.bot || view.relaxed} severalDays={view.relaxed} />
+        <TableMenu leavable={opponent.bot || view.relaxed} severalDays={view.relaxed} />
       </header>
 
       <ConnectionBanner />
@@ -87,18 +88,18 @@ export function Board(props: {
       {/* A soft gold edge while the opponent plays. */}
       <section
         className={styles.panel}
-        aria-label={`Opponent ${view.opponent.name}`}
+        aria-label={`Opponent ${opponent.name}`}
         data-anchor="opponent"
         data-active={view.step === 'done'}
       >
         <div className={styles.opponentTop}>
-          {view.opponent.bot ? (
+          {opponent.bot ? (
             <BotAvatar size={36} />
           ) : (
             <span className={styles.anchor} data-reaction-anchor="opponent">
               <Avatar
-                initials={initials(view.opponent.name)}
-                color={view.opponent.avatarColor}
+                initials={initials(opponent.name)}
+                color={opponent.avatarColor}
                 size={36}
                 fontSize={14}
                 ariaHidden
@@ -107,21 +108,21 @@ export function Board(props: {
           )}
           <div className={styles.opponentInfo}>
             <div className={styles.opponentName}>
-              {view.opponent.name}{' '}
+              {opponent.name}{' '}
               <span className={styles.opponentMeta}>
                 {flip
-                  ? `· ${view.opponent.handCount} ${view.opponent.handCount === 1 ? 'card' : 'cards'}`
-                  : view.opponent.rating !== null && `· ${view.opponent.rating}`}
+                  ? `· ${opponent.handCount} ${opponent.handCount === 1 ? 'card' : 'cards'}`
+                  : opponent.rating !== null && `· ${opponent.rating}`}
               </span>
             </div>
             {isCompactTable(sizes, flip) && !view.race && (
-              <div className={styles.opponentPoints}>{view.opponent.points} pts</div>
+              <div className={styles.opponentPoints}>{opponent.points} pts</div>
             )}
             <div className={styles.opponentMilestone}>
-              {view.opponent.level && `${LEVELS[view.opponent.level].name} · `}
-              Milestone {view.opponent.milestone}
+              {opponent.level && `${LEVELS[opponent.level].name} · `}
+              Milestone {opponent.milestone}
               {opponentMilestone === undefined ? '' : ` · ${opponentMilestone.label}`}
-              {view.opponent.laidDown ? ' · laid down' : ''}
+              {opponent.laidDown ? ' · laid down' : ''}
             </div>
           </div>
           {opponentOtherSide.length === 0 && (
@@ -129,9 +130,9 @@ export function Board(props: {
               className={styles.backs}
               data-zone="theirs"
               role="img"
-              aria-label={`${view.opponent.name} holds ${view.opponent.handCount} cards`}
+              aria-label={`${opponent.name} holds ${opponent.handCount} cards`}
             >
-              {Array.from({ length: view.opponent.handCount }, (_, index) => (
+              {Array.from({ length: opponent.handCount }, (_, index) => (
                 <span key={index} className={styles.backCard} aria-hidden="true">
                   <Card face={null} width={sizes.back} motion={`theirs-${index}`} />
                 </span>
@@ -144,13 +145,13 @@ export function Board(props: {
           {opponentOtherSide.length > 0 && (
             <>
               <div className={styles.otherSideCaption}>
-                You can see the other side of {firstName(view.opponent.name)}'s hand
+                You can see the other side of {firstName(opponent.name)}'s hand
               </div>
               <div
                 className={styles.otherSideRow}
                 data-zone="theirs"
                 role="group"
-                aria-label={`The other side of ${view.opponent.name}'s hand`}
+                aria-label={`The other side of ${opponent.name}'s hand`}
                 // The style sheet makes the overlap from the width and the count.
                 style={
                   {
@@ -174,17 +175,17 @@ export function Board(props: {
             </>
           )}
           <LaidCards
-            melds={view.opponent.melds}
+            melds={opponent.melds}
             side={view.side}
-            owner={`${view.opponent.name}'s`}
+            owner={`${opponent.name}'s`}
             hitting={props.hitting}
           />
         </div>
         <MilestoneTrail
-          label={`${view.opponent.name}'s milestones: ${view.opponent.milestone - 1} of ${milestones.length} done`}
-          current={view.opponent.milestone}
+          label={`${opponent.name}'s milestones: ${opponent.milestone - 1} of ${milestones.length} done`}
+          current={opponent.milestone}
           total={milestones.length}
-          laidDown={view.opponent.laidDown}
+          laidDown={opponent.laidDown}
         />
       </section>
 

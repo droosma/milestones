@@ -6,6 +6,7 @@ import { faceOf } from '@milestones/engine';
 import type { GameResult, TableView } from '../data/game';
 import { momentsBetween } from '../motion/moments';
 import type { SoundName } from './sounds';
+import { onlyOpponent } from '../data/game';
 
 /** A sound and how loud: a move of the opponent is softer than your own. */
 export type Cue = { name: SoundName; level: number };
@@ -15,7 +16,8 @@ const OPPONENT_LEVEL = 0.45;
 const cue = (name: SoundName, own = true): Cue => ({ name, level: own ? 1 : OPPONENT_LEVEL });
 
 /** False for the empty table before the deal. */
-const dealt = (view: TableView): boolean => view.you.hand.length + view.opponent.handCount > 0;
+const dealt = (view: TableView): boolean =>
+  view.you.hand.length + onlyOpponent(view.opponents).handCount > 0;
 
 /** A first hand that nobody has played in. The server sends no event for its
  *  deal, so the table tells. */
@@ -23,11 +25,14 @@ const fresh = (view: TableView): boolean =>
   view.handNumber === 1 &&
   view.discardCount === 1 &&
   !view.you.laidDown &&
-  !view.opponent.laidDown &&
-  view.you.hand.length === view.opponent.handCount;
+  !onlyOpponent(view.opponents).laidDown &&
+  view.you.hand.length === onlyOpponent(view.opponents).handCount;
 
 const meldCards = (view: TableView): number =>
-  [...view.you.melds, ...view.opponent.melds].reduce((sum, meld) => sum + meld.cards.length, 0);
+  [...view.you.melds, ...view.opponents.flatMap((opponent) => opponent.melds)].reduce(
+    (sum, meld) => sum + meld.cards.length,
+    0,
+  );
 
 /** The cards that moved within one hand. */
 function moveCues(was: TableView, view: TableView): Cue[] {
@@ -35,7 +40,7 @@ function moveCues(was: TableView, view: TableView): Cue[] {
   const played = view.you.hand.length < was.you.hand.length;
   if (view.you.hand.length > was.you.hand.length) {
     cues.push(cue('draw'));
-  } else if (view.opponent.handCount > was.opponent.handCount) {
+  } else if (onlyOpponent(view.opponents).handCount > onlyOpponent(was.opponents).handCount) {
     cues.push(cue('draw', false));
   }
   const moments = momentsBetween(was, view);

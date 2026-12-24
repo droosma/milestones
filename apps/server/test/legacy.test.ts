@@ -23,9 +23,9 @@ async function storeAsBefore({ stub, onTurn }: Room) {
   await runInDurableObject(stub, async (_room, state) => {
     const room = (await getRoom(state.storage))!;
     const { seats } = room;
-    Object.assign(seats[0], { graceUsed: false });
-    Object.assign(seats[1], { graceUsed: false });
-    Object.assign(seats[onTurn.seat], { graceUsed: true, graceDeadline: START + 60_000 });
+    Object.assign(seats[0]!, { graceUsed: false });
+    Object.assign(seats[1]!, { graceUsed: false });
+    Object.assign(seats[onTurn.seat]!, { graceUsed: true, graceDeadline: START + 60_000 });
     const game = (await getGame(state.storage))!;
     await state.storage.put('room', room);
     await state.storage.put('game', {

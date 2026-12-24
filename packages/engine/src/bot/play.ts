@@ -6,7 +6,7 @@
 
 import { type Action } from '../actions.js';
 import { canHit, pairHits } from '../hits.js';
-import { type PlayerIndex, other } from '../state.js';
+import { type PlayerIndex, otherSeats } from '../state.js';
 import { type PlayerView, type VisibleCard } from '../view.js';
 import { toCard, toLaidMeld } from './laid.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
@@ -19,7 +19,7 @@ import { currentMilestoneForView, planMilestone } from './plan.js';
  *    `formMeld`, and laying down every card of the hand also goes out;
  *  - laid down: the first card in hand that fits a meld on the table is hit,
  *    number faces before wild faces and the bot's own melds before the
- *    opponent's. One hit keeps one card for the discard, unless the hit
+ *    others'. One hit keeps one card for the discard, unless the hit
  *    empties the hand, which goes out;
  *  - else the first pair in hand that a run of pairs on the table takes;
  *  - otherwise null. A hit needs the milestone down (DESIGN.md 4), so before
@@ -43,7 +43,7 @@ export function choosePlay(
   // Block never joins a meld (DESIGN.md 4), so only number faces and wild
   // faces are tried, number faces first; within each kind the hand order
   // decides, and for one card the bot's own melds come before the opponent's.
-  const owners: PlayerIndex[] = [view.you, other(view.you)];
+  const owners: PlayerIndex[] = [view.you, ...otherSeats(view.you, view.players.length)];
   for (const kind of ['number', 'wild'] as const) {
     for (const card of view.hand) {
       if (card.face.kind !== kind || !notices(card)) {

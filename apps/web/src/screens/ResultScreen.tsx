@@ -7,6 +7,7 @@ import type { MyGames } from '@milestones/protocol';
 import { strikeText } from '../data/format';
 import { TOO_MANY_GAMES } from '../data/friendGame';
 import {
+  onlyOpponent,
   type FairShuffle,
   type GameClient,
   type GameResult,
@@ -202,32 +203,34 @@ function Result({
     );
   }
 
+  const opponent = onlyOpponent(view.opponents);
   const won = result.winner === 'you';
   const headline = view.race
     ? won
       ? 'You win the race!'
-      : `${view.opponent.name} wins the race`
+      : `${opponent.name} wins the race`
     : won
       ? 'You win!'
-      : `${view.opponent.name} wins`;
+      : `${opponent.name} wins`;
   // The bot gives no strikes and cannot be a friend.
-  const bot = view.opponent.bot === true;
+  const bot = opponent.bot === true;
   const strike =
     !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
-      ? strikeText(result.winner === 'you', firstName(view.opponent.name))
+      ? strikeText(result.winner === 'you', firstName(opponent.name))
       : null;
   const milestoneTotal = getProfile(view.mode).milestones.length;
   // Rematch only asks: the game restarts when both players accept, so the
   // screen stays. When both asked and no game opened yet, the button is free
   // again, so a player can retry.
-  const { you: asked, opponent: opponentAsked } = result.rematchAsked;
+  const asked = result.rematchAsked.you;
+  const opponentAsked = onlyOpponent(result.rematchAsked.opponents);
   const waiting = asked && !opponentAsked;
   const notice = result.rematchRefused
-    ? refusalText(result.rematchRefused, view.opponent.name)
+    ? refusalText(result.rematchRefused, opponent.name)
     : opponentAsked && !asked
-      ? `${view.opponent.name} asks for a rematch`
+      ? `${opponent.name} asks for a rematch`
       : waiting
-        ? `${view.opponent.name} sees your request when they open Milestones`
+        ? `${opponent.name} sees your request when they open Milestones`
         : null;
 
   return (
@@ -236,7 +239,7 @@ function Result({
 
       <section className={styles.headline}>
         {/* Until a player leaves. */}
-        {!offline && view.connection.opponent === 'connected' && (
+        {!offline && onlyOpponent(view.connection.opponents) === 'connected' && (
           <div className={styles.reactions}>
             <ReactionButton />
           </div>
@@ -296,7 +299,7 @@ function Result({
       </section>
 
       {games !== undefined && gameId !== undefined && !bot && (
-        <ResultFriend games={games} gameId={gameId} opponent={view.opponent.name} />
+        <ResultFriend games={games} gameId={gameId} opponent={opponent.name} />
       )}
 
       {result.rating !== null && (
@@ -353,9 +356,7 @@ function Result({
             client.rematch();
           }}
         >
-          {waiting
-            ? `Waiting for ${view.opponent.name}…`
-            : `Rematch ${firstName(view.opponent.name)}`}
+          {waiting ? `Waiting for ${opponent.name}…` : `Rematch ${firstName(opponent.name)}`}
         </button>
       </div>
     </div>

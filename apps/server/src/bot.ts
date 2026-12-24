@@ -27,7 +27,7 @@ export type BotMove = { game: StoredGame; intent: Intent; events: GameEvent[] };
 function plainMove({ step, players }: GameState): Intent {
   return step === 'draw'
     ? { type: 'draw', source: 'pile' }
-    : { type: 'discard', cardId: players[BOT_SEAT].hand[0]!.id };
+    : { type: 'discard', cardId: players[BOT_SEAT]!.hand[0]!.id };
 }
 
 /** The next move of the bot, on its turn. When the bot fails or chooses an

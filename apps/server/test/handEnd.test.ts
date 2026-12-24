@@ -18,7 +18,7 @@ type Seated = Room['onTurn'];
 async function goOut({ stub }: Room, { client, seat }: Seated) {
   const cardId = await runInDurableObject(stub, async (_room, state) => {
     const game = (await getGame(state.storage))!;
-    const player = game.state.players[seat];
+    const player = game.state.players[seat]!;
     player.hand = player.hand.slice(0, 1);
     game.state.current = seat;
     game.state.step = 'play';
@@ -91,8 +91,8 @@ describe('the parts of the points', () => {
     const ended = live.events.find((event) => event.type === 'handEnded')!;
     expect(other.events.find((event) => event.type === 'handEnded')).toEqual(ended);
     for (const seat of [0, 1] as const) {
-      const parts = ended.parts![seat];
-      expect(parts.reduce((sum, p) => sum + p.count * p.value, 0)).toBe(ended.penalties[seat]);
+      const parts = ended.parts![seat]!;
+      expect(parts.reduce((sum, p) => sum + p.count * p.value, 0)).toBe(ended.penalties[seat]!);
       for (const part of parts) {
         expect(Object.keys(part).sort()).toEqual(['count', 'kind', 'value']);
       }

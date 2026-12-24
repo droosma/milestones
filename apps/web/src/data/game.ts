@@ -149,23 +149,35 @@ export type FairShuffle = {
   seedHash: string | null;
 };
 
+/** Who something is about, on the screens of a duel: you or the only opponent. */
+export type DuelSide = 'you' | 'opponent';
+
+/** The only opponent, for the screens that are not ready for more. Takes any
+ *  list with one entry per opponent. */
+export function onlyOpponent<T>(opponents: readonly T[]): T {
+  if (opponents.length !== 1) {
+    throw new Error(`a duel has 1 opponent, not ${opponents.length}`);
+  }
+  return opponents[0]!;
+}
+
 /** The end state of a finished game, read by the result screen. */
 export type GameResult = {
-  winner: 'you' | 'opponent';
+  winner: DuelSide;
   /** How the game ended. */
   endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon';
   /** Who asked for a rematch so far. */
-  rematchAsked: { you: boolean; opponent: boolean };
+  rematchAsked: { you: boolean; opponents: boolean[] };
   /** Set when the server just refused a rematch: why, and who cannot start or declined it. */
   rematchRefused?: {
     reason: 'too-many-games' | 'player-gone' | 'declined';
-    player: 'you' | 'opponent';
+    player: DuelSide;
   };
   /** The game a rematch plays in, once both players asked for it; else null. */
   rematchGameId: string | null;
   /** One record per hand, in play order: the penalty points you and your
-   *  opponent carry for that hand. */
-  hands: { you: number; opponent: number }[];
+   *  opponents carry for that hand. */
+  hands: { you: number; opponents: number[] }[];
   /** The length of the game in minutes. */
   minutes: number;
   /** One row per player for the summary card, you first. The avatars belong
@@ -184,13 +196,13 @@ export type GameResult = {
   fairShuffle: FairShuffle;
 };
 
-/** The connection state of the two players, as the server reports it
+/** The connection state of the players, as the server reports it
  *  (DESIGN.md 6): a dropped player may come back as long as the game exists.
  *  The fake client always reports both
  *  players connected. */
 export type ConnectionState = {
   you: 'connected' | 'reconnecting';
-  opponent: 'connected' | 'reconnecting' | 'gone';
+  opponents: ('connected' | 'reconnecting' | 'gone')[];
 };
 
 /** What one player takes from a hand that ended. */
@@ -213,16 +225,16 @@ export type HandSummary = {
   /** The number of the hand that ended. */
   handNumber: number;
   /** Who went out; null when the draw pile ran out. */
-  wentOut: 'you' | 'opponent' | null;
+  wentOut: DuelSide | null;
   /** True when the discard went out; false after a lay down or a hit, which
    *  need no discard, and when nobody went out. */
   byDiscard: boolean;
   /** Whose melds the hit that went out joined; else absent. */
-  meldOwner?: 'you' | 'opponent';
+  meldOwner?: DuelSide;
   you: HandScore;
-  opponent: HandScore;
+  opponents: HandScore[];
   /** Who starts the next hand. */
-  starter: 'you' | 'opponent';
+  starter: DuelSide;
   /** The next hand is a sudden-death hand on the last milestone. */
   suddenDeath: boolean;
   /** In a race, the second lay down ended the hand. */
@@ -243,11 +255,12 @@ export type TableView = {
   deadline: number | null;
   /** True when the turn timer is paused. */
   paused: boolean;
-  /** The connection state of the two players (DESIGN.md 6). */
+  /** The connection state of the players (DESIGN.md 6). */
   connection: ConnectionState;
   side: Side; // Flip: the side in play
   you: YouView;
-  opponent: OpponentView;
+  /** The others, in the order of play from your seat. */
+  opponents: OpponentView[];
   drawCount: number;
   /** Flip: the other side of the draw pile's top card, the face the table
    *  shows under "other side shown" (DESIGN.md 5, Proposed). Null in every
@@ -268,7 +281,7 @@ export type TableView = {
   handSummary: HandSummary | null;
   /** The last block that this client saw happen: who lost a turn to it, and how
    *  many blocks came before, so two in a row differ. Absent until the first. */
-  block?: { at: 'you' | 'opponent'; count: number };
+  block?: { at: DuelSide; count: number };
   /** How often this client took the state anew after joining. A change of it
    *  is no news: it holds what happened while the client was away. */
   joins?: number;
@@ -288,7 +301,7 @@ export type SceneData = {
   paused: boolean;
   side: Side;
   you: YouSeat;
-  opponent: OpponentView;
+  opponents: OpponentView[];
   /** Cards left in the draw pile. */
   drawCount: number;
   /** Flip: the other side of the draw pile's top card, or null in every
@@ -350,8 +363,8 @@ export type GameClient = {
   changeLayDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
   /** Adds a card from your hand onto a laid-down meld (DESIGN.md 4): the
    *  engine's `hit` checks the fit and reports its error when the card does
-   *  not fit. `owner` picks whose meld the card joins: 0 is your seat, 1 the
-   *  opponent's. `end` picks the end a wild face joins on a sequence. Only
+   *  not fit. `owner` picks whose meld the card joins: 0 is your seat, 1 and up the
+   *  opponents in the order of play. `end` picks the end a wild face joins on a sequence. Only
    *  in step 'play' and once your milestone is down (DESIGN.md 4); a card
    *  that is not in your hand, or a meld that is not there, reports
    *  'unknown-card'. A hit that empties your hand goes out: the step is
@@ -403,7 +416,7 @@ type FakeState = {
   paused: boolean;
   side: Side;
   you: YouSeat;
-  opponent: OpponentView;
+  opponents: OpponentView[];
   drawCount: number;
   drawTopOtherSide: Face | null;
   scriptedDraws: Card[];
@@ -427,11 +440,7 @@ function fakeClient(scene: SceneData): GameClient {
     paused: scene.paused,
     side: scene.side,
     you: { ...scene.you, hand: [...scene.you.hand], melds: [...scene.you.melds] },
-    opponent: {
-      ...scene.opponent,
-      melds: [...scene.opponent.melds],
-      otherSide: [...scene.opponent.otherSide],
-    },
+    opponents: scene.opponents.map(copyOpponent),
     drawCount: scene.drawCount,
     drawTopOtherSide: scene.drawTopOtherSide,
     scriptedDraws: [...scene.scriptedDraws],
@@ -444,7 +453,7 @@ function fakeClient(scene: SceneData): GameClient {
   };
 
   // The table just before the lay down of this turn, as the engine keeps it.
-  let before: { hand: Card[]; melds: LaidMeld[]; theirs: LaidMeld[] } | null = null;
+  let before: { hand: Card[]; melds: LaidMeld[]; theirs: LaidMeld[][] } | null = null;
 
   let view = render(state);
   const listeners = new Set<() => void>();
@@ -532,7 +541,11 @@ function fakeClient(scene: SceneData): GameClient {
       }
       const removedIds = new Set(groups.flatMap((group) => group.cardIds));
       const hand = state.you.hand.filter((card) => !removedIds.has(card.id));
-      before = { hand: state.you.hand, melds: state.you.melds, theirs: state.opponent.melds };
+      before = {
+        hand: state.you.hand,
+        melds: state.you.melds,
+        theirs: state.opponents.map((opponent) => opponent.melds),
+      };
       state.you = {
         ...state.you,
         hand,
@@ -559,7 +572,11 @@ function fakeClient(scene: SceneData): GameClient {
         laidDown: false,
         tookBack: true,
       };
-      state.opponent = { ...state.opponent, melds: before.theirs };
+      const { theirs } = before;
+      state.opponents = state.opponents.map((opponent, index) => ({
+        ...opponent,
+        melds: theirs[index]!,
+      }));
       notify();
     },
 
@@ -598,8 +615,8 @@ function fakeClient(scene: SceneData): GameClient {
       if (card === undefined || (secondCardId !== undefined && second === undefined)) {
         return err('unknown-card');
       }
-      // The seat whose melds the card joins: 0 is you, 1 the opponent.
-      const ownerMelds = owner === 0 ? state.you.melds : state.opponent.melds;
+      // The seat whose melds the card joins: 0 is you, then the opponents.
+      const ownerMelds = (owner === 0 ? state.you : state.opponents[owner - 1])?.melds ?? [];
       const meld = ownerMelds[meldIndex];
       if (meld === undefined) {
         // The seam's error set has no meld error: a meld that is not there
@@ -621,7 +638,10 @@ function fakeClient(scene: SceneData): GameClient {
         state.you = { ...state.you, hand, melds: newMelds };
       } else {
         state.you = { ...state.you, hand };
-        state.opponent = { ...state.opponent, melds: newMelds };
+        state.opponents = state.opponents.with(owner - 1, {
+          ...state.opponents[owner - 1]!,
+          melds: newMelds,
+        });
       }
       if (state.you.takeBack !== undefined) {
         const added = secondCardId === undefined ? [cardId] : [cardId, secondCardId];
@@ -687,14 +707,16 @@ function fakeClient(scene: SceneData): GameClient {
  *  groups since. Your hand when there is nothing to change. */
 export function handBeforeLayDown(table: {
   you: Pick<YouSeat, 'hand' | 'melds' | 'takeBack'>;
-  opponent: Pick<OpponentView, 'melds'>;
+  opponents: Pick<OpponentView, 'melds'>[];
 }): Card[] {
   const { hand, melds, takeBack } = table.you;
   if (takeBack === undefined) {
     return hand;
   }
   const back = new Set([...takeBack.groups.flat(), ...takeBack.added]);
-  const laid = [...melds, ...table.opponent.melds].flatMap((meld) => meld.cards);
+  const laid = [...melds, ...table.opponents.flatMap((opponent) => opponent.melds)].flatMap(
+    (meld) => meld.cards,
+  );
   return [...hand, ...laid.filter((card) => back.has(card.id))];
 }
 
@@ -793,7 +815,7 @@ function resignedResult(state: FakeState): GameResult {
   return {
     winner: 'opponent',
     endReason: 'resign',
-    rematchAsked: { you: false, opponent: false },
+    rematchAsked: { you: false, opponents: state.opponents.map(() => false) },
     rematchGameId: null,
     hands: [],
     minutes: 0,
@@ -805,13 +827,13 @@ function resignedResult(state: FakeState): GameResult {
         milestonesDone: state.you.milestone - 1,
         points: state.you.points,
       },
-      {
-        name: state.opponent.name,
-        initials: initials(state.opponent.name),
-        avatarColor: state.opponent.avatarColor,
-        milestonesDone: state.opponent.milestone - 1,
-        points: state.opponent.points,
-      },
+      ...state.opponents.map((opponent) => ({
+        name: opponent.name,
+        initials: initials(opponent.name),
+        avatarColor: opponent.avatarColor,
+        milestonesDone: opponent.milestone - 1,
+        points: opponent.points,
+      })),
     ],
     rating: null,
     kpis: [],
@@ -850,6 +872,12 @@ export function milestoneProgress(
   };
 }
 
+const copyOpponent = (opponent: OpponentView): OpponentView => ({
+  ...opponent,
+  melds: [...opponent.melds],
+  otherSide: [...opponent.otherSide],
+});
+
 /** Builds a fresh view object from the state. The views the screens hold are
  *  never mutated; every change replaces the whole object. */
 function render(state: FakeState): TableView {
@@ -861,8 +889,8 @@ function render(state: FakeState): TableView {
     secondsTotal: state.secondsTotal,
     deadline: state.deadline,
     paused: state.paused,
-    // The fake always reports both players connected (DESIGN.md 6).
-    connection: { you: 'connected', opponent: 'connected' },
+    // The fake always reports all players connected (DESIGN.md 6).
+    connection: { you: 'connected', opponents: state.opponents.map(() => 'connected') },
     side: state.side,
     you: {
       ...state.you,
@@ -870,11 +898,7 @@ function render(state: FakeState): TableView {
       melds: [...state.you.melds],
       progress: milestoneProgress(state.mode, state.you.milestone, state.you.hand, state.side),
     },
-    opponent: {
-      ...state.opponent,
-      melds: [...state.opponent.melds],
-      otherSide: [...state.opponent.otherSide],
-    },
+    opponents: state.opponents.map(copyOpponent),
     drawCount: state.drawCount,
     drawTopOtherSide: state.drawTopOtherSide,
     discardTop:

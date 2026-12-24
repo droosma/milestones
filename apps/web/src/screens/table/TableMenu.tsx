@@ -1,6 +1,6 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
-import { GameContext, firstName } from '../../data/game';
+import { onlyOpponent, GameContext, firstName } from '../../data/game';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { BlockContext } from '../../data/search';
 import { navigate } from '../../router';
@@ -72,7 +72,7 @@ export function TableMenu(props: {
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
   const blockGameId = useContext(BlockContext);
   const [blocked, markBlocked] = useBlocked(blockGameId);
-  const name = client === null ? '' : firstName(client.view().opponent.name);
+  const name = client === null ? '' : firstName(onlyOpponent(client.view().opponents).name);
   // A race has no points.
   const pointsMode = client === null || client.view().race ? null : client.view().mode;
   const buttonRef = useRef<HTMLButtonElement>(null);

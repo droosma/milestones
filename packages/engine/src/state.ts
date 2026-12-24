@@ -8,7 +8,12 @@ import { type LaidMeld } from './melds.js';
 import { type ProfileId, getProfile } from './profiles.js';
 import { type RngState, seedRng, shuffle } from './rng.js';
 
-export type PlayerIndex = 0 | 1;
+/** A seat number. A table has `MIN_PLAYERS` to `MAX_PLAYERS` seats, numbered
+ *  from 0 in the order of play. */
+export type PlayerIndex = 0 | 1 | 2 | 3 | 4 | 5;
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 6;
 
 export type PlayerState = {
   hand: Card[];
@@ -23,14 +28,14 @@ export type PlayerState = {
  *  that they can take it back until they discard (DESIGN.md section 4). */
 export type BeforeLayDown = {
   hand: Card[]; // of the player on turn, in its order
-  melds: [LaidMeld[], LaidMeld[]]; // of both players
+  melds: LaidMeld[][]; // of every player, by seat
   groups: CardId[][]; // the cards of each group of the lay down
 };
 
 export type GameState = {
   profileId: ProfileId;
   rng: RngState;
-  players: [PlayerState, PlayerState];
+  players: PlayerState[]; // by seat
   drawPile: Card[]; // top = last element
   discardPile: Card[]; // top = last element
   side: Side; // always 'color' except in Flip
@@ -54,11 +59,28 @@ export type GameState = {
 };
 
 /** How a game is played besides the rules of its mode. */
-export type GameOptions = { race?: boolean | undefined };
+export type GameOptions = { race?: boolean | undefined; players?: number };
 
-/** The other player. */
-export function other(player: PlayerIndex): PlayerIndex {
-  return player === 0 ? 1 : 0;
+/** The seat that plays after `seat` at a table of `players` seats. */
+export function nextSeat(seat: PlayerIndex, players: number): PlayerIndex {
+  return ((seat + 1) % players) as PlayerIndex;
+}
+
+/** Every seat but `seat`, in the order of play from it. */
+export function otherSeats(seat: PlayerIndex, players: number): PlayerIndex[] {
+  return Array.from(
+    { length: players - 1 },
+    (_, index) => ((seat + 1 + index) % players) as PlayerIndex,
+  );
+}
+
+/** The only opponent of `seat`, for what means a duel. Throws at a table of
+ *  more than two, where there is no only one. */
+export function duelOpponent(seat: PlayerIndex, players: number): PlayerIndex {
+  if (players !== 2) {
+    throw new Error(`a duel has 2 players, not ${players}`);
+  }
+  return nextSeat(seat, players);
 }
 
 /** All card ids in the game, for conservation checks in tests. */
@@ -97,21 +119,18 @@ export function dealHand(state: GameState, starter: PlayerIndex): GameState {
   const [shuffled, rng] = shuffle(createDeck(profile.deck), state.rng);
   const rest = shuffled;
 
-  const hands: [Card[], Card[]] = [[], []];
-  for (let dealt = 0; dealt < profile.handSize * 2; dealt++) {
-    const player = ((starter + dealt) % 2) as PlayerIndex;
-    hands[player]!.push(rest.pop()!);
+  const seats = state.players.length;
+  const hands: Card[][] = state.players.map(() => []);
+  for (let dealt = 0; dealt < profile.handSize * seats; dealt++) {
+    hands[(starter + dealt) % seats]!.push(rest.pop()!);
   }
   const discardPile: Card[] = [rest.pop()!];
 
-  const players: [PlayerState, PlayerState] = [
-    dealPlayer(state.players[0]!, hands[0]!),
-    dealPlayer(state.players[1]!, hands[1]!),
-  ];
+  const players = state.players.map((player, seat) => dealPlayer(player, hands[seat]!));
 
   // A Block as the first discard makes the starter lose the first turn.
   const current: PlayerIndex =
-    faceOf(discardPile[0]!, 'color').kind === 'block' ? other(starter) : starter;
+    faceOf(discardPile[0]!, 'color').kind === 'block' ? nextSeat(starter, seats) : starter;
 
   return {
     ...state,
@@ -145,12 +164,16 @@ export function newGame(
   profileId: ProfileId,
   seed: string,
   starter: PlayerIndex,
-  { race = false }: GameOptions = {},
+  { race = false, players = MIN_PLAYERS }: GameOptions = {},
 ): GameState {
+  // The rules for more players are not there yet.
+  if (players !== 2) {
+    throw new Error(`a game has 2 players, not ${players}`);
+  }
   const base: GameState = {
     profileId,
     rng: seedRng(seed),
-    players: [freshPlayer(), freshPlayer()],
+    players: Array.from({ length: players }, freshPlayer),
     drawPile: [],
     discardPile: [],
     side: 'color',

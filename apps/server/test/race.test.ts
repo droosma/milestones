@@ -4,7 +4,7 @@ import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type PlayerIndex, getProfile, other } from '@milestones/engine';
+import { type PlayerIndex, getProfile, duelOpponent } from '@milestones/engine';
 import { MyGames, PlayerStats, type ServerMessage } from '@milestones/protocol';
 
 import { BOT_DELAY_MS } from '../src/clock.js';
@@ -98,9 +98,9 @@ async function prepare(
     const game = (await getGame(storage))!;
     const { state } = game;
     for (const seat of [0, 1] as const) {
-      state.players[seat] = { ...state.players[seat], laidDown: down(seat), milestone };
+      state.players[seat]! = { ...state.players[seat]!, laidDown: down(seat), milestone };
     }
-    state.players[state.current].laidDown = false;
+    state.players[state.current]!.laidDown = false;
     await putGame(storage, game);
     return state.current;
   });
@@ -128,7 +128,7 @@ describe('a race by link', () => {
     const race = await linkRace();
     const first = await prepare(race, () => true);
 
-    send(race.clients[first], layDown);
+    send(race.clients[first as 0 | 1], layDown);
 
     for (const client of race.clients) {
       const { events } = await until(client, 'events');
@@ -142,7 +142,7 @@ describe('a race by link', () => {
       ]);
     }
     // The turn that the lay down ended is timed.
-    const late = await connectAs(race.gameId, race.players[first]);
+    const late = await connectAs(race.gameId, race.players[first as 0 | 1]);
     late.join();
     await nextOf(late, 'joined');
     expect((await nextOf(late, 'state')).lastHandEnd).toEqual([
@@ -159,20 +159,20 @@ describe('a race by link', () => {
     // first color of the deck, ids 0 to 11; a teal card stays in hand.
     await runInDurableObject(race.stub, async (_room, { storage }) => {
       const game = (await getGame(storage))!;
-      const cards = game.state.players[winner].hand.concat(game.state.drawPile);
+      const cards = game.state.players[winner]!.hand.concat(game.state.drawPile);
       const amber = cards.filter((card) => card.front.kind === 'number' && card.id < 12);
       const hand = [...amber.slice(0, 4), cards.find((card) => card.id === ODDS[1])!];
       const held = new Set(hand.map((card) => card.id));
-      game.state.players[winner].hand = hand;
+      game.state.players[winner]!.hand = hand;
       game.state.drawPile = game.state.drawPile.filter((card) => !held.has(card.id));
       await putGame(storage, game);
     });
     const { game } = await readStorage(race.stub);
-    const cardIds = game!.state.players[winner].hand.slice(0, 4).map((card) => card.id);
+    const cardIds = game!.state.players[winner]!.hand.slice(0, 4).map((card) => card.id);
 
-    send(race.clients[winner], { type: 'layDown', groups: [{ cardIds }] });
+    send(race.clients[winner as 0 | 1], { type: 'layDown', groups: [{ cardIds }] });
 
-    const over = await until(race.clients[winner], 'gameOver');
+    const over = await until(race.clients[winner as 0 | 1], 'gameOver');
     expect(over).toMatchObject({ winner, endReason: 'completed', race: true });
     expect(over.handPenalties).toEqual([[0, 0]]);
     await saved(race.stub);
@@ -180,7 +180,7 @@ describe('a race by link', () => {
       await env.DB.prepare('SELECT race, winner FROM games WHERE id = ?').bind(race.gameId).first(),
     ).toEqual({ race: 1, winner });
 
-    const player = race.players[winner];
+    const player = race.players[winner as 0 | 1];
     expect((await gamesOf(player)).finished[0]).toMatchObject({ race: true, won: true });
     const stats = await statsOf(player);
     expect(stats.modes.express).toEqual({ games: 1, wins: 1, losses: 0 });
@@ -188,15 +188,15 @@ describe('a race by link', () => {
     expect(stats.penaltyPerHand).toBeNull();
 
     // A rematch: the request and the new game are races.
-    send(race.clients[winner], { type: 'rematch' });
-    const asked = race.players[other(winner)];
+    send(race.clients[winner as 0 | 1], { type: 'rematch' });
+    const asked = race.players[duelOpponent(winner, 2) as 0 | 1];
     await vi.waitFor(async () =>
       expect((await gamesOf(asked)).rematches).toMatchObject([{ race: true }]),
     );
-    send(race.clients[other(winner)], { type: 'rematch' });
+    send(race.clients[duelOpponent(winner, 2) as 0 | 1], { type: 'rematch' });
     let rematchId: string | null = null;
     while (rematchId === null) {
-      rematchId = (await until(race.clients[winner], 'gameOver')).rematchGameId;
+      rematchId = (await until(race.clients[winner as 0 | 1], 'gameOver')).rematchGameId;
     }
     expect((await readStorage(stubOf(rematchId))).room.race).toBe(true);
     expect((await gamesOf(player)).open).toMatchObject([{ gameId: rematchId, race: true }]);
