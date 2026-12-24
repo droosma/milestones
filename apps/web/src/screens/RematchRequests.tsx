@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
-import type { MyGames } from '@milestones/protocol';
+import type { MyGames, Pace } from '@milestones/protocol';
 
 import { MAX_OPEN_GAMES, TOO_MANY_GAMES } from '../data/friendGame';
 import { limitText } from '../data/friends';
 import { usePlayer } from '../data/player';
 import { PUSH_OFFERED_KEY } from '../data/push';
 import { type AcceptResult, readyRematches } from '../data/rematch';
+import { PACE_TEXT } from '../data/relaxed';
 import { type Loaded, useStatsClient } from '../data/stats';
 import { navigate } from '../router';
 import { MODES } from './modes';
@@ -37,6 +38,8 @@ function Request(props: {
   text: string;
   /** The mode of the game; a friend request has none. */
   mode?: ProfileId;
+  /** The pace of an invite. */
+  pace?: Pace;
   busy?: boolean;
   /** The label of the button that says yes. */
   yes?: string;
@@ -47,6 +50,7 @@ function Request(props: {
     <div className={styles.request}>
       <p className={styles.text}>{props.text}</p>
       {props.mode && <p className={styles.mode}>{MODES[props.mode].name}</p>}
+      {props.pace && <p className={styles.mode}>{PACE_TEXT[props.pace]}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.play} disabled={props.busy} onClick={props.onPlay}>
           {props.yes ?? 'Play'}
@@ -226,6 +230,7 @@ export function RematchRequests({
           key={invite.gameId}
           text={`${invite.opponent} invites you`}
           mode={invite.mode}
+          pace={invite.pace}
           busy={busy}
           onPlay={() => {
             join(invite);

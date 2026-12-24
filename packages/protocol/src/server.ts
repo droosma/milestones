@@ -172,6 +172,9 @@ export const Joined = z.object({
   gameId: z.string(),
   opponentName: z.string().nullable(),
   opponentBot: z.literal(true).optional(),
+  /** A relaxed game between two players: turns of days, and nobody has to be
+   *  there. */
+  relaxed: z.literal(true).optional(),
 });
 
 /** The game as the viewer sees it now. `deadline` is when the time of the
@@ -192,6 +195,9 @@ export const State = z.object({
     .regex(/^[0-9a-f]{64}$/)
     .nullable(),
   lastHandEnd: z.array(ViewerEvent).optional(),
+  /** In a relaxed game between two players, on a join: what the other player
+   *  did since the last turn of the receiving player ended. */
+  lastMoves: z.array(ViewerEvent).optional(),
 });
 
 /** The events of the last change, filtered for the viewer. */

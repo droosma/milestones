@@ -27,6 +27,7 @@ import {
 import { wsUrl } from './api';
 import { formatTurnTime } from './format';
 import { TOO_MANY_GAMES, isBotGame, rememberBotGame } from './friendGame';
+import { describeMoves } from './relaxed';
 import {
   type ConnectionState,
   type GameClient,
@@ -77,12 +78,16 @@ const OPPONENT_COLOR = '#5B3A6E';
 type Progress = { seedHash?: string | null };
 
 /** The tiles of the result, from the numbers of your seat. */
-function kpisOf(summary: Extract<ServerMessage, { type: 'gameOver' }>['summary']): KpiTile[] {
+function kpisOf(
+  summary: Extract<ServerMessage, { type: 'gameOver' }>['summary'],
+  relaxed: boolean,
+): KpiTile[] {
   const { turnMs, milestones, hits, blocksPlayed } = summary;
   const average =
     turnMs.length === 0 ? null : turnMs.reduce((sum, ms) => sum + ms, 0) / turnMs.length;
   return [
-    { label: 'Avg turn', value: formatTurnTime(average) },
+    // A turn of days has no useful time in seconds.
+    ...(relaxed ? [] : [{ label: 'Avg turn', value: formatTurnTime(average) }]),
     { label: 'Milestones', value: String(milestones) },
     { label: 'Hits', value: String(hits) },
     { label: 'Blocks played', value: String(blocksPlayed) },
@@ -279,6 +284,8 @@ export function createServerGameClient(
   let latest: StateMessage | null = null;
   let opponentName: string | null = null; // from `joined`
   let bot = isBotGame(gameId); // confirmed by `joined`
+  let relaxed = false; // said by `joined`
+  let recap: string | null = null; // from the state of a join, until the next move
   let events: GameEvent[] = []; // of the last change
   // From the live events, or from the state of a join, after a reload or a
   // reconnect. Which hand the player closed is stored, so it stays closed.
@@ -369,7 +376,8 @@ export function createServerGameClient(
         ? game.step
         : 'done';
     const last = events[events.length - 1];
-    if (!seats[them].connected) {
+    // In a relaxed game nobody has to be there.
+    if (!seats[them].connected && !relaxed) {
       shared.connection.opponent = result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
     }
 
@@ -382,6 +390,8 @@ export function createServerGameClient(
       secondsTotal: getProfile(game.profileId).turnSeconds,
       deadline: latest.deadline,
       paused: false,
+      ...(relaxed && { relaxed: true as const }),
+      ...(recap !== null && { recap }),
       side: game.side,
       you: {
         name: seats[me].name ?? name,
@@ -444,6 +454,7 @@ export function createServerGameClient(
         joined = true;
         everJoined = true;
         opponentName = message.opponentName;
+        relaxed = message.relaxed === true;
         if (message.opponentBot) {
           bot = true;
           rememberBotGame(gameId);
@@ -468,6 +479,9 @@ export function createServerGameClient(
           awaitingState = false;
           joins += 1;
           endedAway = message.view.status !== 'playing';
+          const { view: game, seats } = message;
+          const name = seats[other(game.you)].name ?? 'Opponent';
+          recap = describeMoves(message.lastMoves ?? [], name, game.discardTop);
         }
         sawPlay ||= message.view.status === 'playing';
         errorText = null;
@@ -480,6 +494,16 @@ export function createServerGameClient(
         events = message.events;
         endedHand = endedHandOf(events) ?? endedHand;
         errorText = null;
+        // A move of the opponent, or the end of your turn, makes the line old.
+        if (
+          events.some(
+            (event) =>
+              event.type === 'discarded' ||
+              ('player' in event && event.player !== latest?.view.you),
+          )
+        ) {
+          recap = null;
+        }
         for (const event of events) {
           // The server sends the events before the state they lead to.
           if (latest === null) {
@@ -553,7 +577,7 @@ export function createServerGameClient(
           minutes: Math.round((message.endedAt - message.startedAt) / 60_000),
           players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
           rating: null, // ratings come with matchmaking
-          kpis: kpisOf(message.summary),
+          kpis: kpisOf(message.summary, relaxed),
           replay: !sawPlay,
           ...(endedAway && { resumed: true }),
           fairShuffle: { seed: message.seed, seedHash: progress.seedHash ?? null },

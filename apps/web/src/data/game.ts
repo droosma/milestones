@@ -243,6 +243,10 @@ export type TableView = {
   discardCount: number;
   drawnCardId: CardId | null; // the card drawn this turn
   lastEvent: string | null; // e.g. "Mira flipped it"
+  /** A game with a friend at your own pace (DESIGN.md 6): turns of days. */
+  relaxed?: true;
+  /** In such a game, what the opponent did while you were away. */
+  recap?: string;
   /** The hand that just ended, until `closeHandSummary`; else null. */
   handSummary: HandSummary | null;
   /** The last block that this client saw happen: who lost a turn to it, and how

@@ -34,24 +34,6 @@ export type Buddy = PlayerCard & {
 
 export type BuddyRequest = { from: PlayerCard };
 
-export type AsyncGame = {
-  id: string;
-  opponent: PlayerCard;
-  mode: ProfileId;
-  yourTurn: boolean;
-  summary: string;
-  timeLeft: string;
-  progress: string;
-};
-
-export type Invite = {
-  id: string;
-  from: PlayerCard;
-  mode: ProfileId;
-  pace: 'live' | 'async';
-  detail: string;
-};
-
 export interface AccountClient {
   me(): Me;
   /** The buddy list. Synchronous by contract: it returns the current list,
@@ -60,8 +42,6 @@ export interface AccountClient {
   buddies(): Buddy[];
   buddyRequests(): BuddyRequest[];
   inviteCode(): string;
-  asyncGames(): AsyncGame[];
-  invites(): Invite[];
   /** The fake match for a mode, until real matchmaking exists. */
   opponentFor(mode: ProfileId): PlayerCard;
 }
@@ -169,48 +149,6 @@ const BUDDIES: Buddy[] = [
   },
 ];
 
-/** Games.dc.html: one game on your turn, two waiting for the opponent. */
-const ASYNC_GAMES: AsyncGame[] = [
-  {
-    id: 'async-1',
-    opponent: MIRA,
-    mode: 'flip',
-    yourTurn: true,
-    summary: 'Mira discarded a flip card · wild side now',
-    timeLeft: '18h',
-    progress: 'You: milestone 3 · Mira: milestone 2 · Hand 2',
-  },
-  {
-    id: 'async-2',
-    opponent: JONAS,
-    mode: 'standard',
-    yourTurn: false,
-    summary: 'You laid down milestone 6',
-    timeLeft: '22h',
-    progress: 'You: milestone 6 · Jonas: milestone 5 · Hand 3',
-  },
-  {
-    id: 'async-3',
-    opponent: PRIYA,
-    mode: 'express',
-    yourTurn: false,
-    summary: 'You played your turn 3 h ago',
-    timeLeft: '21h',
-    progress: 'You: milestone 2 · Priya: milestone 3 · Hand 1',
-  },
-];
-
-/** Games.dc.html: a challenge from Ruben. */
-const INVITES: Invite[] = [
-  {
-    id: 'invite-1',
-    from: RUBEN,
-    mode: 'express',
-    pace: 'async',
-    detail: '24 h per turn · expires in 6 days',
-  },
-];
-
 /** Fictional opponents for the fake match, one per mode. */
 const OPPONENTS: Record<ProfileId, PlayerCard> = {
   standard: {
@@ -264,7 +202,7 @@ export const MATCHING_CRITERIA_RULES = {
 
 /**
  * The fake account client. It serves the sample data of what has no server yet:
- * buddies, invites, async games and matchmaking (DESIGN.md section 13).
+ * buddies and matchmaking (DESIGN.md section 13).
  */
 export function createFakeAccountClient(): AccountClient {
   return {
@@ -272,8 +210,6 @@ export function createFakeAccountClient(): AccountClient {
     buddies: () => BUDDIES,
     buddyRequests: () => [{ from: SAM }],
     inviteCode: () => 'K7Q2MX',
-    asyncGames: () => ASYNC_GAMES,
-    invites: () => INVITES,
     opponentFor: (mode: ProfileId) => OPPONENTS[mode],
   };
 }

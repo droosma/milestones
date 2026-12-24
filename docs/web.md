@@ -312,10 +312,13 @@ The modules of the app shell:
 - `src/screens/ChallengeSheet.tsx` — the challenge sheet of
   `#/buddies?challenge=<id>`: the mode, the pace and the async time per turn.
   See _Account screens_.
-- `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the open
-  and finished games and, with previews, the async games and invites. See _Account screens_.
+- `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the
+  relaxed, open and finished games. See _Account screens_.
 - `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`. See
   _Play a friend_.
+- `src/screens/PaceChoice.tsx` — the pace of an invite. See _Invites_.
+- `src/data/relaxed.ts` — the lists, time texts and last moves of
+  [relaxed games](#relaxed-games).
 - `src/screens/NameSheet.tsx` — the sheet that asks for the display name at the
   first sign-in and on the profile.
 - `src/screens/DeleteAccountSheet.tsx` — the sheet that deletes the account.
@@ -400,11 +403,8 @@ the screenshots) and false in a production build. Without previews:
 - The hashes of `searching`, `match`, `buddies` (the Challenge sheet too),
   `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
   its table and result, is not affected.
-- Home has no **Find <mode> opponent**, no **Challenge a buddy** and no
-  async-games banner. **Play a friend** and **Play the bot** are the ways to
-  start a game.
-- My games shows only the open and finished games: no async count, no **Your
-  turn**, no **Waiting for them** and no invites.
+- Home has no **Find <mode> opponent** and no **Challenge a buddy**. **Play a
+  friend** and **Play the bot** are the ways to start a game.
 
 ## Stats client
 
@@ -438,12 +438,14 @@ at once when it becomes visible again. Home, Games, Stats and Friends load them,
 and so does a game on the server: its waiting page, its table and its result.
 Loading again keeps what is shown, also when it fails.
 
-Each answer sets the title of the browser tab: "(1) Milestones" while an invite
-or a rematch request waits, with their number, else "Milestones".
+Each answer sets the title of the browser tab: "(1) Milestones" while a turn of
+a [relaxed game](#relaxed-games), an invite or a rematch request waits, with
+their number, else "Milestones". The **Games** tab shows the number of relaxed
+games that wait for you (`useWaitingCount()`, from the last answer).
 
 ### Invites
 
-A player invites a friend to a live game without a link (see [server.md](server.md),
+A player invites a friend to a game without a link (see [server.md](server.md),
 _Game invites_).
 
 **Sending.** **Play a friend** on Home opens `src/screens/FriendChoice.tsx` for
@@ -454,6 +456,11 @@ and opens the waiting page. When none goes out, the screen says why: 5 open
 games, a friendship that ended, or an open invite of that friend. While the
 invite or the game for the link is on its way, the sheet cannot be closed. An
 invite that goes out after the player left the screen is remembered too.
+
+**Pace.** Both places have the choice of `src/screens/PaceChoice.tsx`: **Play
+now**, which is selected first, or **Take your time: up to 3 days per turn**, a
+[relaxed game](#relaxed-games). The invite and the waiting page name the pace.
+The link is for **Play now** only, so **Share a link** goes with the other one.
 
 **Waiting.** The waiting page says "Waiting for <name>.", "<name> sees your
 invite in Milestones.", the time left and **Cancel**, and shows no link. A No
@@ -471,6 +478,32 @@ you", the mode, **Play** and **No thanks**. **Play** opens the game, whose page
 takes the seat. With 5 open games it says so and keeps the invite. On the table
 of a running game an invite is one line above the header, "<name> invites you ·
 <mode>", without buttons.
+
+### Relaxed games
+
+A relaxed game with a friend is an open game with the pace `relaxed` that is not
+against the bot. `src/data/relaxed.ts` splits and sorts them, formats the time
+left and writes the line of last moves.
+
+- **Home** has a banner "Your turn against <name>" for each one that waits for
+  you, first the one with the least time left, which waits longest.
+- **Games** lists them under **Your turn** and **Waiting**, each with the time
+  left: whole days, hours on the last day, "Less than 1 hour left" or "Time is
+  over". For an invite that is not accepted it is the time of the invite.
+- **Waiting page.** It adds the pace, the days left and **Home**.
+- **Table.** `joined.relaxed` gives the view `relaxed`. The calm mark replaces
+  the turn ring: "Your turn" or "<name>'s turn" with the time left, and no
+  seconds. A disconnected opponent is not named. The game menu has **Home**.
+- **After your turn** the step line says "<name> can play now. You can leave,
+  your game waits here", and **Next: your turn against <name>** opens the next
+  game that waits for you, when there is one.
+- **Coming back**, a line says what the opponent did, from `lastMoves` of the
+  first `state`: "Ben drew from the pile, laid down and discarded teal 7." Only
+  a card that is still on top of the discard pile is named. The line goes when
+  you end your turn or the opponent moves. The end of a hand shows its sheet.
+- **Overdue.** Once the 3 days of the opponent are over, **End game** asks the
+  same question as in a live game.
+- **Result.** It has no **Avg turn** and no minutes.
 
 ### Rematch requests
 
@@ -547,7 +580,7 @@ numbers and games of the player come from the _Stats client_.
   in `AccountProvider`.
 - `createFakeAccountClient()` — the fake client. It serves the sample data
   of the account screens in `docs/design/`: one signed-in player, fictional
-  buddies and one opponent per mode. Buddies, async play and matchmaking have
+  buddies and one opponent per mode. Buddies and matchmaking have
   no server yet (DESIGN.md section 13).
 - `MATCHING_CRITERIA_RULES` — the fake thresholds of the Matching-on panel of
   the searching screen: the skill window and its growth, and the seconds after
@@ -562,15 +595,12 @@ numbers and games of the player come from the _Stats client_.
 | `buddies()`         | the buddy list as `Buddy[]`: presence, status and the record against you                                                                |
 | `buddyRequests()`   | the incoming buddy requests as `BuddyRequest[]`, one player each                                                                        |
 | `inviteCode()`      | the invite code the player shares, a string                                                                                             |
-| `asyncGames()`      | the async games as `AsyncGame[]`: whose turn it is, the summary and the time left                                                       |
-| `invites()`         | the game invites as `Invite[]`: from, mode, pace and the deadline detail                                                                |
 | `opponentFor(mode)` | the fake opponent for a mode as `PlayerCard` — rating, reliability, pace and games — one per profile id                                 |
 
-The screens read `me()` and `asyncGames()` on Home, `me()` on Searching,
-`me()` and `opponentFor(mode)` on Match found, `me()` on Profile (the avatar
-color only), `buddies()`, `buddyRequests()` and `inviteCode()` on Buddies,
-`buddies()` on the Challenge sheet, and `asyncGames()` and `invites()` on My
-games.
+The screens read `me()` on Home (the avatar color only), Searching, Match found
+and Profile (the avatar color only), `opponentFor(mode)` on Match found,
+`buddies()`, `buddyRequests()` and `inviteCode()` on Buddies and `buddies()` on
+the Challenge sheet.
 
 ## Find a game
 
@@ -592,10 +622,10 @@ previews, some of these are gone (see _Hidden screens_).
   Flip, Standard), each with its description and typical length. Express is
   selected by default, the mode the design mock opens with; the find button
   names the selected mode.
-- The banner follows the open games of `useMyGames()`. With one, "Back to your
-  game with <opponent>" ("Back to your game" without a name) opens it. With
-  more, "You have N open games" opens `#/games`. With none, previews show the
-  async games where it is your turn (`account.asyncGames()`), which opens
+- The banners follow the open games of `useMyGames()`. Each
+  [relaxed game](#relaxed-games) that waits for you has its own. Of the other
+  open games, with one, "Back to your game with <opponent>" ("Back to your game"
+  without a name) opens it, and with more, "You have N open games" opens
   `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
 - **Challenge a buddy** opens Buddies, a preview.
@@ -1441,12 +1471,13 @@ back to the plain list.
 ### My games
 
 `src/screens/GamesScreen.tsx`, the design of `docs/design/Games.dc.html`: the
-title, the open games and the finished games of `useMyGames()`, under the
+title, the games of `useMyGames()`, under the
 [rematch requests](#rematch-requests). While they load
 it says "Loading your games…", and on a failure "Your games did not load." with
 **Try again**, which loads them again.
 
-- **Open** lists the open games with the opponent ("Waiting for a friend"
+- **Your turn** and **Waiting** list the [relaxed games](#relaxed-games).
+- **Open** lists the other open games with the opponent ("Waiting for a friend"
   without a name) and the mode. A tap opens `#/game/<gameId>`.
 - **Finished** lists won or lost against, the mode, how the game ended when not
   normally and when (`formatEndedAt`): "resigned", or for a strike (`strikeText`)
@@ -1455,20 +1486,6 @@ it says "Loading your games…", and on a failure "Your games did not load." wit
   An opponent without an account is "Deleted player".
 - Without any open or finished game it says "No games yet", with **Play**, which
   opens Home.
-
-With previews, the fake account adds these above, under the async count ("N of 10
-async", the ten-game cap of DESIGN.md section 7):
-
-- **Your turn** lists the async games of `account.asyncGames()` where it is
-  your turn, with the summary, the time left and the milestone progress;
-  **Waiting for them** lists the rest. Tapping a game opens the table:
-  `sceneForMode` sends Flip to the `flip-wild` scene and every other mode to
-  `standard-hand3`.
-- Each invite from `account.invites()` shows the pace, the mode and the
-  deadline detail, with **Accept** and **Decline**. Handling an invite is
-  local only: an accepted async invite becomes a waiting game in the screen's
-  state, an accepted live invite only leaves the list — a live game starts
-  once both players are at the table — and a declined invite is removed.
 
 ### Tab bar routes
 

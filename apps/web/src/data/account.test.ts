@@ -22,14 +22,6 @@ describe('createFakeAccountClient', () => {
     expect(me.region).toBe('EU West');
   });
 
-  it('asyncGames() has your-turn and waiting games, at most 10', () => {
-    const games = client.asyncGames();
-    expect(games.length).toBeGreaterThan(0);
-    expect(games.length).toBeLessThanOrEqual(10);
-    expect(games.some((game) => game.yourTurn)).toBe(true);
-    expect(games.some((game) => !game.yourTurn)).toBe(true);
-  });
-
   it('buddies() covers all three presence values', () => {
     const presences = new Set(client.buddies().map((buddy) => buddy.presence));
     expect(presences).toContain('online');
@@ -73,17 +65,6 @@ describe('createFakeAccountClient', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]?.from.name).toBe('Sam T.');
     expect(requests[0]?.from.initials).toBe('ST');
-  });
-
-  it('invites() serves the challenge of Games.dc.html', () => {
-    const invites = client.invites();
-    expect(invites).toHaveLength(1);
-    expect(invites[0]).toMatchObject({
-      from: { name: 'Ruben D.' },
-      mode: 'express',
-      pace: 'async',
-      detail: '24 h per turn · expires in 6 days',
-    });
   });
 });
 

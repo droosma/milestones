@@ -202,13 +202,35 @@ function lastHandEnd(storage: DurableObjectStorage, { state }: StoredGame) {
   return undefined;
 }
 
-/** The `state` message for one seat: only what that seat may see. `handEnd` is
- *  for a socket that joins. */
+/** What the other seat did since the last turn of `seat` ended: its events,
+ *  from the event log. */
+function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[] {
+  const since: GameEvent[] = [];
+  for (const { entry } of listEvents(storage).reverse()) {
+    if (!('events' in entry)) {
+      continue;
+    }
+    const turnEnded =
+      entry.seat === seat &&
+      entry.events.some(({ type }) => type === 'discarded' || type === 'handEnded');
+    if (turnEnded) {
+      break;
+    }
+    since.unshift(
+      ...entry.events.filter((event) => 'player' in event && event.player === other(seat)),
+    );
+  }
+  return since;
+}
+
+/** The `state` message for one seat: only what that seat may see. `handEnd` and
+ *  `moves` are for a socket that joins. */
 function stateFor(
   room: Room,
   game: StoredGame,
   seat: PlayerIndex,
   handEnd?: GameEvent[],
+  moves?: GameEvent[],
 ): ServerMessage {
   const seatInfo = ({ name, connected, bot }: Seat) => ({
     name,
@@ -222,6 +244,7 @@ function stateFor(
     deadline: game.deadline,
     seedHash: game.seedHash,
     ...(handEnd && { lastHandEnd: eventsFor(handEnd, seat) }),
+    ...(moves && moves.length > 0 && { lastMoves: eventsFor(moves, seat) }),
   };
 }
 
@@ -798,13 +821,15 @@ export class GameRoom extends DurableObject<Env> {
       gameId: room.gameId,
       opponentName,
       ...(room.seats[other(seat)].bot && { opponentBot: true as const }),
+      ...(isAsync(room) && { relaxed: true as const }),
     });
 
     const handEnd = game && lastHandEnd(this.ctx.storage, game);
+    const moves = game && isAsync(room) ? movesSince(this.ctx.storage, seat) : undefined;
     if (returned) {
-      this.broadcast(room, game, [], { socket: ws, handEnd });
+      this.broadcast(room, game, [], { socket: ws, handEnd, moves });
     } else if (game) {
-      send(ws, stateFor(room, game, seat, handEnd));
+      send(ws, stateFor(room, game, seat, handEnd, moves));
       if (game.state.status === 'finished') {
         if (returning) {
           this.showSeats(room, game, seat);
@@ -1426,14 +1451,18 @@ export class GameRoom extends DurableObject<Env> {
     room: Room,
     game: StoredGame,
     events: GameEvent[] = [],
-    joining?: { socket: WebSocket; handEnd: GameEvent[] | undefined },
+    joining?: {
+      socket: WebSocket;
+      handEnd: GameEvent[] | undefined;
+      moves: GameEvent[] | undefined;
+    },
   ): void {
     for (const { socket, seat } of this.joinedSockets()) {
       if (events.length > 0) {
         send(socket, { type: 'events', events: eventsFor(events, seat) });
       }
-      const handEnd = socket === joining?.socket ? joining.handEnd : undefined;
-      send(socket, stateFor(room, game, seat, handEnd));
+      const own = socket === joining?.socket ? joining : undefined;
+      send(socket, stateFor(room, game, seat, own?.handEnd, own?.moves));
       if (game.state.status === 'finished') {
         send(socket, this.gameOverFor(room, game, seat));
       }

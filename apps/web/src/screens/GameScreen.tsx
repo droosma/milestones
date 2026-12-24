@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
+import type { MyGames } from '@milestones/protocol';
+
 import { rememberBotGame } from '../data/friendGame';
 import { GameContext, firstName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
+import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
-import { useMyGames, useStatsClient } from '../data/stats';
+import { type Loaded, useMyGames, useStatsClient } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
@@ -132,9 +135,10 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     ) : (
       <GameContext.Provider value={client}>
         <div ref={table} className={tableStyles.screen}>
-          <InviteLine />
-          <TableBody
-            key={view.handNumber}
+          <RunningGame
+            gameId={gameId}
+            handNumber={view.handNumber}
+            afterTurn={view.relaxed === true && view.step === 'done'}
             onLayDown={() => {
               setSheetOpen(true);
             }}
@@ -164,14 +168,60 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   );
 }
 
+/** The table of a running game with what the games of the player add to it: an
+ *  invite that waits and, after your turn in a relaxed game, the way to the next
+ *  game that waits for you. */
+function RunningGame(props: {
+  gameId: string;
+  handNumber: number;
+  afterTurn: boolean;
+  onLayDown: () => void;
+}): JSX.Element {
+  const games = useMyGames();
+  return (
+    <>
+      <InviteLine games={games} />
+      <TableBody
+        key={props.handNumber}
+        onLayDown={props.onLayDown}
+        after={props.afterTurn && <NextGame games={games} current={props.gameId} />}
+      />
+    </>
+  );
+}
+
+function NextGame({
+  games,
+  current,
+}: {
+  games: Loaded<MyGames>;
+  current: string;
+}): JSX.Element | null {
+  const next =
+    games.status === 'ready'
+      ? splitOpenGames(games.data.open).yourTurn.find(({ gameId }) => gameId !== current)
+      : undefined;
+  return next === undefined ? null : (
+    <button
+      type="button"
+      className={`${tableStyles.claimButton} ${tableStyles.nextGame}`}
+      onClick={() => {
+        navigate({ screen: 'game', gameId: next.gameId });
+      }}
+    >
+      Next: your turn against {next.opponent ?? 'Deleted player'}
+    </button>
+  );
+}
+
 /** The invite that waits while a game runs: one line in the flow of the table,
  *  which it does not cover. */
-function InviteLine(): JSX.Element {
-  const games = useMyGames();
+function InviteLine({ games }: { games: Loaded<MyGames> }): JSX.Element {
   const invite = games.status === 'ready' ? games.data.invites[0] : undefined;
   return (
     <p className={tableStyles.inviteLine} role="status">
-      {invite && `${invite.opponent} invites you · ${MODES[invite.mode].name}`}
+      {invite &&
+        `${invite.opponent} invites you · ${MODES[invite.mode].name} · ${PACE_TEXT[invite.pace]}`}
     </p>
   );
 }
@@ -297,6 +347,7 @@ function InviteWaiting({
   const client = useStatsClient();
   const { expire } = usePlayer();
   const left = useCountdown(sent.endsAt, false) ?? 0;
+  const relaxed = sent.pace === 'relaxed';
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -321,8 +372,13 @@ function InviteWaiting({
       {invites}
       <h1 className={styles.title}>Waiting for {sent.name}.</h1>
       <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
+      {relaxed && (
+        <p className={styles.hint}>{PACE_TEXT.relaxed}. You can leave, your game waits here.</p>
+      )}
       <p className={styles.timeLeft}>
-        {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} left
+        {relaxed
+          ? formatTimeLeft(sent.endsAt, Date.now())
+          : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`}
       </p>
       {failed && (
         <p className={styles.hint} role="alert">
@@ -339,6 +395,7 @@ function InviteWaiting({
       >
         Cancel
       </button>
+      {relaxed && <HomeButton />}
     </div>
   );
 }
@@ -374,7 +431,7 @@ function InviteOver({
         className={styles.copyButton}
         disabled={busy}
         onClick={() => {
-          void invite({ id: sent.friendshipId, name: sent.name }, sent.mode);
+          void invite({ id: sent.friendshipId, name: sent.name }, sent.mode, sent.pace ?? 'live');
         }}
       >
         Invite {sent.name} again

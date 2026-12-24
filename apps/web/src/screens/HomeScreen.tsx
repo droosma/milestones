@@ -10,6 +10,7 @@ import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGam
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
+import { splitOpenGames } from '../data/relaxed';
 import { useMyGames, useStats, useStatsClient } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
@@ -21,12 +22,11 @@ import { MODES, MODE_ORDER } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
 
-type BannerProps = { count: number | null; text: string; onClick: () => void };
+type BannerProps = { text: string; onClick: () => void };
 
-function Banner({ count, text, onClick }: BannerProps): JSX.Element {
+function Banner({ text, onClick }: BannerProps): JSX.Element {
   return (
     <button type="button" className={styles.banner} onClick={onClick}>
-      {count !== null && <span className={styles.bannerCount}>{count}</span>}
       <span className={styles.bannerText}>{text}</span>
       <svg
         width="18"
@@ -45,10 +45,10 @@ function Banner({ count, text, onClick }: BannerProps): JSX.Element {
 }
 
 /** The home screen of docs/design/Home.dc.html: the signed-in player and their
- *  totals, the mode picker, a banner and the ways to start a game. The
- *  banner leads back to an open game. Without one, previews show the
- *  async-games banner. Without previews, the ways to start are to play a
- *  friend and to play the bot. */
+ *  totals, the mode picker, the banners and the ways to start a game. A banner
+ *  leads to each relaxed game that waits for you, and one back to the other
+ *  open games. Without previews, the ways to start are to play a friend and to
+ *  play the bot. */
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
@@ -65,13 +65,12 @@ export function HomeScreen(): JSX.Element {
     myGames.status === 'ready'
       ? readyRematches(playerId, myGames.data).map((game) => game.gameId)
       : [];
-  const openGames =
-    myGames.status === 'ready'
-      ? myGames.data.open.filter((game) => !ready.includes(game.gameId))
-      : [];
+  // The relaxed games that wait for you have a banner each.
+  const { yourTurn, waiting, other } = splitOpenGames(
+    myGames.status === 'ready' ? myGames.data.open : [],
+  );
+  const openGames = [...other, ...waiting].filter((game) => !ready.includes(game.gameId));
   const [openGame] = openGames;
-  const asyncGames = account.asyncGames();
-  const yourTurn = asyncGames.filter((game) => game.yourTurn).length;
   // The design mock of Home.dc.html opens with Express selected.
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const selected = MODES[selectedId];
@@ -218,19 +217,18 @@ export function HomeScreen(): JSX.Element {
 
         {!wide && modes}
 
-        {openGame === undefined ? (
-          previews && (
-            <Banner
-              count={yourTurn}
-              text={`Your turn in ${yourTurn} of ${asyncGames.length} async games`}
-              onClick={() => {
-                navigate({ screen: 'games' });
-              }}
-            />
-          )
-        ) : openGames.length === 1 ? (
+        {yourTurn.map((game) => (
           <Banner
-            count={null}
+            key={game.gameId}
+            text={`Your turn against ${game.opponent ?? 'Deleted player'}`}
+            onClick={() => {
+              navigate({ screen: 'game', gameId: game.gameId });
+            }}
+          />
+        ))}
+
+        {openGame === undefined ? null : openGames.length === 1 ? (
+          <Banner
             // No name while the friend has not joined, or their account is gone.
             text={
               openGame.opponent === null
@@ -243,7 +241,6 @@ export function HomeScreen(): JSX.Element {
           />
         ) : (
           <Banner
-            count={null}
             text={`You have ${openGames.length} open games`}
             onClick={() => {
               navigate({ screen: 'games' });

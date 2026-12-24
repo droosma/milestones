@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { FriendItem } from '@milestones/protocol';
+import type { FriendItem, Pace } from '@milestones/protocol';
 
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
@@ -12,6 +12,7 @@ import { ListRow } from '../ui/ListRow';
 import styles from './FriendsScreen.module.css';
 import { MODES, MODE_ORDER } from './modes';
 import { NotificationSetting } from './NotificationSetting';
+import { PaceChoice } from './PaceChoice';
 import { RematchRequests } from './RematchRequests';
 
 /** The friends screen of `#/friends`: the invites to a game, then the friends
@@ -84,6 +85,7 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [pace, setPace] = useState<Pace>('live');
   const { invite, busy: inviting, message } = useInvite();
 
   async function remove(): Promise<void> {
@@ -131,6 +133,7 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
       )}
       {choosing && (
         <div className={styles.confirm} role="group" aria-label={`Invite ${friend.name}`}>
+          <PaceChoice pace={pace} disabled={inviting} onChange={setPace} />
           <p className={styles.question}>Which mode?</p>
           <div className={styles.actions}>
             {MODE_ORDER.map((mode) => (
@@ -140,7 +143,7 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
                 className={styles.button}
                 disabled={inviting}
                 onClick={() => {
-                  void invite(friend, mode);
+                  void invite(friend, mode, pace);
                 }}
               >
                 {MODES[mode].name}

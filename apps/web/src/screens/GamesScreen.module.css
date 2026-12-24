@@ -21,11 +21,6 @@
   font-size: 24px;
 }
 
-.count {
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
 .section {
   display: flex;
   flex-direction: column;
@@ -71,35 +66,6 @@
   text-align: left;
 }
 
-.timeWrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.timeLeft {
-  color: var(--color-gold);
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 16px;
-}
-
-.timeUnit {
-  color: var(--color-text-muted);
-  font-size: 11px;
-}
-
-.progressRow {
-  display: flex;
-  gap: 10px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
-.progressHand {
-  margin-left: auto;
-}
-
 /* A game waiting for the opponent, and a finished game. The waiting row
    keeps its chrome; the row inside comes from the shared ListRow
    (issue #157). */
@@ -130,47 +96,6 @@
   border: 1px solid var(--color-border-strong);
   border-radius: 14px;
   background: var(--color-card);
-  font-size: 14px;
-}
-
-/* An invite: the sender line over Accept and Decline. The sender line comes
-   from the shared ListRow (issue #157). */
-.invite {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 14px;
-  background: var(--color-card);
-}
-
-.inviteActions {
-  display: flex;
-  gap: 8px;
-}
-
-.acceptButton {
-  flex: 1;
-  height: 42px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-gold);
-  color: var(--color-on-gold);
-  font-family: var(--font-body);
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.declineButton {
-  flex: 1;
-  height: 42px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-table);
-  color: var(--color-text);
-  font-family: var(--font-body);
-  font-weight: 600;
   font-size: 14px;
 }
 
@@ -237,28 +162,12 @@
     font-size: 28px;
   }
 
-  .count {
-    font-size: 15px;
-  }
-
   .sectionLabel {
     font-size: 14px;
   }
 
   .gameCard {
     padding: 16px;
-  }
-
-  .timeLeft {
-    font-size: 18px;
-  }
-
-  .timeUnit {
-    font-size: 13px;
-  }
-
-  .progressRow {
-    font-size: 14px;
   }
 
   .waitRow {
@@ -273,16 +182,6 @@
     padding: 14px 16px;
     font-size: 16px;
     overflow-wrap: anywhere;
-  }
-
-  .invite {
-    padding: 16px;
-  }
-
-  .acceptButton,
-  .declineButton {
-    height: 48px;
-    font-size: 16px;
   }
 
   .note {

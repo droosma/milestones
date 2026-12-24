@@ -75,7 +75,7 @@ export function Board(props: {
           </p>
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
-        <TableMenu bot={view.opponent.bot} />
+        <TableMenu leavable={view.opponent.bot || view.relaxed} />
       </header>
 
       <ConnectionBanner />
@@ -241,6 +241,8 @@ export function Board(props: {
 
         {props.right !== undefined && <div className={styles.beside}>{props.right}</div>}
       </div>
+
+      {view.recap !== undefined && <p className={styles.recap}>{view.recap}</p>}
 
       <StepLine nudge={props.nudge} />
     </div>

@@ -4,7 +4,7 @@
 import type { ProfileId } from '@milestones/engine';
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MyFriends, MyGames, PlayerStats } from '@milestones/protocol';
+import { MyFriends, MyGames, type Pace, PlayerStats } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 import {
@@ -18,6 +18,7 @@ import {
 import { type EndInviteResult, type SendInviteResult, endInvite, sendInvite } from './invite';
 import { usePlayer } from './player';
 import { closeOverNotifications } from './push';
+import { splitOpenGames } from './relaxed';
 import { type AcceptResult, type DeclineResult, acceptRematch, declineRematch } from './rematch';
 
 export interface StatsClient {
@@ -25,7 +26,7 @@ export interface StatsClient {
   games(): Promise<MyGames | null>; // the same
   acceptRematch(gameId: string): Promise<AcceptResult>;
   declineRematch(gameId: string): Promise<DeclineResult>;
-  sendInvite(mode: ProfileId, friendshipId: string): Promise<SendInviteResult>;
+  sendInvite(mode: ProfileId, friendshipId: string, pace: Pace): Promise<SendInviteResult>;
   /** Declines an invite to a game, or takes it back. */
   endInvite(gameId: string): Promise<EndInviteResult>;
   friends(): Promise<MyFriends | null>; // as `games()`
@@ -109,6 +110,24 @@ function sampleGames(now: number): MyGames {
         yourTurn: true,
         endsAt: null,
       },
+      {
+        gameId: 'open-2',
+        mode: 'express',
+        openedAt: now - 30 * HOUR_MS,
+        opponent: 'Ben',
+        pace: 'relaxed',
+        yourTurn: true,
+        endsAt: now + 50 * HOUR_MS,
+      },
+      {
+        gameId: 'open-3',
+        mode: 'flip',
+        openedAt: now - 70 * HOUR_MS,
+        opponent: 'Noor A.',
+        pace: 'relaxed',
+        yourTurn: false,
+        endsAt: now + 20 * HOUR_MS,
+      },
     ],
     finished: [
       {
@@ -170,8 +189,24 @@ export function createFakeStatsClient(): StatsClient {
 
 const StatsContext = createContext<StatsClient | null>(null);
 
+/** How many games wait for the player, as the last load of a screen said, for
+ *  the tab bar. */
+const WaitingContext = createContext(0);
+const SetWaitingContext = createContext<(count: number) => void>(() => {});
+
+export const useWaitingCount = (): number => useContext(WaitingContext);
+
 export function StatsProvider({ client, children }: { client: StatsClient; children: ReactNode }) {
-  return createElement(StatsContext.Provider, { value: client }, children);
+  const [waiting, setWaiting] = useState(0);
+  return createElement(
+    StatsContext.Provider,
+    { value: client },
+    createElement(
+      SetWaitingContext.Provider,
+      { value: setWaiting },
+      createElement(WaitingContext.Provider, { value: waiting }, children),
+    ),
+  );
 }
 
 export function useStatsClient(): StatsClient {
@@ -226,9 +261,9 @@ export const GAMES_REFRESH_MS = 10_000;
 /** How often a hidden page loads them, for the title of its browser tab. */
 export const HIDDEN_REFRESH_MS = 30_000;
 
-/** "(1) Milestones" while an invite or a rematch request waits. */
-export function tabTitle({ invites, rematches }: MyGames): string {
-  const waiting = invites.length + rematches.length;
+/** "(1) Milestones" while a turn, an invite or a rematch request waits. */
+export function tabTitle({ open, invites, rematches }: MyGames): string {
+  const waiting = splitOpenGames(open).yourTurn.length + invites.length + rematches.length;
   return waiting === 0 ? 'Milestones' : `(${waiting}) Milestones`;
 }
 
@@ -241,6 +276,7 @@ export function tabTitle({ invites, rematches }: MyGames): string {
 export function useMyGames(attempt = 0): Loaded<MyGames> {
   const client = useStatsClient();
   const { expire } = usePlayer();
+  const setWaiting = useContext(SetWaitingContext);
   const [state, setState] = useState<Loaded<MyGames>>({ status: 'loading' });
 
   useEffect(() => {
@@ -261,6 +297,7 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
           else {
             document.title = tabTitle(data);
             void closeOverNotifications(data);
+            setWaiting(splitOpenGames(data.open).yourTurn.length);
             setState({ status: 'ready', data });
           }
         },

@@ -62,6 +62,29 @@
   position: absolute;
 }
 
+/* What the opponent of a relaxed game did while you were away. */
+.recap {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The time left, under whose turn it is in a relaxed game. */
+.turnLeft {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* The next game that waits for you. */
+.nextGame {
+  align-self: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* The reconnect banner under the header. */
 .connectionBanner {
   padding: 8px 12px;
@@ -358,6 +381,7 @@
 /* In place of the ring when no turn timer runs. */
 .turnMark {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
@@ -490,6 +514,8 @@
 
   .header,
   .inviteLine,
+  .recap,
+  .nextGame,
   .connectionBanner,
   .stepLine,
   .claim,

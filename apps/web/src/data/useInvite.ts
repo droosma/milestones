@@ -4,18 +4,18 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
-import type { FriendItem } from '@milestones/protocol';
+import type { FriendItem, Pace } from '@milestones/protocol';
 
 import { navigate } from '../router';
 import { TOO_MANY_GAMES } from './friendGame';
-import { INVITE_TTL_MS, rememberInvite, sentInvite } from './invite';
+import { inviteTtlMs, rememberInvite, sentInvite } from './invite';
 import { usePlayer } from './player';
 import { useStatsClient } from './stats';
 
 const NOT_SENT = 'Could not send the invite. Try again.';
 
 export function useInvite(): {
-  invite: (friend: FriendItem, mode: ProfileId) => Promise<void>;
+  invite: (friend: FriendItem, mode: ProfileId, pace: Pace) => Promise<void>;
   busy: boolean;
   /** Why the last invite did not go out. */
   message: string | null;
@@ -36,8 +36,15 @@ export function useInvite(): {
   }, []);
 
   /** What the waiting page of the game needs to name the friend. */
-  function remember(gameId: string, friend: FriendItem, mode: ProfileId, endsAt: number): void {
+  function remember(
+    gameId: string,
+    friend: FriendItem,
+    mode: ProfileId,
+    pace: Pace,
+    endsAt: number,
+  ): void {
     rememberInvite(playerId, {
+      pace,
       gameId,
       friendshipId: friend.id,
       name: friend.name,
@@ -47,13 +54,24 @@ export function useInvite(): {
   }
 
   /** Opens the waiting page of the game. */
-  function wait(gameId: string, friend: FriendItem, mode: ProfileId, endsAt: number): void {
-    remember(gameId, friend, mode, endsAt);
+  function wait(
+    gameId: string,
+    friend: FriendItem,
+    mode: ProfileId,
+    pace: Pace,
+    endsAt: number,
+  ): void {
+    remember(gameId, friend, mode, pace, endsAt);
     navigate({ screen: 'game', gameId });
   }
 
   /** The two have an open invite: opens the own one, or says who asked. */
-  async function openInvite(gameId: string, friend: FriendItem, mode: ProfileId): Promise<void> {
+  async function openInvite(
+    gameId: string,
+    friend: FriendItem,
+    mode: ProfileId,
+    pace: Pace,
+  ): Promise<void> {
     const games = await client.games().catch(() => undefined);
     if (!mounted.current) return;
     if (games === null) return expire();
@@ -69,25 +87,28 @@ export function useInvite(): {
     }
     const known = sentInvite(playerId, gameId);
     const opened = games.open.find((game) => game.gameId === gameId);
+    const openPace = known?.pace ?? opened?.pace ?? pace;
     wait(
       gameId,
       friend,
       known?.mode ?? opened?.mode ?? mode,
-      known?.endsAt ?? (opened?.openedAt ?? Date.now()) + INVITE_TTL_MS,
+      openPace,
+      // Before the deal, the server's end of the game is that of the invite.
+      known?.endsAt ?? opened?.endsAt ?? (opened?.openedAt ?? Date.now()) + inviteTtlMs(openPace),
     );
   }
 
-  async function invite(friend: FriendItem, mode: ProfileId): Promise<void> {
+  async function invite(friend: FriendItem, mode: ProfileId, pace: Pace): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await client.sendInvite(mode, friend.id);
+    const result = await client.sendInvite(mode, friend.id, pace);
     // Remembered also after the player left: the friend has the invite, and the
     // waiting page of the game must name them and offer Cancel.
-    if (result.ok) remember(result.gameId, friend, mode, Date.now() + INVITE_TTL_MS);
+    if (result.ok) remember(result.gameId, friend, mode, pace, Date.now() + inviteTtlMs(pace));
     if (!mounted.current) return;
     if (result.ok) return navigate({ screen: 'game', gameId: result.gameId });
     if (result.reason === 'signed-out') return expire();
-    if (result.reason === 'already-invited') return openInvite(result.gameId, friend, mode);
+    if (result.reason === 'already-invited') return openInvite(result.gameId, friend, mode, pace);
     setBusy(false);
     setMessage(
       result.reason === 'too-many-games'

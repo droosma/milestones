@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import { firstName, useGameView } from '../../data/game';
+import { formatTimeLeft } from '../../data/relaxed';
 import { useCountdown } from '../../ui/useCountdown';
 import { useSizes } from '../../ui/useSizes';
 import styles from './Table.module.css';
@@ -9,10 +10,11 @@ import { TimerRing } from './TimerRing';
 /** From this many seconds left, your own ring stands out. */
 const URGENT_SECONDS = 15;
 
-/** The middle of the piles: the turn ring, or in a game without a turn timer,
- *  as against the bot, the calm mark that only says whose turn it is. */
+/** The middle of the piles: the turn ring, or the calm mark in a game that
+ *  counts no seconds: a relaxed one and one against the bot. */
 export function TurnTimer(): JSX.Element {
-  return useGameView().opponent.bot ? <TurnMark /> : <CountdownRing />;
+  const view = useGameView();
+  return view.opponent.bot || view.relaxed ? <TurnMark /> : <CountdownRing />;
 }
 
 /** Takes the place and the size of the ring. The step line announces the turn,
@@ -21,13 +23,20 @@ function TurnMark(): JSX.Element {
   const view = useGameView();
   const { timer } = useSizes();
   const yourTurn = view.step !== 'done';
+  // Ticks, so that the time left of a relaxed game stays right.
+  useCountdown(view.deadline, view.paused);
+  const opponent = firstName(view.opponent.name);
+  const whose = view.relaxed ? `${opponent}'s turn` : `${opponent} is playing`;
   return (
     <div
       className={yourTurn ? `${styles.turnMark} ${styles.turnMarkYours}` : styles.turnMark}
       style={{ width: timer, height: timer }}
       data-anchor="turn"
     >
-      {yourTurn ? 'Your turn' : `${firstName(view.opponent.name)} is playing`}
+      {yourTurn ? 'Your turn' : whose}
+      {view.relaxed && view.deadline !== null && (
+        <span className={styles.turnLeft}>{formatTimeLeft(view.deadline, Date.now())}</span>
+      )}
     </div>
   );
 }

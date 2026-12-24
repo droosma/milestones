@@ -59,7 +59,12 @@ describe('without previews', () => {
     renderApp('#/');
     await startButton();
     const tabs = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Play', 'Games', 'Friends', 'Stats']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Play',
+      expect.stringMatching(/^Games/),
+      'Friends',
+      'Stats',
+    ]);
   });
 
   it('opens Friends from its tab', async () => {

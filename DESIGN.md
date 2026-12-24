@@ -548,8 +548,8 @@ apps/web            React + Vite PWA
 
 Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9UaRYfyBY1
 
-- **Decided**: A production build shows only what works. Find opponent, Buddies,
-  Challenge and async games are hidden there and stay available in development.
+- **Decided**: A production build shows only what works. Find opponent, Buddies
+  and Challenge are hidden there and stay available in development.
 - **Proposed**: Phone-first, portrait, 390 px wide as the reference size. One
   thumb reaches every action: the hand and the action buttons sit at the bottom.
 - **Decided**: A wide window gets its own layout with larger cards that uses the
