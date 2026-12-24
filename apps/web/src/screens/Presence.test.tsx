@@ -104,11 +104,28 @@ describe('who is online on Friends', () => {
   });
 });
 
+describe('an older answer', () => {
+  it('brings no state back after a newer load failed', async () => {
+    let answer: (list: MyFriends) => void = () => {};
+    const load = vi.fn(async () => away);
+    await show(<FriendsScreen />, { friends: load });
+    load.mockReturnValueOnce(new Promise<MyFriends>((resolve) => (answer = resolve)));
+    load.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await settle(2 * FRIENDS_REFRESH_MS);
+    answer(friends);
+    await settle();
+
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByText(/Online|In a game/)).toBeNull();
+  });
+});
+
 describe('who is online in Play a friend', () => {
-  const sheet = (list: MyFriends) => (
+  const sheet = (list: MyFriends | 'failed') => (
     <FriendChoice
       mode="express"
-      friends={list.friends}
+      friends={list === 'failed' ? list : list.friends}
       busy={false}
       error={null}
       onShareLink={() => {}}
@@ -125,5 +142,25 @@ describe('who is online in Play a friend', () => {
 
     await settle(FRIENDS_REFRESH_MS);
     expect(rows()).toEqual(['BenInvite']);
+  });
+
+  it('shows the friends when a load succeeds after they did not load', async () => {
+    const load = vi.fn(async () => friends);
+    await show(sheet('failed'), { friends: load });
+
+    expect(screen.queryByText('Your friends did not load.')).toBeNull();
+    expect(rows()).toEqual(['CasIn a gameInvite', 'EveOnlineInvite', 'BenInvite']);
+  });
+
+  it('keeps saying that the friends did not load while loading fails', async () => {
+    const load = vi.fn(async (): Promise<MyFriends> => {
+      throw new TypeError('Failed to fetch');
+    });
+    await show(sheet('failed'), { friends: load });
+    await settle(FRIENDS_REFRESH_MS);
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Your friends did not load.')).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 });

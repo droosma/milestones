@@ -26,6 +26,9 @@ const Change = z.union([
 const uncached = (body: unknown) =>
   Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
 
+/** The player is gone, so nobody is signed in. */
+const gone = () => new Response('Unauthorized', { status: 401 });
+
 /** The answer of `GET /api/me` and of `PATCH /api/me`. */
 export function getMe({ id, name, nameChosen, createdAt, showOnline }: Player): Response {
   return uncached({ id, name, nameChosen, createdAt, showOnline });
@@ -67,12 +70,11 @@ export async function patchMe(request: Request, env: Env, player: Player): Promi
   }
   if ('showOnline' in body.data) {
     const { showOnline } = body.data;
-    await setShowOnline(env.DB, player.id, showOnline);
-    return getMe({ ...player, showOnline });
+    const stored = await setShowOnline(env.DB, player.id, showOnline);
+    return stored ? getMe({ ...player, showOnline }) : gone();
   }
   const renamed = await renamePlayer(env.DB, player.id, body.data.name);
-  // Null: the player is gone, so nobody is signed in.
-  return renamed ? getMe(renamed) : new Response('Unauthorized', { status: 401 });
+  return renamed ? getMe(renamed) : gone();
 }
 
 /** `DELETE /api/me`: removes the account. An open game must end first, so that

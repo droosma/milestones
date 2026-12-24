@@ -2,9 +2,10 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MyFriends } from '@milestones/protocol';
+import { MyFriends, MyGames } from '@milestones/protocol';
 
 import { askFriend, removeFriend } from '../src/friends.js';
+import { patchMe } from '../src/me.js';
 import { ONLINE_MS, SIGN_EVERY_MS } from '../src/presence.js';
 import { ORIGIN, START, type SignedIn, connectAs, nextOf, setClock, signIn } from './helpers.js';
 
@@ -82,6 +83,39 @@ describe('who is online', () => {
 
     expect(await seenAt(ben)).toBeNull();
     expect(await seen(ana)).toEqual([['Ben', 'away']]);
+  });
+
+  it('still loads the games when the sign of life cannot be written', async () => {
+    const { ben } = await two();
+    // As on the free plan of D1 at the daily limit: reads work, writes do not.
+    const prepare = env.DB.prepare.bind(env.DB);
+    vi.spyOn(env.DB, 'prepare').mockImplementation((sql) => {
+      if (sql.includes('UPDATE players SET seen_at')) throw new Error('D1 daily limit');
+      return prepare(sql);
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await call('GET', '/api/me/games', ben, undefined, {
+      'X-Milestones-Visible': '1',
+    });
+
+    expect(response.status).toBe(200);
+    expect(MyGames.parse(await response.json()).open).toEqual([]);
+    expect(log).toHaveBeenCalledWith('could not store the sign of life', expect.any(Error));
+    expect(await seenAt(ben)).toBeNull();
+  });
+
+  it('answers 401 to the switch of a player who is gone', async () => {
+    const { ben } = await two();
+    const request = new Request(`${ORIGIN}/api/me`, {
+      method: 'PATCH',
+      body: JSON.stringify({ showOnline: false }),
+    });
+
+    // The account was deleted after the session was checked.
+    const response = await patchMe(request, env, { ...ben, id: crypto.randomUUID() });
+
+    expect(response.status).toBe(401);
   });
 
   it('stays online while one of two devices is visible', async () => {

@@ -335,6 +335,7 @@ export function useFriends(first?: MyFriends): Loaded<MyFriends> {
         },
         () => {
           if (!newer()) return;
+          shown = request;
           setState((current) =>
             current.status === 'ready'
               ? { status: 'ready', data: unmarked(current.data) }
