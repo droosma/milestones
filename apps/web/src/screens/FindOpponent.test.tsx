@@ -76,12 +76,12 @@ async function show(children: React.ReactNode, client: StatsClient): Promise<str
 /** The whole app, for the page a search leads to. Returns the server's answer
  *  to the socket of the game. */
 function showApp(client: StatsClient): (opponentName: string) => void {
-  let socket: EventTarget | undefined;
+  const opened: EventTarget[] = [];
   class Socket extends EventTarget {
     readyState = 0;
     constructor() {
       super();
-      socket = this;
+      opened.push(this);
     }
     send(): void {}
     close(): void {}
@@ -97,7 +97,7 @@ function showApp(client: StatsClient): (opponentName: string) => void {
   return (opponentName) => {
     const joined = { type: 'joined', seat: 0, gameId: 'g1', opponentName };
     act(() => {
-      socket!.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(joined) }));
+      opened.at(-1)!.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(joined) }));
     });
   };
 }
