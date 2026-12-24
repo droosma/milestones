@@ -270,6 +270,13 @@
   opacity: 0.6;
 }
 
+/* A pile that takes the selected card as a discard has a coral edge. */
+.pileButton.pileDrop:not(:disabled) {
+  box-shadow:
+    0 0 0 3px var(--color-table),
+    0 0 0 6px var(--color-card-coral);
+}
+
 /* The line below the piles: what to do in this step of the turn. */
 .stepLine {
   margin: 0;

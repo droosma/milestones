@@ -156,6 +156,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.dev`                            | `sessionStorage` | the test player of this tab, in development only |
 | `milestones.progress.<gameId>`              | `sessionStorage` | the seed hash of the deal, for the result        |
 | `milestones.closedHand.<playerId>.<gameId>` | `localStorage`   | the hand whose end sheet the player closed       |
+| `milestones.handOrder`                      | `localStorage`   | the order of the hand, `number` or `color`       |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,
@@ -303,7 +304,8 @@ The modules of the app shell:
   (`Board.tsx`, `Hand.tsx`, `ActionBar.tsx`, `LayDownSheet.tsx`,
   `LaidCards.tsx`, `TableMenu.tsx`, `ConnectionBanner.tsx`,
   `MilestonePanel.tsx`, `MilestoneTrail.tsx`, `FlipStatus.tsx`,
-  `TurnTimer.tsx`, `TimerRing.tsx`). See _Table_.
+  `TurnTimer.tsx`, `TimerRing.tsx`, `handOrder.ts`, `useCardDrag.ts`). See
+  _Table_.
 - `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
   _Table_.
 - `src/motion/` — the cards that travel on the table. See _Card motion_.
@@ -799,7 +801,10 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   buttons, enabled only in the draw step, calling `draw('pile')` and
   `draw('discard')`. The discard pile is also disabled when it is empty or the
   engine says its top card cannot be taken (`canTakeDiscard`). A pile that can
-  be tapped has a gold edge. The draw pile names the cards left; in Flip it draws
+  be tapped has a gold edge. In the play step with a card selected, the discard
+  pile instead takes that card: it has a coral edge, and a tap discards, like
+  **Discard**. The second tap of a double tap is ignored there, so a double tap
+  that drew from the pile discards nothing. The draw pile names the cards left; in Flip it draws
   the other side of its top card (`drawTopOtherSide`) face up instead of the
   card back, with the "other side shown" label under it (DESIGN.md 5).
   The discard pile draws its top card and names it with `cardLabel`. The
@@ -861,7 +866,32 @@ shows as selected.
 `Hand.tsx`: the player's cards, 52 px on a phone, overlapping so a full hand
 of twelve fits the 390 px reference screen (for the wide window, see _Wide
 window_). The card drawn this turn
-(`drawnCardId`) is raised; tapping a card selects it and lifts it.
+(`drawnCardId`) is raised; tapping a card selects it and lifts it. With a mouse,
+the card under the pointer rises a little.
+
+The hand is sorted (`handOrder.ts`, a pure function over the faces of the side
+in play): by number, then color (amber, teal, violet, coral), or by color, then
+number. Wild cards and then blocks stand at the right. The numbers of the Flip
+wild side have no color, so both orders sort them by number. The button at the
+hand ("Sorted by number" or "Sorted by color") switches. The device keeps the
+choice; with a blocked storage it holds until the page closes. The drawn card
+stays raised at its sorted place, and the lay-down sheet uses the same order.
+
+#### Dragging
+
+A hand card can be dragged with a finger or the mouse to the discard pile or to
+a group that takes it (`useCardDrag.ts`). Taps and the keyboard work as without
+it, and dragging adds no rule:
+
+- A press that moves less than 9 px stays a tap.
+- A drag selects the card as a tap does, so the same targets light up, also
+  **Low**, **High** and the pair targets. Before the draw, the step line
+  flashes. In the turn of the opponent nothing moves.
+- A drop on a target (`data-drop`) clicks it. A drop elsewhere or a cancelled
+  touch brings the card back.
+- A press on a card neither scrolls nor selects text (`touch-action: none`).
+  The rest of the page scrolls as before, so a target outside a small screen is
+  scrolled into view before the drag.
 
 A card that can be used now has a small gold pointer above it, and its name
 ends in ", can be used". `usableCards.ts` takes every answer from the engine:
@@ -1057,6 +1087,8 @@ The rules of all motion:
   result has taken the place of the table.
 - The cards of the opponent's other side are followed by their face, because
   their ids only count places.
+- A card that was dragged to a target travels from where it was let go
+  (`holdCard`). A card that comes back glides to its place in 260 ms.
 - A change that moves a card drops what still runs; nothing is queued.
 - A first load, a hidden browser tab and `prefers-reduced-motion` show the table
   without motion.

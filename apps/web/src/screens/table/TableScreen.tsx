@@ -11,6 +11,7 @@ import { Board } from './Board';
 import { ClaimTimeout } from './ClaimTimeout';
 import handStyles from './Hand.module.css';
 import { Hand } from './Hand';
+import { sortHand, useHandOrder } from './handOrder';
 import { HandEndSheet } from './HandEndSheet';
 import { type Hitting, LaidCards } from './LaidCards';
 import { LayDownSheet } from './LayDownSheet';
@@ -42,6 +43,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
   const client = useContext(GameContext);
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
   const { wide } = useSizes();
+  const [order, setOrder] = useHandOrder();
   const [hitError, setHitError] = useState<HitErrorName | null>(null);
   // Taps on a hand card before the draw, counted for the step line.
   const [nudge, setNudge] = useState(0);
@@ -104,6 +106,13 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
   return (
     <>
       <Board
+        onDiscard={
+          view.step === 'play' && selected !== null
+            ? () => {
+                client?.discard(selected);
+              }
+            : undefined
+        }
         hitting={hitting(1)}
         nudge={nudge}
         left={wide ? milestonePanel : undefined}
@@ -120,8 +129,17 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
               {HIT_ERROR_TEXT[hitError]}
             </div>
           )}
+          <button
+            type="button"
+            className={handStyles.sort}
+            onClick={() => {
+              setOrder(order === 'number' ? 'color' : 'number');
+            }}
+          >
+            Sorted by {order}
+          </button>
           <Hand
-            cards={view.you.hand}
+            cards={sortHand(view.you.hand, view.side, order)}
             side={view.side}
             selectedId={selected}
             usable={usableCards(view)}

@@ -86,6 +86,7 @@ export function LaidCards(props: {
             <button
               key={key}
               type="button"
+              data-drop
               className={`${styles.meldGroup} ${styles.hitTarget}`}
               aria-label={`Hit ${name}`}
               onClick={() => {
@@ -104,6 +105,7 @@ export function LaidCards(props: {
           return pair === undefined ? null : (
             <button
               type="button"
+              data-drop
               className={`${styles.hitEnd} ${styles.hitTarget}`}
               aria-label={`Hit ${name}: ${pairText(pair)}`}
               onClick={() => {
@@ -127,6 +129,7 @@ export function LaidCards(props: {
         const endButton = (end: RunEnd): JSX.Element => (
           <button
             type="button"
+            data-drop
             className={`${styles.hitEnd} ${styles.hitTarget}`}
             aria-label={`Hit the ${end} end of ${name}`}
             onClick={() => {

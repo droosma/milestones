@@ -33,6 +33,9 @@ export function Board(props: {
   hitting?: Hitting;
   nudge?: number;
   left?: ReactNode;
+  /** Discards the selected card; set only when that is allowed. The discard
+   *  pile then takes a tap or a dropped card. */
+  onDiscard?: () => void;
   right?: ReactNode;
 }): JSX.Element {
   const view = useGameView();
@@ -183,16 +186,22 @@ export function Board(props: {
           <div className={styles.pileColumn}>
             <button
               type="button"
-              className={styles.pileButton}
+              className={`${styles.pileButton} ${props.onDiscard === undefined ? '' : styles.pileDrop}`}
               data-zone="discard"
-              disabled={!canDraw || !discardTakable(view)}
-              aria-label={
+              data-drop={props.onDiscard === undefined ? undefined : true}
+              disabled={props.onDiscard === undefined && (!canDraw || !discardTakable(view))}
+              aria-label={`${
                 discardFace === null
                   ? 'Discard pile, empty'
                   : `Discard pile, top card ${cardLabel(discardFace)}`
-              }
-              onClick={() => {
-                client?.draw('discard');
+              }${props.onDiscard === undefined ? '' : ', discard the selected card here'}`}
+              onClick={(event) => {
+                if (props.onDiscard === undefined) {
+                  client?.draw('discard');
+                } else if (event.detail <= 1) {
+                  // The second tap of a double tap that drew discards nothing.
+                  props.onDiscard();
+                }
               }}
             >
               <Card

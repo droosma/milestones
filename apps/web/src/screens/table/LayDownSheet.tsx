@@ -23,6 +23,7 @@ import { missingLabel, requirementLabel } from './MilestonePanel';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './LayDownSheet.module.css';
 import { groupFor } from './usableCards';
+import { sortHand, useHandOrder } from './handOrder';
 
 /** A short English text for every MeldError member. The table is typed
  *  against the union, so a new MeldError member fails the type check until it
@@ -190,10 +191,11 @@ export function LayDownSheet(props: {
   const sheet = useSheetFocus(backToTable);
 
   const sizes = useSizes();
+  const [order] = useHandOrder();
 
   const cardById = new Map(view.you.hand.map((card) => [card.id, card]));
   const placed = new Set(groups.flat());
-  const hand = view.you.hand.filter((card) => !placed.has(card.id));
+  const hand = sortHand(view.you.hand, view.side, order).filter((card) => !placed.has(card.id));
   const cardsOf = (group: CardId[] | undefined): EngineCard[] =>
     (group ?? []).flatMap((id) => {
       const card = cardById.get(id);
