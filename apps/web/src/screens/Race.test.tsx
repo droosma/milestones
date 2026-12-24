@@ -250,13 +250,16 @@ function table(view: PlayerView): PlayerView {
   };
 }
 
-function game(): void {
-  show(<GameScreen gameId="g1" playerId="p1" name="Ana" socketFactory={factory} />);
+/** The game screen, with its effects run: a message of the server that came
+ *  before the screen listens would show only later. */
+async function game(): Promise<void> {
+  await act(async () => {
+    show(<GameScreen gameId="g1" playerId="p1" name="Ana" socketFactory={factory} />);
+  });
 }
 
 async function seated(view: PlayerView, race = true): Promise<void> {
-  game();
-  await waitFor(() => expect(socket).toBeDefined());
+  await game();
   server(
     {
       type: 'joined',
@@ -279,13 +282,12 @@ describe('the waiting page', () => {
       endsAt: Date.now() + 60_000,
       race: true,
     });
-    game();
+    await game();
     expect(await screen.findByText('Flip · Race')).toBeDefined();
   });
 
   it('says that the game of a link is a race', async () => {
-    game();
-    await waitFor(() => expect(socket).toBeDefined());
+    await game();
     server({ type: 'joined', seat: 0, gameId: 'g1', opponentName: null, race: true });
     expect(screen.getByText('Race')).toBeDefined();
   });
@@ -296,8 +298,7 @@ describe('the waiting page', () => {
   ])('copies a link that tells the friend of a race, race %s', async (race, lead, words) => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
-    game();
-    await waitFor(() => expect(socket).toBeDefined());
+    await game();
     server({
       type: 'joined',
       seat: 0,
@@ -352,8 +353,7 @@ describe('the table of a race', () => {
 
   it('says in a race over several days that you can leave', async () => {
     const view = viewOf(true);
-    game();
-    await waitFor(() => expect(socket).toBeDefined());
+    await game();
     server(
       {
         type: 'joined',
