@@ -262,7 +262,7 @@ Games against the bot (Decided):
   only what a player in its seat sees. Its moves come about 1 second apart, so
   that they can be followed; while the player is away it plays on at once. It
   counts as one open game (section 2), a resign is no strike, and a rematch
-  opens at once.
+  opens at once. The server gives the mark; the screens follow in #480.
 
 Async games:
 
@@ -383,7 +383,7 @@ game that was never dealt counts as nothing.
 **Decided** (Chief of Staff, 2026-12-23): all of these count games against
 people only. Of the games against the bot, the profile gets the number played,
 won and lost, apart. A finished game is saved with a mark that it was against
-the bot.
+the bot. The server gives this record; the screens follow in #480.
 
 Ratings and the reliability score come with matchmaking. Until then, neither is
 shown.
