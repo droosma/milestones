@@ -421,7 +421,8 @@ Both:
 ### Anytime games against strangers
 
 **Decided** (owner, 2026-12-24): a player can search for an opponent for a game
-over several days. Live matchmaking stays for later.
+over several days. Its search is apart from the live one below, and both can
+wait at the same time.
 
 **Decided** (Chief of Staff, 2026-12-24):
 
@@ -442,6 +443,30 @@ over several days. Live matchmaking stays for later.
 ### Live matchmaking
 
 Matchmaking is for live games against strangers.
+
+**Decided** (owner, 2026-12-24): a player can search for a live game. When nobody
+is found within 60 seconds, the game is against the bot. This replaces the 90
+seconds and the offer of a bot game.
+
+**Decided** (Chief of Staff, 2026-12-24):
+
+- A search has a mode, and is for a race or not. It lasts as long as the page
+  keeps it open. There is one per player, on one device: a new one replaces the
+  old one.
+- Two searches for the same get one live game. The one who waits longest goes
+  first. Never against yourself or somebody either of the two blocked, and not
+  against the last stranger you played while anybody else waits. A player with 3
+  strikes or more in their last 20 games is matched with others like that first,
+  and with everybody after 20 seconds. There is no rating yet.
+- After 60 seconds the game is against the bot, for the same mode and race, at
+  level Normal or the level the player chose before. The player is told that it
+  is the bot; nobody is ever told that the bot is a person.
+- Both must join within 15 seconds after a match. Else the game goes without a
+  result or a strike, and who joined waits on with the time already waited.
+- A search is no open game; the game is one. With 5 open games a search is
+  refused. The rules of every live game hold (section 6).
+- A restart or a deploy ends no search silently: the page connects again and
+  keeps its time waited.
 
 **Decided** (owner, 2026-12-23): a player can also start a game against the bot
 directly (section 6). It does not go through matchmaking, and the bot is not in
@@ -489,17 +514,15 @@ would be matched with weak players, and those players would suffer for it.
 - **Language/locale**: a tie-breaker, if we add chat or emotes later.
 - **Time of day**: when people usually play. Used for analytics only, for now.
 
-**Proposed**: the matching algorithm.
+**Proposed**: the matching by these dimensions, later.
 
-1. Each mode has one queue. Every 2 seconds, score every waiting pair with a
-   weighted distance: skill (scaled by the combined RD), reliability, pace,
-   region and connection.
+1. Score every waiting pair with a weighted distance: skill (scaled by the
+   combined RD), reliability, pace, region and connection.
 2. Match the pairs whose distance is below a threshold. The threshold grows with
-   waiting time: pace is ignored after 20 seconds, region after 40 seconds, and
-   after 90 seconds anyone acceptable is matched.
-3. **Decided**: when nobody is found after 90 seconds, offer a game against a
-   bot. Bot games are unrated. Their stats are kept apart from games against
-   people and do not count toward the KPIs used for matching.
+   waiting time: pace is ignored after 20 seconds, region after 40 seconds.
+
+**Decided**: bot games are unrated. Their stats are kept apart from games against
+people and do not count toward the KPIs used for matching.
 
 ## 9. KPIs: player profile and game records
 
@@ -567,7 +590,7 @@ the shuffle seed and the event log.
 | ------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------- |
 | PWA static files                                             | Workers static assets                                                      | Free                                                    |
 | API: auth, profile, stats, buddies                           | Workers                                                                    | 100,000 requests a day                                  |
-| Matchmaking: the searches that wait; live queues later       | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
+| Matchmaking: the searches that wait, live ones included      | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
 | A game, live or async, one per game                          | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
 | A signed-in player's connection: invites, notifications      | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
 | Accounts, buddies, invites, push subscriptions, stats, games | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
@@ -582,6 +605,8 @@ the shuffle seed and the event log.
 - A search for an opponent of an async game is a row in D1, and one
   transaction matches two of them. The one `Matchmaker` only has an alarm, which
   matches what waits when a player with strikes is open to everybody.
+- The live searches are held by another `Matchmaker`, one for all of them, with
+  a hibernating WebSocket each.
 - An async game is the same `GameRoom`, idle between turns. Its state lives in
   the Durable Object's SQLite storage; an alarm fires at the deadline.
 - Push notifications use the Web Push standard with VAPID: the private key is a
@@ -645,7 +670,8 @@ apps/web            React + Vite PWA
   player; the display name, which starts as the first name from Google until the
   player changes it, and whether the player confirmed it; the join date; the
   sign-in sessions (a hash of the token, the time of the sign-in and of a recent
-  visit); the open games of the player, with their pace, whose turn it is and
+  visit); while a player searches for a live game, the mode, the race, the level
+  of the bot, the time the search started and whether they had 3 strikes; the open games of the player, with their pace, whose turn it is and
   until when; the open rematch requests; the open invites to a game (the game,
   who asks whom, the mode, the pace and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
@@ -727,7 +753,7 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 
 ## 12. Open questions
 
-- Live games against strangers, with ratings (section 8).
+- Ratings for games against strangers (section 8).
 - A Play Store listing (section 10).
 - Free chat between players. Quick reactions are decided (section 11); own
   texts, reactions in the list of games and notifications of them are not part

@@ -23,7 +23,7 @@ binding = "CF_VERSION"
 name = "GAME_ROOM"
 class_name = "GameRoom"
 
-# Matches the searches that wait, by its alarm.
+# Matches the searches that wait, by its alarm, and holds the live searches.
 [[durable_objects.bindings]]
 name = "MATCHMAKER"
 class_name = "Matchmaker"

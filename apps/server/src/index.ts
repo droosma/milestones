@@ -1,5 +1,5 @@
 import { BOT_LEVELS, PROFILES, type ProfileId } from '@milestones/engine';
-import type { AlreadyInvited } from '@milestones/protocol';
+import { type AlreadyInvited, LiveSearchQuery } from '@milestones/protocol';
 import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
@@ -199,15 +199,37 @@ async function openSocket(request: Request, env: Env, gameId: string): Promise<R
   // A header holds no text outside Latin-1.
   headers.set('X-Player-Name', encodeURIComponent(auth.player.name));
   const response = await env.GAME_ROOM.get(id).fetch(new Request(request, { headers }));
-  if (!auth.setCookie) {
+  return socketWithCookie(response, auth.setCookie);
+}
+
+/** Adds the renewed session cookie to the reply of a WebSocket upgrade. */
+function socketWithCookie(response: Response, setCookie: string | null): Response {
+  if (!setCookie) {
     return response;
   }
   // The headers of a fetched response cannot change.
   return new Response(null, {
     status: response.status,
     webSocket: response.webSocket,
-    headers: { 'Set-Cookie': auth.setCookie },
+    headers: { 'Set-Cookie': setCookie },
   });
+}
+
+/** Hands the WebSocket upgrade of a search for a live game to the matchmaker,
+ *  and tells it who the player is. */
+async function openSearch(request: Request, env: Env): Promise<Response> {
+  const auth = await playerOf(request, env);
+  if (auth === null) {
+    return unauthorized();
+  }
+  const { searchParams, search } = new URL(request.url);
+  if (!LiveSearchQuery.safeParse(Object.fromEntries(searchParams)).success) {
+    return new Response('Bad request', { status: 400 });
+  }
+  const headers = { Upgrade: 'websocket', 'X-Player-Id': auth.player.id };
+  const stub = env.MATCHMAKER.get(env.MATCHMAKER.idFromName('live'));
+  const response = await stub.fetch(`https://matchmaker/live${search}`, { headers });
+  return socketWithCookie(response, auth.setCookie);
 }
 
 const unauthorized = () => new Response('Unauthorized', { status: 401 });
@@ -261,6 +283,13 @@ export default {
           ? postSearch(request, env, player, ctx)
           : deleteSearch(request, env, player);
       });
+    }
+    if (
+      request.method === 'GET' &&
+      pathname === '/api/search/live' &&
+      request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+    ) {
+      return sameOrigin(request, env) ? openSearch(request, env) : forbidden();
     }
     if (
       pathname === '/api/me/blocks' &&

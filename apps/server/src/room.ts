@@ -118,6 +118,10 @@ export type OpponentBody = { playerId: string };
  *  player is connected to the running live game of the room. */
 export type PlayingBody = { playerId: string };
 
+/** The reply of the internal `POST /join-check`, by which the matchmaker asks
+ *  whether the game of a live match started, and who joined it. */
+export type JoinCheck = { started: boolean; joined: string[] };
+
 /** Kept on every socket; it survives hibernation. The socket has joined once
  *  it has a seat. */
 type Attachment = {
@@ -429,6 +433,9 @@ export class GameRoom extends DurableObject<Env> {
       const body = await request.json<EndInviteBody>();
       return this.ctx.blockConcurrencyWhile(() => this.answerEndInvite(body));
     }
+    if (request.method === 'POST' && pathname === '/join-check') {
+      return this.ctx.blockConcurrencyWhile(() => this.joinCheck());
+    }
     if (request.method === 'POST' && pathname === '/accept-invite') {
       const body = await request.json<AcceptInviteBody>();
       const response = await this.ctx.blockConcurrencyWhile(() => this.acceptInvite(body));
@@ -475,6 +482,27 @@ export class GameRoom extends DurableObject<Env> {
       await this.schedule(room, null);
     }
     return new Response(null, { status: 204 });
+  }
+
+  /** A live match started when its game is dealt, one with the bot when the
+   *  player joined. A game that did not start goes without a result. Runs only
+   *  inside `blockConcurrencyWhile`, which the caller holds. */
+  private async joinCheck(): Promise<Response> {
+    await this.settle();
+    const room = await getRoom(this.ctx.storage);
+    if (!room) {
+      return Response.json({ started: false, joined: [] } satisfies JoinCheck);
+    }
+    const joined = room.seats.flatMap(({ playerId, version }) =>
+      playerId && version !== undefined ? [playerId] : [],
+    );
+    const started = room.seats[1].bot
+      ? joined.length > 0
+      : (await getGame(this.ctx.storage)) !== undefined;
+    if (!started && !(await this.endInvite(room.gameId, 'expired'))) {
+      return Response.json({ error: 'unavailable' }, { status: 503 });
+    }
+    return Response.json({ started, joined } satisfies JoinCheck);
   }
 
   /** Seats the friend of a relaxed invite, who accepts it, and deals. Runs

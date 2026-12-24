@@ -99,6 +99,47 @@ export async function claimOpenGame(
   return there !== null;
 }
 
+/** How many of the 5 open games the player uses at `now`. */
+export async function openGamesOf(db: D1Database, playerId: string, now: number): Promise<number> {
+  const row = await db
+    .prepare(`SELECT ${openGameCount('?1', '?2', '?3', '?4', '?5')} AS count`)
+    .bind(playerId, ...openGameCount.times(now))
+    .first<{ count: number }>();
+  return row!.count;
+}
+
+/** Adds the rows of a live game for both players, or for neither when one is at
+ *  the limit: one statement, so that nothing comes in between. */
+export async function claimMatch(
+  db: D1Database,
+  gameId: string,
+  [first, second]: readonly [string, string],
+  mode: ProfileId,
+  race: boolean,
+  now: number,
+): Promise<boolean> {
+  const room = (player: string) => `${openGameCount(player, '?7', '?8', '?9', '?10')} < ?11`;
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO open_games (game_id, player_id, mode, opened_at, race)
+       SELECT ?1, seat.player_id, ?4, ?5, ?6
+       FROM (SELECT ?2 AS player_id UNION ALL SELECT ?3) AS seat
+       WHERE ${room('?2')} AND ${room('?3')}`,
+    )
+    .bind(
+      gameId,
+      first,
+      second,
+      mode,
+      now,
+      race ? 1 : 0,
+      ...openGameCount.times(now),
+      MAX_OPEN_GAMES,
+    )
+    .run();
+  return meta.changes > 0;
+}
+
 /** Brings the rows of a game up to its move at `movedAt`: whose turn it is and
  *  until when. It also keeps them from getting too old. A write that comes after
  *  that of a later move changes nothing. */

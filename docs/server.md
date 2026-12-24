@@ -259,6 +259,31 @@ Searches for a stranger for an Anytime game. The body is
 Stops the search of the same body. `204`, or `404` when there is none, also once
 it found a game.
 
+### `GET /api/search/live?mode=<mode>&race=1&level=<level>`
+
+The WebSocket of a search for a [live game against a stranger](#live-searches).
+`race` and `level` are optional; `level` is that of the bot, Normal without one.
+It needs a signed-in player (`401`) and follows the [origin rule](#origin-rule)
+(`403`); another query is `400`. The client sends nothing, and closing the socket
+ends the search. The server sends, as `LiveSearchMessage` of
+`packages/protocol`:
+
+| Message     | Fields                    | When                                                                                              |
+| ----------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `searching` | `waitedMs`                | the search waits: on connect, and again when a match did not start because the other did not join |
+| `matched`   | `gameId`, `bot`, `level`? | join the game within 15 seconds; `bot` says whether the opponent is the bot                       |
+| `refused`   | `code`                    | the search ended; the socket closes with code `4000`                                              |
+
+The codes of `refused` are `too-many-games` (5 open games), `replaced` (a newer
+search of the player), `not-joined` (the player did not join the matched game in
+time) and `unavailable`.
+
+After `matched` the page keeps this socket open until it has the first `state`
+of the game: closing it gives up the place in the queue. The server closes it
+with `1000` 15 seconds after the match, when the game started. A socket that
+closes without `refused` and before that was lost: the page connects again with
+the same query and keeps its time waited.
+
 ### `POST /api/me/blocks` and `DELETE /api/me/blocks`
 
 Blocks the other player of a game, or takes that back. The body is
@@ -464,8 +489,54 @@ in a block with them. The last stranger comes last, then a player of the other
 kind (with or without strikes), then the longest waiting one goes first. Whether
 a player has strikes (3 or more in their last 20 games against people) is stored
 when the search starts; the two kinds meet once the one with strikes waited 24
-hours. The one `Matchmaker` Durable Object has an alarm for that moment, which
+hours. The `Matchmaker` instance `anytime` has an alarm for that moment, which
 matches every waiting search that can be matched.
+
+## Live searches
+
+`src/liveQueue.ts` and `src/livePairs.ts`. All live searches are in one
+`Matchmaker` Durable Object, the instance `live`, apart from the Anytime
+searches, so a player can have both. Each has a hibernating WebSocket and an
+entry `search:<playerId>` in the storage of the object. `choose` of
+`livePairs.ts` is a pure function of these searches and the time:
+
+- The longest waiting search chooses first, among those of the same mode and
+  race, of another player and of nobody in a block with them. The last stranger
+  comes last, then a player of the other kind (with or without strikes), then the
+  longest waiting one.
+- A player with strikes is open to everybody after 20 seconds
+  (`LIVE_STRUCK_WAIT_MS`).
+- After 60 seconds (`LIVE_BOT_AFTER_MS`) without a match the search gets the bot.
+
+A match adds the [open games](#open-games) of both in one statement, sets up the
+room and sends `matched`. A search that closed or was replaced meanwhile takes
+the game back, and the other one waits on. The match is kept as `match:<gameId>`
+for 15 seconds (`LIVE_JOIN_MS`). Then the object asks the room
+(`POST /join-check`): a game of two players has started when it is dealt, one
+with the bot when the player joined. A game that did not start is deleted with
+its open games, so it has no result and no strike; who joined waits on with the
+time already waited. Only a game that started sets the last stranger.
+
+A closed socket deletes its entry, except when a deploy closed it. A restart can
+also drop the sockets without a word. Such an entry takes part in no match; when
+its page connects again, it keeps its time waited. It is deleted 60 seconds
+(`LIVE_RESUME_MS`) after its time for the bot.
+
+### Free plan
+
+- **Requests.** Nobody polls, and the client sends no message. A match of two
+  takes about 5 Durable Object requests: the two upgrades, the setup of the room,
+  the join check and the alarm for it. A search that ends with the bot takes about
+  5 too. The free plan has 100,000 a day, shared with the games.
+- **Duration.** The sockets hibernate and there is no timer in memory: the object
+  is awake only for a connect, a close and its one alarm, which fires when a
+  player with strikes opens up (20 s), when a search gets the bot (60 s) and when
+  a match is checked (15 s).
+- **Storage writes.** About 10 rows for each match in the object (entries, match
+  and alarm), of 100,000 a day. D1 gets 2 open games and the last stranger of
+  both.
+- **Time.** In a local test, 200 searches at once are matched into 100 games in
+  under 1 second.
 
 ## Who is online
 
