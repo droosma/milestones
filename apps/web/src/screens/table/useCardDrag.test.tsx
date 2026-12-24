@@ -237,7 +237,7 @@ describe('dragging a hand card', () => {
       const left = Number.parseFloat((this as HTMLElement).style?.translate) || 0;
       return { left, top: 0, width: 10, height: 10 } as DOMRect;
     });
-    const client = table('play');
+    table('play');
     drag(card(/^coral 3/), pile());
     expect(JSON.stringify(frames)).toContain('translate(100px,0px)');
 
