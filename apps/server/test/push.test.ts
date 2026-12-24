@@ -718,6 +718,19 @@ describe('your turn', () => {
     expect((await messageTo(game, game.waiting, game.sent[0]!)).tag).toBe(`turn:${game.gameId}`);
   });
 
+  it('names an Anytime game in the rematch request', async () => {
+    const game = await relaxed();
+    const client = await sit(game, game.ana);
+    client.send(JSON.stringify({ type: 'resign' }));
+    for (const type of ['events', 'state', 'gameOver'] as const) await nextOf(client, type);
+
+    client.send(JSON.stringify({ type: 'rematch' }));
+
+    await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+    const message = await messageTo(game, game.bo, game.sent[0]!);
+    expect(message.body).toBe('Ana wants a rematch in Express · Anytime');
+  });
+
   describe('at the deal of a rematch', () => {
     /** The seat on turn after each deal from here on: 0 is Ana. The seed is
      *  fixed too, as a Block as first discard would skip the starter. */
