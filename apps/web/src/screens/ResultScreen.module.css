@@ -373,7 +373,7 @@
 
   .fairDetails summary {
     min-height: 0;
-    line-height: normal;
+    line-height: inherit;
   }
 
   .rematchNotice {

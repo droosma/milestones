@@ -14,7 +14,7 @@ import { type CardId, type ProfileId, getProfile } from '@milestones/engine';
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
 import { useCardMotion } from '../../motion/useCardMotion';
 import { useGameSounds } from '../../sound/useGameSounds';
-import { useSizes } from '../../ui/useSizes';
+import { isCompactTable, useSizes } from '../../ui/useSizes';
 import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
 import { Board } from './Board';
@@ -44,22 +44,21 @@ const HIT_ERROR_TEXT = {
 type HitErrorName = Extract<ReturnType<GameClient['hit']>, { ok: false }>['error'];
 
 /** The box of the table. On a phone it is as high as the visible window; the
- *  marks let the style sheets follow the steps of useSizes. Flip is compact at
- *  every phone height: it also shows the other side of the opponent's hand. */
+ *  marks let the style sheets follow the steps of useSizes. */
 export function TableFrame(props: {
   ref: Ref<HTMLDivElement>;
   mode: ProfileId;
   children: ReactNode;
 }): JSX.Element {
-  const { wide, compact } = useSizes();
+  const sizes = useSizes();
   const flip = getProfile(props.mode).deck === 'flip';
   return (
     <div
       ref={props.ref}
       className={styles.screen}
-      data-phone={!wide || undefined}
-      data-compact={(!wide && (compact > 0 || flip)) || undefined}
-      data-tight={compact === 2 || undefined}
+      data-phone={!sizes.wide || undefined}
+      data-compact={isCompactTable(sizes, flip) || undefined}
+      data-tight={sizes.compact === 2 || undefined}
     >
       {props.children}
     </div>

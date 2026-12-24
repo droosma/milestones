@@ -14,6 +14,8 @@ const RETURN_MS = 260;
 /** A card held this close to the edge of a scrolling area scrolls it. */
 const SCROLL_EDGE_PX = 24;
 const SCROLL_STEP_PX = 8;
+/** A held card scrolls one step this often, also while it rests. */
+const SCROLL_EVERY_MS = 16;
 
 type Drag = { card: HTMLElement; abort: () => void };
 
@@ -43,6 +45,8 @@ export function useCardDrag(
     // The targets that appear may move the hand: the card stays under the pointer.
     const start = wrapper.getBoundingClientRect();
     let dragging = false;
+    let pointer = { x: startX, y: startY };
+    let scrolling: number | undefined;
 
     const move = (now: globalThis.PointerEvent): void => {
       if (now.pointerId !== pointerId) {
@@ -60,14 +64,18 @@ export function useCardDrag(
         // So the element under the pointer is the target and not the card.
         card.style.pointerEvents = 'none';
         onSelect(id);
+        scrolling = window.setInterval(() => {
+          scrollNearEdge(pointer.x, pointer.y);
+        }, SCROLL_EVERY_MS);
       }
       const box = wrapper.getBoundingClientRect();
       card.style.translate = `${x - (box.left - start.left)}px ${y - (box.top - start.top)}px`;
-      scrollNearEdge(now.clientX, now.clientY);
+      pointer = { x: now.clientX, y: now.clientY };
     };
 
     const stop = (): void => {
       running.current = null;
+      window.clearInterval(scrolling);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -142,10 +150,10 @@ export function useCardDrag(
 function scrollNearEdge(x: number, y: number): void {
   // jsdom has no elementFromPoint.
   let element = document.elementFromPoint?.(x, y) ?? null;
-  while (element !== null && element.scrollHeight <= element.clientHeight) {
+  while (element !== null && !scrollsDown(element)) {
     element = element.parentElement;
   }
-  if (element === null || element === document.documentElement) {
+  if (element === null) {
     return;
   }
   const { top, bottom } = element.getBoundingClientRect();
@@ -154,6 +162,15 @@ function scrollNearEdge(x: number, y: number): void {
   } else if (y > bottom - SCROLL_EDGE_PX) {
     element.scrollTop += SCROLL_STEP_PX;
   }
+}
+
+/** A scroll area with more than it shows. Script can also scroll an
+ *  `overflow: hidden` box, such as the whole table, which must stay put. */
+function scrollsDown(element: Element): boolean {
+  return (
+    element.scrollHeight > element.clientHeight &&
+    ['auto', 'scroll'].includes(getComputedStyle(element).overflowY)
+  );
 }
 
 function preventDefault(event: Event): void {

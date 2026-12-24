@@ -8,7 +8,7 @@ import { ReactionContext } from '../../data/reactions';
 import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
-import { useSizes } from '../../ui/useSizes';
+import { isCompactTable, useSizes } from '../../ui/useSizes';
 import { MODES } from '../modes';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
@@ -110,7 +110,7 @@ export function Board(props: {
                   : view.opponent.rating !== null && `· ${view.opponent.rating}`}
               </span>
             </div>
-            {sizes.compact > 0 && (
+            {isCompactTable(sizes, flip) && (
               <div className={styles.opponentPoints}>{view.opponent.points} pts</div>
             )}
             <div className={styles.opponentMilestone}>

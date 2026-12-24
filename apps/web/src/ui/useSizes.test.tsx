@@ -171,6 +171,8 @@ describe('a low phone window', () => {
     const table = screen.getByRole('status', { name: '' }).closest('[data-phone]');
     expect(table?.hasAttribute('data-compact')).toBe(true);
     expect(table?.hasAttribute('data-tight')).toBe(false);
+    const opponent = screen.getByRole('region', { name: /^Opponent / });
+    expect(within(opponent).getByText(/^\d+ pts$/)).toBeDefined();
   });
 });
 

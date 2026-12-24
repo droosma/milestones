@@ -91,28 +91,98 @@ function drag(from: HTMLElement, to: Element | null, by = 100, end: 'up' | 'canc
 }
 
 describe('a card held near the edge of a scrolling area', () => {
-  it('scrolls it down at the bottom edge and up at the top edge', () => {
-    table('play');
-    const area = document.createElement('div');
-    document.body.append(area);
-    Object.defineProperties(area, {
+  /** A box 50 px high with 200 px of content, its top at `top`. */
+  function box(overflowY: string, top: number): HTMLElement {
+    const element = document.createElement('div');
+    element.style.overflowY = overflowY;
+    Object.defineProperties(element, {
       scrollHeight: { value: 200 },
       clientHeight: { value: 50 },
+      scrollTop: { value: 100, writable: true },
     });
-    area.getBoundingClientRect = () => new DOMRect(0, -40, 100, 50);
+    element.getBoundingClientRect = () => new DOMRect(0, top, 100, 50);
+    return element;
+  }
+  const wait = (): void => {
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+  };
+  /** Holds a card still at y 0, over `element`. */
+  function hold(element: HTMLElement): void {
+    table('play');
+    under = element;
+    pointer('pointerDown', card(/^coral 3/), 0);
+    pointer('pointerMove', window, 50);
+  }
+  afterEach(() => {
+    under?.closest('body > div[style]')?.remove();
+  });
+
+  it.each(['pointerUp', 'pointerCancel'] as const)(
+    'keeps scrolling a resting card down until %s',
+    (end) => {
+      // 10 px above the bottom edge.
+      const area = box('auto', -40);
+      document.body.append(area);
+      hold(area);
+      wait();
+      const first = area.scrollTop;
+      expect(first).toBeGreaterThan(100);
+      wait();
+      expect(area.scrollTop).toBeGreaterThan(first);
+
+      under = area;
+      pointer(end, window, 50);
+      const last = area.scrollTop;
+      wait();
+      expect(area.scrollTop).toBe(last);
+    },
+  );
+
+  it('scrolls up at the top edge', () => {
+    const area = box('scroll', -10);
+    document.body.append(area);
+    hold(area);
+    wait();
+    expect(area.scrollTop).toBeLessThan(100);
+    pointer('pointerCancel', window, 50);
+  });
+
+  it('stops when your turn ends while the card is held', () => {
+    const area = box('auto', -40);
+    document.body.append(area);
+    const client = table('play');
     under = area;
     pointer('pointerDown', card(/^coral 3/), 0);
-
-    // The pointer is at y 0: 10 px above the bottom edge of the area.
     pointer('pointerMove', window, 50);
-    expect(area.scrollTop).toBe(8);
+    act(() => {
+      client.discard(client.view().you.hand[0]!.id);
+    });
+    const last = area.scrollTop;
+    wait();
+    expect(area.scrollTop).toBe(last);
+  });
 
-    area.getBoundingClientRect = () => new DOMRect(0, -10, 100, 50);
-    pointer('pointerMove', window, 60);
-    expect(area.scrollTop).toBe(0);
+  it('passes over boxes that are not scroll areas', () => {
+    const outer = box('auto', -40);
+    const overflowing = box('visible', -40);
+    outer.append(overflowing);
+    document.body.append(outer);
+    hold(overflowing);
+    wait();
+    expect(overflowing.scrollTop).toBe(100);
+    expect(outer.scrollTop).toBeGreaterThan(100);
+    pointer('pointerCancel', window, 50);
+  });
 
-    pointer('pointerCancel', window, 60);
-    area.remove();
+  it('leaves a clipped box alone', () => {
+    const clipped = box('hidden', -40);
+    document.body.append(clipped);
+    hold(clipped);
+    wait();
+    expect(clipped.scrollTop).toBe(100);
+    pointer('pointerCancel', window, 50);
   });
 });
 
