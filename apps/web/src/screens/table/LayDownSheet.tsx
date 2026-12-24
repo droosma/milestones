@@ -11,6 +11,8 @@ import {
   faceOf,
   formMeld,
   getProfile,
+  hit,
+  possibleStarts,
   runGapValues,
 } from '@milestones/engine';
 
@@ -22,6 +24,7 @@ import { useSizes } from '../../ui/useSizes';
 import { missingLabel, requirementLabel } from './MilestonePanel';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './LayDownSheet.module.css';
+import { runNumberAt } from './runNumbers';
 import { groupFor } from './usableCards';
 import { sortHand, useHandOrder } from './handOrder';
 
@@ -89,8 +92,9 @@ export function groupStatus(
   req: MeldRequirement,
   cards: readonly EngineCard[],
   side: Side,
+  runStart?: number,
 ): { ok: true; text: string } | { ok: false; text: string } {
-  const meld = formMeld(req, cards, side);
+  const meld = formMeld(req, cards, side, { runStart });
   if (meld.ok) {
     return { ok: true, text: readyText(meld.value) };
   }
@@ -131,6 +135,28 @@ function applyArrangement(
     const ids = arrangement?.[index] ?? [];
     return ids.filter((id) => inHand.has(id));
   });
+}
+
+/** The start each run of a lay down of this turn was laid with, so that the
+ *  sheet opens on it. Cards added since can stand below the first card. */
+function laidStarts(
+  groups: readonly CardId[][],
+  melds: readonly LaidMeld[],
+): (number | undefined)[] {
+  return groups.map((ids) => {
+    for (const meld of melds) {
+      const first = meld.cards.findIndex((card) => ids.includes(card.id));
+      if (first >= 0) {
+        return runNumberAt(meld, first);
+      }
+    }
+    return undefined;
+  });
+}
+
+/** The numbers of a run, as its choice button names it: "5 6 7". */
+function runText(meld: LaidMeld): string {
+  return meld.cards.map((_, index) => runNumberAt(meld, index)).join(' ');
 }
 
 /** True when `next` holds every card of `current` in the same group, and more. */
@@ -181,6 +207,11 @@ export function LayDownSheet(props: {
     return Math.max(0, open);
   });
   const [foundNothing, setFoundNothing] = useState(false);
+  // The start chosen for each group that is a run. It counts while the cards
+  // allow it; without one the lowest start counts.
+  const [chosen, setChosen] = useState<(number | undefined)[]>(() =>
+    change ? laidStarts(change.groups, view.you.melds) : [],
+  );
 
   const backToTable = (): void => {
     if (props.onClose !== undefined) {
@@ -208,8 +239,19 @@ export function LayDownSheet(props: {
       const card = cardById.get(id);
       return card === undefined ? [] : [card];
     });
+  // The runs the cards of each group can form, lowest first.
+  const runs = requirements.map((req, index) => {
+    const cards = cardsOf(groups[index]);
+    return possibleStarts(req, cards, view.side).flatMap((runStart) => {
+      const meld = formMeld(req, cards, view.side, { runStart });
+      return meld.ok ? [meld.value] : [];
+    });
+  });
+  const picked = runs.map(
+    (choices, index) => choices.find((meld) => meld.start === chosen[index]) ?? choices[0],
+  );
   const statuses = requirements.map((req, index) =>
-    groupStatus(req, cardsOf(groups[index]), view.side),
+    groupStatus(req, cardsOf(groups[index]), view.side, picked[index]?.start ?? undefined),
   );
   const allOk = requirements.length > 0 && statuses.every((status) => status.ok);
 
@@ -261,8 +303,31 @@ export function LayDownSheet(props: {
     }
   };
 
+  const choose = (index: number, start: number): void => {
+    setChosen((current) =>
+      requirements.map((_, group) => (group === index ? start : current[group])),
+    );
+  };
+
+  // A number card that extends only one of the runs of a group selects it.
+  const chooseByCard = (index: number, cardId: CardId): void => {
+    const card = cardById.get(cardId)!;
+    const choices = runs[index]!;
+    if (choices.length < 2 || faceOf(card, view.side).kind !== 'number') {
+      return;
+    }
+    const fits = choices.flatMap((meld) => {
+      const longer = hit(meld, card, view.side);
+      return longer.ok && longer.value.start !== null ? [longer.value.start] : [];
+    });
+    if (fits.length === 1) {
+      choose(index, fits[0]!);
+    }
+  };
+
   const addCard = (cardId: CardId): void => {
     const target = extras.get(cardId) ?? highlighted;
+    chooseByCard(target, cardId);
     const next = groups.map((group, index) => (index === target ? [...group, cardId] : group));
     setGroups(next);
     setFoundNothing(false);
@@ -289,7 +354,10 @@ export function LayDownSheet(props: {
   };
 
   const layDown = (): void => {
-    const laid = groups.map((cardIds) => ({ cardIds }));
+    const laid = groups.map((cardIds, index) => {
+      const runStart = picked[index]?.start ?? undefined;
+      return runStart === undefined ? { cardIds } : { cardIds, runStart };
+    });
     const result = change ? client?.changeLayDown(laid) : client?.layDown(laid);
     if (result?.ok === true) {
       backToTable();
@@ -346,6 +414,9 @@ export function LayDownSheet(props: {
           {requirements.map((req, index) => {
             const status = statuses[index]!;
             const groupCards = cardsOf(groups[index]);
+            const run = picked[index];
+            const choices = runs[index]!;
+            const wilds = groupCards.filter((card) => faceOf(card, view.side).kind === 'wild');
             const emptySlots = Math.max(0, req.size - groupCards.length);
             const groupClasses = [
               styles.group,
@@ -375,17 +446,25 @@ export function LayDownSheet(props: {
                   </span>
                 </button>
                 <div className={styles.groupCards}>
-                  {groupCards.map((card) => (
-                    <Card
-                      key={card.id}
-                      face={faceOf(card, view.side)}
-                      side={view.side}
-                      width={sizes.sheetGroup}
-                      onClick={() => {
-                        removeCard(card.id);
-                      }}
-                    />
-                  ))}
+                  {(run?.cards ?? groupCards).map((card, position) => {
+                    const face = faceOf(card, view.side);
+                    return (
+                      <Card
+                        key={card.id}
+                        face={face}
+                        side={view.side}
+                        width={sizes.sheetGroup}
+                        standsFor={
+                          run !== undefined && face.kind === 'wild'
+                            ? runNumberAt(run, position)
+                            : undefined
+                        }
+                        onClick={() => {
+                          removeCard(card.id);
+                        }}
+                      />
+                    );
+                  })}
                   {Array.from({ length: emptySlots }, (_, slot) => (
                     <div
                       key={`empty-${slot}`}
@@ -399,6 +478,27 @@ export function LayDownSheet(props: {
                     />
                   ))}
                 </div>
+                {choices.length > 1 && (
+                  <div className={styles.choices}>
+                    <p className={styles.choiceHint}>
+                      {wilds.length === 1 ? 'Where does the wild go?' : 'Where do the wilds go?'}
+                    </p>
+                    {choices.map((meld) => (
+                      <button
+                        key={meld.start}
+                        type="button"
+                        className={styles.choice}
+                        aria-pressed={meld.start === run?.start}
+                        onClick={() => {
+                          choose(index, meld.start!);
+                        }}
+                      >
+                        {meld.start === run?.start && <span aria-hidden="true">✓ </span>}
+                        {runText(meld)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

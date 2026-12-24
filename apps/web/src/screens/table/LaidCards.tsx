@@ -15,6 +15,7 @@ import {
 
 import { Card } from '../../cards/Card';
 import { useSizes } from '../../ui/useSizes';
+import { runNumberAt } from './runNumbers';
 import styles from './Table.module.css';
 
 /** The selected hand card that may hit, the hand it comes from, and what a tap
@@ -64,15 +65,19 @@ export function LaidCards(props: {
       aria-label={props.label ?? 'Laid-down melds'}
     >
       {props.melds.map((meld, meldIndex) => {
-        const cards = meld.cards.map((card) => (
-          <Card
-            key={card.id}
-            motion={`card-${card.id}`}
-            face={faceOf(card, side)}
-            side={side}
-            width={width}
-          />
-        ));
+        const cards = meld.cards.map((card, index) => {
+          const face = faceOf(card, side);
+          return (
+            <Card
+              key={card.id}
+              motion={`card-${card.id}`}
+              face={face}
+              side={side}
+              width={width}
+              standsFor={face.kind === 'wild' ? runNumberAt(meld, index) : undefined}
+            />
+          );
+        });
         const ends = hitting === undefined ? [] : hitEnds(meld, hitting.card, side);
         const pairs = hitting === undefined ? [] : pairHits(meld, hitting.card, hitting.hand, side);
         const key = meld.cards.map((card) => card.id).join();
@@ -126,19 +131,25 @@ export function LaidCards(props: {
             </span>
           );
         }
-        const endButton = (end: RunEnd): JSX.Element => (
-          <button
-            type="button"
-            data-drop
-            className={`${styles.hitEnd} ${styles.hitTarget}`}
-            aria-label={`Hit the ${end} end of ${name}`}
-            onClick={() => {
-              hitting.onHit(meldIndex, end);
-            }}
-          >
-            {end === 'low' ? 'Low' : 'High'}
-          </button>
-        );
+        // Two ends are offered for a wild only, which takes the number there.
+        const endButton = (end: RunEnd): JSX.Element => {
+          const after = hit(meld, hitting.card, side, end);
+          const value = after.ok ? (end === 'low' ? after.value.start : after.value.end) : null;
+          const text = `${end === 'low' ? 'Low' : 'High'} · ${value}`;
+          return (
+            <button
+              type="button"
+              data-drop
+              className={`${styles.hitEnd} ${styles.hitTarget}`}
+              aria-label={`Hit the ${end} end of ${name}: ${text}`}
+              onClick={() => {
+                hitting.onHit(meldIndex, end);
+              }}
+            >
+              {text}
+            </button>
+          );
+        };
         return (
           <span key={key} className={styles.meldGroup}>
             {endButton('low')}

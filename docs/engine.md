@@ -86,6 +86,7 @@ From `melds.ts`.
 | Function                                                                                                                         | What it does                                                                                                                                              |
 | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `formMeld(requirement: MeldRequirement, cards: readonly Card[], side: Side, options?: FormOptions): Result<LaidMeld, MeldError>` | Checks the cards, seen from `side`, against the requirement and returns the laid meld. More cards than `requirement.size` are allowed if every card fits. |
+| `possibleStarts(requirement: MeldRequirement, cards: readonly Card[], side: Side): number[]`                                     | Every `runStart` that `formMeld` accepts for these cards, lowest first. Empty for the kinds that are no run.                                              |
 | `runGapValues(requirement: MeldRequirement, cards: readonly Card[], side: Side): number[] \| null`                               | The number values a run kind still misses (see below). `null` for the kinds that are no run.                                                              |
 
 A `MeldRequirement` pairs a `MeldKind` — `'set'`, `'run'`, `'colorRun'`,

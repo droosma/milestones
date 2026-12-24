@@ -114,12 +114,18 @@ describe('hitting a meld', () => {
     await user.click(screen.getByRole('button', { name: /^wild\b/ }));
     expect(targets()).toHaveLength(2);
     expect(
-      screen.getByRole('button', { name: "Hit the high end of Mira K.'s meld 1" }),
+      screen.getByRole('button', { name: "Hit the high end of Mira K.'s meld 1: High · 10" }),
     ).toBeDefined();
-    await user.click(screen.getByRole('button', { name: "Hit the low end of Mira K.'s meld 1" }));
+    await user.click(
+      screen.getByRole('button', { name: "Hit the low end of Mira K.'s meld 1: Low · 2" }),
+    );
 
     expect(hit).toHaveBeenCalledWith(wild.id, 1, 0, 'low');
     expect(client.view().opponent.melds[0]!.start).toBe(2);
+    // The wild of the run and the one added at the low end show their numbers.
+    const melds = screen.getByRole('group', { name: 'Laid-down melds' });
+    expect(within(melds).getByRole('img', { name: 'wild as 2' }).textContent).toContain('2');
+    expect(within(melds).getByRole('img', { name: 'wild as 5' })).toBeDefined();
   });
 
   it.each([
