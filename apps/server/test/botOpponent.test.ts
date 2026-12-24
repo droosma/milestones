@@ -377,7 +377,9 @@ describe('the turn of the bot', () => {
     await giveBot(room, cardsOf('express', 'number').slice(0, 3));
     await runInDurableObject(room.stub, async (_room, ctx) => {
       const current = (await getGame(ctx.storage))!;
-      const state = { ...current.state, step: 'draw' as const };
+      // The bot draws this card. A drawn Block it would discard, and keep the turn.
+      const drawPile = [...current.state.drawPile, cardsOf('express', 'number')[3]!];
+      const state = { ...current.state, drawPile, step: 'draw' as const };
       await putGame(ctx.storage, { ...current, state });
     });
     const client = await sit(room);
