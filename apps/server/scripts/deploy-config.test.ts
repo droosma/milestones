@@ -45,7 +45,7 @@ describe('deployConfig', () => {
       [
         '[assets]',
         'directory = "../web/dist"',
-        'not_found_handling = "single-page-application"',
+        'not_found_handling = "404-page"',
         'run_worker_first = ["/api/*"]',
       ].join('\n'),
     );

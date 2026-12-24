@@ -9,11 +9,12 @@ const PLACEHOLDER_ID = '00000000-0000-0000-0000-000000000000';
 const D1_TABLE = /^\[\[d1_databases\]\]$/m;
 
 // The Worker also serves the web app. `_headers` in that directory sets the
-// response headers of its files.
+// response headers of its files. The app uses hash routes, so a file that does
+// not exist answers 404 (`404.html`), never the page of the app.
 const ASSETS = `
 [assets]
 directory = "../web/dist"
-not_found_handling = "single-page-application"
+not_found_handling = "404-page"
 run_worker_first = ["/api/*"]
 `;
 

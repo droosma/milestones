@@ -37,7 +37,9 @@ ignores, from it and adds:
 - `database_id`, from the variable `D1_DATABASE_ID`. The workflow finds the D1
   database `milestones`, creates it when it is not there, and passes its id.
 - `[assets]`: the Worker serves the web app of `apps/web/dist`, and runs first
-  only for `/api/*`.
+  only for `/api/*`. A path without a file answers `404` with `404.html`, never
+  the page of the app: the app uses hash routes, so only `/` and `/privacy`
+  are pages.
 
 It fails when `wrangler.toml` has no `[[d1_databases]]` table or names
 `DEV_SIGN_IN` or `APP_ORIGIN`. With `--check` it needs no database id;
@@ -66,6 +68,8 @@ of the Worker as `CF_VERSION`. `CF_VERSION.id` changes with each deploy.
 | Check                                        | Passes when                                     |
 | -------------------------------------------- | ----------------------------------------------- |
 | `/ gives the app`                            | `200` with the page of the app                  |
+| `the bundle of the page is JavaScript`       | the script that `/` names: `200`, as JavaScript |
+| `a missing file gives 404`                   | `404` for a file that is not there              |
 | `/api/health is ok`                          | `200` with `ok: true`                           |
 | `/api/me gives 401`                          | `401`                                           |
 | `/api/me?dev=Ana gives 401`                  | `401`: the dev player is closed                 |

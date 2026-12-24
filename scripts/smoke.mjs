@@ -41,6 +41,19 @@ const CHECKS = /** @type {[string, Check][]} */ ([
     },
   ],
   [
+    'the bundle of the page is JavaScript',
+    async (get) => {
+      const page = await (await get('/')).text();
+      const path = /<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"/.exec(page)?.[1];
+      expect(path, 'the page names no bundle');
+      const response = await get(/** @type {string} */ (path));
+      expectStatus(response, 200);
+      const type = response.headers.get('Content-Type') ?? '';
+      expect(type.includes('javascript'), `it is served as ${type || 'no type'}`);
+    },
+  ],
+  ['a missing file gives 404', async (get) => expectStatus(await get('/assets/missing.js'), 404)],
+  [
     '/api/health is ok',
     async (get, _origin, version) => {
       const response = await get('/api/health');
