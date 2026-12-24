@@ -1,0 +1,64 @@
+import { useEffect } from 'react';
+import type { JSX } from 'react';
+
+import { PACE_TEXT } from '../data/relaxed';
+import { useMyGames } from '../data/stats';
+import { type LinkWords, navigate, redirect } from '../router';
+import styles from './GameScreen.module.css';
+import { RACE_LINE, modeName } from './modes';
+
+/** What a game link opens before the game: what the link says about it, with
+ *  **Play**, which joins, and **No thanks**. A player who has a seat in the game
+ *  already, such as the one who made the link, goes straight to it. */
+export function InvitedScreen({
+  gameId,
+  words,
+}: {
+  gameId: string;
+  words: LinkWords;
+}): JSX.Element {
+  const games = useMyGames();
+  // The lists name only the games in which the player has a seat. Without them
+  // the page shows: Play then takes the player to their own seat.
+  const seated =
+    games.status === 'ready' &&
+    [...games.data.open, ...games.data.finished].some((game) => game.gameId === gameId);
+  const join = (): void => {
+    redirect({ screen: 'game', gameId });
+  };
+  useEffect(() => {
+    if (seated) redirect({ screen: 'game', gameId });
+  }, [seated, gameId]);
+
+  if (seated || games.status === 'loading') {
+    return (
+      <div className={styles.screen}>
+        <p className={styles.hint} role="status">
+          Opening your game…
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.screen}>
+      <h1 className={styles.title}>You are invited to a game</h1>
+      <p className={styles.timeLeft}>
+        {words.mode === undefined ? 'Race' : modeName(words.mode, words.race)}
+      </p>
+      {words.pace && <p className={styles.hint}>{PACE_TEXT[words.pace]}</p>}
+      {words.race && <p className={styles.hint}>{RACE_LINE}</p>}
+      <button type="button" className={styles.copyButton} onClick={join}>
+        Play
+      </button>
+      <button
+        type="button"
+        className={styles.homeButton}
+        onClick={() => {
+          navigate({ screen: 'home' });
+        }}
+      >
+        No thanks
+      </button>
+    </div>
+  );
+}

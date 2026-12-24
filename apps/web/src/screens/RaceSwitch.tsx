@@ -2,6 +2,7 @@ import { useId } from 'react';
 import type { JSX } from 'react';
 
 import { raceSwitch } from '../data/race';
+import { RACE_LINE } from './modes';
 import styles from './RaceSwitch.module.css';
 
 /** The switch that makes the next game a race, with what that means. */
@@ -26,8 +27,7 @@ export function RaceSwitch({ disabled }: { disabled?: boolean }): JSX.Element {
           Race
         </span>
         <span className={styles.line} id={`${id}-line`}>
-          First through all milestones wins. No points, and a hand ends when you have both laid
-          down.
+          {RACE_LINE}
         </span>
       </span>
       <span className={styles.track} aria-hidden="true" />

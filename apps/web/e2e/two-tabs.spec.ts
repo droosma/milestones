@@ -33,6 +33,15 @@ async function startGame(context: BrowserContext) {
   await ben.goto(link);
   await ben.getByRole('button', { name: 'Play as Ben' }).click();
   await expect(ben).toHaveURL(link);
+  // The link says first what the game is.
+  await expect(ben.getByRole('heading', { name: 'You are invited to a game' })).toBeVisible();
+  await ben.setViewportSize({ width: 360, height: 640 });
+  for (const name of ['Play', 'No thanks']) {
+    await expect(ben.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await ben.screenshot({ path: test.info().outputPath('ben-invited.png') });
+  await ben.setViewportSize({ width: 390, height: 844 });
+  await ben.getByRole('button', { name: 'Play', exact: true }).click();
 
   for (const page of [ana, ben]) {
     await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
@@ -269,6 +278,7 @@ test('a game over several days is played by link', async ({ context }, testInfo)
 
   const ben = await open(`Bea${run}`);
   await ben.goto(link);
+  await ben.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(ben.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
   await ana.goto(link);
   await expect(ana.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
@@ -291,6 +301,26 @@ test('a game over several days is played by link', async ({ context }, testInfo)
   }
 
   await resign(mover);
+});
+
+test('Home of a small phone has the race switch and all buttons in view', async ({
+  context,
+}, testInfo) => {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play as Ana' }).click();
+  for (const control of [
+    page.getByRole('button', { name: /^Express/ }),
+    page.getByRole('button', { name: /^Flip/ }),
+    page.getByRole('button', { name: /^Standard/ }),
+    page.getByRole('switch', { name: 'Race' }),
+    page.getByRole('button', { name: 'Play a friend' }),
+    page.getByRole('button', { name: 'Play the bot' }),
+  ]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  await page.screenshot({ path: testInfo.outputPath('home-360.png') });
 });
 
 test('a friend is added by a link', async ({ context }, testInfo) => {
@@ -368,6 +398,7 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
   await casPage.getByRole('button', { name: 'Share a link' }).click();
   const link = await casPage.getByText(/#\/game\//).innerText();
   const eliPage = await open(eli!, link);
+  await eliPage.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(eliPage.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
 
   await expect(row(bo!)).toContainText('Online', { timeout: 40_000 });

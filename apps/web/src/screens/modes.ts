@@ -40,6 +40,10 @@ export const MODES: Record<ProfileId, Mode> = {
 export const modeName = (mode: ProfileId, race?: boolean): string =>
   race ? `${MODES[mode].name} · Race` : MODES[mode].name;
 
+/** What a race is, in one line. */
+export const RACE_LINE =
+  'First through all milestones wins. No points, and a hand ends when you have both laid down.';
+
 /** The order the mode cards appear in on Home. */
 export const MODE_ORDER: readonly ProfileId[] = ['express', 'flip', 'standard'];
 

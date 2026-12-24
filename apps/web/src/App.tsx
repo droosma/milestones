@@ -13,6 +13,7 @@ import { FriendsScreen } from './screens/FriendsScreen';
 import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { InvitedScreen } from './screens/InvitedScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { MatchFoundScreen } from './screens/MatchFoundScreen';
 import { NameSheet } from './screens/NameSheet';
@@ -55,6 +56,10 @@ function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
       // Only a signed-in player gets here, and is on the way to Home.
       return <></>;
     case 'game':
+      // A link with words says first what the game is.
+      if (route.words !== undefined) {
+        return <InvitedScreen key={route.gameId} gameId={route.gameId} words={route.words} />;
+      }
       // The key drops the state of the old game when a rematch opens the next.
       return (
         <GameScreen

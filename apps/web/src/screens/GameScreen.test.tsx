@@ -185,7 +185,8 @@ describe('Play a friend', () => {
       expect(window.location.hash).toBe('');
     }
     expect(localStorage.length).toBe(0);
-    expect(sessionStorage.length).toBe(0);
+    // Only what the link of a new game says about it.
+    expect(Object.keys(sessionStorage)).toEqual(text === null ? ['milestones.link.g1'] : []);
   });
 });
 

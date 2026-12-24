@@ -54,9 +54,10 @@ origin. Ctrl-C stops both.
 
 1. Open the app, sign in (see _Sign-in_), confirm your name the first time,
    pick a mode and press **Play a friend**, then **Share a link**.
-2. Send the friend the link of the waiting screen, `#/game/<id>`.
-3. The friend opens it, signs in and takes the second seat. The server deals,
-   and both see the table.
+2. Send the friend the link of the waiting screen,
+   `#/game/<id>?mode=<mode>&pace=<pace>`.
+3. The friend opens it, signs in, reads what the game is and presses **Play**,
+   which takes the second seat. The server deals, and both see the table.
 
 See _Play a friend_ for the screens of the game route.
 
@@ -64,8 +65,8 @@ To play both seats on one machine, use the two test players, one per tab:
 
 1. In the first tab, press **Play as Ana**, then **Play a friend** and
    **Share a link**, and copy the link.
-2. Paste the link into a new tab and press **Play as Ben**. The tab opens the
-   game, and the server deals.
+2. Paste the link into a new tab, press **Play as Ben** and then **Play**. The
+   tab opens the game, and the server deals.
 
 A second browser or a private window works too. A new tab of a browser that is
 signed in with Google is that same player, so it takes the same seat.
@@ -413,8 +414,10 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `signin`    | `#/signin?error=1`                    | `error`: optional, `1` says that the sign-in did not work. `returnTo`: optional, the hash route to open after the sign-in; a value that does not start with `#/` means Home. In fake mode, a page opened on this route is signed out, so the screenshot script captures the screen. |
 
 `#/game/<id>` opens a game on the server (see _Play a friend_). The id holds
-only letters, digits, `_` and `-`; any other opens home. It has no `ROUTES`
-entry, so the screenshot script does not capture it.
+only letters, digits, `_` and `-`; any other opens home. A game link adds
+`mode`, `pace` (`live` or `relaxed`) and, for a race, `race=1`, see
+[Game links](#game-links). It has no `ROUTES` entry, so the screenshot script
+does not capture it.
 
 The `Name` column is the route name of `ROUTES`, the name the screenshot
 script uses. The scene ids come from `SCENES` in `src/data/scenes.ts`:
@@ -708,20 +711,39 @@ the result use it. The view and the lists carry the option. The waiting page
 takes the mode from the list of open games or the remembered invite, and says
 "Race" while it knows neither.
 
-Whoever opens a game link is dealt in at once, so **Copy** of a race puts
-"Join my Milestones race: <link>" on the clipboard. A normal game copies the
-link alone. After your lay down, the step line says that you are done while the
-other player is on turn. On your own turn it says how to end the turn.
+**Copy** of a race puts "Join my Milestones race: <link>" on the clipboard. A
+normal game copies the link alone. Either link also says it to whoever opens it,
+see [Game links](#game-links).
 
 A race shows no points:
 
 - The table header counts the milestones done, "You 3 · Ben 4".
-- After your lay down the step line says that you are done, except in the draw
-  step and when the time of the other player is over.
+- After your lay down the step line says that you are done while you wait for
+  the other player and their time is not over. On your own turn it says how to
+  end the turn. In a game over several days it keeps "You can leave, your game
+  waits here."
 - The hand-end sheet is titled "Both laid down" when the second lay down ended
   the hand, and lists only the next milestones.
 - A lay down that ends the hand is celebrated over that sheet.
 - The result says "You win the race!" or names the winner of the race.
+
+## Game links
+
+The link of the waiting page says what the game is:
+`#/game/<id>?mode=<mode>&pace=<pace>&race=1`, with `race` only for a race. The
+page takes these from the server, the list of open games or what the tab
+remembers of the game it made (`src/data/friendGame.ts`). While it knows neither
+the mode nor a race, the link is bare.
+
+The words only show what the game is: the game itself decides. The router keeps
+only known values and ignores the rest, and no text of the link is shown.
+
+A link with a known mode or `race=1` opens `src/screens/InvitedScreen.tsx` before
+the game: "You are invited to a game", the mode such as "Express · Race", the
+pace, one line about a race when it is one, **Play** and **No thanks**. **Play**
+opens `#/game/<id>`, which joins. **No thanks** opens Home and tells nobody. A
+bare link, as made before these words, joins at once. A player whose open or
+finished games list the game, such as the one who made it, never sees the page.
 
 ## Find a game
 
@@ -810,7 +832,7 @@ the name of the account; a player without a seat joins as the second player.
 - Before the deal of an [invite](#invites) this browser sent: the wait for that
   friend.
 - Else before the deal, while the other seat is empty: **Waiting for your friend**,
-  the game link and **Copy**. When the other player is in the game but not
+  the [game link](#game-links) and **Copy**. When the other player is in the game but not
   connected: **Waiting for** their name, and the game starts when they are back. A
   refused join shows the reason instead.
 - After the deal: the table. The lay-down sheet opens on the same route.

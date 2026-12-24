@@ -20,7 +20,8 @@ function stepText(view: TableView, timeIsUp: boolean): string {
     // A race has nothing left to win after your lay down. On your own turn the
     // line still says how to end it.
     if (view.race && view.you.laidDown) {
-      return `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
+      const done = `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
+      return view.relaxed ? `${done} You can leave, your game waits here.` : done;
     }
     return view.relaxed
       ? `${opponent} can play now. You can leave, your game waits here`

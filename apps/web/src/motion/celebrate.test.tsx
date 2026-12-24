@@ -456,4 +456,28 @@ describe('a lay down that ends the hand of a race', () => {
     expect(labels()).toEqual([`Milestone ${you.progress.milestone}!`]);
     expect(bits()).toBeGreaterThan(0);
   });
+
+  it('marks the row of the opponent when their lay down ends the hand', () => {
+    const table = testClient({ race: true });
+    const { you, opponent, handNumber } = table.client.view();
+    table.set({
+      you: { ...you, laidDown: true },
+      opponent: { ...opponent, laidDown: false },
+    });
+    render(<Table client={table.client} />);
+    table.set({
+      step: 'done',
+      handNumber: handNumber + 1,
+      you: { ...you, laidDown: false },
+      handSummary: {
+        ...summaryOf(handNumber),
+        wentOut: null,
+        bothLaidDown: true,
+        opponent: { ...score, advanced: true },
+      },
+    });
+    wait(500);
+    expect(screen.getByRole('dialog', { name: 'Both laid down' })).toBeDefined();
+    expect(labels()).toEqual(['Laid down']);
+  });
 });

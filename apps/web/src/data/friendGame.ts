@@ -4,6 +4,7 @@
 import { BOT_LEVELS, type BotLevel, type ProfileId } from '@milestones/engine';
 import { type Pace, PlayerName } from '@milestones/protocol';
 
+import type { LinkWords } from '../router';
 import { apiUrl, isSignedOut } from './api';
 
 /** The limit of open games (DESIGN.md 2). */
@@ -38,6 +39,27 @@ export function isBotGame(gameId: string): boolean {
     return sessionStorage.getItem(botKey(gameId)) !== null;
   } catch {
     return false;
+  }
+}
+
+const linkKey = (gameId: string): string => `milestones.link.${gameId}`;
+
+/** What this tab knows of a game it made for a link, so that the link says what
+ *  the game is before the list of games does. */
+export function madeLinkWords(gameId: string): LinkWords | undefined {
+  try {
+    const stored = sessionStorage.getItem(linkKey(gameId));
+    return stored === null ? undefined : (JSON.parse(stored) as LinkWords);
+  } catch {
+    return undefined;
+  }
+}
+
+function rememberLinkWords(gameId: string, words: LinkWords): void {
+  try {
+    sessionStorage.setItem(linkKey(gameId), JSON.stringify(words));
+  } catch {
+    // Blocked storage: the list of games says it.
   }
 }
 
@@ -93,6 +115,8 @@ export async function createGame(
     const { gameId } = (await response.json()) as { gameId: string };
     if (opponent === 'bot') {
       rememberBotGame(gameId);
+    } else {
+      rememberLinkWords(gameId, { mode, pace: pace ?? 'live', ...(race && { race: true }) });
     }
     return { ok: true, gameId };
   } catch {

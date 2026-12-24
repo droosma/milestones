@@ -83,6 +83,32 @@ describe('formatRoute', () => {
   });
 });
 
+describe('a game link', () => {
+  it('round-trips what it says about the game', () => {
+    const route = {
+      screen: 'game',
+      gameId: 'abc',
+      words: { mode: 'flip', pace: 'relaxed', race: true },
+    } as const;
+    expect(formatRoute(route)).toBe('#/game/abc?mode=flip&pace=relaxed&race=1');
+    expect(parseRoute(formatRoute(route))).toEqual(route);
+  });
+
+  it.each([
+    ['', undefined],
+    ['?mode=chess&pace=fast&race=yes&text=Hi', undefined],
+    ['?pace=live', undefined],
+    ['?mode=chess&race=1', { race: true }],
+    ['?mode=express&pace=fast', { mode: 'express' }],
+  ])('keeps only the known words of "%s"', (query, words) => {
+    expect(parseRoute(`#/game/abc${query}`)).toEqual({
+      screen: 'game',
+      gameId: 'abc',
+      ...(words && { words }),
+    });
+  });
+});
+
 describe('ROUTES', () => {
   it('gives every entry a unique name and a route for every screen', () => {
     const screens = ROUTES.map(({ route }) => route.screen);

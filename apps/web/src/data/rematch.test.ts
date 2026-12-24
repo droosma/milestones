@@ -91,6 +91,7 @@ describe('readyRematches', () => {
       rematches: [],
       friendRequests: [],
       invites: [],
+      searches: [],
     };
 
     expect(readyRematches('p1', games).map((game) => game.gameId)).toEqual(ready);

@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 
 import { type ProfileId, PROFILES } from '@milestones/engine';
+import type { Pace } from '@milestones/protocol';
 
 import { previewsEnabled } from './previews';
+
+/** What a game link says about its game, only to show it to who opens the link:
+ *  the game itself decides. */
+export type LinkWords = { mode?: ProfileId; pace?: Pace; race?: true };
 
 /** Every screen of the app has its own address, so testers and the screenshot
  *  script can open it directly. A route is data, not code. */
@@ -19,7 +24,8 @@ export type Route =
   | { screen: 'friends' }
   | { screen: 'friend'; code: string }
   | { screen: 'signin'; failed: boolean; returnTo: string }
-  | { screen: 'game'; gameId: string };
+  /** `words`: from a game link; without them the page joins at once. */
+  | { screen: 'game'; gameId: string; words?: LinkWords };
 
 /** One entry per screenshot: the name is the PNG file name. Scene names used
  *  later are `standard-hand3`, `flip-wild` and `standard-win`. The `challenge`
@@ -66,6 +72,19 @@ export function parseRoute(hash: string): Route {
   return !previewsEnabled() && PREVIEW_SCREENS.has(route.screen) ? { screen: 'home' } : route;
 }
 
+/** The known words of a game link; unknown values are ignored. Without a mode or
+ *  the race there is nothing to show, so there are none. */
+function linkWords(params: URLSearchParams): LinkWords | undefined {
+  const mode = params.get('mode');
+  const pace = params.get('pace');
+  const words: LinkWords = {
+    ...(mode !== null && isProfileId(mode) && { mode }),
+    ...((pace === 'live' || pace === 'relaxed') && { pace }),
+    ...(params.get('race') === '1' && { race: true }),
+  };
+  return words.mode === undefined && !words.race ? undefined : words;
+}
+
 function parseAnyRoute(hash: string): Route {
   const withoutHash = hash.startsWith('#') ? hash.slice(1) : hash;
   const queryIndex = withoutHash.indexOf('?');
@@ -78,7 +97,8 @@ function parseAnyRoute(hash: string): Route {
   // Only these characters: the id becomes part of the server's URL.
   const gameId = /^game\/([A-Za-z0-9_-]+)$/.exec(path)?.[1];
   if (gameId !== undefined) {
-    return { screen: 'game', gameId };
+    const words = linkWords(params);
+    return { screen: 'game', gameId, ...(words && { words }) };
   }
 
   const code = /^friend\/([A-Za-z0-9_-]+)$/.exec(path)?.[1];
@@ -191,8 +211,17 @@ export function formatRoute(route: Route): string {
       }
       return Object.keys(params).length === 0 ? '#/signin' : withQuery('/signin', params);
     }
-    case 'game':
-      return `#/game/${route.gameId}`;
+    case 'game': {
+      if (route.words === undefined) {
+        return `#/game/${route.gameId}`;
+      }
+      const { mode, pace, race } = route.words;
+      return withQuery(`/game/${route.gameId}`, {
+        ...(mode && { mode }),
+        ...(pace && { pace }),
+        ...(race && { race: '1' }),
+      });
+    }
   }
 }
 
