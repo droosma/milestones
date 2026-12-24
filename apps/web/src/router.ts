@@ -19,6 +19,8 @@ export type Route =
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
+  /** The search for a live game, which starts when the page opens. */
+  | { screen: 'search'; mode: ProfileId; race: boolean }
   | { screen: 'friends' }
   | { screen: 'friend'; code: string }
   | { screen: 'signin'; failed: boolean; returnTo: string }
@@ -28,8 +30,8 @@ export type Route =
 /** One entry per screenshot: the name is the PNG file name. Scene names used
  *  later are `standard-hand3`, `flip-wild` and `standard-win`. The `challenge`
  *  entry shares the buddies screen: it captures the Challenge sheet over the
- *  list. The `game` route (`#/game/<id>`) has no entry: it needs a game on the
- *  server, so the screenshot script cannot open it on its own. */
+ *  list. The `game` route (`#/game/<id>`) and the `search` route have no entry:
+ *  they need the server, so the screenshot script cannot open them on its own. */
 export const ROUTES: { name: string; route: Route }[] = [
   { name: 'home', route: { screen: 'home' } },
   { name: 'table', route: { screen: 'table', scene: 'standard-hand3', sheet: null } },
@@ -124,6 +126,12 @@ function parseAnyRoute(hash: string): Route {
       return { screen: 'buddies', challenge: params.get('challenge') };
     case 'games':
       return { screen: 'games' };
+    case 'search': {
+      const mode = params.get('mode');
+      return mode !== null && isProfileId(mode)
+        ? { screen: 'search', mode, race: params.get('race') === '1' }
+        : { screen: 'home' };
+    }
     case 'friends':
       return { screen: 'friends' };
     case 'signin': {
@@ -168,6 +176,8 @@ export function formatRoute(route: Route): string {
         : withQuery('/buddies', { challenge: route.challenge });
     case 'games':
       return '#/games';
+    case 'search':
+      return withQuery('/search', { mode: route.mode, ...(route.race && { race: '1' }) });
     case 'friends':
       return '#/friends';
     case 'friend':

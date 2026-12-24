@@ -190,7 +190,7 @@ describe('HomeScreen', () => {
     await renderHome();
     await user.click(screen.getByRole('button', { name: /^Standard/ }));
     await user.click(screen.getByRole('button', { name: 'Find an opponent' }));
-    expect(screen.getByRole('dialog').textContent).toContain('wants to play Standard too');
+    expect(screen.getByRole('dialog').textContent).toContain('wants to play Standard now too');
   });
 
   it('opens the buddies screen from the challenge button', async () => {

@@ -80,6 +80,7 @@ const text = () => document.body.textContent;
 
 async function search(): Promise<void> {
   await click('Find an opponent');
+  await click(/^Anytime/);
   await click('Search');
 }
 
@@ -108,6 +109,7 @@ describe('Find an opponent', () => {
     const { client } = server();
     await show(<HomeScreen />, client);
     await click('Find an opponent');
+    await click(/^Anytime/);
     expect(screen.getByRole('dialog').textContent).toContain(
       'We look for somebody who wants to play Express too. You each get up to 3 days per turn. ' +
         'We tell you when it starts.',
@@ -125,6 +127,7 @@ describe('Find an opponent', () => {
       });
     await show(<HomeScreen />, server({ search }).client);
     await click('Find an opponent');
+    await click(/^Anytime/);
     await click('Search');
     expect(button('Cancel').hasAttribute('disabled')).toBe(true);
     await userEvent.keyboard('{Escape}');
@@ -264,6 +267,7 @@ describe('Find an opponent', () => {
     );
     await show(<HomeScreen />, server().client);
     await click('Find an opponent');
+    await click(/^Anytime/);
     expect(await screen.findByRole('button', { name: 'Turn on notifications' })).toBeDefined();
     await click('Cancel');
     await click('Find an opponent');

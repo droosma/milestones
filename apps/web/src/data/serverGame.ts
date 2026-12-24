@@ -72,7 +72,7 @@ const OPEN = 1;
 
 /** No avatar colour is stored for a player: each side has a fixed one. */
 export const YOUR_COLOR = '#1F4A47';
-const OPPONENT_COLOR = '#5B3A6E';
+export const OPPONENT_COLOR = '#5B3A6E';
 
 /** What the result needs of this browser: the seed hash of the deal, kept in
  *  `sessionStorage` so it survives a reload. The first one received stays: a
