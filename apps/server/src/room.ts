@@ -510,13 +510,14 @@ export class GameRoom extends DurableObject<Env> {
     const { seat } = attachmentOf(ws);
     if (seat !== null) {
       await this.ctx.blockConcurrencyWhile(() => this.disconnect(seat));
+      await this.followChange();
       await this.saveFinished();
     }
   }
 
   /** Marks the seat of a lost socket disconnected, which ends nothing. In a
    *  running game a drop is logged and shown; after a deploy the player on turn
-   *  gets the full time again. */
+   *  gets the full time again, which the rows of the open games must follow. */
   private async disconnect(seat: PlayerIndex): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     // A close can follow an error of the same socket: the seat is then already
@@ -537,7 +538,17 @@ export class GameRoom extends DurableObject<Env> {
       await putRoom(this.ctx.storage, room);
       return;
     }
-    const timed = byDeploy && room.pace !== 'relaxed' ? { ...game, deadline: turnEnd(room) } : game;
+    const retimed = byDeploy && room.pace !== 'relaxed';
+    const timed = retimed
+      ? {
+          ...game,
+          deadline: turnEnd(room),
+          rowDue: { at: Date.now() + saveDelay(1), attempts: 0 },
+        }
+      : game;
+    if (retimed) {
+      this.unlisted = true;
+    }
     // With nobody watching, the bot plays on at once.
     const changed = withBotTime(room, timed, 0);
     // No await between the writes: they are stored together or not at all.
@@ -547,7 +558,8 @@ export class GameRoom extends DurableObject<Env> {
     await Promise.all([
       putRoom(this.ctx.storage, room),
       putGame(this.ctx.storage, changed),
-      ...(botTurn(room, changed) ? [this.schedule(room, changed)] : []),
+      // For the next move of the bot, or the next try to write the rows.
+      ...(retimed || botTurn(room, changed) ? [this.schedule(room, changed)] : []),
     ]);
     this.broadcast(room, changed);
   }
@@ -661,6 +673,7 @@ export class GameRoom extends DurableObject<Env> {
       const entry = { type: 'forfeit', seat: game.state.current, events } as const;
       await this.commit(room, { ...game, state }, entry, false);
     });
+    await this.followChange();
     await this.saveFinished();
   }
 
@@ -1121,13 +1134,13 @@ export class GameRoom extends DurableObject<Env> {
     if (!room || !game || game.state.status === 'finished') {
       return;
     }
-    const { movedAt } = game;
+    const { movedAt, deadline } = game;
     let written = true;
     try {
       await followOpenGame(this.env.DB, room.gameId, {
         movedAt,
         turnOf: room.seats[game.state.current].playerId,
-        endsAt: game.deadline,
+        endsAt: deadline,
       });
     } catch (error) {
       written = false;
@@ -1140,8 +1153,9 @@ export class GameRoom extends DurableObject<Env> {
     }
     await this.ctx.blockConcurrencyWhile(async () => {
       const current = await getGame(this.ctx.storage);
-      // A later move writes the rows itself.
-      if (!current || current.movedAt !== movedAt || current.state.status === 'finished') {
+      // A later move or a new deadline writes the rows itself.
+      const changed = current?.movedAt !== movedAt || current.deadline !== deadline;
+      if (!current || changed || current.state.status === 'finished') {
         return;
       }
       const next = { ...current, ...(renewed && { openRenewedAt: movedAt }) };
@@ -1424,6 +1438,7 @@ export class GameRoom extends DurableObject<Env> {
    *  the game. */
   override async alarm(): Promise<void> {
     await this.ctx.blockConcurrencyWhile(() => this.settle());
+    await this.followChange();
     const room = await getRoom(this.ctx.storage);
     if (!room) {
       return;
@@ -1444,9 +1459,13 @@ export class GameRoom extends DurableObject<Env> {
       await this.moveBot();
       return;
     }
-    // Read again: the write of the rows changes the game.
+    // Read both again: the game can have ended while D1 was busy.
     await this.ctx.blockConcurrencyWhile(async () => {
-      await this.schedule(room, (await getGame(this.ctx.storage))!);
+      const current = await getRoom(this.ctx.storage);
+      const stored = await getGame(this.ctx.storage);
+      if (current && stored) {
+        await this.schedule(current, stored);
+      }
     });
   }
 }
