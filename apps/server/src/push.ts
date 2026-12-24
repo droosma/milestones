@@ -102,13 +102,18 @@ export type Request =
   | { kind: 'turn'; from: string; gameId: string; endsAt: number; reminder?: boolean }
   | { kind: 'invite'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
   | { kind: 'rematch'; from: string; mode: ProfileId; gameId: string }
-  | { kind: 'friend'; from: string; friendshipId: string };
+  | { kind: 'friend'; from: string; friendshipId: string }
+  | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
 /** The message of a notification and how long it is worth delivering. */
 function messageOf(request: Request, now: number): { message: PushMessage; ttl: number } {
   if (request.kind === 'friend') {
     const body = `${request.from} wants to be friends`;
     return { message: { body, tag: `friend:${request.friendshipId}` }, ttl: FRIEND_TTL_S };
+  }
+  if (request.kind === 'friend-accepted') {
+    const body = `${request.from} is now your friend`;
+    return { message: { body, tag: `friends:${request.friendshipId}` }, ttl: FRIEND_TTL_S };
   }
   if (request.kind === 'turn') {
     const { from, gameId, endsAt, reminder } = request;

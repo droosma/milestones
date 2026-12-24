@@ -108,6 +108,8 @@ export async function deletePlayer(db: D1Database, id: string): Promise<void> {
       'DELETE FROM rematch_invites WHERE asker_id = ?1 OR asked_id = ?1',
       'DELETE FROM game_invites WHERE asker_id = ?1 OR asked_id = ?1',
       'DELETE FROM friendships WHERE asker_id = ?1 OR asked_id = ?1',
+      'DELETE FROM friend_links WHERE player_id = ?',
+      'DELETE FROM friend_link_misses WHERE player_id = ?',
       'UPDATE game_players SET player_id = NULL WHERE player_id = ?',
       'DELETE FROM sessions WHERE player_id = ?',
       'DELETE FROM identities WHERE player_id = ?',

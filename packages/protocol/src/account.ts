@@ -153,6 +153,28 @@ export const FriendLimit = z.object({
 });
 export type FriendLimit = z.infer<typeof FriendLimit>;
 
+/** The code of a friend link: the body of `POST /api/friend-link/open` and
+ *  `accept`, and, optional, of `POST /api/me/friend-link`. */
+export const FriendLinkCode = z.object({ code: z.string().min(1).max(100) });
+
+/** The reply of `POST /api/me/friend-link`. */
+export const FriendLink = FriendLinkCode.extend({ endsAt: z.number() });
+export type FriendLink = z.infer<typeof FriendLink>;
+
+/** The reply of `GET /api/me/friend-link`: null without a working link. */
+export const FriendLinkStatus = z.object({ endsAt: z.number().nullable() });
+export type FriendLinkStatus = z.infer<typeof FriendLinkStatus>;
+
+/** The reply of `POST /api/friend-link/open`: what the link of another player,
+ *  or the own one, means to this player. `name` is that of its owner. */
+export const FriendLinkView = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('ask'), name: z.string() }),
+  z.object({ state: z.literal('own') }),
+  z.object({ state: z.literal('friends'), name: z.string() }),
+  z.object({ state: z.literal('full'), name: z.string(), player: FriendLimit.shape.player }),
+]);
+export type FriendLinkView = z.infer<typeof FriendLinkView>;
+
 /** The body of `GET /api/me/games`. */
 export const MyGames = z.object({
   open: z.array(OpenGameItem),

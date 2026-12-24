@@ -2,6 +2,7 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { makeFriendLink, findFriendLink } from '../src/friendLinks.js';
 import { askFriend } from '../src/friends.js';
 import { addGameInvite } from '../src/gameInvites.js';
 import { listStatsRows, readLog, saveGame } from '../src/games.js';
@@ -85,6 +86,8 @@ async function accountWithData() {
     await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
   }
   await askFriend(env.DB, player.id, opponent.id, Date.now());
+  await makeFriendLink(env.DB, player.id, undefined, Date.now());
+  await findFriendLink(env.DB, player.id, 'wrong', Date.now());
   const device = { endpoint: `https://push.example.net/${name}`, keys: { p256dh: 'k', auth: 'a' } };
   await addSubscription(env.DB, player.id, device, null, Date.now());
   // An invite to a game whose room is gone already.
@@ -111,6 +114,8 @@ describe('DELETE /api/me', () => {
     const after = await dump();
     expect(Object.keys(after).sort()).toEqual(
       [
+        'friend_link_misses',
+        'friend_links',
         'friendships',
         'game_invites',
         'game_players',

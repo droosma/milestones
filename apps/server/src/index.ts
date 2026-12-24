@@ -4,6 +4,13 @@ import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
+import {
+  acceptFriendLink,
+  deleteFriendLink,
+  getFriendLink,
+  openFriendLink,
+  postFriendLink,
+} from './friendLinkRoutes.js';
 import { answerFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { addGameInvite, removeGameInvite } from './gameInvites.js';
 import { friendById } from './friends.js';
@@ -294,6 +301,27 @@ export default {
       return forPlayer(request, env, (player) =>
         sameOrigin(request, env) ? answerFriend(env, friendId, player, accept) : forbidden(),
       );
+    }
+    if (pathname === '/api/me/friend-link') {
+      if (request.method === 'GET') {
+        return forPlayer(request, env, (player) => getFriendLink(env, player));
+      }
+      if (request.method === 'POST' || request.method === 'DELETE') {
+        const post = request.method === 'POST';
+        return forPlayer(request, env, (player) => {
+          if (!sameOrigin(request, env)) return forbidden();
+          return post ? postFriendLink(request, env, player) : deleteFriendLink(env, player);
+        });
+      }
+    }
+    const linkAction = /^\/api\/friend-link\/(open|accept)$/.exec(pathname)?.[1];
+    if (linkAction !== undefined && request.method === 'POST') {
+      return forPlayer(request, env, (player) => {
+        if (!sameOrigin(request, env)) return forbidden();
+        return linkAction === 'open'
+          ? openFriendLink(request, env, player)
+          : acceptFriendLink(request, env, player, ctx);
+      });
     }
     const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
     if (

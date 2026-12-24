@@ -49,7 +49,7 @@ export async function friendById(
 }
 
 /** Why `playerId` and `otherId` cannot get one more friend, or null. */
-async function friendLimit(
+export async function friendLimit(
   db: D1Database,
   playerId: string,
   otherId: string,
@@ -140,6 +140,37 @@ export async function askFriend(
   // Gone: the row changed meanwhile, so it is read again.
   if (refused === 'gone') return askFriend(db, askerId, askedId, askedAt, onAsked);
   return refused ?? 'friend';
+}
+
+export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {
+  return (await pairRow(db, a, b))?.state === 'friends';
+}
+
+/** `playerId` accepts the friend link of `ownerId`: both agree now, so a
+ *  request or a No from before becomes a friendship too. One statement checks
+ *  the link and both limits and writes. `gone` when the link stopped meanwhile. */
+export async function befriendByLink(
+  db: D1Database,
+  ownerId: string,
+  playerId: string,
+  codeHash: string,
+  now: number,
+): Promise<{ friendshipId: string } | FriendLimit | 'already-friends' | 'gone'> {
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO friendships (id, asker_id, asked_id, asked_at, state)
+       SELECT ?1, ?2, ?3, ?4, 'friends'
+       WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
+         AND EXISTS (SELECT 1 FROM friend_links WHERE code_hash = ?6 AND ends_at > ?4)
+       ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'`,
+    )
+    .bind(crypto.randomUUID(), ownerId, playerId, now, MAX_FRIENDS, codeHash)
+    .run();
+  const row = await pairRow(db, ownerId, playerId);
+  if (row?.state === 'friends') {
+    return meta.changes > 0 ? { friendshipId: row.id } : 'already-friends';
+  }
+  return (await friendLimit(db, playerId, ownerId)) ?? 'gone';
 }
 
 /** The player accepts the request with that id. A friendship of theirs stays as

@@ -4,9 +4,19 @@
 import type { ProfileId } from '@milestones/engine';
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MyFriends, MyGames, type Pace, PlayerStats } from '@milestones/protocol';
+import { FriendLinkStatus, MyFriends, MyGames, type Pace, PlayerStats } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
+import {
+  type AcceptLinkResult,
+  type MakeLinkResult,
+  type OpenLinkResult,
+  type StopLinkResult,
+  acceptFriendLink,
+  makeFriendLink,
+  openFriendLink,
+  stopFriendLink,
+} from './friendLink';
 import {
   type AcceptFriendResult,
   type AskResult,
@@ -34,6 +44,12 @@ export interface StatsClient {
   acceptFriend(id: string): Promise<AcceptFriendResult>;
   /** Also declines a request. */
   removeFriend(id: string): Promise<RemoveResult>;
+  friendLink(): Promise<FriendLinkStatus | null>; // as `games()`
+  /** The link to share: that of `code` while it works, else a new one. */
+  makeFriendLink(code: string | null): Promise<MakeLinkResult>;
+  stopFriendLink(): Promise<StopLinkResult>;
+  openFriendLink(code: string): Promise<OpenLinkResult>;
+  acceptFriendLink(code: string): Promise<AcceptLinkResult>;
 }
 
 export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: T };
@@ -59,6 +75,11 @@ export function createStatsClient(): StatsClient {
     askFriend,
     acceptFriend,
     removeFriend,
+    friendLink: () => load('/api/me/friend-link', FriendLinkStatus),
+    makeFriendLink,
+    stopFriendLink,
+    openFriendLink,
+    acceptFriendLink,
   };
 }
 
@@ -189,6 +210,14 @@ export function createFakeStatsClient(): StatsClient {
     askFriend: async () => ({ ok: true, friend: 'asked' }),
     acceptFriend: async () => ({ ok: true }),
     removeFriend: async () => 'removed',
+    friendLink: async () => ({ endsAt: null }),
+    makeFriendLink: async () => ({
+      ok: true,
+      link: { code: 'sample', endsAt: Date.now() + 7 * 24 * HOUR_MS },
+    }),
+    stopFriendLink: async () => 'stopped',
+    openFriendLink: async () => ({ ok: true, view: { state: 'ask', name: 'Ana' } }),
+    acceptFriendLink: async () => ({ ok: true }),
   };
 }
 

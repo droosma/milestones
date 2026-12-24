@@ -306,6 +306,24 @@ describe('each kind of message', () => {
     expect(message.tag).toMatch(/^friend:/);
     expect(message.endsAt).toBeUndefined();
   });
+
+  it('tells the owner of a friend link that somebody accepted it', async () => {
+    const [ana, ben] = [await signIn('Ana'), await signIn('Ben')];
+    const device = await subscribed(ana);
+    const sent = pushService();
+    const { code } = await (
+      await call('POST', '/api/me/friend-link', ana, {})
+    ).json<{
+      code: string;
+    }>();
+
+    expect((await call('POST', '/api/friend-link/accept', ben, { code })).status).toBe(204);
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const message = await decrypt(device, sent[0]!.body);
+    expect(message.body).toBe('Ben is now your friend');
+    expect(message.tag).toMatch(/^friends:/);
+  });
 });
 
 describe('a push service', () => {

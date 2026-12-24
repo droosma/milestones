@@ -252,6 +252,8 @@ describe('NotificationSetting', () => {
     const [played, yours] = [vi.fn(), vi.fn()];
     shown.push({ tag: 'invite:old', close: over }, { tag: 'friend:f1', close: waiting });
     shown.push({ tag: 'turn:theirs', close: played }, { tag: 'turn:mine', close: yours });
+    const news = vi.fn();
+    shown.push({ tag: 'friends:f2', close: news });
 
     await closeOverNotifications({
       open: [
@@ -267,6 +269,7 @@ describe('NotificationSetting', () => {
     expect(waiting).not.toHaveBeenCalled();
     expect(played).toHaveBeenCalled();
     expect(yours).not.toHaveBeenCalled();
+    expect(news).not.toHaveBeenCalled();
   });
 });
 
