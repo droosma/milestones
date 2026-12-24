@@ -1,4 +1,4 @@
-import { PROFILES, type ProfileId } from '@milestones/engine';
+import { BOT_LEVELS, PROFILES, type ProfileId } from '@milestones/engine';
 import type { AlreadyInvited } from '@milestones/protocol';
 import { z } from 'zod';
 
@@ -25,8 +25,10 @@ const CreateGame = z.object({
   mode: z.enum(Object.keys(PROFILES) as [ProfileId, ...ProfileId[]]),
   /** The second seat is kept for the friend of this friendship. */
   friendshipId: z.string().optional(),
-  /** The bot takes the second seat. The web app starts using it in #480. */
+  /** The bot takes the second seat. */
   opponent: z.literal('bot').optional(),
+  /** The level of the bot; Normal without one. */
+  level: z.enum(BOT_LEVELS).optional(),
   /** `relaxed`, for an invite to a friend only: turns of days. */
   pace: z.enum(['live', 'relaxed']).optional(),
 });
@@ -56,6 +58,7 @@ async function createGame(
   if (
     !body.success ||
     (body.data.opponent && body.data.friendshipId !== undefined) ||
+    (body.data.level && !body.data.opponent) ||
     (body.data.pace === 'relaxed' && body.data.friendshipId === undefined)
   ) {
     return new Response('Bad request', { status: 400 });
@@ -64,6 +67,7 @@ async function createGame(
   const gameId = id.toString();
   const { mode, friendshipId, opponent } = body.data;
   const bot = opponent === 'bot' ? (true as const) : undefined;
+  const level = bot && (body.data.level ?? 'normal');
   const relaxed = body.data.pace === 'relaxed';
   const pace = relaxed ? ('relaxed' as const) : undefined;
   let invitedId: string | null = null;
@@ -77,7 +81,7 @@ async function createGame(
   const openedAt = Date.now();
   try {
     const endsAt = invitedId === null ? undefined : openedAt + inviteTtlMs(pace);
-    const row = { gameId, playerId: player.id, mode, openedAt, bot, relaxed, endsAt };
+    const row = { gameId, playerId: player.id, mode, openedAt, bot, level, relaxed, endsAt };
     if (!(await claimOpenGame(env.DB, row))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
@@ -107,7 +111,7 @@ async function createGame(
     mode,
     seats: [seat],
     rematchOf: null,
-    ...(bot && { bot }),
+    ...(bot && { bot, level }),
     ...(invitedId !== null && { invitedId, createdAt: openedAt }),
     ...(pace && { pace }),
   };

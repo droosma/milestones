@@ -8,6 +8,7 @@
 // - Calls in the wrong step are ignored; they never throw.
 
 import {
+  type BotLevel,
   type Card,
   type CardId,
   type Face,
@@ -92,6 +93,8 @@ export type OpponentView = {
   avatarColor: string;
   /** The opponent is the bot: the game has no turn timer. */
   bot?: true;
+  /** The level of the bot. */
+  level?: BotLevel;
   /** The opponent's rating, shown next to the name in the opponent strip;
    *  null when there is none. */
   rating: number | null;

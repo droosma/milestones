@@ -162,6 +162,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.sound`                          | `localStorage`   | `off` once the player turned sound off           |
 | `milestones.bot.<gameId>`                   | `sessionStorage` | that the game is one against the bot             |
 | `milestones.invite.<playerId>`              | `localStorage`   | the last [invites](#invites) the player sent     |
+| `milestones.botLevel`                       | `localStorage`   | the level of the bot the player chose            |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,
@@ -646,7 +647,11 @@ previews, some of these are gone (see _Hidden screens_).
 
 ### Play the bot
 
-One tap sends `POST /api/games` with `mode` and `"opponent": "bot"` and opens
+The first time, **Play the bot** opens a sheet, `src/screens/LevelSheet.tsx`,
+that asks for the level: Easy, Normal or Hard. The device remembers the choice.
+After that one tap starts the game, and **Bot level: <level> · Change** below
+the button opens the sheet again; a change there starts no game. The app sends
+`POST /api/games` with `mode`, `"opponent": "bot"` and `level` and opens
 `#/game/<gameId>`. The server deals at once (see _The bot_ in
 [server.md](server.md)), so there is no waiting screen: until the first state
 arrives, the screen says "Opening your game…". The tab remembers that the game
@@ -654,7 +659,11 @@ is one against the bot for this. A refused start shows the same message on Home
 as for **Play a friend**.
 
 The seat of the bot, Milo, is marked `bot` in the server's messages, and the
-view has `opponent.bot`. Everything that differs follows from it:
+view has `opponent.bot` and `opponent.level`. Everything that differs follows
+from them:
+
+- The table shows the level under the name of Milo, and Games shows it on open
+  and finished games.
 
 - Milo has its own avatar, `src/ui/BotAvatar.tsx`, with a small robot mark, on
   the table, the result and Games.
@@ -668,7 +677,8 @@ view has `opponent.bot`. Everything that differs follows from it:
   plays its turn at once, so a listed game waits for the player. The list of
   the server does not say whose turn it is.
 - Stats counts the games and wins against the bot in one line of their own,
-  "Against the bot: 3 games · 1 win", once there is such a game. The other
+  "Against the bot: 3 games · 1 win", and below it the wins per level, once
+  there is such a game. The other
   numbers count games against people only.
 
 ### Play a friend

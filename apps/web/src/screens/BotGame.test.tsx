@@ -102,6 +102,7 @@ const botOpen: MyGames = {
       bot: true,
       pace: 'relaxed',
       yourTurn: true,
+      level: 'easy',
       endsAt: null,
     },
   ],
@@ -141,6 +142,44 @@ afterEach(() => {
 });
 
 describe('Play the bot', () => {
+  it('remembers the level, which can be changed there', async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response('No', { status: 500 });
+    });
+    renderApp('/');
+    const play = () => user.click(screen.getByRole('button', { name: 'Play the bot' }));
+    await screen.findByRole('button', { name: 'Play the bot' });
+    expect(screen.queryByRole('button', { name: /Bot level/ })).toBeNull();
+    await play();
+    await user.click(screen.getByRole('button', { name: /^Easy/ }));
+    await play();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    cleanup();
+    renderApp('/');
+    await user.click(await screen.findByRole('button', { name: 'Bot level: Easy · Change' }));
+    await user.click(screen.getByRole('button', { name: /^Hard/ }));
+    // A change starts no game.
+    expect(bodies).toHaveLength(2);
+    await play();
+
+    expect(bodies).toMatchObject([{ level: 'easy' }, { level: 'easy' }, { level: 'hard' }]);
+  });
+
+  it('shows the level under the name of the bot', async () => {
+    renderApp('/#/game/g1');
+    await vi.waitFor(() => expect(sockets.length).toBe(1));
+    join();
+    const message = state() as Extract<ServerMessage, { type: 'state' }>;
+    server({ ...message, seats: [message.seats[0], { ...message.seats[1], level: 'hard' }] });
+
+    const opponent = await screen.findByRole('region', { name: 'Opponent Milo' });
+    expect(opponent.textContent).toContain('Hard · Milestone 1');
+  });
+
   it('starts a game of the selected mode with one tap, without a waiting screen', async () => {
     const user = userEvent.setup();
     const fetch = vi.fn(async () => Response.json({ gameId: 'g1' }, { status: 201 }));
@@ -148,11 +187,13 @@ describe('Play the bot', () => {
     renderApp('/');
 
     await user.click(await screen.findByRole('button', { name: 'Play the bot' }));
+    expect(fetch).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /^Hard/ }));
 
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'express', opponent: 'bot' }),
+      body: JSON.stringify({ mode: 'express', opponent: 'bot', level: 'hard' }),
     });
     expect(await screen.findByText('Opening your game…')).toBeDefined();
     expect(screen.queryByText('Waiting for your friend')).toBeNull();
@@ -171,6 +212,7 @@ describe('Play the bot', () => {
     renderApp('/');
 
     await user.click(await screen.findByRole('button', { name: 'Play the bot' }));
+    await user.click(screen.getByRole('button', { name: /^Normal/ }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(text);
     expect(window.location.hash).toBe('');
@@ -253,15 +295,16 @@ describe('Play the bot', () => {
             opponent: 'Milo',
             friend: 'none',
             bot: true,
+            level: 'hard',
           },
         ],
       }),
     });
 
-    const row = await screen.findByRole('button', { name: /Express · Your turn/ });
+    const row = await screen.findByRole('button', { name: /Express · Easy · Your turn/ });
     expect(within(row).getByRole('img', { name: 'Bot' })).toBeDefined();
     const finished = screen.getByRole('region', { name: 'Finished' });
-    expect(finished.textContent).toContain('Won against Milo · Flip');
+    expect(finished.textContent).toContain('Won against Milo · Flip · Hard');
     expect(within(finished).queryByRole('button', { name: 'Add friend' })).toBeNull();
   });
 
@@ -274,6 +317,7 @@ describe('Play the bot', () => {
     renderApp('/#/profile', { stats: async () => ({ ...sample, bot }) });
     await screen.findByText('212 games · since March');
 
-    expect(screen.queryByText(/Against the bot/)?.textContent ?? null).toBe(line);
+    const byLevel = 'Wins by level: Easy 4 · Normal 4 · Hard 1';
+    expect(screen.queryByText(/Against the bot/)?.textContent ?? null).toBe(line && line + byLevel);
   });
 });

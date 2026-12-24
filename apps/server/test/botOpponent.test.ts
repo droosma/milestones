@@ -244,7 +244,7 @@ describe('a new game against the bot', () => {
     expect(client.state.deadline).toBeNull();
     expect(client.state.seats).toEqual([
       { name: 'Ana', connected: true },
-      { name: 'Milo', connected: true, bot: true },
+      { name: 'Milo', connected: true, bot: true, level: 'normal' },
     ]);
     // The first join is no return.
     expect(await readLog(room.stub)).toMatchObject([{ type: 'deal' }]);
@@ -339,11 +339,12 @@ describe('the turn of the bot', () => {
     const client = await sit(room);
     await giveBot(room, cardsOf('express', 'number').slice(0, 3));
     const { state } = await game(room);
+    const { seed } = await game(room);
     const seen = vi.spyOn(bot, 'choose');
 
     await alarm(room);
 
-    expect(seen.mock.calls).toEqual([[viewFor(state, 1)]]);
+    expect(seen.mock.calls).toEqual([[viewFor(state, 1), 'normal', { seed, pickedUp: [] }]]);
     client.close();
   });
 
@@ -570,5 +571,93 @@ describe('the end of a game against the bot', () => {
       expect((await games(room.host)).open).toMatchObject([{ gameId: next.gameId, bot: true }]),
     );
     expect((await games(room.host)).rematches).toEqual([]);
+  });
+});
+
+describe('the level of the bot', () => {
+  const levelGame = async (level: 'easy' | 'hard') => {
+    setClock((now = START));
+    const host = await signIn('Ana');
+    const response = await post(host, { mode: 'express', opponent: 'bot', level });
+    const { gameId } = await response.json<{ gameId: string }>();
+    return { gameId, host, stub: stubOf(gameId) };
+  };
+
+  it.each(['easy', 'hard'] as const)(
+    'plays at %s, shows it and keeps it for the rematch',
+    async (level) => {
+      const room = await levelGame(level);
+      const client = await sit(room);
+
+      expect(client.state.seats[1]).toMatchObject({ bot: true, level });
+      expect((await games(room.host)).open).toMatchObject([{ level }]);
+      await giveBot(room, cardsOf('express', 'number').slice(0, 3));
+      const seen = vi.spyOn(bot, 'choose');
+      await alarm(room);
+      expect(seen.mock.calls[0]![1]).toBe(level);
+      await nextState(client);
+
+      await resign(client);
+      await vi.waitFor(async () =>
+        expect((await games(room.host)).finished).toMatchObject([{ level }]),
+      );
+      expect((await stats(room.host)).botLevels).toMatchObject({
+        [level]: { games: 1, wins: 0, losses: 1 },
+        normal: { games: 0 },
+      });
+
+      client.send(JSON.stringify({ type: 'rematch' }));
+      const { rematchGameId } = await nextOf(client, 'gameOver');
+      const next = await sit({ ...room, gameId: rematchGameId!, stub: stubOf(rematchGameId!) });
+      expect(next.state.seats[1]).toMatchObject({ level });
+    },
+  );
+
+  it('counts a bot game from before the levels as Normal', async () => {
+    const room = await botGame();
+    await runInDurableObject(room.stub, async (_room, ctx) => {
+      const stored = (await ctx.storage.get<Record<string, unknown>>('room'))!;
+      delete stored.level;
+      await ctx.storage.put('room', stored);
+    });
+    await env.DB.prepare('UPDATE open_games SET level = NULL').run();
+    const client = await sit(room);
+
+    expect(client.state.seats[1]).toMatchObject({ level: 'normal' });
+    expect((await games(room.host)).open).toMatchObject([{ level: 'normal' }]);
+
+    await resign(client);
+    await vi.waitFor(async () => expect((await games(room.host)).finished).toHaveLength(1));
+    await env.DB.prepare('UPDATE games SET level = NULL').run();
+    expect((await games(room.host)).finished).toMatchObject([{ level: 'normal' }]);
+    expect((await stats(room.host)).botLevels.normal).toMatchObject({ games: 1 });
+  });
+
+  it('remembers what the player took from the discard pile', async () => {
+    const room = await botGame();
+    const client = await sit(room);
+    await runInDurableObject(room.stub, async (_room, ctx) => {
+      const current = (await getGame(ctx.storage))!;
+      const [number] = cardsOf('express', 'number');
+      const state = {
+        ...current.state,
+        current: 0 as const,
+        step: 'draw' as const,
+        discardPile: [...current.state.discardPile, number!],
+      };
+      await putGame(ctx.storage, { ...current, state, botAt: undefined });
+    });
+
+    client.send(JSON.stringify({ type: 'draw', source: 'discard' }));
+    await nextState(client);
+
+    expect((await game(room)).picked).toEqual([cardsOf('express', 'number')[0]!.id]);
+  });
+
+  it.each([
+    [{ mode: 'express', level: 'hard' }],
+    [{ mode: 'express', opponent: 'bot', level: 'expert' }],
+  ])('refuses %o', async (body) => {
+    expect((await post(await signIn(), body)).status).toBe(400);
   });
 });

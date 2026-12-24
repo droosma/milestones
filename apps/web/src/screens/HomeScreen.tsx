@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import type { BotLevel, ProfileId } from '@milestones/engine';
 import type { FriendItem } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import { formatRate, formatStreak } from '../data/format';
-import { type CreateResult, TOO_MANY_GAMES, createGame } from '../data/friendGame';
+import {
+  type CreateResult,
+  TOO_MANY_GAMES,
+  createGame,
+  rememberBotLevel,
+  savedBotLevel,
+} from '../data/friendGame';
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
@@ -18,7 +24,8 @@ import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { useSizes } from '../ui/useSizes';
 import { FriendChoice } from './FriendChoice';
-import { MODES, MODE_ORDER } from './modes';
+import { LevelSheet } from './LevelSheet';
+import { LEVELS, MODES, MODE_ORDER } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
 
@@ -79,6 +86,8 @@ export function HomeScreen(): JSX.Element {
     Extract<CreateResult, { ok: false }>['reason'],
     'signed-out'
   > | null>(null);
+  const [level, setLevel] = useState(savedBotLevel);
+  const [choosing, setChoosing] = useState<'play' | 'change' | null>(null);
   // A player who left Home while the game was created stays where they are.
   const mounted = useRef(true);
   useEffect(() => {
@@ -109,11 +118,12 @@ export function HomeScreen(): JSX.Element {
     }
   };
 
-  /** Creates a game for a friend with the link, or one against the bot. */
-  const play = async (opponent?: 'bot'): Promise<void> => {
+  /** Creates a game for a friend with the link, or with a `botLevel` one
+   *  against the bot. */
+  const play = async (botLevel?: BotLevel): Promise<void> => {
     setCreating(true);
     setFailure(null);
-    const created = await createGame(selectedId, opponent);
+    const created = await createGame(selectedId, botLevel);
     if (!mounted.current) {
       return;
     }
@@ -135,6 +145,15 @@ export function HomeScreen(): JSX.Element {
       : failure === 'too-many-games'
         ? TOO_MANY_GAMES
         : 'Could not create the game. Try again.';
+
+  const pickLevel = (picked: BotLevel): void => {
+    rememberBotLevel(picked);
+    setLevel(picked);
+    setChoosing(null);
+    if (choosing === 'play') {
+      void play(picked);
+    }
+  };
 
   const modes = (
     <section className={styles.modes} aria-label="Choose a mode">
@@ -278,12 +297,27 @@ export function HomeScreen(): JSX.Element {
               className={previews ? styles.halfButton : styles.friendButton}
               disabled={creating}
               onClick={() => {
-                void play('bot');
+                if (level === null) {
+                  setChoosing('play');
+                } else {
+                  void play(level);
+                }
               }}
             >
               Play the bot
             </button>
           </div>
+          {level !== null && (
+            <button
+              type="button"
+              className={styles.levelButton}
+              onClick={() => {
+                setChoosing('change');
+              }}
+            >
+              Bot level: {LEVELS[level].name} · Change
+            </button>
+          )}
           {choice === null && failureText !== null && (
             <p className={styles.error} role="alert">
               {failureText}
@@ -317,6 +351,16 @@ export function HomeScreen(): JSX.Element {
           onClose={() => {
             setChoice(null);
             setFailure(null);
+          }}
+        />
+      )}
+
+      {choosing !== null && (
+        <LevelSheet
+          selected={level}
+          onPick={pickLevel}
+          onClose={() => {
+            setChoosing(null);
           }}
         />
       )}

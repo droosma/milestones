@@ -1,7 +1,13 @@
 // The stats of one player, all derived from the saved games (DESIGN.md
 // section 9). Pure: no I/O.
 
-import { type GameState, PROFILES, type ProfileId } from '@milestones/engine';
+import {
+  BOT_LEVELS,
+  type BotLevel,
+  type GameState,
+  PROFILES,
+  type ProfileId,
+} from '@milestones/engine';
 import type { PlayerStats, SeatSummary } from '@milestones/protocol';
 
 type EndReason = NonNullable<GameState['endReason']>;
@@ -14,6 +20,7 @@ export type StatsRow = {
   startedFirst: boolean;
   summary: SeatSummary;
   bot: boolean;
+  level?: BotLevel;
   relaxed?: boolean;
 };
 
@@ -65,6 +72,12 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
   return {
     total: record(rows),
     bot: record(all.filter((row) => row.bot)),
+    botLevels: Object.fromEntries(
+      BOT_LEVELS.map((level) => [
+        level,
+        record(all.filter((row) => row.bot && (row.level ?? 'normal') === level)),
+      ]),
+    ) as PlayerStats['botLevels'],
     modes,
     winRate: winRate(rows),
     streak,

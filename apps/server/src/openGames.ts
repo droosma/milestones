@@ -1,7 +1,7 @@
 // The open games of each player on D1 (migrations/0002_open_games.sql), which
 // the limit of DESIGN.md section 2 counts and the list of games shows.
 
-import type { ProfileId } from '@milestones/engine';
+import type { BotLevel, ProfileId } from '@milestones/engine';
 import type { OpenGameItem } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
@@ -37,6 +37,7 @@ export type OpenGame = {
   mode: ProfileId;
   openedAt: number;
   bot?: boolean | undefined;
+  level?: BotLevel | undefined;
   /** A relaxed game between two players. */
   relaxed?: boolean | undefined;
   /** When the invite to the game ends, for a game that waits for a friend. */
@@ -49,14 +50,14 @@ export type OpenGame = {
  *  row. `replaces` is a finished game whose row no longer counts. */
 export async function claimOpenGame(
   db: D1Database,
-  { gameId, playerId, mode, openedAt, bot = false, relaxed = false, endsAt }: OpenGame,
+  { gameId, playerId, mode, openedAt, bot = false, level, relaxed = false, endsAt }: OpenGame,
   replaces: string | null = null,
 ): Promise<boolean> {
   const { meta } = await db
     .prepare(
       `INSERT OR IGNORE INTO open_games
-         (game_id, player_id, mode, opened_at, bot, relaxed, ends_at)
-       SELECT ?1, ?2, ?3, ?4, ?7, ?8, ?9
+         (game_id, player_id, mode, opened_at, bot, relaxed, ends_at, level)
+       SELECT ?1, ?2, ?3, ?4, ?7, ?8, ?9, ?13
        WHERE (SELECT COUNT(*) FROM open_games
               WHERE player_id = ?2 AND ${counts('open_games', '?10', '?11', '?12')}
                 AND game_id IS NOT ?5) < ?6`,
@@ -72,6 +73,7 @@ export async function claimOpenGame(
       relaxed ? 1 : 0,
       endsAt ?? null,
       ...oldest(openedAt),
+      level ?? null,
     )
     .run();
   if (meta.changes > 0) {
@@ -131,7 +133,7 @@ export async function listOpenGameItems(
   const { results } = await db
     .prepare(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
-         CASE mine.bot WHEN 1 THEN ?5 ELSE players.name END AS opponent, mine.bot,
+         CASE mine.bot WHEN 1 THEN ?5 ELSE players.name END AS opponent, mine.bot, mine.level,
          mine.relaxed, mine.turn, mine.ends_at AS endsAt
        FROM open_games mine
        LEFT JOIN open_games theirs
@@ -142,17 +144,18 @@ export async function listOpenGameItems(
     )
     .bind(playerId, ...oldest(now), BOT_NAME)
     .all<
-      Omit<OpenGameItem, 'bot' | 'pace' | 'yourTurn'> & {
+      Omit<OpenGameItem, 'bot' | 'level' | 'pace' | 'yourTurn'> & {
+        level: BotLevel | null;
         bot: number;
         relaxed: number;
         turn: number | null;
       }
     >();
-  return results.map(({ bot, relaxed, turn, ...item }) => ({
+  return results.map(({ bot, level, relaxed, turn, ...item }) => ({
     ...item,
     pace: bot === 1 || relaxed === 1 ? 'relaxed' : 'live',
     // The bot plays its turn at once, so its rows do not follow the turns.
     yourTurn: bot === 1 || turn === 1,
-    ...(bot === 1 && { bot: true as const }),
+    ...(bot === 1 && { bot: true as const, level: level ?? 'normal' }),
   }));
 }

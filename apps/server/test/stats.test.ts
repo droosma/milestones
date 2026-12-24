@@ -56,6 +56,7 @@ describe('computeStats', () => {
     expect(computeStats([])).toEqual({
       total: none,
       bot: none,
+      botLevels: { easy: none, normal: none, hard: none },
       modes: { standard: none, express: none, flip: none },
       winRate: null,
       streak: null,

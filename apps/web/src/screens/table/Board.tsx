@@ -9,7 +9,7 @@ import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
 import { isCompactTable, useSizes } from '../../ui/useSizes';
-import { MODES } from '../modes';
+import { LEVELS, MODES } from '../modes';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
@@ -114,6 +114,7 @@ export function Board(props: {
               <div className={styles.opponentPoints}>{view.opponent.points} pts</div>
             )}
             <div className={styles.opponentMilestone}>
+              {view.opponent.level && `${LEVELS[view.opponent.level].name} · `}
               Milestone {view.opponent.milestone}
               {opponentMilestone === undefined ? '' : ` · ${opponentMilestone.label}`}
               {view.opponent.laidDown ? ' · laid down' : ''}

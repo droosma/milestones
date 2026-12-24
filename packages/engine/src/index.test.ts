@@ -51,6 +51,10 @@ describe('the package entry point', () => {
       'TIMEOUTS_TO_FORFEIT',
       'viewFor',
       'chooseAction',
+      'BOT_LEVELS',
+      'NO_MEMORY',
+      'notePickups',
+      'recall',
       'planMilestone',
       'simulateGame',
     ] as const;

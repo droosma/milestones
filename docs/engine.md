@@ -556,22 +556,55 @@ Flip.
 ## Bot
 
 From `bot/index.ts`. The bot is one pure function that turns a view into the
-next action: no I/O, no state, and deterministic for a given view, so it can
-stand in for a player in tests and, later, as the matchmaking fallback.
+next action at one of three levels: no I/O, no state, and deterministic for a
+given view, level and memory.
 
-| Function                                 | What it does                                                                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chooseAction(view: PlayerView): Action` | The bot's next action for `view`: the draw of step `'draw'`, and of step `'play'` the lay-down or the hit it finds, or the discard when the hand has neither. |
+| Function                                                                         | What it does                                                                                                                  |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `chooseAction(view: PlayerView, level = 'normal', memory = NO_MEMORY): Action`   | The bot's next action for `view`: the draw of step `'draw'`, and of step `'play'` a lay-down, a hit or a discard.             |
+| `notePickups(ids: CardId[], events: GameEvent[], player: PlayerIndex): CardId[]` | The cards `player` took from the discard pile and still holds, after the events of a move. A flip and a new hand forget them. |
+| `recall(view: PlayerView, seed: string, ids: CardId[]): BotMemory`               | The memory for the bot in the seat of `view`: those cards with their faces, without any that lie on the table.                |
+
+`BOT_LEVELS` lists the `BotLevel`s: `easy`, `normal`, `hard`. A `BotMemory` is
+`{ seed, pickedUp }`; `NO_MEMORY` has neither. The seed of the game only makes
+the mistakes of Easy repeatable.
 
 The **view-only rule**: `chooseAction` reads only the `PlayerView`, the same
-public data a client receives. It never sees the `GameState`, the hidden hand
-of the opponent or the order of the draw pile, so the bot can never cheat with
-information the player could not see. Never call `chooseAction` when it is not
-the bot's turn (`view.current` is not `view.you`) or the game is over
-(`view.status` is `'finished'` or `view.step` is `'hand-over'`): the caller
-drives the bot only on the bot's own turn, while the hand is still in play.
+public data a client receives, and what everybody saw. It never sees the
+`GameState`, the hidden hand of the opponent or the order of the draw pile.
+Never call `chooseAction` when it is not the bot's turn (`view.current` is not
+`view.you`) or the game is over (`view.status` is `'finished'` or `view.step` is
+`'hand-over'`): the caller drives the bot only on the bot's own turn, while the
+hand is still in play.
 
-The heuristics behind the action, each decided by one module:
+**Easy** (`bot/easy.ts`) is Normal with mistakes: it misses a lay-down now and
+then, misses half of the hits, takes a useful discard only one time in four, and
+at times discards any card.
+
+**Hard** (`bot/hard.ts`) draws as Normal does, and:
+
+- Discards the card whose loss leaves the fewest cards missing; among those, one
+  that does not fit a laid group of the opponent (once they laid down, any group)
+  and does not go with what they picked up; among those, the one that keeps the
+  most cards of the deck that would help.
+- Holds a Block until the opponent laid down or has 4 cards or fewer, or until
+  its own turn can finish something.
+- Searches the hits, both ends of a run for a wild and every order, for a way to
+  go out.
+
+**Strength.** The share of simulated games won, 400 per mode with fixed seeds
+and the seats swapped every other game (`winRate`, `bot/strength.ts`):
+
+| Mode     | Normal against Easy | Hard against Normal |
+| -------- | ------------------- | ------------------- |
+| Standard | 97.0%               | 74.0%               |
+| Express  | 90.5%               | 64.0%               |
+| Flip     | 95.3%               | 56.5%               |
+
+`npm test` plays a small version (`bot/strength.test.ts`). The full measurement:
+`BOT_GAMES=400 npx vitest run packages/engine/src/bot/strength.test.ts`.
+
+The heuristics of Normal, each decided by one module:
 
 - **The draw** (`chooseDraw`, `bot/draw.ts`): the top of the discard pile is
   taken only when it beats the draw pile. A Block never is. Before the milestone
@@ -595,7 +628,8 @@ The heuristics behind the action, each decided by one module:
 - **The play** (`choosePlay`, `bot/play.ts`): before the lay-down, the milestone
   goes down as soon as the plan completes it. After it, the first card in hand
   that fits a meld on the table is hit — number faces before wild faces, and
-  the bot's own melds before the opponent's. A hit needs the milestone down, so
+  the bot's own melds before the opponent's. When no single card fits, the next
+  pair goes onto a run of pairs. A hit needs the milestone down, so
   before the lay-down the bot discards, and a hand that fits no meld discards
   too.
 - **The discard** (`chooseDiscard`, `bot/discard.ts`): a Block goes first, because
@@ -627,9 +661,9 @@ lost cards that unit tests miss. Pure: no I/O, and deterministic for a given
 seed — the coin toss that picks the starter comes from the seed, so the same
 seed always gives the same game.
 
-| Function                                                                                 | What it does                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `simulateGame(profileId: ProfileId, seed: string, maxActions = 20000): SimulationResult` | Plays a full game with the bot for both players; throws on an illegal action, a lost card, a hand that ends while the game plays, or a game that passes `maxActions` without finishing. |
+| Function                                                                                                                | What it does                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulateGame(profileId: ProfileId, seed: string, levels = ['normal', 'normal'], maxActions = 20000): SimulationResult` | Plays a full game with the bot for both players, each at the level of its seat; throws on an illegal action, a lost card, a hand that ends while the game plays, or a game that passes `maxActions` without finishing. |
 
 `SimulationResult` holds `winner` (the `PlayerIndex` who won), `hands` (the
 hand number the game ended on), `actions` (the number of actions played),

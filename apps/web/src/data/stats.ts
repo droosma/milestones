@@ -66,6 +66,11 @@ export function createStatsClient(): StatsClient {
 const SAMPLE_STATS: PlayerStats = {
   total: { games: 212, wins: 123, losses: 89 },
   bot: { games: 14, wins: 9, losses: 5 },
+  botLevels: {
+    easy: { games: 4, wins: 4, losses: 0 },
+    normal: { games: 7, wins: 4, losses: 3 },
+    hard: { games: 3, wins: 1, losses: 2 },
+  },
   modes: {
     express: { games: 106, wins: 62, losses: 44 },
     // The design shows an old "Duo" mode; Flip replaces it.

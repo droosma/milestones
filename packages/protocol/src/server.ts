@@ -7,7 +7,7 @@
 import { COLORS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
-import { SeatSummary } from './account.js';
+import { BotLevel, SeatSummary } from './account.js';
 import { ReactionId } from './client.js';
 
 const PlayerIndex = z.union([z.literal(0), z.literal(1)]);
@@ -159,6 +159,8 @@ export const SeatInfo = z.object({
   connected: z.boolean(),
   /** The seat of the bot, not a person. */
   bot: z.literal(true).optional(),
+  /** The level of the bot, on its seat. */
+  level: BotLevel.optional(),
 });
 
 export type SeatInfo = z.infer<typeof SeatInfo>;

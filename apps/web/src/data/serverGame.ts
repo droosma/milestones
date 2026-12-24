@@ -406,6 +406,7 @@ export function createServerGameClient(
         name: opponentName,
         avatarColor: OPPONENT_COLOR,
         ...(seats[them].bot && { bot: true as const }),
+        ...(seats[them].level && { level: seats[them].level }),
         rating: null, // ratings come with matchmaking
         points: opponent.penalty,
         milestone: opponent.milestone + 1,

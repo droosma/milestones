@@ -1,4 +1,4 @@
-import type { ProfileId } from '@milestones/engine';
+import type { BotLevel, ProfileId } from '@milestones/engine';
 
 /** One game mode as screen data: the name and one-line description Home
  *  shows, the typical length, and the icon path drawn in a 24x24 viewBox.
@@ -38,3 +38,10 @@ export const MODES: Record<ProfileId, Mode> = {
 
 /** The order the mode cards appear in on Home. */
 export const MODE_ORDER: readonly ProfileId[] = ['express', 'flip', 'standard'];
+
+/** The levels of the bot, as the screens name them. */
+export const LEVELS: Record<BotLevel, { name: string; description: string }> = {
+  easy: { name: 'Easy', description: 'Makes mistakes, like a new player' },
+  normal: { name: 'Normal', description: 'Plays a solid game' },
+  hard: { name: 'Hard', description: 'Watches what you need' },
+};

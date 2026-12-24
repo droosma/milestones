@@ -5,14 +5,14 @@
 // given view. The other bot modules build on this.
 
 import { type Action } from '../actions.js';
-import { canHit } from '../hits.js';
+import { canHit, pairHits } from '../hits.js';
 import { type PlayerIndex, other } from '../state.js';
-import { type PlayerView } from '../view.js';
+import { type PlayerView, type VisibleCard } from '../view.js';
 import { toCard, toLaidMeld } from './laid.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
 
 /** The next lay-down or hit in step 'play', or null when the bot should
- *  discard now:
+ *  discard now. A card that `notices` refuses is not hit:
  *
  *  - not laid down, and the best plan completes the milestone (`groups` is
  *    not null): the bot lays it down at once. A complete plan always passes
@@ -21,10 +21,14 @@ import { currentMilestoneForView, planMilestone } from './plan.js';
  *    number faces before wild faces and the bot's own melds before the
  *    opponent's. One hit keeps one card for the discard, unless the hit
  *    empties the hand, which goes out;
+ *  - else the first pair in hand that a run of pairs on the table takes;
  *  - otherwise null. A hit needs the milestone down (DESIGN.md 4), so before
  *    the lay-down the bot discards, and once laid down a hand that fits no
  *    meld on the table discards too. */
-export function choosePlay(view: PlayerView): Extract<Action, { type: 'layDown' | 'hit' }> | null {
+export function choosePlay(
+  view: PlayerView,
+  notices: (card: VisibleCard) => boolean = () => true,
+): Extract<Action, { type: 'layDown' | 'hit' }> | null {
   const me = view.players[view.you]!;
 
   if (!me.laidDown) {
@@ -42,7 +46,7 @@ export function choosePlay(view: PlayerView): Extract<Action, { type: 'layDown' 
   const owners: PlayerIndex[] = [view.you, other(view.you)];
   for (const kind of ['number', 'wild'] as const) {
     for (const card of view.hand) {
-      if (card.face.kind !== kind) {
+      if (card.face.kind !== kind || !notices(card)) {
         continue;
       }
       for (const owner of owners) {
@@ -51,6 +55,21 @@ export function choosePlay(view: PlayerView): Extract<Action, { type: 'layDown' 
           if (canHit(toLaidMeld(melds[meldIndex]!), toCard(card), view.side)) {
             return { type: 'hit', cardId: card.id, owner, meldIndex };
           }
+        }
+      }
+    }
+  }
+
+  // No single card fits: a pair may.
+  const hand = view.hand.map(toCard);
+  for (const card of view.hand.filter(notices)) {
+    for (const owner of owners) {
+      const melds = view.players[owner]!.melds;
+      for (let meldIndex = 0; meldIndex < melds.length; meldIndex++) {
+        const [pair] = pairHits(toLaidMeld(melds[meldIndex]!), toCard(card), hand, view.side);
+        if (pair !== undefined) {
+          const { partnerId } = pair;
+          return { type: 'hit', cardId: card.id, secondCardId: partnerId, owner, meldIndex };
         }
       }
     }
