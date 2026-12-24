@@ -138,10 +138,16 @@ export function forgetBlocked(): void {
 // The prefix lets the deletion of the account and a sign-out clear it.
 const key = (playerId: string): string => `milestones.search.${playerId}`;
 
-export function rememberedSearches(playerId: string): SearchItem[] {
+/** A search as this browser remembers it. */
+export type RememberedSearch = SearchItem & {
+  /** The games listed while it waited: none of them can be the one it found. */
+  seen?: string[];
+};
+
+export function rememberedSearches(playerId: string): RememberedSearch[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(key(playerId)) ?? '[]');
-    return Array.isArray(stored) ? (stored as SearchItem[]) : [];
+    return Array.isArray(stored) ? (stored as RememberedSearch[]) : [];
   } catch {
     return [];
   }
@@ -168,9 +174,19 @@ export function forgetSearch(playerId: string, mode: ProfileId, race?: boolean):
 }
 
 export function rememberSearch(playerId: string, search: SearchItem): void {
+  // Asking again for a search that waits keeps what was seen of it.
+  const seen = seenBy(rememberedSearches(playerId), search);
   forgetSearch(playerId, search.mode, search.race);
-  writeSearches(playerId, [...rememberedSearches(playerId), search]);
+  writeSearches(playerId, [...rememberedSearches(playerId), withSeen(search, seen)]);
 }
+
+/** A later search of the same kind ends at another time. */
+const seenBy = (remembered: RememberedSearch[], search: SearchItem): string[] =>
+  remembered.find((other) => sameSearch(other, search) && other.endsAt === search.endsAt)?.seen ??
+  [];
+
+const withSeen = (search: SearchItem, seen: string[]): RememberedSearch =>
+  seen.length === 0 ? search : { ...search, seen };
 
 export type Followed = {
   /** What the browser must still remember. */
@@ -185,8 +201,15 @@ export type Followed = {
  *  tells it. A search the server no longer lists found a game, ran out, or was
  *  stopped somewhere else. */
 export function followSearches(playerId: string, games: MyGames, now: number): Followed {
-  const followed: Followed = { kept: [...games.searches], found: [], missed: [] };
-  for (const search of rememberedSearches(playerId)) {
+  const remembered = rememberedSearches(playerId);
+  // The server takes a search away in the step that opens its game, and reads
+  // the searches after the games: a game beside a waiting search is another one.
+  const listed = [...games.open, ...games.finished].map((game) => game.gameId);
+  const waits = games.searches.map((search) =>
+    withSeen(search, [...new Set([...seenBy(remembered, search), ...listed])]),
+  );
+  const followed: Followed = { kept: waits, found: [], missed: [] };
+  for (const search of remembered) {
     if (games.searches.some((waiting) => sameSearch(waiting, search))) continue;
     // Both times are of the server.
     const askedAt = search.endsAt - SEARCH_TTL_MS;
@@ -194,6 +217,7 @@ export function followSearches(playerId: string, games: MyGames, now: number): F
     const fits = (game: OpenGameItem | FinishedGameItem, startedAt: number): boolean =>
       game.pace === 'relaxed' &&
       !game.bot &&
+      !search.seen?.includes(game.gameId) &&
       startedAt >= askedAt &&
       sameSearch(search, game) &&
       sentInvite(playerId, game.gameId) === null;

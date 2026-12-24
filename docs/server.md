@@ -316,7 +316,9 @@ The games of the signed-in player. Answers:
 "friendRequests": [...], "invites": [...], "searches": [...] }` and
   `Cache-Control: no-store`.
   - `searches`: `{ "mode", "race"?, "endsAt" }` for each waiting
-    [search](#searches), newest first.
+    [search](#searches), newest first. The server reads
+    them after the games, so a game beside a waiting search is never the one
+    that search found.
   - A [race](#race) has `"race": true` in `open`, `finished`, `rematches` and
     `invites`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
