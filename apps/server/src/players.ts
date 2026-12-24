@@ -104,6 +104,7 @@ export async function deletePlayer(db: D1Database, id: string): Promise<void> {
   // The player last: the other rows refer to it.
   await db.batch(
     [
+      'DELETE FROM push_subscriptions WHERE player_id = ?',
       'DELETE FROM rematch_invites WHERE asker_id = ?1 OR asked_id = ?1',
       'DELETE FROM game_invites WHERE asker_id = ?1 OR asked_id = ?1',
       'DELETE FROM friendships WHERE asker_id = ?1 OR asked_id = ?1',

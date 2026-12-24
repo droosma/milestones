@@ -13,6 +13,11 @@ declare global {
       DEV_SIGN_IN?: string;
       GOOGLE_CLIENT_ID?: string;
       GOOGLE_CLIENT_SECRET?: string;
+      /** The keys of Web Push. Without all three, there are no notifications. */
+      VAPID_PUBLIC_KEY?: string;
+      VAPID_PRIVATE_KEY?: string;
+      /** A `mailto:` or `https:` address for the push services. */
+      VAPID_CONTACT?: string;
     }
   }
 }

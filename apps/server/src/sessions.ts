@@ -85,14 +85,23 @@ export async function readSession(
   return { playerId: session.player_id, setCookie: sessionCookie(value) };
 }
 
-/** Ends the session of the request, if any, and clears the cookie. */
-export async function endSession(db: D1Database, request: Request): Promise<{ setCookie: string }> {
+/** What D1 keeps of the session of the request, or null when it has none. */
+export async function sessionHash(request: Request): Promise<string | null> {
   const value = cookieValue(request);
-  if (value !== null) {
-    await db
-      .prepare('DELETE FROM sessions WHERE token_hash = ?')
-      .bind(await sha256Hex(value))
-      .run();
+  return value === null ? null : sha256Hex(value);
+}
+
+/** Ends the session of the request, if any, with the notifications that it
+ *  turned on, and clears the cookie. */
+export async function endSession(db: D1Database, request: Request): Promise<{ setCookie: string }> {
+  const hash = await sessionHash(request);
+  if (hash !== null) {
+    await db.batch(
+      [
+        'DELETE FROM push_subscriptions WHERE session = ?',
+        'DELETE FROM sessions WHERE token_hash = ?',
+      ].map((sql) => db.prepare(sql).bind(hash)),
+    );
   }
   return { setCookie: hostCookie(COOKIE, '', 0) };
 }

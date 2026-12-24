@@ -11,6 +11,7 @@ import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
 import styles from './FriendsScreen.module.css';
 import { MODES, MODE_ORDER } from './modes';
+import { NotificationSetting } from './NotificationSetting';
 import { RematchRequests } from './RematchRequests';
 
 /** The friends screen of `#/friends`: the invites to a game, then the friends
@@ -32,6 +33,7 @@ export function FriendsScreen(): JSX.Element {
           setAttempt((count) => count + 1);
         }}
       />
+      <NotificationSetting />
     </div>
   );
 }

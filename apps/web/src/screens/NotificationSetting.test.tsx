@@ -1,0 +1,243 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { MyGames } from '@milestones/protocol';
+
+import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
+import { closeOverNotifications, syncSubscription } from '../data/push';
+import { createFakeStatsClient, StatsProvider } from '../data/stats';
+import { NotificationSetting } from './NotificationSetting';
+import { RematchRequests } from './RematchRequests';
+
+const KEY =
+  'BA1Hxzyi1RUM1b5wjxsn7nGxAszw2u61m164i3MrAIxHF6YK5h4SDYic-dRuU_RCPCfA5aq9ojSwk5Y2EmClBPs';
+const ENDPOINT = 'https://push.example.net/device';
+const ON = 'Turn on notifications';
+const OFF = 'Turn off notifications';
+
+/** The id of the player of `createFakePlayerClient`. */
+let playerId = '';
+beforeEach(async () => {
+  playerId = (await createFakePlayerClient().me())!.id;
+});
+
+/** A browser with a service worker and push; `permission` is what it holds. */
+function browser(permission: NotificationPermission, answer: NotificationPermission = 'granted') {
+  let current: unknown = null;
+  const shown: { tag: string; close: () => void }[] = [];
+  const unsubscribe = vi.fn(async () => {
+    current = null;
+    return true;
+  });
+  const subscribe = vi.fn(async (options: { applicationServerKey: Uint8Array }) => {
+    current = {
+      endpoint: ENDPOINT,
+      options: { applicationServerKey: options.applicationServerKey.buffer },
+      toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } }),
+      unsubscribe,
+    };
+    return current;
+  });
+  const registration = {
+    pushManager: { getSubscription: async () => current, subscribe },
+    getNotifications: async () => shown,
+  };
+  const notification = {
+    permission,
+    requestPermission: vi.fn(async () => {
+      notification.permission = answer;
+      return answer;
+    }),
+  };
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { getRegistration: async () => registration },
+  });
+  vi.stubGlobal('PushManager', class {});
+  vi.stubGlobal('Notification', notification);
+  return { notification, subscribe, unsubscribe, shown };
+}
+
+/** The server; returns the changes that the app sent. */
+function server(publicKey: string | null = KEY) {
+  const calls: [string, unknown][] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/push')) return Response.json({ publicKey });
+      calls.push([init!.method!, JSON.parse(init!.body as string)]);
+      return new Response(null, { status: 204 });
+    }),
+  );
+  return calls;
+}
+
+function SignedIn({ children }: { children: React.ReactNode }) {
+  return usePlayer().state.status === 'signed-in' ? children : null;
+}
+
+const shownIn = (children: React.ReactNode, stats = createFakeStatsClient()) =>
+  render(
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={stats}>
+        <SignedIn>{children}</SignedIn>
+      </StatsProvider>
+    </PlayerProvider>,
+  );
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('NotificationSetting', () => {
+  it('asks for permission only after a tap, then turns on', async () => {
+    const { notification, subscribe } = browser('default');
+    const calls = server();
+    shownIn(<NotificationSetting />);
+
+    const button = await screen.findByRole('button', { name: ON });
+    expect(notification.requestPermission).not.toHaveBeenCalled();
+    await userEvent.click(button);
+
+    await screen.findByRole('button', { name: OFF });
+    expect(subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }));
+    expect(calls).toEqual([['PUT', { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } }]]);
+  });
+
+  it('turns off on this device', async () => {
+    const { unsubscribe } = browser('default');
+    const calls = server();
+    shownIn(<NotificationSetting />);
+    await userEvent.click(await screen.findByRole('button', { name: ON }));
+
+    await userEvent.click(await screen.findByRole('button', { name: OFF }));
+
+    await screen.findByRole('button', { name: ON });
+    expect(calls.at(-1)).toEqual(['DELETE', { endpoint: ENDPOINT }]);
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['blocked already', 'denied' as const, false],
+    ['blocked at the question', 'default' as const, true],
+  ])('says how to change it when %s', async (_name, permission, tap) => {
+    browser(permission, 'denied');
+    server();
+    shownIn(<NotificationSetting />);
+
+    if (tap) await userEvent.click(await screen.findByRole('button', { name: ON }));
+
+    expect(await screen.findByText(/Notifications are blocked\. To change that/)).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('points an iPhone that has not installed the site to the install line', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Safari/604.1',
+    );
+    server();
+    shownIn(<NotificationSetting />);
+
+    expect(await screen.findByText(/Share, then Add to Home Screen/)).toBeDefined();
+  });
+
+  it('offers nothing when the server has no keys', async () => {
+    browser('default');
+    server(null);
+    const { container } = shownIn(<NotificationSetting />);
+
+    await settled();
+
+    expect(container.textContent).toBe('');
+  });
+
+  it('tells the server again at a sign-in, and ends the one of another player', async () => {
+    const { unsubscribe } = browser('default');
+    const calls = server();
+    shownIn(<NotificationSetting />);
+    await userEvent.click(await screen.findByRole('button', { name: ON }));
+    await screen.findByRole('button', { name: OFF });
+
+    await syncSubscription(playerId);
+    expect(calls.map(([method]) => method)).toEqual(['PUT', 'PUT']);
+    await syncSubscription('somebody-else');
+
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each(['signOut', 'deleteAccount'] as const)('ends with %s', async (action) => {
+    const { unsubscribe } = browser('default');
+    server();
+    function Leave() {
+      const player = usePlayer();
+      return <button onClick={() => void player[action]()}>Leave</button>;
+    }
+    shownIn(
+      <>
+        <NotificationSetting />
+        <Leave />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: ON }));
+    await screen.findByRole('button', { name: OFF });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Leave' }));
+
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalled());
+  });
+
+  it('closes the notifications of requests that are over', async () => {
+    const { shown } = browser('granted');
+    const [over, waiting] = [vi.fn(), vi.fn()];
+    shown.push({ tag: 'invite:old', close: over }, { tag: 'friend:f1', close: waiting });
+
+    await closeOverNotifications({
+      invites: [],
+      rematches: [],
+      friendRequests: [{ id: 'f1', name: 'Bo' }],
+    } as unknown as MyGames);
+
+    expect(over).toHaveBeenCalled();
+    expect(waiting).not.toHaveBeenCalled();
+  });
+});
+
+describe('the offer after a first friend', () => {
+  async function acceptFirst() {
+    const stats = createFakeStatsClient();
+    stats.friends = async () => ({ friends: [{ id: 'f1', name: 'Bo' }], requests: [] });
+    const games = (await stats.games())!;
+    shownIn(
+      <RematchRequests
+        games={{
+          status: 'ready',
+          data: { ...games, friendRequests: [{ id: 'f1', name: 'Bo' }] },
+        }}
+      />,
+      stats,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  }
+
+  it('comes once', async () => {
+    browser('default');
+    server();
+
+    await acceptFirst();
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('button', { name: ON })).toBeNull();
+    cleanup();
+    await acceptFirst();
+    await settled();
+
+    expect(screen.queryByRole('button', { name: ON })).toBeNull();
+  });
+});

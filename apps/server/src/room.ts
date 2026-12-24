@@ -39,6 +39,7 @@ import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from '.
 import { applyIntent } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
+import { notify } from './push.js';
 import { putRematchInvite, removeRematchInvite } from './rematchInvites.js';
 import { createSeed } from './shuffle.js';
 import { recordOf, summarize } from './summary.js';
@@ -986,6 +987,8 @@ export class GameRoom extends DurableObject<Env> {
       const { gameId, mode, rematchAskedAt } = room;
       const row = { gameId, askerId, askedId, mode, askedAt: rematchAskedAt! };
       await putRematchInvite(this.env.DB, row);
+      const from = room.seats[seat].name!;
+      this.ctx.waitUntil(notify(this.env, askedId, { kind: 'rematch', from, mode, gameId }));
     } catch (error) {
       console.error('could not add the rematch request', error);
     }

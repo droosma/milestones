@@ -23,6 +23,7 @@ import { useSizes } from '../ui/useSizes';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { MODES } from './modes';
 import { NameSheet } from './NameSheet';
+import { NotificationSetting } from './NotificationSetting';
 import styles from './ProfileScreen.module.css';
 import { RematchRequests } from './RematchRequests';
 
@@ -235,6 +236,8 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
           <SoundSwitch className={styles.motion!} track={styles.motionTrack!} />
 
           <MotionSwitch />
+
+          <NotificationSetting />
 
           <InstallOffer />
 

@@ -16,4 +16,5 @@ it('runs the later migrations on a database that has the first three', async () 
   expect(await count('rematch_invites')).toEqual({ n: 0 });
   expect(await count('friendships')).toEqual({ n: 0 });
   expect(await count('game_invites')).toEqual({ n: 0 });
+  expect(await count('push_subscriptions')).toEqual({ n: 0 });
 });

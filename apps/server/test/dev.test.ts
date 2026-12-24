@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { createExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +12,7 @@ const LOCAL = 'http://localhost';
 const allowed: Env = { ...env, DEV_SIGN_IN: 'true' };
 
 const get = (url: string, bindings: Env, headers: Record<string, string> = {}) =>
-  worker.fetch(new Request(url, { headers }), bindings);
+  worker.fetch(new Request(url, { headers }), bindings, createExecutionContext());
 
 async function me(name: string, origin = LOCAL): Promise<Player> {
   const response = await get(`${origin}/api/me?dev=${encodeURIComponent(name)}`, allowed);

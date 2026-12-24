@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 
+import { navigate } from '../router';
+
 /** The event of Chromium browsers that offer to install the page. */
 type InstallPrompt = Event & { prompt(): Promise<unknown> };
 
@@ -29,7 +31,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 /** Whether the page runs as the installed app. */
-function installed(): boolean {
+export function installed(): boolean {
   return (
     // Safari on an iPhone says it with its own property.
     (navigator as { standalone?: boolean }).standalone === true ||
@@ -40,7 +42,7 @@ function installed(): boolean {
 /** Safari and the other browsers on an iPhone have "Add to Home Screen" in
  *  their Share menu. The browser inside another app has not, and its user agent
  *  has no `Safari/`. */
-const iphoneBrowser = (): boolean =>
+export const iphoneBrowser = (): boolean =>
   /iPhone|iPod/.test(navigator.userAgent) && navigator.userAgent.includes('Safari/');
 
 function installWay(): InstallWay {
@@ -76,4 +78,11 @@ export function registerServiceWorker(production: boolean): void {
   navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
     console.warn('The service worker did not register', error);
   });
+  // A tap on a notification while the app is open (public/sw.js).
+  navigator.serviceWorker.addEventListener?.('message', (event) => {
+    if ((event.data as { type?: unknown } | null)?.type === 'open-requests') {
+      navigate({ screen: 'games' });
+    }
+  });
+  navigator.serviceWorker.startMessages?.();
 }

@@ -148,9 +148,25 @@ describe('the Deploy workflow', () => {
       GOOGLE_CLIENT_SECRET: SECRETS.GOOGLE_CLIENT_SECRET,
     });
     expect(existsSync(join(dir, 'secrets.json'))).toBe(false);
+    expect(read('apps/server/wrangler.deploy.toml')).not.toContain('VAPID');
     for (const value of Object.values(SECRETS)) {
       expect(run.output).not.toContain(value);
     }
+  });
+
+  it('passes the keys of notifications on only when they are there', () => {
+    const run = runSteps(DEPLOY_STEPS, {
+      VAPID_PRIVATE_KEY: 'private-value',
+      VAPID_PUBLIC_KEY: 'public-value',
+      VAPID_CONTACT: 'mailto:owner@example.com',
+    });
+
+    expect(run.status, run.output).toBe(0);
+    expect(JSON.parse(read('seen-secrets')).VAPID_PRIVATE_KEY).toBe('private-value');
+    expect(read('apps/server/wrangler.deploy.toml')).toContain(
+      '[vars]\nVAPID_PUBLIC_KEY = "public-value"\nVAPID_CONTACT = "mailto:owner@example.com"',
+    );
+    expect(run.output).not.toContain('private-value');
   });
 
   it('creates the database when it does not exist', () => {

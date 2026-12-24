@@ -197,7 +197,7 @@ bars:
   `icon.svg` is the tab icon, `apple-touch-icon.png` the icon of iOS, and
   `icon-maskable-512.png` keeps the mark inside the safe zone, so a launcher can
   cut any shape. The PNGs are renders of `icon.svg`.
-- `public/sw.js`: the service worker. It has no `fetch` handler and uses no
+- `public/sw.js`: the service worker, for [notifications](#notifications). It has no `fetch` handler and uses no
   cache, so a new version shows after a normal reload, installed or not. It is
   there for notifications, and there is no offline play. `src/main.tsx`
   registers it in a production build only.
@@ -217,6 +217,32 @@ because it comes before Profile is open.
 scope of the manifest, so the installed app gets the answer. On an iPhone the
 installed app does not share the sign-in of Safari: the player signs in once
 more there.
+
+## Notifications
+
+`src/data/push.ts` holds the subscription of this browser, and
+`src/screens/NotificationSetting.tsx` shows it on Friends and Stats, and once
+after the player accepts a first friend. The browser asks for permission only
+after a tap on **Turn on notifications**.
+
+| State     | Shows                                                                 |
+| --------- | --------------------------------------------------------------------- |
+| `hidden`  | nothing: no keys on the server, no push in the browser, no worker     |
+| `iphone`  | on an iPhone that has not installed the site: how to install it first |
+| `blocked` | how to allow notifications again                                      |
+| `off`     | **Turn on notifications**                                             |
+| `on`      | **Turn off notifications**, for this device only                      |
+
+Sign out and account deletion end the subscription of the browser, and so does a
+sign-in of another player. A sign-in of the same player sends it to the server
+again.
+
+`public/sw.js` shows each notification. A tap opens Milestones on My games,
+where every request shows. A notification of the same request replaces the
+earlier one. The app closes those whose request no longer waits when it loads
+the games, and the worker closes expired ones when the next one comes: a browser
+allows no silent push to do it. The worker runs in a production build only, so
+`npm run dev` offers no notifications.
 
 ## Layout
 

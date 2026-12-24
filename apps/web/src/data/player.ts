@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 
 import { createFakeAccountClient } from './account';
 import { apiUrl, forgetTestPlayer, isSignedOut } from './api';
+import { dropSubscription } from './push';
 import { refreshMotionSwitch } from '../motion/preference';
 import { refreshSoundSwitch } from '../sound/preference';
 
@@ -198,12 +199,14 @@ export function PlayerProvider({
       },
       async signOut() {
         await client.signOut();
+        void dropSubscription();
         setState({ status: 'signed-out' });
       },
       async deleteAccount() {
         const outcome = await client.deleteAccount();
         if (outcome === 'deleted') {
           clearStoredKeys();
+          void dropSubscription();
           refreshMotionSwitch();
           refreshSoundSwitch();
         }

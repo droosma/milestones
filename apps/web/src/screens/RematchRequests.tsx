@@ -7,10 +7,12 @@ import type { MyGames } from '@milestones/protocol';
 import { MAX_OPEN_GAMES, TOO_MANY_GAMES } from '../data/friendGame';
 import { limitText } from '../data/friends';
 import { usePlayer } from '../data/player';
+import { PUSH_OFFERED_KEY } from '../data/push';
 import { type AcceptResult, readyRematches } from '../data/rematch';
 import { type Loaded, useStatsClient } from '../data/stats';
 import { navigate } from '../router';
 import { MODES } from './modes';
+import { NotificationOffer } from './NotificationSetting';
 import styles from './RematchRequests.module.css';
 
 const NOT_SENT = 'Could not send your answer. Try again.';
@@ -80,6 +82,7 @@ export function RematchRequests({
   const { state, expire } = usePlayer();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [offer, setOffer] = useState(false);
   // Answered here, before the next load leaves it out.
   const [answered, setAnswered] = useState<string[]>([]);
   // A player who left the screen during an answer stays where they are.
@@ -178,7 +181,10 @@ export function RematchRequests({
     if (result.ok || result.reason === 'over') {
       setAnswered((ids) => [...ids, id]);
     }
-    if (result.ok) return;
+    if (result.ok) {
+      if (await isFirstFriend()) setOffer(true);
+      return;
+    }
     // At a limit the request stays: the player can make room and accept it.
     setMessage(
       result.reason === 'limit'
@@ -187,6 +193,15 @@ export function RematchRequests({
           ? 'This friend request is over'
           : NOT_SENT,
     );
+  }
+
+  /** Whether to offer notifications now: once, after the first friend. */
+  async function isFirstFriend(): Promise<boolean> {
+    if (localStorage.getItem(PUSH_OFFERED_KEY) !== null) return false;
+    const list = await client.friends().catch(() => null);
+    if (!mounted.current || list?.friends.length !== 1) return false;
+    localStorage.setItem(PUSH_OFFERED_KEY, '1');
+    return true;
   }
 
   async function declineFriend(id: string): Promise<void> {
@@ -258,6 +273,13 @@ export function RematchRequests({
           }}
         />
       ))}
+      {offer && (
+        <NotificationOffer
+          onClose={() => {
+            setOffer(false);
+          }}
+        />
+      )}
       {message !== null && <p className={styles.message}>{message}</p>}
     </div>
   );
