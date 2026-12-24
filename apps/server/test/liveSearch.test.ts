@@ -149,6 +149,10 @@ const gone = (...searchers: SignedIn[]) =>
     for (const { id } of searchers) expect(keys).not.toContain(`search:${id}`);
   });
 
+/** Waits until a round has set the alarm to `at`. A search hears `searching`
+ *  before its round ran, so an alarm run at once could find none. */
+const alarmAt = (at: number) => vi.waitFor(async () => expect((await stored()).alarm).toBe(at));
+
 /** Gives the player 3 games lost by not responding. */
 async function strike(player: SignedIn) {
   for (let i = 0; i < 3; i++) {
@@ -313,7 +317,7 @@ describe('two searches', () => {
     await strike(ana!);
     const a = await waits(ana!);
     const b = await waits(bo!);
-    await vi.waitFor(async () => expect((await stored()).alarm).toBe(START + 20_000));
+    await alarmAt(START + 20_000);
     expect(a.inbox).toEqual([]);
 
     advance(20_000);
@@ -327,7 +331,7 @@ describe('a search alone', () => {
   it('gets the bot after 60 seconds, and says so', async () => {
     const [ana] = await players('Ana');
     const a = await waits(ana!);
-    await vi.waitFor(async () => expect((await stored()).alarm).toBe(START + 60_000));
+    await alarmAt(START + 60_000);
     advance(59_998);
     await alarm();
     expect(a.inbox).toEqual([]);
@@ -349,6 +353,7 @@ describe('a search alone', () => {
   it('gets the bot at the chosen level, for the same mode and race', async () => {
     const [ana] = await players('Ana');
     const a = await waits(ana!, 'mode=flip&race=1&level=hard');
+    await alarmAt(START + 60_000);
     advance(60_000);
     await alarm();
 
@@ -361,6 +366,7 @@ describe('a search alone', () => {
   it('gets no bot game that stays when the player does not join it', async () => {
     const [ana] = await players('Ana');
     const a = await waits(ana!);
+    await alarmAt(START + 60_000);
     advance(60_000);
     await alarm();
     await matched(a);
@@ -403,10 +409,13 @@ describe('a search alone', () => {
     // sides poll: a promise would carry one side into the context of the other.
     let claiming = false;
     let closed = false;
+    let claimed = false;
     vi.spyOn(openGames, 'claimMatch').mockImplementationOnce(async (...args) => {
       claiming = true;
       await vi.waitFor(() => expect(closed).toBe(true));
-      return claim(...args);
+      const ok = await claim(...args);
+      claimed = true;
+      return ok;
     });
 
     const b = await waits(bo!);
@@ -414,11 +423,13 @@ describe('a search alone', () => {
     a.close();
     await gone(ana!);
     closed = true;
+    // The end state: the match was claimed, and its game and match are gone
+    // again. Until the claim, the searches alone look like this too.
     await vi.waitFor(async () => {
+      expect(claimed).toBe(true);
       expect((await stored()).keys).toEqual([`search:${bo!.id}`]);
+      expect(await openIds(bo!)).toEqual([]);
     });
-
-    expect(await openIds(bo!)).toEqual([]);
     expect(b.inbox).toEqual([]);
   });
 });
@@ -561,6 +572,7 @@ describe('a restart', () => {
   it('that keeps the sockets keeps the search', async () => {
     const [ana] = await players('Ana');
     const a = await waits(ana!);
+    await alarmAt(START + 60_000);
     await evictDurableObject(matchmaker(), { webSockets: 'hibernate' });
 
     advance(60_000);
@@ -587,6 +599,7 @@ describe('a restart', () => {
   it('forgets a search whose page never comes back', async () => {
     const [ana] = await players('Ana');
     await waits(ana!);
+    await alarmAt(START + 60_000);
     env.CF_VERSION.id = 'later-version';
     await evictDurableObject(matchmaker(), { webSockets: 'close' });
 
