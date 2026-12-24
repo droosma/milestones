@@ -891,6 +891,7 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 | `resign`       | none                                                    | concede the game                                   |
 | `claimTimeout` | none                                                    | end the game after the time of the opponent's turn |
 | `rematch`      | none                                                    | ask for a rematch                                  |
+| `react`        | `reaction`: id of a [quick reaction](#quick-reactions)  | send a reaction to both players                    |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
@@ -1139,9 +1140,28 @@ The code is in `apps/server/src/shuffle.ts`.
 The starting player is a separate random coin toss, not part of the seed. A
 rematch gets a new seed.
 
+## Quick reactions
+
+`react` carries one of the ids `clap`, `sweat`, `wow`, `party`, `think` and
+`wave`, never text; any other id gets `bad-message`. The room sends
+`reaction`, with `from` (the seat of the sender) and `reaction`, to the joined
+sockets of both seats. It does this from the deal until the room is deleted,
+also after the end. Before the deal and in a game against the bot the message
+is dropped without an answer. A socket without a seat gets `not-joined`.
+
+A reaction is no move: it is not stored, not in the event log or the stats, and
+changes no alarm. A player who is away misses it. The room passes on at most 1
+a second and 10 a minute for each seat and drops the rest without an error. For
+this it keeps the times of the reactions of the last minute in the KV keys
+`reactionTimes:0` and `reactionTimes:1`, so that neither hibernation nor a new
+socket resets the limits. A page that does not know `reaction` ignores it.
+
 ## Game over and rematch
 
-A game ends when a player wins or resigns, or the waiting player claims it. Each connected seat
+A game ends when a player wins or resigns, or the waiting player claims it.
+After the end, a seat whose socket closes, or comes back after that, is shown
+to the other seat with a new `state`; the app offers
+[reactions](#quick-reactions) until then. Each connected seat
 then gets the final `state` and `gameOver`, with the winner, the end reason,
 the revealed seed and `rematchGameId: null`. A seat that joins after the end
 gets `joined`, the final `state` and `gameOver`.

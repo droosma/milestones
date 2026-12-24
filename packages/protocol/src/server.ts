@@ -8,6 +8,7 @@ import { COLORS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
 import { SeatSummary } from './account.js';
+import { ReactionId } from './client.js';
 
 const PlayerIndex = z.union([z.literal(0), z.literal(1)]);
 const Side = z.enum(['color', 'wild']);
@@ -228,12 +229,20 @@ export const GameOver = z.object({
   handPenalties: z.array(z.tuple([z.number(), z.number()])),
 });
 
+/** A quick reaction of the player of seat `from`, sent to both seats. */
+export const Reaction = z.object({
+  type: z.literal('reaction'),
+  from: PlayerIndex,
+  reaction: ReactionId,
+});
+
 export const ServerMessage = z.discriminatedUnion('type', [
   Joined,
   State,
   Events,
   ErrorMessage,
   GameOver,
+  Reaction,
 ]);
 
 export type ServerMessage = z.infer<typeof ServerMessage>;

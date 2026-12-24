@@ -12,6 +12,7 @@ import {
 import {
   type ErrorCode,
   type Intent,
+  type ReactionId,
   type ServerMessage,
   parseClientMessage,
 } from '@milestones/protocol';
@@ -61,6 +62,12 @@ export const REMATCH_RETRY_MS = 5000;
 /** The close code of a socket that a newer socket of its seat replaced. The
  *  client does not reconnect after it. */
 const REPLACED_CLOSE_CODE = 4000;
+
+/** A player sends at most one reaction in this time, */
+const REACTION_GAP_MS = 1000;
+/** and at most this many in this window. */
+const REACTION_WINDOW_MS = 60_000;
+const REACTIONS_PER_WINDOW = 10;
 
 /** A seat that is taken when the room is created. */
 type SeatInit = { playerId: string; name: string };
@@ -478,6 +485,10 @@ export class GameRoom extends DurableObject<Env> {
         await this.ctx.blockConcurrencyWhile(() => this.rematch(ws, seat));
         return;
       }
+      if (parsed.value.type === 'react') {
+        await this.react(seat, parsed.value.reaction);
+        return;
+      }
       if (parsed.value.type === 'claimTimeout') {
         await this.claimTimeout(ws, seat);
         return;
@@ -536,6 +547,9 @@ export class GameRoom extends DurableObject<Env> {
     const game = await this.readGame(room);
     if (!game || game.state.status === 'finished') {
       await putRoom(this.ctx.storage, room);
+      if (game) {
+        this.showSeats(room, game, seat);
+      }
       return;
     }
     const retimed = byDeploy && room.pace !== 'relaxed';
@@ -562,6 +576,19 @@ export class GameRoom extends DurableObject<Env> {
       ...(retimed || botTurn(room, changed) ? [this.schedule(room, changed)] : []),
     ]);
     this.broadcast(room, changed);
+  }
+
+  /** After the end of a game: shows the other player whether `seat` is still
+   *  there, which decides whether they can send it a reaction. */
+  private showSeats(room: Room, game: StoredGame, seat: PlayerIndex): void {
+    if (room.seats[1].bot) {
+      return;
+    }
+    for (const joined of this.joinedSockets()) {
+      if (joined.seat !== seat) {
+        send(joined.socket, stateFor(room, game, joined.seat));
+      }
+    }
   }
 
   /** The stored game. A running one that an earlier version wrote comes under
@@ -778,6 +805,9 @@ export class GameRoom extends DurableObject<Env> {
     } else if (game) {
       send(ws, stateFor(room, game, seat, handEnd));
       if (game.state.status === 'finished') {
+        if (returning) {
+          this.showSeats(room, game, seat);
+        }
         // The client follows a linked rematch, so do not send it to a gone one.
         if (await this.forgetExpiredRematch(room)) {
           // The alarm has nothing left to clear, so tell the other one here.
@@ -831,6 +861,33 @@ export class GameRoom extends DurableObject<Env> {
       await removeGameInvite(this.env.DB, gameId);
     } catch (error) {
       console.error('could not remove the invite', error);
+    }
+  }
+
+  /** Passes a reaction of `seat` to the sockets of both players. It touches
+   *  neither the game, its log nor the alarm. Before the deal, against the bot
+   *  and above the limits it is dropped without an answer. */
+  private async react(seat: PlayerIndex, reaction: ReactionId): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    if (!room || room.seats[1].bot || !(await getGame(this.ctx.storage))) {
+      return;
+    }
+    // In storage, so that hibernation or a new socket does not reset the limits.
+    const key = `reactionTimes:${seat}`;
+    const now = Date.now();
+    const sent = ((await this.ctx.storage.get<number[]>(key)) ?? []).filter(
+      (at) => now - at < REACTION_WINDOW_MS,
+    );
+    const last = sent[sent.length - 1];
+    if (
+      sent.length >= REACTIONS_PER_WINDOW ||
+      (last !== undefined && now - last < REACTION_GAP_MS)
+    ) {
+      return;
+    }
+    await this.ctx.storage.put(key, [...sent, now]);
+    for (const { socket } of this.joinedSockets()) {
+      send(socket, { type: 'reaction', from: seat, reaction });
     }
   }
 

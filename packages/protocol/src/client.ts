@@ -66,6 +66,17 @@ export const Rematch = z.object({
   type: z.literal('rematch'),
 });
 
+/** The quick reactions a player can send. Only the id travels, never text. */
+export const ReactionId = z.enum(['clap', 'sweat', 'wow', 'party', 'think', 'wave']);
+
+export type ReactionId = z.infer<typeof ReactionId>;
+
+/** Sends a quick reaction to both players. It is no move. */
+export const React = z.object({
+  type: z.literal('react'),
+  reaction: ReactionId,
+});
+
 export const ClientMessage = z.discriminatedUnion('type', [
   Join,
   Draw,
@@ -75,17 +86,18 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Resign,
   ClaimTimeout,
   Rematch,
+  React,
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
 /** The client messages that carry a game intent: everything except `join`,
- *  `claimTimeout` and `rematch`, which the server handles itself. Every intent has the same
+ *  `claimTimeout`, `rematch` and `react`, which the server handles itself. Every intent has the same
  *  shape as the engine `Action`; the type-level test in client.test.ts keeps
  *  the two in step. */
 export type Intent = Exclude<
   ClientMessage,
-  { type: 'join' } | { type: 'claimTimeout' } | { type: 'rematch' }
+  { type: 'join' } | { type: 'claimTimeout' } | { type: 'rematch' } | { type: 'react' }
 >;
 
 /** Parses one raw WebSocket frame into a `ClientMessage`. `bad-json` when

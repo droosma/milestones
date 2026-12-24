@@ -6,6 +6,7 @@ import { CountUp } from '../../motion/CountUp';
 import { useSheetFocus } from '../../ui/useSheetFocus';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './HandEndSheet.module.css';
+import { ReactionButton } from './ReactionButton';
 
 /** The title and the line that explains it. */
 function howItEnded(summary: HandSummary, opponent: string): [string, string] {
@@ -54,11 +55,14 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
         className={`${styles.sheet} ${dialog.sheet}`}
         onKeyDown={sheet.onKeyDown}
       >
-        <header>
-          <p className={styles.caption}>Hand {summary.handNumber} ended</p>
-          <h1 className={styles.title} id={titleId}>
-            {title}
-          </h1>
+        <header className={styles.header}>
+          <div>
+            <p className={styles.caption}>Hand {summary.handNumber} ended</p>
+            <h1 className={styles.title} id={titleId}>
+              {title}
+            </h1>
+          </div>
+          <ReactionButton align="right" />
         </header>
         <p className={styles.line}>{explanation}</p>
         <ul className={styles.players}>

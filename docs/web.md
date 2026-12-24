@@ -1022,6 +1022,29 @@ playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
 calls `client.resign()`; the result follows. Against the bot the menu also has
 a line that the game can be left and waits, and **Home**.
 
+### Quick reactions
+
+In a game on the server against a person, `GameScreen` provides
+`ReactionContext` (`src/data/reactions.ts`, with the six emoji and their names);
+without it, as against the bot and on `#/table` and `#/result`, nothing of this
+shows.
+
+- `ReactionButton.tsx`, **Send a reaction**, opens the six; a tap sends one and
+  closes them. On the table it takes the room left of the titles in the header
+  and shows your avatar, so it covers no card and adds no height. The
+  _Hand-end sheet_ has one too. The result screen has one in its top left
+  corner while both players are connected.
+- `ReactionPopups.tsx` shows a reaction large for 2 seconds beside the avatar
+  of its sender (`data-reaction-anchor`), one per player, and a screen reader
+  reads "Ben: clapping". It takes no tap. Without motion (reduced motion, or
+  the switch on Stats) it only appears and goes.
+- **Hide reactions** in the game menu hides those of the opponent; **Show
+  reactions** brings them back. The choice stays on this device
+  (`milestones.hideReactions` in `localStorage`).
+
+The server client has `react(id)` and `onReaction(listener)`; a reaction makes
+no new view of the table.
+
 ### Connection banner
 
 `ConnectionBanner.tsx` shows under the header while a player is not connected,

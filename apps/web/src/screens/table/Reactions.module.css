@@ -1,0 +1,122 @@
+/* Quick reactions: the button, the choice of six and the ones that pop up. */
+
+.reactions {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* The mark on your avatar that says it opens reactions. */
+.badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  border-radius: 50%;
+  background: var(--color-card);
+}
+
+.badge svg {
+  width: 18px;
+  height: 18px;
+}
+
+.choice {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.choiceRight {
+  right: 0;
+  left: auto;
+}
+
+.option {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 26px;
+  cursor: pointer;
+}
+
+/* Over the table and its sheets, and never in the way of a tap. */
+.popups {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.popup {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  font-size: 48px;
+  line-height: 1;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Without motion it only appears and goes. */
+@media (prefers-reduced-motion: no-preference) {
+  .popup {
+    animation: popAndFloat 2s ease-out both;
+  }
+}
+
+@keyframes popAndFloat {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+
+  12% {
+    opacity: 1;
+    scale: 1.15;
+  }
+
+  20%,
+  65% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+}

@@ -177,6 +177,11 @@
 /* The opponent strip avatar is the shared Avatar component
    (src/ui/Avatar.tsx, issue #157); its colour and sizes come from the props. */
 
+.anchor {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .opponentInfo {
   flex: 1;
   min-width: 0;

@@ -42,9 +42,7 @@ async function finishedRoom() {
 async function askedRoom() {
   const room = await finishedRoom();
   room.guest.close();
-  await vi.waitFor(async () =>
-    expect((await readStorage(room.stub)).room.seats[1].connected).toBe(false),
-  );
+  expect((await nextOf(room.creator, 'state')).seats[1].connected).toBe(false);
   room.creator.send(rematch);
   expect((await nextOf(room.creator, 'gameOver')).rematchVotes).toEqual([true, false]);
   await shown(room.players[1]);
@@ -171,6 +169,7 @@ describe('a rematch request for a player who left', () => {
     again.join();
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
+    expect((await nextOf(room.creator, 'state')).seats[1].connected).toBe(true);
 
     for (const client of [room.creator, again]) {
       expect((await nextOf(client, 'gameOver')).rematchVotes).toEqual([false, false]);

@@ -22,6 +22,7 @@ import { AddFriend } from './AddFriend';
 import { MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './ResultScreen.module.css';
+import { ReactionButton } from './table/ReactionButton';
 
 /** The rating change with its sign: "+14" when the game added rating
  *  points, "-8" when it took them away. */
@@ -206,6 +207,12 @@ function Result({
       {games !== undefined && <RematchRequests games={games} invitesOnly />}
 
       <section className={styles.headline}>
+        {/* Until a player leaves. */}
+        {!offline && view.connection.opponent === 'connected' && (
+          <div className={styles.reactions}>
+            <ReactionButton />
+          </div>
+        )}
         <div className={styles.trophy} data-anchor="cup">
           <svg
             width="38"
@@ -236,11 +243,13 @@ function Result({
           // Two friends may give the same name; the rows never reorder.
           <div className={styles.playerRow} key={index}>
             {/* You are the first row. */}
-            {bot && index === 1 ? (
-              <BotAvatar size={36} />
-            ) : (
-              <Avatar initials={player.initials} color={player.avatarColor} size={36} />
-            )}
+            <span className={styles.anchor} data-reaction-anchor={index === 0 ? 'you' : 'opponent'}>
+              {bot && index === 1 ? (
+                <BotAvatar size={36} />
+              ) : (
+                <Avatar initials={player.initials} color={player.avatarColor} size={36} />
+              )}
+            </span>
             <div className={styles.playerInfo}>
               <div className={styles.playerName}>{player.name}</div>
               <div className={styles.playerMilestones}>

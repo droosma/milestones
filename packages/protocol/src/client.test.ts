@@ -149,6 +149,26 @@ describe('parseClientMessage', () => {
   });
 });
 
+describe('react', () => {
+  it.each(['clap', 'sweat', 'wow', 'party', 'think', 'wave'])('takes %s', (reaction) => {
+    const raw = JSON.stringify({ type: 'react', reaction });
+    expect(parseClientMessage(raw)).toEqual({ ok: true, value: { type: 'react', reaction } });
+  });
+
+  it.each(['boo', '👏', 'hello there', 1, undefined])('refuses %s', (reaction) => {
+    const raw = JSON.stringify({ type: 'react', reaction });
+    expect(parseClientMessage(raw)).toEqual({ ok: false, error: 'bad-message' });
+  });
+
+  it('drops every other field, so no text travels', () => {
+    const raw = JSON.stringify({ type: 'react', reaction: 'wave', text: 'hello' });
+    expect(parseClientMessage(raw)).toEqual({
+      ok: true,
+      value: { type: 'react', reaction: 'wave' },
+    });
+  });
+});
+
 describe('Intent', () => {
   it('carries the same shapes as the engine Action', () => {
     // Type-level: fails "npm run typecheck" when an intent drifts from the

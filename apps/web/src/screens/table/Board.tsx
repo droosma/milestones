@@ -4,6 +4,8 @@ import { type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, initials, useGameView, firstName } from '../../data/game';
+import { ReactionContext } from '../../data/reactions';
+import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
 import { useSizes } from '../../ui/useSizes';
@@ -12,6 +14,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
+import { ReactionButton } from './ReactionButton';
 import { StepLine, discardTakable } from './StepLine';
 import styles from './Table.module.css';
 import { TableMenu } from './TableMenu';
@@ -41,6 +44,7 @@ export function Board(props: {
 }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
+  const reactions = useContext(ReactionContext) !== null;
   const sizes = useSizes();
   const canDraw = view.step === 'draw';
   const milestones = getProfile(view.mode).milestones;
@@ -55,8 +59,13 @@ export function Board(props: {
   return (
     <div className={styles.board}>
       <header className={styles.header}>
-        {/* Balances the menu button, so the titles stay centred. */}
-        <div className={styles.headerSpacer} />
+        {/* The room left of the titles balances the menu button, so they stay
+            centred; with reactions their button takes it. */}
+        {reactions ? (
+          <ReactionButton you={{ initials: initials(view.you.name), color: YOUR_COLOR }} />
+        ) : (
+          <div className={styles.headerSpacer} />
+        )}
         <div className={styles.headerTitles}>
           <h1 className={styles.headerTitle}>
             {MODES[view.mode].name} · Hand {view.handNumber}
@@ -82,13 +91,15 @@ export function Board(props: {
           {view.opponent.bot ? (
             <BotAvatar size={36} />
           ) : (
-            <Avatar
-              initials={initials(view.opponent.name)}
-              color={view.opponent.avatarColor}
-              size={36}
-              fontSize={14}
-              ariaHidden
-            />
+            <span className={styles.anchor} data-reaction-anchor="opponent">
+              <Avatar
+                initials={initials(view.opponent.name)}
+                color={view.opponent.avatarColor}
+                size={36}
+                fontSize={14}
+                ariaHidden
+              />
+            </span>
           )}
           <div className={styles.opponentInfo}>
             <div className={styles.opponentName}>
