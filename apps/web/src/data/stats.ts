@@ -56,8 +56,12 @@ export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status:
 
 /** The client of the server's `/api/me/stats` and `/api/me/games`. */
 export function createStatsClient(): StatsClient {
-  async function load<T>(path: string, schema: { parse(body: unknown): T }): Promise<T | null> {
-    const response = await fetch(apiUrl(path));
+  async function load<T>(
+    path: string,
+    schema: { parse(body: unknown): T },
+    init?: RequestInit,
+  ): Promise<T | null> {
+    const response = await fetch(apiUrl(path), init);
     if (isSignedOut(response)) return null;
     if (!response.ok) {
       throw new Error(`${path} answered HTTP ${response.status}`);
@@ -66,7 +70,15 @@ export function createStatsClient(): StatsClient {
   }
   return {
     stats: () => load('/api/me/stats', PlayerStats),
-    games: () => load('/api/me/games', MyGames),
+    // A visible page says that the player is there; a hidden one says nothing.
+    games: () =>
+      load(
+        '/api/me/games',
+        MyGames,
+        document.visibilityState === 'hidden'
+          ? undefined
+          : { headers: { 'X-Milestones-Visible': '1' } },
+      ),
     acceptRematch,
     declineRematch,
     sendInvite,
@@ -118,9 +130,9 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const SAMPLE_REQUESTS = [{ id: 'request-1', name: 'Ben' }];
 
-const SAMPLE_FRIENDS = [
-  { id: 'friend-1', name: 'Jonas V.' },
-  { id: 'friend-2', name: 'Noor A.' },
+const SAMPLE_FRIENDS: MyFriends['friends'] = [
+  { id: 'friend-1', name: 'Jonas V.', presence: 'online' },
+  { id: 'friend-2', name: 'Noor A.', presence: 'in-game' },
 ];
 
 /** The people of docs/design/Games.dc.html, with times counted back from `now`. */
@@ -285,9 +297,73 @@ const loadStats = (client: StatsClient) => client.stats();
 
 export const useStats = (): Loaded<PlayerStats> => useLoaded(loadStats);
 
-const loadFriends = (client: StatsClient) => client.friends();
+/** How often a visible page loads the friends again, for who is online. */
+export const FRIENDS_REFRESH_MS = 30_000;
 
-export const useFriends = (): Loaded<MyFriends> => useLoaded(loadFriends);
+const unmarked = ({ friends, requests }: MyFriends): MyFriends => ({
+  friends: friends.map(({ id, name }) => ({ id, name })),
+  requests,
+});
+
+/** The friends of the player, loaded on mount, unless `first` has them already,
+ *  then every `FRIENDS_REFRESH_MS` while the page is visible and at once when
+ *  it becomes visible again. A failed load keeps the friends, without who is
+ *  online: that is about now. */
+export function useFriends(first?: MyFriends): Loaded<MyFriends> {
+  const client = useStatsClient();
+  const { expire } = usePlayer();
+  const [state, setState] = useState<Loaded<MyFriends>>(
+    first ? { status: 'ready', data: first } : { status: 'loading' },
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    // As for the games, an older answer never replaces a newer one.
+    let sent = 0;
+    let shown = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
+
+    const load = () => {
+      const request = ++sent;
+      const newer = () => mounted && request > shown;
+      void client.friends().then(
+        (data) => {
+          if (!newer()) return;
+          shown = request;
+          if (data === null) expire();
+          else setState({ status: 'ready', data });
+        },
+        () => {
+          if (!newer()) return;
+          setState((current) =>
+            current.status === 'ready'
+              ? { status: 'ready', data: unmarked(current.data) }
+              : { status: 'failed' },
+          );
+        },
+      );
+    };
+    const follow = () => {
+      clearInterval(timer);
+      if (document.visibilityState === 'hidden') return;
+      load();
+      timer = setInterval(load, FRIENDS_REFRESH_MS);
+    };
+
+    if (!first) load();
+    if (document.visibilityState !== 'hidden') timer = setInterval(load, FRIENDS_REFRESH_MS);
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', follow);
+    };
+    // `expire` is new after each change of the player, and `first` only counts
+    // on mount: neither must load again.
+  }, [client]);
+
+  return state;
+}
 
 /** How often a visible screen loads the games again. */
 export const GAMES_REFRESH_MS = 10_000;

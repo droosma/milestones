@@ -81,6 +81,8 @@ describe('PATCH /api/me', () => {
     ['an empty name', JSON.stringify({ name: '' })],
     ['a name of 21 characters', JSON.stringify({ name: 'a'.repeat(21) })],
     ['a body without a name', '{}'],
+    ['a name and the switch', JSON.stringify({ name: 'Mimi', showOnline: false })],
+    ['a switch that is no boolean', JSON.stringify({ showOnline: 'no' })],
     ['a body that is not JSON', 'name=Mimi'],
   ])('answers 400 for %s', async (_case, body) => {
     const { player, cookie } = await signIn();

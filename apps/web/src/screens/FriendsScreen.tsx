@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { FriendItem, Pace } from '@milestones/protocol';
+import type { ListedFriend, Pace } from '@milestones/protocol';
 
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
@@ -9,6 +9,7 @@ import { useFriends, useMyGames, useStatsClient } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
+import { PresenceMark } from '../ui/PresenceMark';
 import styles from './FriendsScreen.module.css';
 import { InviteFriend } from './InviteFriend';
 import { MODES, MODE_ORDER } from './modes';
@@ -17,7 +18,7 @@ import { PaceChoice } from './PaceChoice';
 import { RematchRequests } from './RematchRequests';
 
 /** The friends screen of `#/friends`: the invites to a game, Invite a friend,
- *  then the friends by name, each with Invite, which asks for the mode, and Remove friend, which
+ *  then the friends, who is online first and then by name, each with Invite, which asks for the mode, and Remove friend, which
  *  asks once. */
 export function FriendsScreen(): JSX.Element {
   // `useFriends()` loads on mount, so a new key is how "Try again" loads again.
@@ -80,7 +81,13 @@ function Friends({ onRetry }: { onRetry: () => void }): JSX.Element {
   );
 }
 
-function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => void }): JSX.Element {
+function Friend({
+  friend,
+  onRemoved,
+}: {
+  friend: ListedFriend;
+  onRemoved: () => void;
+}): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
   const [asking, setAsking] = useState(false);
@@ -107,7 +114,7 @@ function Friend({ friend, onRemoved }: { friend: FriendItem; onRemoved: () => vo
           <Avatar initials={initials(friend.name)} color="var(--color-border-strong)" size={40} />
         }
         title={friend.name}
-        subtitle="Friend"
+        subtitle={friend.presence ? <PresenceMark presence={friend.presence} /> : 'Friend'}
       />
       {!asking && !choosing && (
         <div className={styles.actions}>

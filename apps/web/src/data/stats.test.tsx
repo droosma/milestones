@@ -55,9 +55,15 @@ function renderWithClient<T>(hook: () => T, client: StatsClient = createStatsCli
 }
 
 describe.each([
-  ['useStats', useStats, '/api/me/stats', () => SAMPLE.stats()],
-  ['useMyGames', useMyGames, '/api/me/games', () => SAMPLE.games()],
-] as const)('%s', (_, useHook, path, sample) => {
+  ['useStats', useStats, '/api/me/stats', () => SAMPLE.stats(), undefined],
+  [
+    'useMyGames',
+    useMyGames,
+    '/api/me/games',
+    () => SAMPLE.games(),
+    { headers: { 'X-Milestones-Visible': '1' } },
+  ],
+] as const)('%s', (_, useHook, path, sample, init) => {
   it('is ready with the reply', async () => {
     const data = await sample();
     const fetch = stubFetch(() => Response.json(data));
@@ -65,7 +71,7 @@ describe.each([
     await waitFor(() => {
       expect(seen.value).toEqual({ status: 'ready', data });
     });
-    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}${path}`);
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}${path}`, init);
   });
 
   it.each([
@@ -111,6 +117,18 @@ describe.each([
       expect(fetch).toHaveBeenCalled();
       unmount();
     }
+  });
+});
+
+describe('the sign of life', () => {
+  it('is not given by a hidden page', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const data = await SAMPLE.games();
+    const fetch = stubFetch(() => Response.json(data));
+
+    await createStatsClient().games();
+
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me/games`, undefined);
   });
 });
 

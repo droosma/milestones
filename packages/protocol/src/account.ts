@@ -134,9 +134,20 @@ export type AlreadyInvited = z.infer<typeof AlreadyInvited>;
 export const FriendItem = z.object({ id: z.string(), name: z.string() });
 export type FriendItem = z.infer<typeof FriendItem>;
 
-/** The body of `GET /api/me/friends`. */
+/** What a friend who is online does: `in-game` when they are connected to a
+ *  running live game. */
+export const Presence = z.enum(['online', 'in-game']);
+export type Presence = z.infer<typeof Presence>;
+
+/** A friend in the list: without `presence` while they are away, or do not show
+ *  that they are online. It holds no time. */
+export const ListedFriend = FriendItem.extend({ presence: Presence.optional() });
+export type ListedFriend = z.infer<typeof ListedFriend>;
+
+/** The body of `GET /api/me/friends`: the friends who are online first, then by
+ *  name. */
 export const MyFriends = z.object({
-  friends: z.array(FriendItem),
+  friends: z.array(ListedFriend),
   requests: z.array(FriendItem),
 });
 export type MyFriends = z.infer<typeof MyFriends>;

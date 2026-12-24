@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { BotLevel, ProfileId } from '@milestones/engine';
-import type { FriendItem } from '@milestones/protocol';
+import type { ListedFriend } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import { formatRate, formatStreak } from '../data/format';
@@ -98,7 +98,7 @@ export function HomeScreen(): JSX.Element {
   }, []);
 
   // The friends to choose from; `failed` when they did not load.
-  const [choice, setChoice] = useState<FriendItem[] | 'failed' | null>(null);
+  const [choice, setChoice] = useState<ListedFriend[] | 'failed' | null>(null);
 
   /** Opens the choice of friends, or goes on to the link without any. */
   const playFriend = async (): Promise<void> => {

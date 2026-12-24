@@ -123,6 +123,49 @@ function MotionSwitch(): JSX.Element {
   );
 }
 
+/** The switch "Show friends when I am online", kept by the server. */
+function OnlineSwitch(): JSX.Element | null {
+  const { state, setShowOnline } = usePlayer();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (state.status !== 'signed-in') return null;
+  const on = state.player.showOnline;
+
+  async function toggle(): Promise<void> {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await setShowOnline(!on);
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        className={styles.motion}
+        disabled={busy}
+        onClick={() => {
+          void toggle();
+        }}
+      >
+        Show friends when I am online
+        <span className={styles.motionTrack} aria-hidden="true" />
+      </button>
+      {failed && (
+        <p className={styles.meta} role="alert">
+          Could not change it. Try again.
+        </p>
+      )}
+    </>
+  );
+}
+
 /** The profile screen of docs/design/Profile.dc.html: the signed-in player
  *  with avatar, games count and join month, one record card per mode, the
  *  finishing games card, the stats list and the way to delete the account. */
@@ -241,6 +284,7 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
           <SoundSwitch className={styles.motion!} track={styles.motionTrack!} />
 
           <MotionSwitch />
+          <OnlineSwitch />
 
           <NotificationSetting />
 

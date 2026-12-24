@@ -112,6 +112,10 @@ export type AnswerBody = { playerId: string; accept: boolean };
  *  other player of a dealt game. The reply stays in the Worker. */
 export type OpponentBody = { playerId: string };
 
+/** The body of the internal `POST /playing`, by which the Worker asks whether a
+ *  player is connected to the running live game of the room. */
+export type PlayingBody = { playerId: string };
+
 /** Kept on every socket; it survives hibernation. The socket has joined once
  *  it has a seat. */
 type Attachment = {
@@ -378,6 +382,9 @@ export class GameRoom extends DurableObject<Env> {
     if (request.method === 'POST' && pathname === '/opponent') {
       return this.opponentOf(await request.json<OpponentBody>());
     }
+    if (request.method === 'POST' && pathname === '/playing') {
+      return this.playing(await request.json<PlayingBody>());
+    }
     if (request.method === 'POST' && pathname === '/end-invite') {
       const body = await request.json<EndInviteBody>();
       return this.ctx.blockConcurrencyWhile(() => this.answerEndInvite(body));
@@ -503,6 +510,16 @@ export class GameRoom extends DurableObject<Env> {
       return new Response('Not found', { status: 404 });
     }
     return Response.json({ opponentId });
+  }
+
+  /** 204 when the player is connected to this room and its live game runs. */
+  private async playing({ playerId }: PlayingBody): Promise<Response> {
+    const room = await getRoom(this.ctx.storage);
+    const game = await getGame(this.ctx.storage);
+    const running = room && !room.pace && game && game.state.status !== 'finished';
+    const there =
+      running && this.joinedSockets().some(({ seat }) => room.seats[seat].playerId === playerId);
+    return new Response(null, { status: there ? 204 : 404 });
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakePlayerClient, createPlayerClient, PlayerProvider, usePlayer } from './player';
 import type { PlayerClient } from './player';
 
-const PLAYER = { id: 'p1', name: 'Kim', nameChosen: true, createdAt: 1 };
+const PLAYER = { id: 'p1', name: 'Kim', nameChosen: true, createdAt: 1, showOnline: true };
 
 afterEach(() => {
   cleanup();

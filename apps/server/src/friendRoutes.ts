@@ -1,12 +1,13 @@
 // The friend routes: asking the other player of a game, and the friends and
 // requests of the signed-in player. No reply holds the id of another player.
 
-import type { FriendAsked } from '@milestones/protocol';
+import type { FriendAsked, MyFriends } from '@milestones/protocol';
 
 import type { Env } from './env.js';
 import { acceptFriend, askFriend, listFriends, removeFriend } from './friends.js';
 import { savedOpponent } from './games.js';
 import { type Player, getPlayer } from './players.js';
+import { friendPresence } from './presence.js';
 import { notify } from './push.js';
 import type { OpponentBody } from './room.js';
 
@@ -58,7 +59,17 @@ export async function postGameFriend(
 
 /** `GET /api/me/friends`. */
 export async function getMyFriends(env: Env, player: Player): Promise<Response> {
-  return Response.json(await listFriends(env.DB, player.id), {
+  const [{ friends, requests }, states] = await Promise.all([
+    listFriends(env.DB, player.id),
+    friendPresence(env, player.id, Date.now()),
+  ]);
+  const marked = friends.map((friend) => {
+    const presence = states.get(friend.id);
+    return presence ? { ...friend, presence } : friend;
+  });
+  // Online first; the sort is stable, so each part stays by name.
+  marked.sort((a, b) => Number(states.has(b.id)) - Number(states.has(a.id)));
+  return Response.json({ friends: marked, requests } satisfies MyFriends, {
     headers: { 'Cache-Control': 'no-store' },
   });
 }

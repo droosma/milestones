@@ -2,10 +2,12 @@ import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
-import type { FriendItem, Pace } from '@milestones/protocol';
+import type { ListedFriend, Pace } from '@milestones/protocol';
 
+import { useFriends } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import dialog from '../ui/Dialog.module.css';
+import { PresenceMark } from '../ui/PresenceMark';
 import { useSheetFocus } from '../ui/useSheetFocus';
 import styles from './FriendChoice.module.css';
 import { MODES } from './modes';
@@ -13,11 +15,11 @@ import { PaceChoice } from './PaceChoice';
 
 const TITLE_ID = 'friend-choice-title';
 
-/** The sheet behind Play a friend: the friends by name, each with Invite to a
- *  game of `mode`, and the link for everybody else. */
+/** The sheet behind Play a friend: the friends, who is online first and then by
+ *  name, each with Invite to a game of `mode`, and the link for everybody else. */
 export function FriendChoice(props: {
   mode: ProfileId;
-  friends: FriendItem[] | 'failed';
+  friends: ListedFriend[] | 'failed';
   /** True while the game for the link is created. */
   busy: boolean;
   /** Why no game for the link was created. */
@@ -36,6 +38,11 @@ export function FriendChoice(props: {
     if (!pending.current) props.onClose();
   });
   const error = message ?? props.error;
+  // Who is online changes while the sheet is open.
+  const loaded = useFriends(
+    props.friends === 'failed' ? undefined : { friends: props.friends, requests: [] },
+  );
+  const friends = loaded.status === 'ready' ? loaded.data.friends : props.friends;
 
   return (
     <div className={`${styles.overlay} ${dialog.overlay}`}>
@@ -51,15 +58,16 @@ export function FriendChoice(props: {
         <h2 id={TITLE_ID} className={styles.title}>
           Play {MODES[props.mode].name} with a friend
         </h2>
-        {props.friends === 'failed' ? (
+        {friends === 'failed' ? (
           <p className={styles.note}>Your friends did not load.</p>
         ) : (
           <>
             <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
             <ul className={styles.list}>
-              {props.friends.map((friend) => (
+              {friends.map((friend) => (
                 <li key={friend.id} className={styles.friend}>
                   <span className={styles.name}>{friend.name}</span>
+                  {friend.presence && <PresenceMark presence={friend.presence} />}
                   <button
                     type="button"
                     className={styles.invite}

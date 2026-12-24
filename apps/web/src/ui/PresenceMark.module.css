@@ -1,0 +1,24 @@
+/* The dot and the words of who is online, on Friends and in Play a friend. */
+
+.mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.online,
+.inGame {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.online {
+  background: var(--color-reliable);
+}
+
+.inGame {
+  background: var(--color-gold);
+}

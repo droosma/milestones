@@ -38,7 +38,7 @@ function renderApp(client: PlayerClient = createFakePlayerClient()) {
   );
 }
 
-const PLAYER = { id: 'p1', name: 'Ana', nameChosen: true, createdAt: 1 };
+const PLAYER = { id: 'p1', name: 'Ana', nameChosen: true, createdAt: 1, showOnline: true };
 
 /** A server where only a test player is signed in. */
 function stubServer(dev: boolean) {
