@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   location.hash = '';
   Reflect.deleteProperty(navigator, 'share');
   vi.restoreAllMocks();
@@ -44,7 +45,7 @@ describe('Invite a friend', () => {
     const shared = vi.fn(async () => {});
     share(shared);
     await show('#/friends', { friends: async () => ({ friends: [], requests: [] }) });
-    expect(screen.queryByRole('button', { name: 'Stop this link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop my links' })).toBeNull();
 
     await press('Invite a friend');
 
@@ -77,18 +78,18 @@ describe('Invite a friend', () => {
     expect(screen.getByText('The link was not shared.')).toBeDefined();
   });
 
-  it('stops the link', async () => {
+  it('stops all links and says so', async () => {
     const stop = vi.fn(async () => 'stopped' as const);
     await show('#/friends', {
       friendLink: async () => ({ endsAt: Date.now() + 1000 }),
       stopFriendLink: stop,
     });
 
-    await press('Stop this link');
+    await press('Stop my links');
 
     expect(stop).toHaveBeenCalled();
-    expect(screen.getByText('The link is stopped.')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Stop this link' })).toBeNull();
+    expect(screen.getByText('All your links are stopped.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Stop my links' })).toBeNull();
   });
 });
 
@@ -137,8 +138,17 @@ describe('the page behind a friend link', () => {
   it('comes back after the sign-in of a signed-out player', async () => {
     await show('#/friend/abc', {}, createFakePlayerClient(false));
 
-    const google = screen.getByRole('link', { name: 'Continue with Google' });
-    expect(google.getAttribute('href')).toContain(encodeURIComponent('#/friend/abc'));
     expect(screen.queryByText(/wants to be friends/)).toBeNull();
+    const google = screen.getByRole('link', { name: 'Continue with Google' });
+    // The code stays in the browser: an address can end up in a log.
+    expect(google.getAttribute('href')).not.toContain('abc');
+    fireEvent.click(google);
+    cleanup();
+
+    // The server opens Home after the sign-in.
+    await show('#/');
+
+    await vi.waitFor(() => expect(location.hash).toBe('#/friend/abc'));
+    expect(await screen.findByText('Ana wants to be friends')).toBeDefined();
   });
 });

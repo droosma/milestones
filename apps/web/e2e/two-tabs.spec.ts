@@ -260,5 +260,5 @@ test('a friend is added by a link', async ({ context }, testInfo) => {
   await expect(ana.getByRole('button', { name: `Remove friend ${name}` })).toBeVisible();
   await ana.getByRole('button', { name: `Remove friend ${name}` }).click();
   await ana.getByRole('button', { name: 'Remove', exact: true }).click();
-  await ana.getByRole('button', { name: 'Stop this link' }).click();
+  await ana.getByRole('button', { name: 'Stop my links' }).click();
 });

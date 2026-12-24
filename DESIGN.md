@@ -313,8 +313,10 @@ Both:
   a friend link.
 - **Decided** (Chief of Staff, 2026-12-24): "Invite a friend" on Friends opens
   the share sheet of the phone, or copies the link. The link holds a random code
-  of its own, never a player id. A player has one link; it works for 7 days and
-  for several people, and "Stop this link" ends it at once. Who opens it signs
+  of its own, never a player id. A link works for 7 days and for several people.
+  A new link never ends an earlier one: a player has up to 5 at the same time,
+  and the oldest goes when a sixth is made. "Stop my links" ends all of them at
+  once. Who opens it signs
   in first and accepts or says no thanks. Accept makes both friends at once, also
   after an earlier No; the owner of the link gets a notification of it. Only the
   name of the owner of a working link is shown, and only to a signed-in player.
@@ -559,8 +561,8 @@ apps/web            React + Vite PWA
   until when; the open rematch requests; the open invites to a game (the game,
   who asks whom, the mode, the pace and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
-  friends or declined); the friend link of the player (a hash of its code and
-  when it ends) and how many wrong codes they tried in the current hour; the
+  friends or declined); the friend links of the player, at most 5 (a hash of
+  each code and when it ends) and how many wrong codes they tried in an hour; the
   finished
   games with their moves, times and numbers, and whether a game, open or
   finished, is against the bot, and the level of the bot.
