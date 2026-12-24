@@ -3,8 +3,9 @@ import type { JSX, ReactNode } from 'react';
 
 import type { MyGames } from '@milestones/protocol';
 
+import { foundOpponent } from '../data/found';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
-import { GameContext, firstName } from '../data/game';
+import { GameContext, firstName, initials } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
@@ -12,7 +13,7 @@ import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { BlockContext } from '../data/search';
-import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
+import { OPPONENT_COLOR, type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
@@ -27,6 +28,7 @@ import { LayDownSheet } from './table/LayDownSheet';
 import { ReactionPopups } from './table/ReactionPopups';
 import { TableBody, TableFrame } from './table/TableScreen';
 import tableStyles from './table/Table.module.css';
+import { Avatar } from '../ui/Avatar';
 import { useCountdown } from '../ui/useCountdown';
 
 type SocketFactory = (url: string) => WebSocket;
@@ -125,13 +127,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   if (!client.dealt()) {
     // A game against the bot waits for nobody: it is dealt already.
     if (client.againstBot() && view.lastEvent === null) {
-      return (
-        <div className={styles.screen}>
-          <p className={styles.hint} role="status">
-            Opening your game…
-          </p>
-        </div>
-      );
+      return <Opening />;
     }
     return (
       <Waiting
@@ -182,6 +178,17 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         />
       )}
     </ReactionContext.Provider>
+  );
+}
+
+function Opening({ children }: { children?: ReactNode }): JSX.Element {
+  return (
+    <div className={styles.screen}>
+      <p className={styles.hint} role="status">
+        Opening your game…
+      </p>
+      {children}
+    </div>
   );
 }
 
@@ -248,9 +255,9 @@ function InviteLine({ games }: { games: Loaded<MyGames> }): JSX.Element {
   );
 }
 
-/** The screen before the deal: the friend who is invited, else the link to send
- *  to the friend, once the friend is in the game whom it waits for, or why the
- *  game cannot be joined. */
+/** The screen before the deal: the friend who is invited, else whom a search
+ *  found, else the link to send to the friend, once the friend is in the game
+ *  whom it waits for, or why the game cannot be joined. */
 function Waiting(props: {
   gameId: string;
   playerId: string;
@@ -345,6 +352,24 @@ function Waiting(props: {
     }
   }
 
+  const found = foundOpponent(props.gameId);
+  if (props.error === null) {
+    const opponent = found === null ? null : (props.waitingFor ?? (found || null));
+    if (opponent !== null) {
+      return <Found opponent={opponent} joined={props.joined} />;
+    }
+    // Until the server answers, only the tab that made the link knows that the
+    // game waits for it.
+    const unknown = !props.joined && made === undefined && sent === null;
+    if (found !== null || unknown) {
+      return (
+        <Opening>
+          <HomeButton />
+        </Opening>
+      );
+    }
+  }
+
   return (
     <div className={styles.screen}>
       {invites}
@@ -395,6 +420,31 @@ function Waiting(props: {
           )}
         </>
       )}
+      <HomeButton />
+    </div>
+  );
+}
+
+/** The cards of a game that is dealt follow the answer of the server at once:
+ *  only after this long without them is the other one not in the game yet. */
+const NOT_JOINED_AFTER_MS = 1000;
+
+/** A game against somebody a search found, until the table is there. `joined`:
+ *  the server answered. */
+function Found({ opponent, joined }: { opponent: string; joined: boolean }): JSX.Element {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!joined) return;
+    const timer = setTimeout(() => setLate(true), NOT_JOINED_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [joined]);
+  return (
+    <div className={styles.screen}>
+      <Avatar initials={initials(opponent)} color={OPPONENT_COLOR} size={72} ariaHidden />
+      <h1 className={styles.title}>You play {opponent}</h1>
+      <p className={styles.hint} role="status">
+        {late && `Waiting for ${opponent}…`}
+      </p>
       <HomeButton />
     </div>
   );

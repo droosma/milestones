@@ -32,11 +32,13 @@ const open: OpenGameItem = {
 
 /** The addresses of the sockets the app opened: a socket joins the game. */
 let sockets: string[];
+let last: Socket;
 class Socket extends EventTarget {
   readyState = 0;
   constructor(url: string) {
     super();
     sockets.push(url);
+    last = this;
   }
   send(): void {}
   close(): void {}
@@ -140,6 +142,10 @@ describe('the link of the waiting page', () => {
   it('says the mode, the pace and the race of the game', async () => {
     visit('#/game/g1', async () => ({ ...NO_GAMES, open: [{ ...open, race: true }] }));
     await act(async () => {});
+    const joined = { type: 'joined', seat: 0, gameId: 'g1', opponentName: null };
+    act(() => {
+      last.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(joined) }));
+    });
     expect(
       await screen.findByText(`${location.origin}/#/game/g1?mode=express&pace=relaxed&race=1`),
     ).toBeDefined();

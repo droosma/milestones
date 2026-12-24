@@ -846,6 +846,12 @@ the name of the account; a player without a seat joins as the second player.
 
 - Before the deal of an [invite](#invites) this browser sent: the wait for that
   friend.
+- Else before the deal of a game a search found (`src/data/found.ts` remembers it
+  in the tab): "You play Ben", and a second after the server answered
+  without cards also "Waiting for Ben…". No link, no **Copy**. An Anytime game that was found at once
+  has no name until the server says it: "Opening your game…".
+- Else until the server answers, in a tab that neither made the link nor sent the
+  invite: "Opening your game…".
 - Else before the deal, while the other seat is empty: **Waiting for your friend**,
   the [game link](#game-links) and **Copy**. When the other player is in the game but not
   connected: **Waiting for** their name, and the game starts when they are back. A
@@ -1316,7 +1322,9 @@ and nothing otherwise:
 
 - "Reconnecting…" while your own client is not connected. It stays after the
   client gave up.
-- "<opponent> disconnected" while the opponent is away. A disconnect ends
+- "<opponent> disconnected" while the opponent is away for more than a second
+  (at once on the result), so that a page that changes its socket, as at the start
+  of a game, shows nothing. A disconnect ends
   nothing, so there is no countdown.
 
 ### Hand-end sheet

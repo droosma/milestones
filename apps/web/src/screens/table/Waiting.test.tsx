@@ -217,10 +217,11 @@ describe('while you wait', () => {
 
   it('says that the opponent is disconnected, and offers the end only after 60 seconds', () => {
     renderTable(1, 60, false);
+    pass(1);
     const banner = screen.getByText('Ben disconnected');
     expect(banner.getAttribute('role')).toBe('status');
     expect(button('End game')).toBeNull();
-    pass(60);
+    pass(59);
     expect(banner.textContent).toBe('Ben disconnected');
     expect(button('End game')).not.toBeNull();
   });

@@ -155,11 +155,26 @@ describe('state', () => {
     const seat = { name: 'Ana', connected: true };
     vi.advanceTimersByTime(20_000);
     socket().receive(state(dealt(), { seats: [seat, { name: 'Ben', connected: false }] }));
+    expect(client.view().secondsLeft).toBe(5);
+    vi.advanceTimersByTime(1000);
     expect(client.view().connection).toEqual({
       you: 'connected',
       opponent: 'reconnecting',
     });
-    expect(client.view().secondsLeft).toBe(5);
+  });
+
+  it.each([
+    [200, 'connected'],
+    [2000, 'reconnecting'],
+  ])('after %i ms without the other player says %s', (ms, shown) => {
+    const client = seated();
+    const seat = { name: 'Ana', connected: true };
+    socket().receive(state(dealt(), { seats: [seat, { name: 'Ben', connected: false }] }));
+    vi.advanceTimersByTime(ms);
+    expect(client.view().connection.opponent).toBe(shown);
+    socket().receive(state(dealt(), { seats: [seat, { name: 'Ben', connected: true }] }));
+    vi.advanceTimersByTime(2000);
+    expect(client.view().connection.opponent).toBe('connected');
   });
 
   it('shows no time left once the turn time is over', () => {
