@@ -20,7 +20,7 @@ import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
 import { PACE_TEXT } from '../data/relaxed';
-import { MODES } from './modes';
+import { modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './ResultScreen.module.css';
 import { ReactionButton } from './table/ReactionButton';
@@ -196,7 +196,14 @@ function Result({
     );
   }
 
-  const headline = result.winner === 'you' ? 'You win!' : `${view.opponent.name} wins`;
+  const won = result.winner === 'you';
+  const headline = view.race
+    ? won
+      ? 'You win the race!'
+      : `${view.opponent.name} wins the race`
+    : won
+      ? 'You win!'
+      : `${view.opponent.name} wins`;
   // The bot gives no strikes and cannot be a friend.
   const bot = view.opponent.bot === true;
   const strike =
@@ -248,7 +255,7 @@ function Result({
         <h1 className={styles.title}>{headline}</h1>
         {strike !== null && <p className={styles.strike}>{strike}</p>}
         <p className={styles.meta}>
-          {MODES[view.mode].name} · {result.hands.length}{' '}
+          {modeName(view.mode, view.race)} · {result.hands.length}{' '}
           {result.hands.length === 1 ? 'hand' : 'hands'}
           {!view.relaxed && ` · ${result.minutes} min`}
         </p>
@@ -272,10 +279,12 @@ function Result({
                 {player.milestonesDone} of {milestoneTotal} milestones
               </div>
             </div>
-            <div className={styles.playerPoints}>
-              <div className={styles.pointsValue}>{player.points}</div>
-              <div className={styles.pointsLabel}>penalty pts</div>
-            </div>
+            {!view.race && (
+              <div className={styles.playerPoints}>
+                <div className={styles.pointsValue}>{player.points}</div>
+                <div className={styles.pointsLabel}>penalty pts</div>
+              </div>
+            )}
           </div>
         ))}
       </section>
@@ -287,7 +296,7 @@ function Result({
       {result.rating !== null && (
         <section className={styles.rating} aria-label="Rating">
           <div>
-            <div className={styles.ratingLabel}>{MODES[view.mode].name} rating</div>
+            <div className={styles.ratingLabel}>{modeName(view.mode, view.race)} rating</div>
             <div className={styles.ratingValue}>
               {result.rating.before} → {result.rating.after}
             </div>

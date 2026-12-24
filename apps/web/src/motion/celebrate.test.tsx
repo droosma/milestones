@@ -435,3 +435,25 @@ describe('freeSpot', () => {
     expect(freeSpot({ x: 195, y: 430 }, size, [all], window)).toBeNull();
   });
 });
+
+describe('a lay down that ends the hand of a race', () => {
+  it('is celebrated over the sheet of the hand', () => {
+    const table = testClient({ race: true });
+    const { you, handNumber } = table.client.view();
+    render(<Table client={table.client} />);
+    table.set({
+      step: 'done',
+      handNumber: handNumber + 1,
+      handSummary: {
+        ...summaryOf(handNumber),
+        wentOut: null,
+        bothLaidDown: true,
+        you: { ...score, advanced: true },
+      },
+    });
+    wait(500);
+    expect(screen.getByRole('dialog', { name: 'Both laid down' })).toBeDefined();
+    expect(labels()).toEqual([`Milestone ${you.progress.milestone}!`]);
+    expect(bits()).toBeGreaterThan(0);
+  });
+});

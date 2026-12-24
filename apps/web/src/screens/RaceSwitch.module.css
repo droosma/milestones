@@ -1,0 +1,72 @@
+/* The race switch, below the modes of Home and in the invite of Friends. */
+
+.race {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.race:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.line {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.track {
+  display: flex;
+  flex-shrink: 0;
+  width: 40px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-slate);
+}
+
+.track::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+.race[aria-checked='true'] .track {
+  justify-content: flex-end;
+  background: var(--color-gold);
+}
+
+/* A low phone window (HomeScreen.module.css). */
+[data-short] .race {
+  padding: 4px 10px;
+}
+
+[data-short] .line {
+  font-size: 11px;
+  line-height: 1.3;
+}

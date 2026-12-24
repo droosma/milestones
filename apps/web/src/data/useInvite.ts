@@ -15,7 +15,7 @@ import { useStatsClient } from './stats';
 const NOT_SENT = 'Could not send the invite. Try again.';
 
 export function useInvite(): {
-  invite: (friend: FriendItem, mode: ProfileId, pace: Pace) => Promise<void>;
+  invite: (friend: FriendItem, mode: ProfileId, pace: Pace, race?: boolean) => Promise<void>;
   busy: boolean;
   /** Why the last invite did not go out. */
   message: string | null;
@@ -42,9 +42,11 @@ export function useInvite(): {
     mode: ProfileId,
     pace: Pace,
     endsAt: number,
+    race: boolean,
   ): void {
     rememberInvite(playerId, {
       pace,
+      ...(race && { race: true as const }),
       gameId,
       friendshipId: friend.id,
       name: friend.name,
@@ -60,8 +62,9 @@ export function useInvite(): {
     mode: ProfileId,
     pace: Pace,
     endsAt: number,
+    race: boolean,
   ): void {
-    remember(gameId, friend, mode, pace, endsAt);
+    remember(gameId, friend, mode, pace, endsAt, race);
     navigate({ screen: 'game', gameId });
   }
 
@@ -71,6 +74,7 @@ export function useInvite(): {
     friend: FriendItem,
     mode: ProfileId,
     pace: Pace,
+    race: boolean,
   ): Promise<void> {
     const games = await client.games().catch(() => undefined);
     if (!mounted.current) return;
@@ -95,20 +99,30 @@ export function useInvite(): {
       openPace,
       // Before the deal, the server's end of the game is that of the invite.
       known?.endsAt ?? opened?.endsAt ?? (opened?.openedAt ?? Date.now()) + inviteTtlMs(openPace),
+      // The open invite keeps its own option, also when this one has another.
+      known || opened ? (known ?? opened)?.race === true : race,
     );
   }
 
-  async function invite(friend: FriendItem, mode: ProfileId, pace: Pace): Promise<void> {
+  async function invite(
+    friend: FriendItem,
+    mode: ProfileId,
+    pace: Pace,
+    race = false,
+  ): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await client.sendInvite(mode, friend.id, pace);
+    const result = await client.sendInvite(mode, friend.id, pace, race);
     // Remembered also after the player left: the friend has the invite, and the
     // waiting page of the game must name them and offer Cancel.
-    if (result.ok) remember(result.gameId, friend, mode, pace, Date.now() + inviteTtlMs(pace));
+    if (result.ok) {
+      remember(result.gameId, friend, mode, pace, Date.now() + inviteTtlMs(pace), race);
+    }
     if (!mounted.current) return;
     if (result.ok) return navigate({ screen: 'game', gameId: result.gameId });
     if (result.reason === 'signed-out') return expire();
-    if (result.reason === 'already-invited') return openInvite(result.gameId, friend, mode, pace);
+    if (result.reason === 'already-invited')
+      return openInvite(result.gameId, friend, mode, pace, race);
     setBusy(false);
     setMessage(
       result.reason === 'too-many-games'

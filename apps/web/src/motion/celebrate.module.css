@@ -9,6 +9,11 @@
   pointer-events: none;
 }
 
+/* Over the sheet of a hand (HandEndSheet.module.css). */
+.over {
+  z-index: 25;
+}
+
 .bit {
   position: absolute;
   width: 14px;

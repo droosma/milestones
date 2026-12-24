@@ -17,13 +17,13 @@ import { ListRow } from '../ui/ListRow';
 import { AddFriend } from './AddFriend';
 import { EndGameButton } from './EndGameButton';
 import styles from './GamesScreen.module.css';
-import { LEVELS, MODES } from './modes';
+import { LEVELS, modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
 
 /** The title of a game row: the opponent and the mode, e.g.
  *  "Mira K. · Flip". */
-function rowTitle(name: string, mode: ProfileId): string {
-  return `${name} · ${MODES[mode].name}`;
+function rowTitle(name: string, mode: ProfileId, race?: boolean): string {
+  return `${name} · ${modeName(mode, race)}`;
 }
 
 /** How a finished game names an ending other than a normal one. An abandon, the
@@ -110,8 +110,8 @@ function OpenGames({
                 // is listed waits for you.
                 subtitle={
                   game.bot
-                    ? `${MODES[game.mode].name} · ${LEVELS[game.level ?? 'normal'].name} · Your turn`
-                    : MODES[game.mode].name
+                    ? `${modeName(game.mode, game.race)} · ${LEVELS[game.level ?? 'normal'].name} · Your turn`
+                    : modeName(game.mode, game.race)
                 }
               />
             </button>
@@ -164,7 +164,7 @@ function RelaxedGames({
                     />
                   }
                   title={name ?? (yourTurn ? 'Deleted player' : 'Waiting for a friend')}
-                  subtitle={`${MODES[game.mode].name} · ${PACE_TEXT.relaxed}`}
+                  subtitle={`${modeName(game.mode, game.race)} · ${PACE_TEXT.relaxed}`}
                   trailing={
                     game.endsAt !== null && (
                       <span className={styles.waitTime}>{formatTimeLeft(game.endsAt, now)}</span>
@@ -193,7 +193,7 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
             <li className={styles.finishedRow} key={game.gameId}>
               <span className={styles.finishedText}>
                 {game.won ? 'Won against' : 'Lost against'}{' '}
-                {rowTitle(game.opponent ?? 'Deleted player', game.mode)}
+                {rowTitle(game.opponent ?? 'Deleted player', game.mode, game.race)}
                 {game.bot && ` · ${LEVELS[game.level ?? 'normal'].name}`}
                 {reason !== null && ` · ${reason}`}
               </span>

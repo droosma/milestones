@@ -125,6 +125,7 @@ describe('who is online in Play a friend', () => {
   const sheet = (list: MyFriends | 'failed') => (
     <FriendChoice
       mode="express"
+      race={false}
       friends={list === 'failed' ? list : list.friends}
       busy={false}
       error={null}

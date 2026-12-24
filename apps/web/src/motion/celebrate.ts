@@ -84,8 +84,8 @@ function settled(element: Element): Box {
   return { left, top, width, height };
 }
 
-const takenBoxes = (): Box[] =>
-  [...document.querySelectorAll(TAKEN)]
+const takenBoxes = (within: ParentNode = document): Box[] =>
+  [...within.querySelectorAll(TAKEN)]
     // The copies of cards in flight are inert.
     .filter((element) => element.closest('[inert]') === null)
     .map((element): Box => {
@@ -101,7 +101,7 @@ export function createCelebrations() {
   /** Ends each thing that waits or moves. */
   const running = new Set<() => void>();
   /** The labels on show, at most one at each player. */
-  const labels = new Map<() => void, { who: Player; box: Box }>();
+  const labels = new Map<() => void, { who: Player; box: Box; onSheet: boolean }>();
 
   const stage = (): HTMLElement => {
     if (layer === null) {
@@ -178,8 +178,8 @@ export function createCelebrations() {
   };
 
   /** A short text centred at `anchor`, moved up or down off cards and buttons.
-   *  It replaces the label of the same player. With a dialog open, or no free
-   *  place, there is no label. */
+   *  It replaces the label of the same player. With a dialog open that `anchor`
+   *  is not part of, or no free place, there is no label. */
   const label = (
     who: Player,
     text: string,
@@ -192,7 +192,8 @@ export function createCelebrations() {
         stop();
       }
     }
-    if (document.querySelector('[role="dialog"]') !== null) {
+    const sheet = anchor.closest('[role="dialog"]');
+    if (sheet === null && document.querySelector('[role="dialog"]') !== null) {
       return;
     }
     const element = document.createElement('b');
@@ -211,7 +212,7 @@ export function createCelebrations() {
         y: side === 'above' ? box.top - size.height / 2 : box.top + box.height / 2,
       },
       size,
-      [...takenBoxes(), ...[...labels.values()].map((shown) => shown.box)],
+      [...takenBoxes(sheet ?? document), ...[...labels.values()].map((shown) => shown.box)],
       { width: window.innerWidth, height: window.innerHeight },
     );
     if (spot === null) {
@@ -235,7 +236,7 @@ export function createCelebrations() {
       track(pop, () => {
         element.remove();
       }),
-      { who, box: boxAt(spot, size) },
+      { who, box: boxAt(spot, size), onSheet: sheet !== null },
     );
   };
 
@@ -303,8 +304,21 @@ export function createCelebrations() {
         countUp(element);
       }
     } else if (moment.type === 'laid-down') {
+      // The layer lies over the sheet of a hand that this lay down ended.
+      stage().classList.toggle(styles.over!, moment.endsHand === true);
       later(LAY_DOWN_WAIT_MS, () => {
-        if (moment.who === 'you') {
+        if (moment.endsHand) {
+          const row = find(`[data-anchor="milestone-${moment.who}"]`);
+          if (row === null) {
+            return;
+          }
+          if (moment.who === 'you') {
+            burst(row);
+            label('you', `Milestone ${moment.milestone}!`, 'gold', row, 'above');
+          } else {
+            label('opponent', 'Laid down', 'gold', row, 'on');
+          }
+        } else if (moment.who === 'you') {
           const melds = find('[data-anchor="melds"]');
           if (melds !== null) {
             burst(melds);
@@ -369,7 +383,11 @@ export function createCelebrations() {
         clear();
       }
       for (const moment of moments) {
-        if (!ended || moment.type === 'hand-end' || moment.type === 'your-turn') {
+        const survives =
+          moment.type === 'hand-end' ||
+          moment.type === 'your-turn' ||
+          (moment.type === 'laid-down' && moment.endsHand);
+        if (!ended || survives) {
           show(moment, root);
         }
       }
@@ -393,8 +411,9 @@ export function createCelebrations() {
         return;
       }
       const taken = takenBoxes();
-      for (const [stop, { box }] of [...labels]) {
-        if (taken.some((other) => overlaps(box, other))) {
+      for (const [stop, { box, onSheet }] of [...labels]) {
+        // What lies under the sheet is under its label too.
+        if (!onSheet && taken.some((other) => overlaps(box, other))) {
           stop();
         }
       }

@@ -81,6 +81,13 @@
   flex: 1;
 }
 
+/* The name of a mode with its race option may take two lines. */
+.modeButtons .button {
+  height: auto;
+  min-height: 44px;
+  padding: 4px 6px;
+}
+
 .subheading {
   margin: 0;
   font-family: var(--font-heading);

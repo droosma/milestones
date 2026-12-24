@@ -12,7 +12,7 @@ import { type AcceptResult, readyRematches } from '../data/rematch';
 import { PACE_TEXT } from '../data/relaxed';
 import { type Loaded, useStatsClient } from '../data/stats';
 import { navigate } from '../router';
-import { MODES } from './modes';
+import { modeName } from './modes';
 import { NotificationOffer } from './NotificationSetting';
 import styles from './RematchRequests.module.css';
 
@@ -38,6 +38,7 @@ function Request(props: {
   text: string;
   /** The mode of the game; a friend request has none. */
   mode?: ProfileId;
+  race?: boolean | undefined;
   /** The pace of an invite, or of a rematch over several days. */
   pace?: Pace;
   busy?: boolean;
@@ -49,7 +50,7 @@ function Request(props: {
   return (
     <div className={styles.request}>
       <p className={styles.text}>{props.text}</p>
-      {props.mode && <p className={styles.mode}>{MODES[props.mode].name}</p>}
+      {props.mode && <p className={styles.mode}>{modeName(props.mode, props.race)}</p>}
       {props.pace && <p className={styles.mode}>{PACE_TEXT[props.pace]}</p>}
       <div className={styles.actions}>
         <button type="button" className={styles.play} disabled={props.busy} onClick={props.onPlay}>
@@ -230,6 +231,7 @@ export function RematchRequests({
           key={invite.gameId}
           text={`${invite.opponent} invites you`}
           mode={invite.mode}
+          race={invite.race}
           pace={invite.pace}
           busy={busy}
           onPlay={() => {
@@ -245,6 +247,7 @@ export function RematchRequests({
           key={idOf(request)}
           text={`${request.opponent} wants a rematch`}
           mode={request.mode}
+          race={request.race}
           pace={request.pace}
           busy={busy}
           onPlay={() => {
@@ -260,6 +263,7 @@ export function RematchRequests({
           key={game.gameId}
           text={`${game.opponent} is ready for the rematch`}
           mode={game.mode}
+          race={game.race}
           pace={game.pace === 'relaxed' ? game.pace : undefined}
           onPlay={() => {
             navigate({ screen: 'game', gameId: game.gameId });

@@ -1,18 +1,23 @@
-// A switch that is on until the player turns it off, stored on this device
-// only. With a storage that is blocked, the choice holds until a reload.
+// A switch the player turns on and off, on until then unless `initial` says
+// otherwise, stored on this device only. With a storage that is blocked, the choice holds until a reload.
 
 import { useSyncExternalStore } from 'react';
 
-export function storedSwitch(key: string, onChange: (on: boolean) => void = () => {}) {
+export function storedSwitch(
+  key: string,
+  onChange: (on: boolean) => void = () => {},
+  initial = true,
+) {
   const listeners = new Set<() => void>();
   /** The choice of a browser that refuses to store it. */
   let unstored: boolean | null = null;
 
   const read = (): boolean => {
     try {
-      return unstored ?? localStorage.getItem(key) !== 'off';
+      const stored = localStorage.getItem(key);
+      return unstored ?? (stored === null ? initial : stored === 'on');
     } catch {
-      return unstored ?? true;
+      return unstored ?? initial;
     }
   };
 
@@ -24,8 +29,8 @@ export function storedSwitch(key: string, onChange: (on: boolean) => void = () =
 
   const set = (on: boolean): void => {
     try {
-      if (on) localStorage.removeItem(key);
-      else localStorage.setItem(key, 'off');
+      if (on === initial) localStorage.removeItem(key);
+      else localStorage.setItem(key, on ? 'on' : 'off');
       unstored = null;
     } catch {
       unstored = on;

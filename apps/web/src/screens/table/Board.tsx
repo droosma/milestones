@@ -9,7 +9,7 @@ import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
 import { isCompactTable, useSizes } from '../../ui/useSizes';
-import { LEVELS, MODES } from '../modes';
+import { LEVELS, modeName } from '../modes';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
@@ -68,10 +68,12 @@ export function Board(props: {
         )}
         <div className={styles.headerTitles}>
           <h1 className={styles.headerTitle}>
-            {MODES[view.mode].name} · Hand {view.handNumber}
+            {modeName(view.mode, view.race)} · Hand {view.handNumber}
           </h1>
           <p className={styles.headerPoints}>
-            You {view.you.points} pts · {firstName(view.opponent.name)} {view.opponent.points} pts
+            {view.race
+              ? `You ${view.you.milestone - 1} · ${firstName(view.opponent.name)} ${view.opponent.milestone - 1}`
+              : `You ${view.you.points} pts · ${firstName(view.opponent.name)} ${view.opponent.points} pts`}
           </p>
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
@@ -110,7 +112,7 @@ export function Board(props: {
                   : view.opponent.rating !== null && `· ${view.opponent.rating}`}
               </span>
             </div>
-            {isCompactTable(sizes, flip) && (
+            {isCompactTable(sizes, flip) && !view.race && (
               <div className={styles.opponentPoints}>{view.opponent.points} pts</div>
             )}
             <div className={styles.opponentMilestone}>

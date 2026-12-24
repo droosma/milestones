@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { MyGames } from '@milestones/protocol';
 
@@ -19,7 +19,7 @@ import { formatRoute, navigate, redirect } from '../router';
 import { useGameSounds } from '../sound/useGameSounds';
 import styles from './GameScreen.module.css';
 import { EndGameButton } from './EndGameButton';
-import { MODES } from './modes';
+import { modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
@@ -139,6 +139,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         waitingFor={client.waitingFor()}
         joined={client.joined()}
         severalDays={client.severalDays()}
+        race={client.race()}
         error={view.lastEvent}
         refusal={client.refusal()}
       />
@@ -236,7 +237,7 @@ function InviteLine({ games }: { games: Loaded<MyGames> }): JSX.Element {
   return (
     <p className={tableStyles.inviteLine} role="status">
       {invite &&
-        `${invite.opponent} invites you · ${MODES[invite.mode].name} · ${PACE_TEXT[invite.pace]}`}
+        `${invite.opponent} invites you · ${modeName(invite.mode, invite.race)} · ${PACE_TEXT[invite.pace]}`}
     </p>
   );
 }
@@ -250,6 +251,7 @@ function Waiting(props: {
   waitingFor: string | null;
   joined: boolean;
   severalDays: boolean;
+  race: boolean;
   error: string | null;
   refusal: string | null;
 }): JSX.Element {
@@ -286,6 +288,18 @@ function Waiting(props: {
     }
   };
 
+  // Before the deal only the list of games, or this browser, knows the mode.
+  const listed =
+    games.status === 'ready'
+      ? games.data.open.find(({ gameId }) => gameId === props.gameId)
+      : undefined;
+  const mode = listed?.mode ?? sent?.mode;
+  const race = props.race || listed?.race === true || sent?.race === true;
+  // A game that is not a race does not name its mode here.
+  const raceLine = race && (
+    <p className={styles.hint}>{mode === undefined ? 'Race' : modeName(mode, true)}</p>
+  );
+
   if (sent !== null && props.waitingFor === null) {
     // `expired`: the room was gone when this page came back to it.
     if (
@@ -296,13 +310,21 @@ function Waiting(props: {
       return <InviteOver sent={sent} refusal={props.refusal} invites={invites} />;
     }
     if (props.error === null) {
-      return <InviteWaiting playerId={props.playerId} sent={sent} invites={invites} />;
+      return (
+        <InviteWaiting
+          playerId={props.playerId}
+          sent={sent}
+          invites={invites}
+          raceLine={raceLine}
+        />
+      );
     }
   }
 
   return (
     <div className={styles.screen}>
       {invites}
+      {props.error === null && raceLine}
       {props.error !== null ? (
         <h1 className={styles.title} role="alert">
           {props.error}
@@ -373,10 +395,12 @@ function InviteWaiting({
   playerId,
   sent,
   invites,
+  raceLine,
 }: {
   playerId: string;
   sent: SentInvite;
   invites: JSX.Element;
+  raceLine: ReactNode;
 }): JSX.Element {
   const left = useCountdown(sent.endsAt, false) ?? 0;
   const relaxed = sent.pace === 'relaxed';
@@ -385,6 +409,7 @@ function InviteWaiting({
     <div className={styles.screen}>
       {invites}
       <h1 className={styles.title}>Waiting for {sent.name}.</h1>
+      {raceLine}
       <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
       {relaxed && (
         <p className={styles.hint}>{PACE_TEXT.relaxed}. You can leave, your game waits here.</p>
@@ -440,7 +465,12 @@ function InviteOver({
         className={styles.copyButton}
         disabled={busy}
         onClick={() => {
-          void invite({ id: sent.friendshipId, name: sent.name }, sent.mode, sent.pace ?? 'live');
+          void invite(
+            { id: sent.friendshipId, name: sent.name },
+            sent.mode,
+            sent.pace ?? 'live',
+            sent.race,
+          );
         }}
       >
         Invite {sent.name} again

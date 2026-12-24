@@ -6,6 +6,7 @@ import type { ListedFriend } from '@milestones/protocol';
 import { initials } from '../data/game';
 import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
+import { raceSwitch } from '../data/race';
 import { useFriends, useMyGames, useStatsClient } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { Avatar } from '../ui/Avatar';
@@ -13,9 +14,10 @@ import { ListRow } from '../ui/ListRow';
 import { PresenceMark } from '../ui/PresenceMark';
 import styles from './FriendsScreen.module.css';
 import { InviteFriend } from './InviteFriend';
-import { MODES, MODE_ORDER } from './modes';
+import { MODE_ORDER, modeName } from './modes';
 import { NotificationSetting } from './NotificationSetting';
 import { PaceChoice } from './PaceChoice';
+import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 
 /** The friends screen of `#/friends`: the invites to a game, Invite a friend,
@@ -96,6 +98,7 @@ function Friend({
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [pace, setPace] = usePace();
+  const race = raceSwitch.use();
   const { invite, busy: inviting, message } = useInvite();
 
   async function remove(): Promise<void> {
@@ -144,8 +147,9 @@ function Friend({
       {choosing && (
         <div className={styles.confirm} role="group" aria-label={`Invite ${friend.name}`}>
           <PaceChoice pace={pace} disabled={inviting} onChange={setPace} />
+          <RaceSwitch disabled={inviting} />
           <p className={styles.question}>Which mode?</p>
-          <div className={styles.actions}>
+          <div className={`${styles.actions} ${styles.modeButtons}`}>
             {MODE_ORDER.map((mode) => (
               <button
                 key={mode}
@@ -153,10 +157,10 @@ function Friend({
                 className={styles.button}
                 disabled={inviting}
                 onClick={() => {
-                  void invite(friend, mode, pace);
+                  void invite(friend, mode, pace, race);
                 }}
               >
-                {MODES[mode].name}
+                {modeName(mode, race)}
               </button>
             ))}
           </div>

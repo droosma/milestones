@@ -143,7 +143,7 @@ describe('the choice behind Play a friend', () => {
     expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
     await press('Invite Ben');
 
-    expect(sendInvite).toHaveBeenCalledWith('express', 'f1', 'live');
+    expect(sendInvite).toHaveBeenCalledWith('express', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g1');
     expect(sentInvite(PLAYER, 'g1')).toMatchObject({ name: 'Ben', mode: 'express' });
   });
@@ -272,7 +272,7 @@ describe('the two ways to play', () => {
 
     expect(marked('Over several days')).toBe(true);
     await press('Standard');
-    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'relaxed');
+    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'relaxed', false);
   });
 
   it('can be chosen with blocked storage', async () => {
@@ -297,7 +297,7 @@ describe('the two ways to play', () => {
     await press('Play now');
     await press('Flip');
 
-    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live');
+    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', false);
   });
 });
 
@@ -423,7 +423,7 @@ describe('Friends', () => {
     await press('Invite Ben');
     await press('Standard');
 
-    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live');
+    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g1');
   });
 });
@@ -588,7 +588,7 @@ describe('the wait for an invited friend', () => {
     expect(screen.getByRole('alert').textContent).toBe(text);
     expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
     await press('Invite Ben again');
-    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live');
+    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g2');
   });
 

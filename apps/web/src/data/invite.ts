@@ -25,12 +25,18 @@ export async function sendInvite(
   mode: ProfileId,
   friendshipId: string,
   pace: Pace,
+  race?: boolean,
 ): Promise<SendInviteResult> {
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, friendshipId, ...(pace === 'relaxed' && { pace }) }),
+      body: JSON.stringify({
+        mode,
+        friendshipId,
+        ...(pace === 'relaxed' && { pace }),
+        ...(race && { race }),
+      }),
     });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 404) return { ok: false, reason: 'not-a-friend' };
@@ -72,6 +78,7 @@ export type SentInvite = {
   endsAt: number;
   /** Absent in what an earlier version stored: a live invite. */
   pace?: Pace;
+  race?: true;
 };
 
 const SENT_KEPT = 10;
