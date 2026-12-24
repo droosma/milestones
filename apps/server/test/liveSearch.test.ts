@@ -13,6 +13,7 @@ import { type LiveSearchMessage, MyGames, parseLiveSearchMessage } from '@milest
 import { addBlock } from '../src/blocks.js';
 import { saveGame } from '../src/games.js';
 import * as openGames from '../src/openGames.js';
+import * as playerStore from '../src/players.js';
 import {
   ORIGIN,
   START,
@@ -116,6 +117,14 @@ async function pair(names = ['Ana', 'Bo']) {
 }
 
 const players = (...names: string[]) => Promise.all(names.map((name) => signIn(name)));
+
+/** The connection of the player drops: no close of the page arrives. */
+const lose = ({ id }: SignedIn) =>
+  runInDurableObject(matchmaker(), async (instance, state) => {
+    const [ws] = state.getWebSockets(id);
+    ws!.close(4001);
+    await instance.webSocketClose!(ws!, 1006, '', false);
+  });
 
 const stubOf = (gameId: string) => env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
 
@@ -267,19 +276,22 @@ describe('two searches', () => {
     await alarm();
     await gone(ana, bo);
     const [cas] = await players('Cas');
-    // Blocked for a moment, so that all three wait together.
+    // Blocked for a moment, so that all three wait together: Ana, who chooses
+    // first, then Bo, who would be next without the rule.
+    await addBlock(env.DB, ana.id, bo.id, now);
     await addBlock(env.DB, ana.id, cas!.id, now);
     await addBlock(env.DB, bo.id, cas!.id, now);
+    const a = await waits(ana);
+    const b = await waits(bo);
     const c = await waits(cas!);
     await env.DB.prepare('DELETE FROM blocks').run();
-    advance(1000);
-    // Ana and Cas meet at once; the last stranger of Ana is Bo anyway.
-    const a = await waits(ana);
+    await alarm();
 
     const next = await matched(a);
 
-    expect(await seated(next.gameId)).toEqual([cas!.id, ana.id]);
+    expect(await seated(next.gameId)).toEqual([ana.id, cas!.id]);
     await matched(c);
+    expect(b.inbox).toEqual([]);
   });
 
   it('of the last strangers meet when nobody else waits', async () => {
@@ -372,6 +384,17 @@ describe('a search alone', () => {
     expect(await openIds(bo!)).toEqual([]);
   });
 
+  it('keeps the time waited when its connection is lost', async () => {
+    const [ana] = await players('Ana');
+    await waits(ana!);
+
+    await lose(ana!);
+    advance(10_000);
+    const again = await search(ana!);
+
+    expect(await again.next()).toEqual({ type: 'searching', waitedMs: 10_001 });
+  });
+
   it('that closes just before a match gives no game', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
     const a = await waits(ana!);
@@ -401,6 +424,36 @@ describe('a search alone', () => {
 });
 
 describe('a match that does not start', () => {
+  it('keeps its game for a player whose connection is lost', async () => {
+    const { ana, gameId } = await pair();
+
+    await lose(ana);
+    const again = await search(ana);
+
+    expect(await matched(again)).toEqual({ type: 'matched', gameId, bot: false });
+    expect(await openIds(ana)).toEqual([gameId]);
+  });
+
+  it('is tried again soon when its room cannot be set up', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const claim = openGames.claimMatch;
+    vi.spyOn(openGames, 'claimMatch').mockImplementationOnce(async (...args) => {
+      vi.spyOn(playerStore, 'getPlayer').mockRejectedValueOnce(new Error('D1 is away'));
+      return claim(...args);
+    });
+    const [ana, bo] = await players('Ana', 'Bo');
+    const a = await waits(ana!);
+    const b = await waits(bo!);
+    await vi.waitFor(async () => expect((await stored()).alarm).toBeLessThanOrEqual(now + 5000));
+    expect([await openIds(ana!), await openIds(bo!)]).toEqual([[], []]);
+    expect([a.inbox, b.inbox]).toEqual([[], []]);
+
+    advance(5000);
+    await alarm();
+
+    expect((await matched(a)).gameId).toBe((await matched(b)).gameId);
+  });
+
   it('leaves who joined in the queue with the time waited, and ends the other search', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
     const a = await waits(ana!);

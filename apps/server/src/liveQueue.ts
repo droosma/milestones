@@ -25,6 +25,10 @@ import { isStruck, rememberStrangers } from './searches.js';
  *  replaced: the client does not connect again. */
 const REFUSED_CLOSE_CODE = 4000;
 
+/** The close codes of a page that stops its search: a normal close, a page that
+ *  goes away and a close without a code. */
+const STOPPED_CLOSE_CODES = [1000, 1001, 1005];
+
 /** A search as it is stored, under `search:<playerId>`. */
 type Entry = {
   playerId: string;
@@ -139,13 +143,15 @@ export class LiveQueue {
     return reply();
   }
 
-  /** A closed socket ends its search. A socket that a deploy closed does not:
-   *  the page connects again. */
-  async close(ws: WebSocket): Promise<void> {
+  /** A socket that the page closed ends its search. One that was lost, with no
+   *  `code` or another one, or that a deploy closed does not: the page connects
+   *  again. */
+  async close(ws: WebSocket, code?: number): Promise<void> {
     const { playerId, socket, version } = attachmentOf(ws);
     const key = searchKey(playerId);
     const entry = await this.ctx.storage.get<Entry>(key);
-    if (entry?.socket === socket && version === this.env.CF_VERSION.id) {
+    const stopped = code !== undefined && STOPPED_CLOSE_CODES.includes(code);
+    if (stopped && entry?.socket === socket && version === this.env.CF_VERSION.id) {
       await this.ctx.storage.delete(key);
     }
     await this.round();
@@ -210,7 +216,7 @@ export class LiveQueue {
         ...bots.map((search) => this.startBot(search)),
       ]);
     }
-    await this.schedule();
+    await this.schedule(now);
   }
 
   /** The searches with what D1 knows now: blocks and last strangers. Ends the
@@ -247,7 +253,11 @@ export class LiveQueue {
 
   private async end(entry: Entry, code: Refusal): Promise<void> {
     const ws = this.socketOf(entry);
-    await this.ctx.storage.delete(searchKey(entry.playerId));
+    const key = searchKey(entry.playerId);
+    // A new connection may have replaced the search since `entry` was read.
+    if ((await this.ctx.storage.get<Entry>(key))?.socket === entry.socket) {
+      await this.ctx.storage.delete(key);
+    }
     if (ws) refuse(ws, code);
   }
 
@@ -320,7 +330,8 @@ export class LiveQueue {
   }
 
   /** Sets up the room of a match and tells its players. When the room cannot be
-   *  set up, the searches go on. When a search ended meanwhile, the game goes
+   *  set up, the game goes and this throws, so that the round is tried again
+   *  soon. When a search ended meanwhile, the game goes
    *  and the other one waits on. */
   private async open(
     id: DurableObjectId,
@@ -336,9 +347,8 @@ export class LiveQueue {
       });
       if (!response.ok) throw new Error(`the room answered ${response.status}`);
     } catch (error) {
-      console.error('could not set up the matched game', error);
       await removeOpenGame(this.env.DB, gameId);
-      return;
+      throw new Error('could not set up the matched game', { cause: error });
     }
     const playerIds = searches.map((search) => search.playerId);
     const joinBy = Date.now() + LIVE_JOIN_MS;
@@ -393,10 +403,10 @@ export class LiveQueue {
     await this.ctx.storage.delete(matchKey(gameId));
   }
 
-  /** Sets the one alarm to whatever is due next. What is due already failed:
-   *  it is tried again a little later. */
-  private async schedule(): Promise<void> {
-    const now = Date.now();
+  /** Sets the one alarm to whatever is due next after `now`, the time of the
+   *  choice of this round. What was due then already failed: it is tried again a
+   *  little later. */
+  private async schedule(now: number): Promise<void> {
     const times = (await this.matches()).map((match) => match.joinBy);
     for (const entry of await this.entries()) {
       if (!this.socketOf(entry)) {
@@ -410,6 +420,8 @@ export class LiveQueue {
       return;
     }
     const at = Math.min(...times);
-    await this.ctx.storage.setAlarm(at > now ? at : now + LIVE_RETRY_MS);
+    // What came due since `now` is done at once.
+    const present = Date.now();
+    await this.ctx.storage.setAlarm(at > now ? Math.max(at, present) : present + LIVE_RETRY_MS);
   }
 }
