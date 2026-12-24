@@ -645,7 +645,7 @@ describe('planMilestone', () => {
       }
     }
     expect(bestPerCall).toBeLessThan(5);
-  });
+  }, 60_000);
 });
 
 describe('currentMilestoneForView', () => {

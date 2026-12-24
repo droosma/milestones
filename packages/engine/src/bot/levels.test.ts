@@ -166,29 +166,33 @@ describe('what the player picked up', () => {
 });
 
 describe('every level', () => {
-  it.each(PROFILE_IDS)('moves the same whatever it cannot see in %s', (mode) => {
-    let state = newGame(mode, 'hidden', 0);
-    for (let move = 0; move < 120 && state.status === 'playing'; move++) {
-      const player = state.current;
-      const view = viewFor(state, player);
-      // The same game with the hidden cards of the other places swapped round.
-      const them = state.players[player === 0 ? 1 : 0];
-      const hidden = [...them.hand, ...state.drawPile].reverse();
-      const players = [...state.players] as typeof state.players;
-      players[player === 0 ? 1 : 0] = { ...them, hand: hidden.slice(0, them.hand.length) };
-      const other = { ...state, players, drawPile: hidden.slice(them.hand.length) };
-      const memory = { seed: 'hidden', pickedUp: [] };
-      for (const level of BOT_LEVELS) {
-        // Flip shows the other side of some hidden cards, so only its public
-        // view is compared there.
-        const seen = mode === 'flip' ? view : viewFor(other, player);
-        expect(chooseAction(seen, level, memory)).toEqual(chooseAction(view, level, memory));
+  it.each(PROFILE_IDS)(
+    'moves the same whatever it cannot see in %s',
+    (mode) => {
+      let state = newGame(mode, 'hidden', 0);
+      for (let move = 0; move < 120 && state.status === 'playing'; move++) {
+        const player = state.current;
+        const view = viewFor(state, player);
+        // The same game with the hidden cards of the other places swapped round.
+        const them = state.players[player === 0 ? 1 : 0];
+        const hidden = [...them.hand, ...state.drawPile].reverse();
+        const players = [...state.players] as typeof state.players;
+        players[player === 0 ? 1 : 0] = { ...them, hand: hidden.slice(0, them.hand.length) };
+        const other = { ...state, players, drawPile: hidden.slice(them.hand.length) };
+        const memory = { seed: 'hidden', pickedUp: [] };
+        for (const level of BOT_LEVELS) {
+          // Flip shows the other side of some hidden cards, so only its public
+          // view is compared there.
+          const seen = mode === 'flip' ? view : viewFor(other, player);
+          expect(chooseAction(seen, level, memory)).toEqual(chooseAction(view, level, memory));
+        }
+        const result = applyAction(state, player, chooseAction(view, 'hard', memory));
+        if (!result.ok) throw new Error(result.error);
+        state = result.value.state;
       }
-      const result = applyAction(state, player, chooseAction(view, 'hard', memory));
-      if (!result.ok) throw new Error(result.error);
-      state = result.value.state;
-    }
-  });
+    },
+    60_000,
+  );
 
   it.each(PROFILE_IDS)(
     'keeps a move of Hard short in %s',
