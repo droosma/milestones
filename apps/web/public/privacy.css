@@ -1,4 +1,4 @@
-/* The style of privacy.html. A file of its own: the CSP (_headers) allows no inline style,
+/* The style of privacy.html and 404.html. A file of its own: the CSP (_headers) allows no inline style,
    and a static page does not load the app's tokens. The colors repeat src/styles/tokens.css. */
 
 body {

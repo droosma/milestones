@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Milestones</title>
+    <!-- Before the bundle and the style sheets: it hears when one of them does not load. -->
+    <script vite-ignore src="/recover.js"></script>
     <!-- The installed app (docs/web.md). The color is `--color-table`. -->
     <meta name="theme-color" content="#0f1b2a" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -14,11 +16,12 @@
   </head>
   <body>
     <div id="root">
-      <!-- Shows until the script runs; LoadingScreen takes its place. -->
+      <!-- Shows until the script runs; LoadingScreen takes its place.
+           recover.js writes "Loading…" into it after 3 seconds. -->
       <div class="boot">
         <div class="boot-mark"></div>
         <h1 class="boot-name">Milestones</h1>
-        <p class="boot-status"></p>
+        <p class="boot-status" id="boot-status" role="status"></p>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

@@ -222,7 +222,7 @@ GitHub never shows a value again.
    | Deploy                         | uploads the site, the server and the Google secrets |
    | Check the site                 | runs the [smoke test](server.md#smoke-test) on it   |
 
-**Check:** the run has a green mark. **Check the site** shows six lines that
+**Check:** the run has a green mark. **Check the site** shows eight lines that
 start with `ok`. The log of **Deploy** shows the address of the site; it must be
 `<site>`. Open `<site>/api/health`: it shows `"ok":true`.
 
@@ -297,6 +297,11 @@ the next time they open or reload it.
 
 To replace a secret, change it in the environment `production` and run the
 workflow.
+
+A player who opens the site in the minute after a deploy can see the loading
+screen a little longer: the page reloads by itself until the new files are
+there. If it still cannot, it says "Milestones was just updated. Tap to try
+again". See [web.md](web.md#a-page-that-loads-during-a-deploy).
 
 ## When a deploy fails
 

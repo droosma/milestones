@@ -3,3 +3,13 @@
   Referrer-Policy: same-origin
   X-Frame-Options: DENY
   Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+# Always asks for a new version: they name the files of this deploy.
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/recover.js
+  Cache-Control: no-cache

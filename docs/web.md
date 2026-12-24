@@ -90,6 +90,25 @@ of `public/_headers` allows no inline style. When `GET /api/me` has no answer
 after 10 s, the player client stops the request, so the player is `unreachable`.
 The screenshot script does not capture the loading screen.
 
+### A page that loads during a deploy
+
+For under a minute after a deploy, the page of the new version can ask a server
+that still has the old one for its bundle or style sheet. That file is missing
+there and answers `404` (see [server.md](server.md#deploy-configuration)).
+`public/recover.js` then starts the page again. `index.html` loads it before the
+bundle and the style sheets. It has no hash in its name, so every version has
+it, and `public/_headers` sends it and the page with `no-cache`.
+
+- A script or style sheet of the site that does not load before the page is
+  complete reloads the page after 2, then 4, then 8 seconds. After the third
+  reload it shows "Milestones was just updated. Tap to try again" with a button.
+- A good load clears the count, which is kept in `sessionStorage`. With blocked
+  storage the page reloads once, and remembers that in the name of the window.
+- A page that runs is never reloaded. The app has no parts that load later; if
+  one gets them and one does not load (`vite:preloadError`), the message shows
+  and only the button reloads.
+- It writes "Loading…" into the loading screen of `index.html` after 3 seconds.
+
 **Continue with Google** opens
 `/api/auth/google/start?returnTo=<current hash route>`. A failed sign-in comes
 back on `#/signin?error=1`, which says so. It carries `returnTo` when the server
@@ -259,8 +278,11 @@ when its page is hidden, so the player hears of the turn then too. The worker ru
 The modules of the app shell:
 
 - `index.html` — the shell page: the `#root` element, with what shows before the
-  script runs, the links to `styles/tokens.css` and `styles/boot.css`, and the
-  `src/main.tsx` module script.
+  script runs, the script `public/recover.js`, the links to `styles/tokens.css`
+  and `styles/boot.css`, and the `src/main.tsx` module script.
+- `public/recover.js` — starts the page again when the bundle or a style sheet
+  did not load. See _A page that loads during a deploy_.
+- `public/404.html` — what a path without a file shows, with a link to the app.
 - `src/main.tsx` — the entry point. Puts the player client in
   `PlayerProvider` (see _Player client_) and the stats client in
   `StatsProvider` (see _Stats client_). Loads the Inter, Space Grotesk and

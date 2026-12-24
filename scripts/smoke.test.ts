@@ -12,9 +12,15 @@ const googleRedirect = (callback = `${SITE}/api/auth/google/callback`) =>
     },
   });
 
+const PAGE =
+  '<script type="module" crossorigin src="/assets/index-a1.js"></script><div id="root"></div>';
+
 /** A healthy site; `broken` replaces the answer of one path. */
 const site: Record<string, () => Response> = {
-  '/': () => new Response('<div id="root"></div>'),
+  '/': () => new Response(PAGE),
+  '/assets/index-a1.js': () =>
+    new Response('', { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } }),
+  '/assets/missing.js': () => new Response('Not found', { status: 404 }),
   '/api/health': () => Response.json({ ok: true, version: 'v1' }),
   '/api/me': () => new Response('Unauthorized', { status: 401 }),
   '/api/me?dev=Ana': () => new Response('Unauthorized', { status: 401 }),
@@ -50,13 +56,24 @@ describe('smoke', () => {
   it('passes every check on a healthy site, at once', async () => {
     const { results, failed, time } = await run({}, `${SITE}/`);
 
-    expect(results).toHaveLength(6);
+    expect(results).toHaveLength(8);
     expect(failed).toEqual([]);
     expect(time).toBe(0);
   });
 
   it.each<[string, string, () => Response, string]>([
-    ['another page', '/', () => new Response('hello'), '/ gives the app: the page is not the app'],
+    [
+      'a bundle that is the page',
+      '/assets/index-a1.js',
+      () => new Response(PAGE, { headers: { 'Content-Type': 'text/html' } }),
+      'the bundle of the page is JavaScript: it is served as text/html',
+    ],
+    [
+      'a page for a missing file',
+      '/assets/missing.js',
+      () => new Response(PAGE),
+      'a missing file gives 404: status 200, expected 404',
+    ],
     [
       'a failed database',
       '/api/health',
@@ -112,6 +129,18 @@ describe('smoke', () => {
     // It tried for the whole minute, and no longer.
     expect(time).toBeGreaterThan(50_000);
     expect(time).toBeLessThan(60_000);
+  });
+
+  it.each([
+    ['another page', 'hello', ['/ gives the app: the page is not the app']],
+    ['a page without a bundle', '<div id="root"></div>', []],
+  ])('fails for %s', async (_case, page, others) => {
+    const { failed } = await run({ '/': () => new Response(page) });
+
+    expect(failed).toEqual([
+      ...others.map((other) => `FAIL ${other}`),
+      'FAIL the bundle of the page is JavaScript: the page names no bundle',
+    ]);
   });
 
   it('passes when the site comes up within the minute', async () => {
