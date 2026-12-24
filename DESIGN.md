@@ -559,6 +559,13 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 - **Decided**: Motion is decoration, never needed to play. It follows the game
   and changes no rule, and no tap waits for it. A player who asked the system
   for less motion, or turned off "Motion and vibration" on Stats, sees none.
+- **Decided** (owner, 2026-12-23): the game has sounds with a switch to turn
+  them off.
+- **Decided** (Chief of Staff, 2026-12-23): short, soft sounds, made in the
+  browser. The switch "Sound", in the menu of the table and on Stats, is on at
+  first, stays on the device and is apart from "Motion and vibration". Moves of
+  the opponent sound softer. No information is given by sound alone. There is no
+  music, no volume slider and no voice.
 
 ## 12. Open questions
 

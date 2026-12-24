@@ -167,6 +167,8 @@ export type GameResult = {
   kpis: KpiTile[];
   /** True when the game was over before this client saw it in play. */
   replay?: boolean;
+  /** True when the game ended while this client was not connected. */
+  resumed?: boolean;
   /** The revealed seed and the hash of the deal. */
   fairShuffle: FairShuffle;
 };
@@ -246,6 +248,9 @@ export type TableView = {
   /** The last block that this client saw happen: who lost a turn to it, and how
    *  many blocks came before, so two in a row differ. Absent until the first. */
   block?: { at: 'you' | 'opponent'; count: number };
+  /** How often this client took the state anew after joining. A change of it
+   *  is no news: it holds what happened while the client was away. */
+  joins?: number;
 };
 
 /** One scripted scene: everything the fake client needs to start a table.

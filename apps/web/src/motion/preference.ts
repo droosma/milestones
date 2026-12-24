@@ -2,51 +2,25 @@
 // switch "Motion and vibration" on Stats. The switch is stored on the device
 // only. `data-motion` on the root element tells the style sheets about it.
 
-import { useSyncExternalStore } from 'react';
+import { storedSwitch } from '../ui/storedSwitch';
 
-const KEY = 'milestones.motion';
-
-const listeners = new Set<() => void>();
-
-/** The choice of a browser that refuses to store it: kept until a reload. */
-let unstored: boolean | null = null;
+const motion = storedSwitch('milestones.motion', (on) => {
+  document.documentElement.dataset.motion = on ? 'on' : 'off';
+});
 
 /** False once the player turned the switch off. */
-export function motionSwitch(): boolean {
-  try {
-    return unstored ?? localStorage.getItem(KEY) !== 'off';
-  } catch {
-    return unstored ?? true;
-  }
-}
+export const motionSwitch = motion.read;
 
 export function applyMotionSwitch(): void {
   document.documentElement.dataset.motion = motionSwitch() ? 'on' : 'off';
 }
 
 /** Tells the page and the switch what the stored choice is now. */
-export function refreshMotionSwitch(): void {
-  applyMotionSwitch();
-  for (const listener of listeners) listener();
-}
+export const refreshMotionSwitch = motion.refresh;
 
-export function setMotionSwitch(on: boolean): void {
-  try {
-    if (on) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, 'off');
-    unstored = null;
-  } catch {
-    unstored = on;
-  }
-  refreshMotionSwitch();
-}
+export const setMotionSwitch = motion.set;
 
-export function useMotionSwitch(): boolean {
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, motionSwitch);
-}
+export const useMotionSwitch = motion.use;
 
 /** False with the switch off, for a player who asked the system for less
  *  motion, in a hidden tab, and in a browser that cannot animate. */

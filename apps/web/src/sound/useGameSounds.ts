@@ -1,0 +1,37 @@
+// Plays the sounds of a game as it changes. It reads the client and changes
+// nothing.
+
+import { useEffect } from 'react';
+
+import type { GameClient } from '../data/game';
+import { type Cue, cuesBetween, resultCues } from './cues';
+import { soundSwitch } from './preference';
+import { play } from './speaker';
+
+/** The time between two sounds of one change, in seconds. */
+const STEP = 0.14;
+
+function sound(cues: readonly Cue[]): void {
+  if (!soundSwitch()) return;
+  // A page in the background plays only "your turn", and at once.
+  const hidden = document.visibilityState === 'hidden';
+  cues
+    .filter((cue) => !hidden || cue.name === 'your-turn')
+    .forEach((cue, index) => {
+      play(cue.name, cue.level, index * STEP);
+    });
+}
+
+export function useGameSounds(client: GameClient): void {
+  useEffect(() => {
+    let view = client.view();
+    let result = client.result();
+    return client.subscribe(() => {
+      const next = client.view();
+      const ended = client.result();
+      sound([...cuesBetween(view, next), ...resultCues(result, ended)]);
+      view = next;
+      result = ended;
+    });
+  }, [client]);
+}

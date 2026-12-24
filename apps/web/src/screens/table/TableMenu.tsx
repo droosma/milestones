@@ -2,6 +2,7 @@ import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState }
 
 import { GameContext } from '../../data/game';
 import { navigate } from '../../router';
+import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './TableMenu.module.css';
 
@@ -107,6 +108,7 @@ export function TableMenu(props: { bot?: boolean | undefined }): JSX.Element {
               </button>
             </>
           )}
+          <SoundSwitch className={`${styles.menuItem} ${styles.switch}`} track={styles.track!} />
           <button
             type="button"
             className={styles.menuItem}

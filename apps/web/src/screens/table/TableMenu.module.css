@@ -53,6 +53,35 @@
   cursor: pointer;
 }
 
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.track {
+  display: flex;
+  width: 40px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-slate);
+}
+
+.track::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+.switch[aria-checked='true'] .track {
+  justify-content: flex-end;
+  background: var(--color-gold);
+}
+
 .overlay {
   position: fixed;
   inset: 0;
