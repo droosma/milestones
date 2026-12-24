@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
 import type { FinishedGameItem, MyGames, OpenGameItem } from '@milestones/protocol';
 
 import { formatEndedAt, strikeText } from '../data/format';
 import { firstName, initials } from '../data/game';
 import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
-import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
+import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { type Loaded, useMyGames } from '../data/stats';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
@@ -16,15 +15,10 @@ import { BotAvatar } from '../ui/BotAvatar';
 import { ListRow } from '../ui/ListRow';
 import { AddFriend } from './AddFriend';
 import { EndGameButton } from './EndGameButton';
+import { GameName } from './GameName';
 import styles from './GamesScreen.module.css';
 import { LEVELS, modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
-
-/** The title of a game row: the opponent and the mode, e.g.
- *  "Mira K. · Flip". */
-function rowTitle(name: string, mode: ProfileId, race?: boolean): string {
-  return `${name} · ${modeName(mode, race)}`;
-}
 
 /** How a finished game names an ending other than a normal one. An abandon, the
  *  end of an older rule, gave a strike too. */
@@ -164,7 +158,7 @@ function RelaxedGames({
                     />
                   }
                   title={name ?? (yourTurn ? 'Deleted player' : 'Waiting for a friend')}
-                  subtitle={`${modeName(game.mode, game.race)} · ${PACE_TEXT.relaxed}`}
+                  subtitle={<GameName mode={game.mode} race={game.race} anytime />}
                   trailing={
                     game.endsAt !== null && (
                       <span className={styles.waitTime}>{formatTimeLeft(game.endsAt, now)}</span>
@@ -192,8 +186,8 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
           return (
             <li className={styles.finishedRow} key={game.gameId}>
               <span className={styles.finishedText}>
-                {game.won ? 'Won against' : 'Lost against'}{' '}
-                {rowTitle(game.opponent ?? 'Deleted player', game.mode, game.race)}
+                {game.won ? 'Won against' : 'Lost against'} {game.opponent ?? 'Deleted player'} ·{' '}
+                <GameName mode={game.mode} race={game.race} anytime={game.pace === 'relaxed'} />
                 {game.bot && ` · ${LEVELS[game.level ?? 'normal'].name}`}
                 {reason !== null && ` · ${reason}`}
               </span>

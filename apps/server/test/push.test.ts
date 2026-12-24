@@ -243,6 +243,18 @@ describe('each kind of message', () => {
     expect(message.endsAt).toBeGreaterThanOrEqual(before + INVITE_TTL_MS);
   });
 
+  it('names an Anytime game in the invite', async () => {
+    const { ana, bo, friendshipId } = await friends();
+    const device = await subscribed(bo);
+    const sent = pushService();
+
+    await call('POST', '/api/games', ana, { mode: 'express', friendshipId, pace: 'relaxed' });
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const message = await decrypt(device, sent[0]!.body);
+    expect(message.body).toBe('Ana invites you to a game of Express · Anytime');
+  });
+
   /** Ends the game, so that a rematch can be asked. */
   async function resigned() {
     const room = await dealtRoom();
@@ -600,7 +612,7 @@ describe('your turn', () => {
     const name = game.onTurn.name;
     const message = await messageTo(game, game.waiting, game.sent[0]!);
     expect(message).toEqual({
-      body: `Your turn against ${name}`,
+      body: `Your turn against ${name} · Express · Anytime`,
       tag: `turn:${game.gameId}`,
       endsAt: START + RELAXED_TURN_MS,
     });
@@ -638,7 +650,9 @@ describe('your turn', () => {
 
     await vi.waitFor(() => expect(game.sent).toHaveLength(1));
     const message = await messageTo(game, game.onTurn, game.sent[0]!);
-    expect(message.body).toBe(`Your turn against ${game.waiting.name}: less than 12 hours left`);
+    expect(message.body).toBe(
+      `Your turn against ${game.waiting.name} · Express · Anytime: less than 12 hours left`,
+    );
     expect(message.tag).toBe(`turn:${game.gameId}`);
     expect((await readStorage(game.stub)).game!.remindAt).toBeUndefined();
   });

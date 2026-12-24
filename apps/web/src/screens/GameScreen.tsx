@@ -6,7 +6,7 @@ import type { MyGames } from '@milestones/protocol';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
 import { GameContext, firstName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
-import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
+import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
 import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
@@ -17,9 +17,9 @@ import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
 import { useGameSounds } from '../sound/useGameSounds';
-import styles from './GameScreen.module.css';
 import { EndGameButton } from './EndGameButton';
-import { modeName } from './modes';
+import { AnytimeTag, GameName } from './GameName';
+import styles from './GameScreen.module.css';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
@@ -225,7 +225,8 @@ function NextGame({
         navigate({ screen: 'game', gameId: next.gameId });
       }}
     >
-      Next: your turn against {next.opponent ?? 'Deleted player'}
+      Next: your turn against {next.opponent ?? 'Deleted player'} ·{' '}
+      <GameName mode={next.mode} race={next.race} anytime />
     </button>
   );
 }
@@ -236,8 +237,12 @@ function InviteLine({ games }: { games: Loaded<MyGames> }): JSX.Element {
   const invite = games.status === 'ready' ? games.data.invites[0] : undefined;
   return (
     <p className={tableStyles.inviteLine} role="status">
-      {invite &&
-        `${invite.opponent} invites you · ${modeName(invite.mode, invite.race)} · ${PACE_TEXT[invite.pace]}`}
+      {invite && (
+        <>
+          {invite.opponent} invites you ·{' '}
+          <GameName mode={invite.mode} race={invite.race} anytime={invite.pace === 'relaxed'} />
+        </>
+      )}
     </p>
   );
 }
@@ -275,7 +280,6 @@ function Waiting(props: {
   );
   const [sent] = useState(() => sentInvite(props.playerId, props.gameId));
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
-
   const copy = async (): Promise<void> => {
     try {
       // The clipboard is missing on a page that is not secure.
@@ -311,9 +315,19 @@ function Waiting(props: {
         },
       }),
     });
-  // A game that is not a race does not name its mode here.
-  const raceLine = race && (
-    <p className={styles.hint}>{mode === undefined ? 'Race' : modeName(mode, true)}</p>
+  // A live game that is not a race does not name its mode here.
+  const name = (race || relaxed) && (
+    <p className={styles.hint}>
+      {mode !== undefined ? (
+        <GameName mode={mode} race={race} anytime={relaxed} />
+      ) : (
+        <>
+          {race && 'Race'}
+          {race && relaxed && ' · '}
+          {relaxed && <AnytimeTag />}
+        </>
+      )}
+    </p>
   );
 
   if (sent !== null && props.waitingFor === null) {
@@ -326,21 +340,14 @@ function Waiting(props: {
       return <InviteOver sent={sent} refusal={props.refusal} invites={invites} />;
     }
     if (props.error === null) {
-      return (
-        <InviteWaiting
-          playerId={props.playerId}
-          sent={sent}
-          invites={invites}
-          raceLine={raceLine}
-        />
-      );
+      return <InviteWaiting playerId={props.playerId} sent={sent} invites={invites} name={name} />;
     }
   }
 
   return (
     <div className={styles.screen}>
       {invites}
-      {props.error === null && raceLine}
+      {props.error === null && name}
       {props.error !== null ? (
         <h1 className={styles.title} role="alert">
           {props.error}
@@ -356,7 +363,7 @@ function Waiting(props: {
           <p className={styles.hint}>Send them this link to start the game.</p>
           {props.severalDays && (
             <p className={styles.hint}>
-              {PACE_TEXT.relaxed}. The link works for 7 days. You can leave, your game waits here.
+              The link works for 7 days. You can leave, your game waits here.
             </p>
           )}
           <p className={styles.link}>{link}</p>
@@ -411,12 +418,12 @@ function InviteWaiting({
   playerId,
   sent,
   invites,
-  raceLine,
+  name,
 }: {
   playerId: string;
   sent: SentInvite;
   invites: JSX.Element;
-  raceLine: ReactNode;
+  name: ReactNode;
 }): JSX.Element {
   const left = useCountdown(sent.endsAt, false) ?? 0;
   const relaxed = sent.pace === 'relaxed';
@@ -425,11 +432,9 @@ function InviteWaiting({
     <div className={styles.screen}>
       {invites}
       <h1 className={styles.title}>Waiting for {sent.name}.</h1>
-      {raceLine}
+      {name}
       <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
-      {relaxed && (
-        <p className={styles.hint}>{PACE_TEXT.relaxed}. You can leave, your game waits here.</p>
-      )}
+      {relaxed && <p className={styles.hint}>You can leave, your game waits here.</p>}
       <p className={styles.timeLeft}>
         {relaxed
           ? formatTimeLeft(sent.endsAt, Date.now())
@@ -471,6 +476,11 @@ function InviteOver({
       <h1 className={styles.title} role="alert">
         {sent.name} {declined ? 'cannot play now' : 'did not answer'}
       </h1>
+      {sent.pace === 'relaxed' && (
+        <p className={styles.hint}>
+          <GameName mode={sent.mode} race={sent.race} anytime />
+        </p>
+      )}
       {message !== null && (
         <p className={styles.hint} role="alert">
           {message}

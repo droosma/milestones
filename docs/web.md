@@ -494,13 +494,19 @@ friendship that ended, or an open invite of that friend. While the invite or the
 game for the link is on its way, the sheet cannot be closed. An invite that goes
 out after the player left the screen is remembered too.
 
-**Pace.** Both places have the choice of `src/screens/PaceChoice.tsx`: **Play
-now**, "You are both here. 60 seconds per turn.", or **Over several days**, "Up
-to 3 days per turn. Play when it suits you.", a
-[relaxed game](#relaxed-games). `src/data/pace.ts` remembers the last choice on
-the device; with blocked storage it holds until a reload, and the first choice is
-**Play now**. Both work by invite and by link. Invites, the waiting page, Games,
-the table and the rematch use the same two names.
+**Pace.** Both places have the choice of `src/screens/PaceChoice.tsx`:
+**Live**, "You are both here. 60 seconds per turn.", or **Anytime**, "Play when
+it suits you. Up to 3 days per turn.", a [relaxed game](#relaxed-games).
+`src/data/pace.ts` remembers the last choice on the device; with blocked storage
+it holds until a reload, and the first choice is **Live**. Both work by invite
+and by link. The two names are `PACE_TEXT` of `@milestones/protocol`, which the
+notifications use too.
+
+**The Anytime tag.** `src/screens/GameName.tsx` names a game: the mode, and for
+a relaxed game between two players " · " and the tag, a calendar mark with
+"Anytime" in `--color-anytime`. Invites, the waiting page, Home, Games, the
+table and its menu, the result and the rematch use it. A live game and a game
+against the bot have no tag.
 
 **Waiting.** The waiting page says "Waiting for <name>.", "<name> sees your
 invite in Milestones.", the time left and **Cancel**, and shows no link. A No
@@ -517,7 +523,8 @@ game on the server: "<name> invites
 you", the mode, **Play** and **No thanks**. **Play** opens the game, whose page
 takes the seat. With 5 open games it says so and keeps the invite. On the table
 of a running game an invite is one line above the header, "<name> invites you ·
-<mode> · <pace>" (for example "Ana invites you · Flip · Play now"), without
+<mode>", with the tag for an Anytime invite (for example "Ana invites you ·
+Flip · Anytime"), without
 buttons.
 
 ### Relaxed games
@@ -526,10 +533,10 @@ A relaxed game with a friend is an open game with the pace `relaxed` that is not
 against the bot. `src/data/relaxed.ts` splits and sorts them, formats the time
 left and writes the line of last moves.
 
-- **By link.** The waiting page of a link says "Over several days. The link
-  works for 7 days. You can leave, your game waits here." and has **Cancel** and
-  **Home**. The waiting page of a live link has the same **Cancel**, once the
-  server gave the player a seat.
+- **By link.** The waiting page of a link names the game, for example
+  "Express · Anytime", says "The link works for 7 days. You can leave, your game
+  waits here." and has **Cancel** and **Home**. The waiting page of a live link
+  has the same **Cancel**, once the server gave the player a seat.
 - **Stop a link.** **Cancel** on the waiting page of a link, and **Stop** under
   the row of a waiting link on Games, live or relaxed (`waits` of the open game),
   ask once: "Stop this game? The link no longer works." **Stop game** ends the
@@ -539,15 +546,18 @@ left and writes the line of last moves.
   Games.
 
 - **Home** has a banner "Your turn against <name>" for each one that waits for
-  you, first the one with the least time left, which waits longest.
+  you, first the one with the least time left, which waits longest. The banner
+  names the game below, with the tag. Below **Play a friend** and **Play the
+  bot**, "Anytime games: 2 wait for you" counts them and opens Games.
 - **Games** lists them under **Your turn** and **Waiting**, each with the mode,
-  "Over several days" and the time left: whole days, hours on the last day, "Less than 1 hour left" or "Time is
+  the Anytime tag and the time left: whole days, hours on the last day, "Less than 1 hour left" or "Time is
   over". For an invite that is not accepted it is the time of the invite.
-- **Waiting page.** It adds the pace, the days left and **Home**.
+- **Waiting page.** It adds the game with its tag, the days left and **Home**.
 - **Table.** `joined.relaxed` gives the view `relaxed`. The calm mark replaces
   the turn ring: "Your turn" or "<name>'s turn" with the time left, and no
-  seconds. A disconnected opponent is not named. The game menu says "Over several
-  days. You can leave, your game waits here." and has **Home**.
+  seconds. A disconnected opponent is not named. The header reads for
+  example "Express · Anytime · Hand 1". The game menu shows the tag above "You
+  can leave, your game waits here." and has **Home**.
 - **After your turn** the step line says "<name> can play now. You can leave,
   your game waits here", and **Next: your turn against <name>** opens the next
   game that waits for you, when there is one.
@@ -557,8 +567,8 @@ left and writes the line of last moves.
   you end your turn or the opponent moves. The end of a hand shows its sheet.
 - **Overdue.** Once the 3 days of the opponent are over, **End game** asks the
   same question as in a live game.
-- **Result.** It has no **Avg turn** and no minutes, and says "Rematch: Over
-  several days". A rematch request and a ready rematch name the pace too.
+- **Result.** It has no **Avg turn** and no minutes, and says "Rematch: Express
+  · Anytime". A rematch request and a ready rematch have the tag too.
 
 ### Rematch requests
 
@@ -1650,11 +1660,11 @@ back to the plain list.
 
 - The header names the buddy of `account.buddies()` with its presence line.
 - The mode picker lists the three modes of `MODE_ORDER`; the pace picker
-  offers **Live** and **Async**; Async adds the time-per-turn picker (8, 24 or
+  offers **Live** and **Anytime**; Anytime adds the time-per-turn picker (8, 24 or
   72 hours) with the quiet-hours note. The sheet opens on the design
-  defaults: Flip, Async and 24 h (DESIGN.md sections 6 and 7).
+  defaults: Flip, Anytime and 24 h (DESIGN.md sections 6 and 7).
 - The send button names the choice with `challengeSummary(mode, pace, hours)`:
-  `Live <Mode>` for a live game, `Async <Mode> · <hours> h` for an async one.
+  `Live <Mode>` for a live game, `Anytime <Mode> · <hours> h` for an Anytime one.
 - Sending is local only: the sheet shows "Challenge sent" and closes back to
   the list after a beat, but nothing is delivered. The `onSend` prop lets a
   parent keep the picked values; delivering the challenge through the account

@@ -457,6 +457,7 @@ describe('a relaxed game', () => {
     await vi.waitFor(async () => expect(await openIds(game.ana)).toEqual([]));
     const [row] = await listStatsRows(env.DB, seatOf(game, seat).id);
     expect(row).toMatchObject({ won: false, relaxed: true, bot: false });
+    expect((await gamesOf(game.ana)).finished).toMatchObject([{ pace: 'relaxed' }]);
   });
 
   it('ends without a result after 14 days without a move', async () => {

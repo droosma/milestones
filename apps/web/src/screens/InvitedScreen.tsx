@@ -4,8 +4,9 @@ import type { JSX } from 'react';
 import { PACE_TEXT } from '../data/relaxed';
 import { useMyGames } from '../data/stats';
 import { type LinkWords, navigate, redirect } from '../router';
+import { AnytimeTag, GameName } from './GameName';
 import styles from './GameScreen.module.css';
-import { RACE_LINE, modeName } from './modes';
+import { RACE_LINE } from './modes';
 
 /** What a game link opens before the game: what the link says about it, with
  *  **Play**, which joins, and **No thanks**. A player who has a seat in the game
@@ -43,9 +44,21 @@ export function InvitedScreen({
     <div className={styles.screen}>
       <h1 className={styles.title}>You are invited to a game</h1>
       <p className={styles.timeLeft}>
-        {words.mode === undefined ? 'Race' : modeName(words.mode, words.race)}
+        {words.mode !== undefined ? (
+          <GameName mode={words.mode} race={words.race} anytime={words.pace === 'relaxed'} />
+        ) : (
+          <>
+            Race
+            {words.pace === 'relaxed' && (
+              <>
+                {' · '}
+                <AnytimeTag />
+              </>
+            )}
+          </>
+        )}
       </p>
-      {words.pace && <p className={styles.hint}>{PACE_TEXT[words.pace]}</p>}
+      {words.pace === 'live' && <p className={styles.hint}>{PACE_TEXT.live}</p>}
       {words.race && <p className={styles.hint}>{RACE_LINE}</p>}
       <button type="button" className={styles.copyButton} onClick={join}>
         Play

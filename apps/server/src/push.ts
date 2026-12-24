@@ -4,7 +4,7 @@
 // Nothing here logs an address or a key.
 
 import type { ProfileId } from '@milestones/engine';
-import type { PushMessage, PushSubscriptionBody } from '@milestones/protocol';
+import { PACE_TEXT, type PushMessage, type PushSubscriptionBody } from '@milestones/protocol';
 
 import { RELAXED_TURN_MS, REMATCH_TTL_MS, inviteTtlMs } from './clock.js';
 import type { Env } from './env.js';
@@ -101,12 +101,26 @@ export async function removeSubscription(
 /** What a player is told of: a request of another player, or their turn in a
  *  relaxed game. */
 export type Request =
-  | { kind: 'turn'; from: string; gameId: string; endsAt: number; reminder?: boolean }
+  | {
+      kind: 'turn';
+      from: string;
+      mode: ProfileId;
+      gameId: string;
+      endsAt: number;
+      reminder?: boolean;
+    }
   | { kind: 'invite'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
-  | { kind: 'rematch'; from: string; mode: ProfileId; gameId: string }
+  | { kind: 'rematch'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
   | { kind: 'match'; from: string; mode: ProfileId; gameId: string }
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
+
+/** The names of the modes on screen are the ids with a capital letter. */
+const modeName = (mode: ProfileId) => mode[0]!.toUpperCase() + mode.slice(1);
+
+/** How a notification names a game, e.g. "Express · Anytime". */
+const gameName = (mode: ProfileId, anytime: boolean) =>
+  anytime ? `${modeName(mode)} · ${PACE_TEXT.relaxed}` : modeName(mode);
 
 /** The message of a notification and how long it is worth delivering. */
 function messageOf(request: Request, now: number): { message: PushMessage; ttl: number } {
@@ -119,23 +133,25 @@ function messageOf(request: Request, now: number): { message: PushMessage; ttl: 
     return { message: { body, tag: `friends:${request.friendshipId}` }, ttl: FRIEND_TTL_S };
   }
   if (request.kind === 'turn') {
-    const { from, gameId, endsAt, reminder } = request;
-    const body = `Your turn against ${from}${reminder ? ': less than 12 hours left' : ''}`;
+    const { from, mode, gameId, endsAt, reminder } = request;
+    // Only an Anytime game tells of a turn.
+    const turn = `Your turn against ${from} · ${gameName(mode, true)}`;
+    const body = `${turn}${reminder ? ': less than 12 hours left' : ''}`;
     const ttl = Math.max(0, Math.floor((endsAt - now) / 1000));
     return { message: { body, tag: `turn:${gameId}`, endsAt }, ttl };
   }
   const { kind, from, gameId } = request;
-  // The names on screen are the ids with a capital letter.
-  const mode = request.mode[0]!.toUpperCase() + request.mode.slice(1);
   if (kind === 'match') {
-    const body = `Opponent found: a game of ${mode} against ${from}`;
+    // A search only ever finds an Anytime game.
+    const body = `Opponent found: a game of ${gameName(request.mode, true)} against ${from}`;
     return { message: { body, tag: `match:${gameId}` }, ttl: MATCH_TTL_S };
   }
+  const game = gameName(request.mode, request.pace === 'relaxed');
   const length = request.kind === 'invite' ? inviteTtlMs(request.pace) : REMATCH_TTL_MS;
   const body =
     kind === 'invite'
-      ? `${from} invites you to a game of ${mode}`
-      : `${from} wants a rematch in ${mode}`;
+      ? `${from} invites you to a game of ${game}`
+      : `${from} wants a rematch in ${game}`;
   return { message: { body, tag: `${kind}:${gameId}`, endsAt: now + length }, ttl: length / 1000 };
 }
 

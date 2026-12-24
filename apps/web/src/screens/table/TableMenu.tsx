@@ -1,11 +1,11 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
 import { GameContext } from '../../data/game';
-import { PACE_TEXT } from '../../data/relaxed';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
+import { AnytimeTag } from '../GameName';
 import styles from './TableMenu.module.css';
 
 const TITLE_ID = 'resign-sheet-title';
@@ -103,9 +103,12 @@ export function TableMenu(props: {
         <div className={styles.popover}>
           {props.leavable && (
             <>
-              <p className={styles.note}>
-                {props.severalDays && `${PACE_TEXT.relaxed}. `}You can leave, your game waits here.
-              </p>
+              {props.severalDays && (
+                <p className={styles.note}>
+                  <AnytimeTag />
+                </p>
+              )}
+              <p className={styles.note}>You can leave, your game waits here.</p>
               <button
                 type="button"
                 className={styles.menuItem}

@@ -116,7 +116,7 @@ describe('RematchRequests', () => {
     await renderScreen(client({ games }));
 
     expect(screen.getByText('Ana wants a rematch')).toBeDefined();
-    expect(screen.queryByText('Over several days') !== null).toBe(pace === 'relaxed');
+    expect(screen.queryByText('Anytime') !== null).toBe(pace === 'relaxed');
   });
 
   it('accepts on Play and opens the new game', async () => {
@@ -327,7 +327,7 @@ describe('an accepted rematch', () => {
     await renderScreen(client({ games: async () => ({ ...accepted, open }) }));
 
     const ready = screen.getByText('Ben is ready for the rematch').closest('[role="status"]');
-    expect(ready?.textContent?.includes('Over several days')).toBe(pace === 'relaxed');
+    expect(ready?.textContent?.includes('Anytime')).toBe(pace === 'relaxed');
   });
 
   it.each([

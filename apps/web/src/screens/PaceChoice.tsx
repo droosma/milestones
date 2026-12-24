@@ -1,9 +1,10 @@
 import { useId } from 'react';
 import type { JSX } from 'react';
 
-import { Pace } from '@milestones/protocol';
+import { PACE_TEXT, Pace } from '@milestones/protocol';
 
-import { PACE_LINE, PACE_TEXT } from '../data/relaxed';
+import { PACE_LINE } from '../data/relaxed';
+import { AnytimeTag } from './GameName';
 import styles from './PaceChoice.module.css';
 
 /** The two ways to play with a friend: now, or with days per turn. */
@@ -29,7 +30,7 @@ export function PaceChoice(props: {
           }}
         >
           <span id={`${id}-${pace}-title`} className={styles.title}>
-            {PACE_TEXT[pace]}
+            {pace === 'relaxed' ? <AnytimeTag /> : PACE_TEXT[pace]}
           </span>
           <span id={`${id}-${pace}-line`} className={styles.line}>
             {PACE_LINE[pace]}

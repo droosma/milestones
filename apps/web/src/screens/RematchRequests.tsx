@@ -9,10 +9,10 @@ import { limitText } from '../data/friends';
 import { usePlayer } from '../data/player';
 import { PUSH_OFFERED_KEY } from '../data/push';
 import { type AcceptResult, readyRematches } from '../data/rematch';
-import { PACE_TEXT } from '../data/relaxed';
+import { isAnytime } from '../data/relaxed';
 import { type Loaded, useStatsClient } from '../data/stats';
 import { navigate } from '../router';
-import { modeName } from './modes';
+import { GameName } from './GameName';
 import { NotificationOffer } from './NotificationSetting';
 import styles from './RematchRequests.module.css';
 
@@ -50,8 +50,11 @@ function Request(props: {
   return (
     <div className={styles.request}>
       <p className={styles.text}>{props.text}</p>
-      {props.mode && <p className={styles.mode}>{modeName(props.mode, props.race)}</p>}
-      {props.pace && <p className={styles.mode}>{PACE_TEXT[props.pace]}</p>}
+      {props.mode && (
+        <p className={styles.mode}>
+          <GameName mode={props.mode} race={props.race} anytime={props.pace === 'relaxed'} />
+        </p>
+      )}
       <div className={styles.actions}>
         <button type="button" className={styles.play} disabled={props.busy} onClick={props.onPlay}>
           {props.yes ?? 'Play'}
@@ -264,7 +267,7 @@ export function RematchRequests({
           text={`${game.opponent} is ready for the rematch`}
           mode={game.mode}
           race={game.race}
-          pace={game.pace === 'relaxed' ? game.pace : undefined}
+          pace={isAnytime(game) ? game.pace : undefined}
           onPlay={() => {
             navigate({ screen: 'game', gameId: game.gameId });
           }}

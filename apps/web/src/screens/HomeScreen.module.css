@@ -186,6 +186,12 @@
   flex: 1;
 }
 
+.bannerGame {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+}
+
 .actions {
   display: flex;
   flex-direction: column;
