@@ -172,7 +172,8 @@ describe('Play the bot', () => {
     await openTable(starter);
 
     const piles = screen.getByRole('region', { name: 'Draw and discard piles' });
-    expect(within(piles).getByText(mark)).toBeDefined();
+    // The mark pulses when your turn comes, as the ring does.
+    expect(within(piles).getByText(mark).getAttribute('data-anchor')).toBe('turn');
     expect(screen.queryByRole('progressbar', { name: /Turn timer/ })).toBeNull();
     expect(screen.queryByText(/second|take your time|not played|end the game/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'End game' })).toBeNull();

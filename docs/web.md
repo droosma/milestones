@@ -1144,7 +1144,7 @@ The big moments of a game are felt. `useCardMotion` asks `momentsBetween`
 | You lay down           | a burst of the four card shapes and "Milestone 4!" above your cards; the segment of your trail fills                                   |
 | The opponent lays down | "Laid down" at their milestone trail; its segment fills                                                                                |
 | A block                | "Blocked!" at the opponent, or "You are blocked" at your hand, with a short shake                                                      |
-| Your turn comes        | the timer ring pulses once and a phone vibrates for 35 ms, only when the browser allows it                                             |
+| Your turn comes        | the timer ring (against the bot, the turn mark) pulses once and a phone vibrates for 35 ms, only when the browser allows it            |
 | A hand ends            | the points of the _Hand-end sheet_ count up in 850 ms (`CountUp.tsx`); screen readers get the exact number only                        |
 | You win                | three bursts from the trophy of the result. A loss, or a game that was over when this device opened it (`GameResult.replay`), has none |
 
