@@ -328,6 +328,8 @@ The modules of the app shell:
 - `src/screens/FindOpponent.tsx`, `src/screens/Searches.tsx` — the question
   before a search for a stranger, and the searches on Home and Games. See
   _Find an opponent_.
+- `src/screens/SearchScreen.tsx`, `src/data/liveSearch.ts` — the search for a
+  live game of `#/search`. See _Find an opponent_.
 - `src/screens/Block.tsx`, `src/screens/Blocked.tsx` — blocking an opponent, and
   the list on Friends. See _Block_.
 - `src/screens/modes.ts` — the three launch modes as screen data: `MODES`,
@@ -412,6 +414,11 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `friends`   | `#/friends`                           | none                                                                                                                                                                                                                                                                                |
 | `friend`    | `#/friend/<code>`                     | `code`: that of a friend link; letters, digits, `_` and `-`.                                                                                                                                                                                                                        |
 | `signin`    | `#/signin?error=1`                    | `error`: optional, `1` says that the sign-in did not work. `returnTo`: optional, the hash route to open after the sign-in; a value that does not start with `#/` means Home. In fake mode, a page opened on this route is signed out, so the screenshot script captures the screen. |
+
+`#/search?mode=<mode>&race=1` searches for a live game (see
+[Live games](#live-games)); without a known mode it opens home. The search
+starts when the page opens. It has no `ROUTES` entry, because it needs the
+server.
 
 `#/game/<id>` opens a game on the server (see _Play a friend_). The id holds
 only letters, digits, `_` and `-`; any other opens home. A game link adds
@@ -776,8 +783,8 @@ previews, some of these are gone (see _Hidden screens_).
   open games, with one, "Back to your game with <opponent>" ("Back to your game"
   without a name) opens it, and with more, "You have N open games" opens
   `#/games`.
-- **Find an opponent** asks first, then searches for a stranger. See
-  _Find an opponent_.
+- **Find an opponent** asks first how to play, then searches for a stranger.
+  See _Find an opponent_.
 - **Challenge a buddy** opens Buddies, a preview.
 - **Play a friend** always opens the choice of the pace and the friends to
   [invite](#invites). **Share a link** creates a game of the selected mode and
@@ -851,12 +858,44 @@ the name of the account; a player without a seat joins as the second player.
 
 ### Find an opponent
 
-A search for a stranger to play an Anytime game (DESIGN.md section 8), of the
-selected mode and with the switch **Race**. The sheet of
-`src/screens/FindOpponent.tsx` says first what happens, with **Search** and
-**Cancel**. While the request is on its way, **Cancel** and Escape do nothing.
-While notifications of this device are `off`, it also offers **Turn
-on notifications**, once per visit of the tab.
+A search for a stranger (DESIGN.md section 8), of the selected mode and with
+the switch **Race**. The sheet of `src/screens/FindOpponent.tsx` first asks the
+way to play, **Live** or **Anytime**, with the last choice marked. It is the
+choice of **Play a friend** (`milestones.pace`), so Live at first. The sheet
+says what happens, with **Search** and **Cancel**.
+
+#### Live games
+
+**Search** opens `#/search`, `src/screens/SearchScreen.tsx`, after
+`docs/design/Searching.dc.html` and `MatchFound.dc.html`, without the tab bar.
+`src/data/liveSearch.ts` holds the WebSocket of
+[`GET /api/search/live`](server.md#get-apisearchlivemodemoderace1levellevel),
+with the level of the bot when the player chose one.
+
+| Moment                  | The page shows                                                                                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Searching               | the mode and race, a ring that fills in 60 seconds, the time waited, "If nobody is there within a minute, you play Milo, the bot", **Cancel**                         |
+| A match                 | "You play Mia", with a sound and a short vibration when these are on; **Cancel** until the cards are dealt; after 1.5 seconds the table                               |
+| Nobody after 60 seconds | "Nobody is searching right now. You play Milo, the bot.", the bot avatar, **Search again** and **Cancel**; after 3 seconds the game starts                            |
+| The other did not join  | "Your opponent did not come. We search on", and the ring goes on with the time already waited                                                                         |
+| The connection dropped  | "The connection dropped. We connect again.", until the server answers again                                                                                           |
+| The search ended        | "You did not join in time.", "Could not search. Try again." or that another tab searches, with **Search again** and **Home**; at 5 open games the limit, and **Home** |
+
+The page joins the matched game itself and keeps the search socket open until
+the first state of the game, as the server asks: only then can it say that the
+other one did not come. A page in the background names the match in the title of
+its tab ("You play Mia · Milestones") and opens the table once the player is
+back. There is no vibration with reduced motion or with "Motion and vibration"
+off, and the ring then steps each second instead of moving.
+
+Leaving the page stops the search, and a notice says so for 5 seconds. **Cancel**
+goes Home. Back from the table does not return to the search.
+
+#### Anytime games
+
+While a request is on its way, **Cancel** and Escape do nothing. While
+notifications of this device are `off`, the sheet also offers **Turn on
+notifications**, once per visit of the tab.
 
 **Search** sends `POST /api/search`. When somebody was waiting, the game opens at
 once. Otherwise the search waits and `src/screens/Searches.tsx` shows it on Home
@@ -1910,4 +1949,5 @@ never takes a server that already runs. `scripts/dev-ports.mjs` reads both
 variables for `npm run dev` too, where the defaults are 5173 and 8787. Install
 the browser once with `npx playwright install chromium`. The test is not part of
 `npm test` or CI. In another test two new players find each other with **Find an
-opponent**, and one blocks and unblocks the other.
+opponent**, and one blocks and unblocks the other. The last one finds a live
+game for two players, and lets a third wait a minute for Milo.

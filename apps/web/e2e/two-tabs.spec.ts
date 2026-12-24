@@ -357,12 +357,14 @@ test('two players find each other', async ({ context }, testInfo) => {
   await find.click();
   const question = gia.getByRole('dialog');
   await shots(gia, 'find-question', question.getByRole('button', { name: 'Cancel' }));
+  await question.getByRole('button', { name: 'Anytime' }).click();
   await question.getByRole('button', { name: 'Search' }).click();
   await expect(gia.getByText('Looking for an opponent · Express · Anytime')).toBeVisible();
   await shots(gia, 'find-waiting', gia.getByRole('button', { name: 'Play the bot' }));
 
   const hal = await open(`Hal${run}`);
   await hal.getByRole('button', { name: 'Find an opponent' }).click();
+  await hal.getByRole('dialog').getByRole('button', { name: 'Anytime' }).click();
   await hal.getByRole('dialog').getByRole('button', { name: 'Search' }).click();
   await expect(hal.getByRole('heading', { name: 'Express · Anytime · Hand 1' })).toBeVisible();
 
@@ -515,4 +517,73 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
   await boPage.close();
   await expect(row(bo!)).not.toContainText('Online', { timeout: 130_000 });
   await resign(casPage);
+});
+
+test('two players find each other for a live game, and one alone gets the bot', async ({
+  context,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  // New names each run: below the limit of open games.
+  const run = Date.now() % 1_000_000;
+  const open = async (name: string) => {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.evaluate((player) => sessionStorage.setItem('milestones.dev', player), name);
+    await page.reload();
+    return page;
+  };
+  const shots = async (page: Page, name: string, control?: Locator) => {
+    for (const [width, height] of [
+      [360, 640],
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      if (control) await expect(control).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  const ask = async (page: Page) => {
+    await page.getByRole('button', { name: 'Find an opponent' }).click();
+    const question = page.getByRole('dialog');
+    await question.getByRole('button', { name: 'Live' }).click();
+    return question;
+  };
+  const heading = (page: Page, name: string) => page.getByRole('heading', { name });
+
+  const ivo = await open(`Ivo${run}`);
+  const question = await ask(ivo);
+  await shots(ivo, 'live-choice', question.getByRole('button', { name: 'Cancel' }));
+  await question.getByRole('button', { name: 'Search' }).click();
+  await expect(heading(ivo, 'Looking for an opponent')).toBeVisible();
+  await shots(ivo, 'live-searching', ivo.getByRole('button', { name: 'Cancel' }));
+
+  const jet = await open(`Jet${run}`);
+  await (await ask(jet)).getByRole('button', { name: 'Search' }).click();
+  await expect(heading(ivo, `You play Jet${run}`)).toBeVisible();
+  await ivo.screenshot({ path: testInfo.outputPath('live-match-390.png') });
+  await ivo.setViewportSize({ width: 1440, height: 900 });
+  await ivo.screenshot({ path: testInfo.outputPath('live-match-1440.png') });
+  await ivo.setViewportSize({ width: 390, height: 844 });
+  for (const page of [ivo, jet]) {
+    await expect(heading(page, 'Express · Hand 1')).toBeVisible();
+  }
+  expect(ivo.url()).toBe(jet.url());
+  await resign(jet);
+  await expect(heading(ivo, 'You win!')).toBeVisible();
+
+  const kim = await open(`Kim${run}`);
+  await (await ask(kim)).getByRole('button', { name: 'Search' }).click();
+  await expect(heading(kim, 'Nobody is searching right now. You play Milo, the bot.')).toBeVisible({
+    timeout: 70_000,
+  });
+  await kim.screenshot({ path: testInfo.outputPath('live-bot-390.png') });
+  await kim.setViewportSize({ width: 1440, height: 900 });
+  await kim.screenshot({ path: testInfo.outputPath('live-bot-1440.png') });
+  await expect(heading(kim, 'Express · Hand 1')).toBeVisible();
+  await resign(kim);
 });

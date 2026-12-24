@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 
 import { type Route, formatRoute, navigate, parseRoute, redirect, useRoute } from './router';
@@ -18,15 +18,20 @@ import { LoadingScreen } from './screens/LoadingScreen';
 import { NameSheet } from './screens/NameSheet';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
+import { SearchScreen } from './screens/SearchScreen';
+import searchStyles from './screens/SearchScreen.module.css';
 import { SignInScreen } from './screens/SignInScreen';
 import { TableScreen } from './screens/table/TableScreen';
 import { UnreachableScreen } from './screens/UnreachableScreen';
 import { AppFrame } from './ui/AppFrame';
 import type { TabId } from './ui/TabBar';
 
+/** How long the notice of a left search shows. */
+export const LEFT_NOTICE_MS = 5000;
+
 /** The screen a route opens. Every screen has its own branch, so a new route
  *  screen without a screen here is a type error. */
-function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
+function screenFor(route: Route, player: SignedInPlayer, onLeft: () => void): JSX.Element {
   switch (route.screen) {
     case 'home':
       return <HomeScreen />;
@@ -46,6 +51,8 @@ function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
       return <FriendLinkScreen key={route.code} code={route.code} />;
     case 'games':
       return <GamesScreen />;
+    case 'search':
+      return <SearchScreen mode={route.mode} race={route.race} onLeft={onLeft} />;
     case 'signin':
       // Only a signed-in player gets here, and is on the way to Home.
       return <></>;
@@ -115,6 +122,17 @@ export function App(): JSX.Element {
       document.title = 'Milestones';
     }
   }, [signedOut]);
+  // Says for a while that leaving the page ended the search.
+  const [leftSearch, setLeftSearch] = useState(false);
+  const searching = route.screen === 'search';
+  useEffect(() => {
+    if (searching) setLeftSearch(false);
+  }, [searching]);
+  useEffect(() => {
+    if (!leftSearch) return;
+    const timer = setTimeout(() => setLeftSearch(false), LEFT_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [leftSearch]);
   // Back to the friend link that the player signed in from.
   useEffect(() => {
     const hash = signedIn ? takeReturnRoute() : null;
@@ -145,7 +163,7 @@ export function App(): JSX.Element {
       case 'signed-in':
         // The route stays, so saving the name leads on to it.
         return state.player.nameChosen ? (
-          screenFor(route, state.player)
+          screenFor(route, state.player, () => setLeftSearch(true))
         ) : (
           <NameSheet
             initial={state.player.name}
@@ -158,13 +176,18 @@ export function App(): JSX.Element {
   return (
     <AccountProvider client={account}>
       <AppFrame
-        tabs={signedIn && !naming && route.screen !== 'table' && route.screen !== 'game'}
+        tabs={signedIn && !naming && !['table', 'game', 'search'].includes(route.screen)}
         activeTab={activeTab}
         onTabChange={(tab) => {
           navigate(TAB_ROUTES[tab]);
         }}
       >
         {content()}
+        {leftSearch && !searching && (
+          <p className={searchStyles.notice} role="status">
+            You left the page, so the search stopped.
+          </p>
+        )}
       </AppFrame>
     </AccountProvider>
   );

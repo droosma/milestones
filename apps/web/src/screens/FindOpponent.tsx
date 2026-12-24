@@ -5,10 +5,13 @@ import type { ProfileId } from '@milestones/engine';
 
 import { usePlayer } from '../data/player';
 import { usePush } from '../data/push';
+import { usePace } from '../data/pace';
+import { navigate } from '../router';
 import dialog from '../ui/Dialog.module.css';
 import { useSheetFocus } from '../ui/useSheetFocus';
 import styles from './FindOpponent.module.css';
 import { modeName } from './modes';
+import { PaceChoice } from './PaceChoice';
 import { useSearch } from './useSearch';
 
 const TITLE_ID = 'find-opponent-title';
@@ -42,7 +45,8 @@ function Offer({ push }: { push: ReturnType<typeof usePush> }): JSX.Element {
   );
 }
 
-/** The sheet that says what a search for a stranger does, before it starts. */
+/** The sheet that asks how to play a stranger, live or over days, and says what
+ *  the search does, before it starts. The choice is that of Play a friend. */
 export function FindOpponent(props: {
   mode: ProfileId;
   race: boolean;
@@ -50,6 +54,8 @@ export function FindOpponent(props: {
   onClose: () => void;
 }): JSX.Element {
   const { search, busy, message } = useSearch();
+  const [pace, setPace] = usePace();
+  const live = pace === 'live';
   // A search that is on its way cannot be called off: the sheet stays until
   // the answer, which opens the game or shows the search with Stop.
   const { ref, onKeyDown } = useSheetFocus(() => {
@@ -69,11 +75,14 @@ export function FindOpponent(props: {
         <h2 id={TITLE_ID} className={styles.title}>
           Play somebody new
         </h2>
+        <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
         <p className={styles.text}>
-          We look for somebody who wants to play {modeName(props.mode, props.race)} too. You each
-          get up to 3 days per turn. We tell you when it starts.
+          We look for somebody who wants to play {modeName(props.mode, props.race)}{' '}
+          {live
+            ? 'now too.'
+            : 'too. You each get up to 3 days per turn. We tell you when it starts.'}
         </p>
-        <PushOffer />
+        {!live && <PushOffer />}
         {message !== null && (
           <p className={styles.text} role="alert">
             {message}
@@ -85,7 +94,11 @@ export function FindOpponent(props: {
             className={styles.search}
             disabled={busy}
             onClick={() => {
-              void search(props.mode, props.race, props.onWaiting);
+              if (live) {
+                navigate({ screen: 'search', mode: props.mode, race: props.race });
+              } else {
+                void search(props.mode, props.race, props.onWaiting);
+              }
             }}
           >
             Search
