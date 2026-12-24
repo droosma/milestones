@@ -1,6 +1,6 @@
 // Starts the page again when its bundle or style sheet did not load: for under a
 // minute after a deploy, a server with the old version has no file of the new
-// one (docs/web.md). A file of its own without a hash in its name, so that
+// one (docs/web/sign-in.md). A file of its own without a hash in its name, so that
 // every version has it, and no inline script, which the CSP does not allow.
 
 /* global window, document, location, sessionStorage, setTimeout */

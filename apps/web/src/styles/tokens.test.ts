@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-/** The token rule of docs/web.md, as a test: every color of the app is a
+/** The token rule of docs/web/cards.md, as a test: every color of the app is a
  *  token of `styles/tokens.css`, and no component holds a color value of its
  *  own. The test reads the source files, so a hardcoded color fails `npm test`
  *  instead of waiting for the next design review.

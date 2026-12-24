@@ -301,7 +301,7 @@ workflow.
 A player who opens the site in the minute after a deploy can see the loading
 screen a little longer: the page reloads by itself until the new files are
 there. If it still cannot, it says "Milestones was just updated. Tap to try
-again". See [web.md](web.md#a-page-that-loads-during-a-deploy).
+again". See [web/sign-in.md](web/sign-in.md#a-page-that-loads-during-a-deploy).
 
 ## When a deploy fails
 

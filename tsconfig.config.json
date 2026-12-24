@@ -10,6 +10,7 @@
     "vitest.config.ts",
     "eslint.config.js",
     "lint-ignores.test.ts",
+    "docs-links.test.ts",
     "apps/server/scripts",
     "scripts"
   ]

@@ -1,4 +1,4 @@
-/* The motion of every screen (docs/web.md). It is decoration: the page is
+/* The motion of every screen (docs/web/motion.md). It is decoration: the page is
    complete without it. It needs tokens.css. */
 
 @media (prefers-reduced-motion: no-preference) {
