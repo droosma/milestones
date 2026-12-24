@@ -349,6 +349,65 @@ describe('a label and the cards', () => {
   });
 });
 
+describe('one label for each player', () => {
+  const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+    ({ left, top, width, height }) as DOMRect;
+  const all = (): HTMLElement[] => [
+    ...document.querySelectorAll<HTMLElement>('[aria-hidden][inert] > b'),
+  ];
+
+  /** A hand in the middle of the window, with one narrow card in its middle. */
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const x = Number.parseFloat((this as HTMLElement).style.translate || '0');
+      if (this.matches('[data-zone="hand"]')) return rect(212 + x, 600, 600, 100);
+      if (this.matches('[data-zone="hand"] [data-card]')) return rect(482 + x, 600, 60, 100);
+      return rect(0, 0, 0, 0);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+  });
+
+  it('replaces the label of two blocks in a row, at the same place', () => {
+    const game = testClient();
+    render(<Table client={game.client} />);
+    game.set({ block: { at: 'you', count: 1 } });
+    wait(300);
+    const [first] = all();
+    const { left, top } = first!.style;
+    game.set({ block: { at: 'you', count: 2 } });
+    wait(300);
+    expect(labels()).toEqual(['You are blocked']);
+    expect(all()[0]).not.toBe(first);
+    expect([all()[0]!.style.left, all()[0]!.style.top]).toEqual([left, top]);
+    expect(left).toBe('512px');
+  });
+
+  it('centres a block on a new hand that still slides or shakes', () => {
+    const game = testClient({ step: 'done' });
+    render(<Table client={game.client} />);
+    game.set({ handNumber: game.client.view().handNumber + 1 });
+    game.set({ block: { at: 'you', count: 1 } });
+    document.querySelector<HTMLElement>('[data-zone="hand"]')!.style.translate = '-7px';
+    wait(300);
+    expect(all().map((label) => label.style.left)).toEqual(['512px']);
+  });
+
+  it('shows one for each player for a block with a lay down', () => {
+    const game = testClient(notLaidDown());
+    render(<Table client={game.client} />);
+    const { opponent } = game.client.view();
+    game.set({ opponent: { ...opponent, laidDown: true }, block: { at: 'you', count: 1 } });
+    wait(400);
+    expect(labels()).toEqual(['You are blocked', 'Laid down']);
+    game.set({ block: { at: 'opponent', count: 2 } });
+    wait(300);
+    expect(labels()).toEqual(['You are blocked', 'Blocked!']);
+  });
+});
+
 describe('freeSpot', () => {
   const window = { width: 390, height: 844 };
   const size = { width: 100, height: 40 };
@@ -366,6 +425,7 @@ describe('freeSpot', () => {
       spot.x + 50 <= card.left ||
       spot.x - 50 >= card.left + card.width;
     expect(clear).toBe(true);
+    expect(spot.x).toBe(195);
     expect(Math.abs(spot.y - 430)).toBeLessThanOrEqual(66);
     expect(freeSpot({ x: 0, y: 0 }, size, [], window)).toEqual({ x: 50, y: 20 });
   });

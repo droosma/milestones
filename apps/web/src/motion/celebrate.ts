@@ -3,7 +3,7 @@
 
 import { LIFT } from '../cards/Card';
 import styles from './celebrate.module.css';
-import type { Moment } from './moments';
+import type { Moment, Player } from './moments';
 
 export type Box = { left: number; top: number; width: number; height: number };
 type Size = { width: number; height: number };
@@ -37,8 +37,9 @@ const boxAt = ({ x, y }: Point, { width, height }: Size): Box => ({
   height,
 });
 
-/** The centre nearest to `want` at which a box of `size` lies inside the
- *  window and on nothing that is `taken`; null when there is none. */
+/** The centre nearest to `want`, straight above or below it, at which a box of
+ *  `size` lies inside the window and on nothing that is `taken`; null when there
+ *  is none. It never moves sideways, so a label stays centred. */
 export function freeSpot(
   want: Point,
   size: Size,
@@ -49,27 +50,38 @@ export function freeSpot(
   let distance = Infinity;
   const clamp = (value: number, length: number, room: number): number =>
     Math.min(Math.max(value, length / 2), room - length / 2);
-  const start = {
-    x: clamp(want.x, size.width, window.width),
-    y: clamp(want.y, size.height, window.height),
-  };
-  // A grid through the wanted point, so that a free wanted point is the answer.
-  const first = (at: number, length: number): number =>
-    at - Math.floor((at - length / 2) / SEARCH_STEP) * SEARCH_STEP;
+  const x = clamp(want.x, size.width, window.width);
+  const start = clamp(want.y, size.height, window.height);
+  // Steps through the wanted point, so that a free wanted point is the answer.
   for (
-    let y = first(start.y, size.height);
+    let y = start - Math.floor((start - size.height / 2) / SEARCH_STEP) * SEARCH_STEP;
     y <= window.height - size.height / 2;
     y += SEARCH_STEP
   ) {
-    for (let x = first(start.x, size.width); x <= window.width - size.width / 2; x += SEARCH_STEP) {
-      const far = Math.hypot(x - want.x, y - want.y);
-      if (far < distance && !taken.some((box) => overlaps(boxAt({ x, y }, size), box))) {
-        best = { x, y };
-        distance = far;
-      }
+    const far = Math.abs(y - want.y);
+    if (far < distance && !taken.some((box) => overlaps(boxAt({ x, y }, size), box))) {
+      best = { x, y };
+      distance = far;
     }
   }
   return best;
+}
+
+/** Where `element` lies once nothing slides or shakes: its box without the
+ *  `translate` that moves it, or a part of the page around it, just now. */
+function settled(element: Element): Box {
+  const box = element.getBoundingClientRect();
+  const { width, height } = box;
+  let { left, top } = box;
+  for (let part: Element | null = element; part !== null; part = part.parentElement) {
+    const { translate } = getComputedStyle(part);
+    if (translate && translate !== 'none') {
+      const [x = 0, y = 0] = translate.split(' ').map((value) => Number.parseFloat(value));
+      left -= x;
+      top -= y;
+    }
+  }
+  return { left, top, width, height };
 }
 
 const takenBoxes = (): Box[] =>
@@ -77,7 +89,7 @@ const takenBoxes = (): Box[] =>
     // The copies of cards in flight are inert.
     .filter((element) => element.closest('[inert]') === null)
     .map((element): Box => {
-      const { left, top, width, height } = element.getBoundingClientRect();
+      const { left, top, width, height } = settled(element);
       // A card of the hand lifts with a transition, after the label is placed.
       const rise = element.closest('[data-zone="hand"]') === null ? 0 : HAND_RISE;
       return { left, top: top - rise, width, height: height === 0 ? 0 : height + rise };
@@ -88,7 +100,8 @@ export function createCelebrations() {
   let layer: HTMLElement | null = null;
   /** Ends each thing that waits or moves. */
   const running = new Set<() => void>();
-  const labels = new Map<() => void, Box>();
+  /** The labels on show, at most one at each player. */
+  const labels = new Map<() => void, { who: Player; box: Box }>();
 
   const stage = (): HTMLElement => {
     if (layer === null) {
@@ -164,14 +177,21 @@ export function createCelebrations() {
     }
   };
 
-  /** A short text as near to `want` as it can be without covering a card or a
-   *  button. With a dialog open, or no free place, there is no label. */
+  /** A short text centred at `anchor`, moved up or down off cards and buttons.
+   *  It replaces the label of the same player. With a dialog open, or no free
+   *  place, there is no label. */
   const label = (
+    who: Player,
     text: string,
     kind: 'gold' | 'coral',
     anchor: Element,
     side: 'above' | 'on',
   ): void => {
+    for (const [stop, shown] of [...labels]) {
+      if (shown.who === who) {
+        stop();
+      }
+    }
     if (document.querySelector('[role="dialog"]') !== null) {
       return;
     }
@@ -184,14 +204,14 @@ export function createCelebrations() {
       width: element.offsetWidth * 1.15,
       height: element.offsetHeight * 1.15 + element.offsetWidth * 0.06,
     };
-    const box = anchor.getBoundingClientRect();
+    const box = settled(anchor);
     const spot = freeSpot(
       {
         x: box.left + box.width / 2,
         y: side === 'above' ? box.top - size.height / 2 : box.top + box.height / 2,
       },
       size,
-      [...takenBoxes(), ...labels.values()],
+      [...takenBoxes(), ...[...labels.values()].map((shown) => shown.box)],
       { width: window.innerWidth, height: window.innerHeight },
     );
     if (spot === null) {
@@ -215,7 +235,7 @@ export function createCelebrations() {
       track(pop, () => {
         element.remove();
       }),
-      boxAt(spot, size),
+      { who, box: boxAt(spot, size) },
     );
   };
 
@@ -288,12 +308,12 @@ export function createCelebrations() {
           const melds = find('[data-anchor="melds"]');
           if (melds !== null) {
             burst(melds);
-            label(`Milestone ${moment.milestone}!`, 'gold', melds, 'above');
+            label('you', `Milestone ${moment.milestone}!`, 'gold', melds, 'above');
           }
         } else {
           const trail = find('[data-anchor="opponent"] [data-anchor="trail"]');
           if (trail !== null) {
-            label('Laid down', 'gold', trail, 'on');
+            label('opponent', 'Laid down', 'gold', trail, 'on');
           }
         }
       });
@@ -303,7 +323,13 @@ export function createCelebrations() {
       if (place !== null) {
         shake(place);
         later(BLOCK_WAIT_MS, () => {
-          label(mine ? 'You are blocked' : 'Blocked!', 'coral', place, mine ? 'above' : 'on');
+          label(
+            moment.who,
+            mine ? 'You are blocked' : 'Blocked!',
+            'coral',
+            place,
+            mine ? 'above' : 'on',
+          );
         });
       }
     } else {
@@ -367,7 +393,7 @@ export function createCelebrations() {
         return;
       }
       const taken = takenBoxes();
-      for (const [stop, box] of [...labels]) {
+      for (const [stop, { box }] of [...labels]) {
         if (taken.some((other) => overlaps(box, other))) {
           stop();
         }
