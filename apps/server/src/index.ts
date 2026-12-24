@@ -247,7 +247,7 @@ export default {
       return forPlayer(request, env, (player) => getMyStats(env, player));
     }
     if (request.method === 'GET' && pathname === '/api/me/games') {
-      return forPlayer(request, env, (player) => getMyGames(env, player));
+      return forPlayer(request, env, (player) => getMyGames(request, env, player));
     }
     if (request.method === 'PATCH' && pathname === '/api/me') {
       if (!sameOrigin(request, env)) return forbidden();

@@ -357,3 +357,29 @@ describe.each([
     );
   });
 });
+
+describe('Show friends when I am online', () => {
+  const switchOf = () => screen.getByRole('switch', { name: 'Show friends when I am online' });
+
+  it('is on at first and turns off and on', async () => {
+    await renderProfileRoute();
+    expect(switchOf().getAttribute('aria-checked')).toBe('true');
+
+    await userEvent.click(switchOf());
+    expect(switchOf().getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(switchOf());
+    expect(switchOf().getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('stays and says so when it could not be changed', async () => {
+    const setShowOnline = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await renderProfileRoute({ client: { ...createFakePlayerClient(), setShowOnline } });
+
+    await userEvent.click(switchOf());
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not change it. Try again.');
+    expect(switchOf().getAttribute('aria-checked')).toBe('true');
+  });
+});

@@ -322,7 +322,14 @@ Both:
   name of the owner of a working link is shown, and only to a signed-in player.
 - **Proposed**: A 6-character friend code.
 - **Proposed**: A player can block another.
-- **Proposed**: The buddy list shows presence: online, in a game, or last seen.
+- **Decided** (owner, 2026-12-24): a player sees which friends are online.
+- **Decided** (Chief of Staff, 2026-12-24): a friend is "Online" (Milestones is
+  open and visible on one of their devices) or "In a game" (online, and
+  connected to a running live game), for friends only; there is no last seen and
+  no time. A player is away 90 seconds after their last sign of life. The switch
+  "Show friends when I am online" on Stats is on at first; off, friends see the
+  player as away, and the player still sees others. Online friends come first in
+  the list, then by name.
 - **Decided** (owner, 2026-12-23): a player who does not have Milestones open
   gets a notification (Web Push) of a request, and of a friend who accepted their
   friend link.
@@ -478,14 +485,14 @@ the shuffle seed and the event log.
 
 **Decided**: Cloudflare, on the free plan.
 
-| Part                                                              | Cloudflare product                                                         | Free-plan limit (check before launch)                   |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------- |
-| PWA static files                                                  | Workers static assets                                                      | Free                                                    |
-| API: auth, profile, stats, buddies                                | Workers                                                                    | 100,000 requests a day                                  |
-| Matchmaking queue, one per mode                                   | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
-| A game, live or async, one per game                               | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
-| A signed-in player's connection: invites, presence, notifications | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
-| Accounts, buddies, invites, push subscriptions, stats, games      | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
+| Part                                                         | Cloudflare product                                                         | Free-plan limit (check before launch)                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| PWA static files                                             | Workers static assets                                                      | Free                                                    |
+| API: auth, profile, stats, buddies                           | Workers                                                                    | 100,000 requests a day                                  |
+| Matchmaking queue, one per mode                              | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
+| A game, live or async, one per game                          | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
+| A signed-in player's connection: invites, notifications      | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
+| Accounts, buddies, invites, push subscriptions, stats, games | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
 
 - **Decided**: One Worker serves the site and the API.
 - **Decided**: Deploys are started by hand in GitHub Actions, never on merge. Only
@@ -565,12 +572,14 @@ apps/web            React + Vite PWA
   each code and when it ends) and how many wrong codes they tried in an hour; the
   finished
   games with their moves, times and numbers, and whether a game, open or
-  finished, is against the bot, and the level of the bot.
+  finished, is against the bot, and the level of the bot; whether friends see
+  that the player is online, and if so the time of their last sign of life.
 - **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.
 - **Decided**: Not stored: email address, picture, country, timezone or IP address.
   Country, timezone and data center wait for matchmaking and quiet hours.
 - **Decided**: Others see only the player's name and initials. A friend sees the
-  name. Only the player sees their own stats.
+  name, and whether the player is online or in a game unless the player turned
+  that off. Only the player sees their own stats.
 - **Decided**: A player can delete their account. Opponents keep their games, with
   the player shown as "Deleted player".
 - **Decided**: For a player who turned on notifications, per device: the address

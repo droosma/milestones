@@ -19,11 +19,19 @@ import { dropSubscription } from './push';
 import { refreshMotionSwitch } from '../motion/preference';
 import { refreshSoundSwitch } from '../sound/preference';
 
-export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
+export type SignedInPlayer = {
+  id: string;
+  name: string;
+  nameChosen: boolean;
+  createdAt: number;
+  /** "Show friends when I am online". */
+  showOnline: boolean;
+};
 
 export interface PlayerClient {
   me(): Promise<SignedInPlayer | null>; // null: signed out; throws: unreachable, or no answer in time
   rename(name: string): Promise<SignedInPlayer | null>; // null: signed out
+  setShowOnline(on: boolean): Promise<SignedInPlayer | null>; // as `rename`
   signOut(): Promise<void>;
   deleteAccount(): Promise<'deleted' | 'open-games' | 'signed-out'>; // throws: unreachable
 }
@@ -46,6 +54,14 @@ async function playerFrom(response: Response): Promise<SignedInPlayer> {
 
 /** The client of the server's `/api/me` and `/api/auth/signout`. */
 export function createPlayerClient(): PlayerClient {
+  async function change(body: { name: string } | { showOnline: boolean }) {
+    const response = await fetch(apiUrl('/api/me'), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return isSignedOut(response) ? null : playerFrom(response);
+  }
   return {
     async me() {
       const response = await fetch(apiUrl('/api/me'), {
@@ -53,14 +69,8 @@ export function createPlayerClient(): PlayerClient {
       });
       return isSignedOut(response) ? null : playerFrom(response);
     },
-    async rename(name) {
-      const response = await fetch(apiUrl('/api/me'), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      });
-      return isSignedOut(response) ? null : playerFrom(response);
-    },
+    rename: (name) => change({ name }),
+    setShowOnline: (showOnline) => change({ showOnline }),
     async signOut() {
       const response = await fetch(apiUrl('/api/auth/signout'), { method: 'POST' });
       if (!response.ok) {
@@ -90,7 +100,7 @@ export function createFakePlayerClient(signedIn = true): PlayerClient {
   const { id, name } = createFakeAccountClient().me();
   // "Member since March", as the account screens show it.
   let player: SignedInPlayer | null = signedIn
-    ? { id, name, nameChosen: true, createdAt: Date.UTC(2026, 2, 1) }
+    ? { id, name, nameChosen: true, createdAt: Date.UTC(2026, 2, 1), showOnline: true }
     : null;
   return {
     me: async () => player,
@@ -99,6 +109,13 @@ export function createFakePlayerClient(signedIn = true): PlayerClient {
         throw new Error('Signed out');
       }
       player = { ...player, name: newName, nameChosen: true };
+      return player;
+    },
+    async setShowOnline(on) {
+      if (player === null) {
+        throw new Error('Signed out');
+      }
+      player = { ...player, showOnline: on };
       return player;
     },
     async signOut() {
@@ -118,6 +135,8 @@ export type Player = {
   /** Rejects, and keeps the state, when the client fails. Shows signed out
    *  when the session ended. */
   rename(name: string): Promise<void>;
+  /** As `rename`. */
+  setShowOnline(on: boolean): Promise<void>;
   /** Rejects, and keeps the state, when the client fails. */
   signOut(): Promise<void>;
   /** Once deleted, clears what the app stored and shows signed out. Keeps the
@@ -195,6 +214,10 @@ export function PlayerProvider({
       },
       async rename(name) {
         const player = await client.rename(name);
+        setState(player === null ? { status: 'signed-out' } : { status: 'signed-in', player });
+      },
+      async setShowOnline(on) {
+        const player = await client.setShowOnline(on);
         setState(player === null ? { status: 'signed-out' } : { status: 'signed-in', player });
       },
       async signOut() {

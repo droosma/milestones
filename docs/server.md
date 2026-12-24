@@ -236,9 +236,10 @@ The signed-in player, from the [session](#sessions) cookie or the
 [dev player](#dev-player). Answers:
 
 - `200` with
-  `{ "id": string, "name": string, "nameChosen": boolean, "createdAt": number }`
+  `{ "id": string, "name": string, "nameChosen": boolean, "createdAt": number, "showOnline": boolean }`
   and `Cache-Control: no-store`. `nameChosen` is false until the player confirms
-  a name. `createdAt` is in epoch milliseconds.
+  a name. `createdAt` is in epoch milliseconds. `showOnline` is false when the
+  player turned "Show friends when I am online" off.
 - `401` when nobody is signed in.
 
 ### `GET /api/me/stats`
@@ -291,8 +292,9 @@ Neither route takes a player id: a player reads only their own data.
 
 - `200` with `{ "friends": [...], "requests": [...] }` and
   `Cache-Control: no-store`. Both hold `{ "id", "name" }`: the id of the
-  friendship and the name the other player has now. `friends` is sorted by name.
-  `requests` holds the requests that wait for this player, newest first.
+  friendship and the name the other player has now. A friend who is
+  [online](#who-is-online) has `presence`, `online` or `in-game`. They come
+  first in `friends`, then by name. `requests` holds the requests that wait for this player, newest first.
 - `401` when nobody is signed in.
 
 ### `POST /api/me/friends/:id`
@@ -341,10 +343,12 @@ need a signed-in player; `POST` and `DELETE` follow the
 
 ### `PATCH /api/me`
 
-The signed-in player chooses a name. The body is JSON with `name`, a string that
-is trimmed and then 1 to 20 characters long. Answers:
+The signed-in player chooses a name, or whether friends see that they are
+[online](#who-is-online). The body is JSON with `name`, a string that is trimmed
+and then 1 to 20 characters long, or with `showOnline`, a boolean. Answers:
 
-- `200` like `GET /api/me`, with the new name and `nameChosen: true`.
+- `200` like `GET /api/me`, with the new name and `nameChosen: true`, or the new
+  `showOnline`.
 - `400` when the body is not JSON or breaks the rule above.
 - `401` when nobody is signed in.
 - `403` when the request breaks the [origin rule](#origin-rule).
@@ -368,6 +372,31 @@ declined. The finished games stay for the
 opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
+
+## Who is online
+
+`src/presence.ts`. A player's page gives a sign of life with the request that it
+makes anyway: [`GET /api/me/games`](#get-apimegames) with the header
+`X-Milestones-Visible`, which only a visible page sends. The server stores the
+time in `players.seen_at`, unless the stored one is younger than 60 seconds
+(`SIGN_EVERY_MS`) or the player turned "Show friends when I am online" off
+(`players.show_online`; off also clears the time).
+
+The state is worked out when a friend asks
+([`GET /api/me/friends`](#get-apimefriends)), and no reply holds the time:
+
+- `online`: the time is less than 90 seconds (`ONLINE_MS`) old.
+- `in-game`: online, and the room of one of their live [open games](#open-games)
+  says that they are connected and the game runs (`POST /playing`, one call for
+  each such game of an online friend). Games against the bot and relaxed games do
+  not count.
+- else no state.
+
+**Writes.** A sign of life writes one row (the columns have no index), at most
+one a minute per player, however many devices and tabs. A player with Milestones
+visible all day writes at most 1,440 rows, so the 100,000 rows a day of the free
+plan, which all other writes share, would hold about 1,600 hours of visible play
+a day.
 
 ## Notifications
 
@@ -502,7 +531,7 @@ Players, sessions, friendships, game invites, open games and finished games live
 
 | Table                | Columns                                                                                                                                    | Holds                                                                             |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `players`            | `id`, `name`, `name_chosen`, `created_at`                                                                                                  | one row per player                                                                |
+| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`                                                                        | one row per player                                                                |
 | `identities`         | `provider`, `subject`, `player_id`                                                                                                         | who signs in as a player; `provider` is `google` or `dev`                         |
 | `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                         | one row per [session](#sessions)                                                  |
 | `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`                                      | one row per seated player of an [open game](#open-games)                          |

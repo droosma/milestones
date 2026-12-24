@@ -3,12 +3,25 @@
 
 import { PlayerName } from '@milestones/protocol';
 
-export type Player = { id: string; name: string; nameChosen: boolean; createdAt: number };
+export type Player = {
+  id: string;
+  name: string;
+  nameChosen: boolean;
+  createdAt: number;
+  /** "Show friends when I am online". */
+  showOnline: boolean;
+};
 export type Identity = { provider: 'google' | 'dev'; subject: string };
 
-type PlayerRow = { id: string; name: string; name_chosen: number; created_at: number };
+type PlayerRow = {
+  id: string;
+  name: string;
+  name_chosen: number;
+  created_at: number;
+  show_online: number;
+};
 
-const COLUMNS = 'id, name, name_chosen, created_at';
+const COLUMNS = 'id, name, name_chosen, created_at, show_online';
 const MAX_NAME = 20;
 
 const toPlayer = (row: PlayerRow): Player => ({
@@ -16,6 +29,7 @@ const toPlayer = (row: PlayerRow): Player => ({
   name: row.name,
   nameChosen: row.name_chosen === 1,
   createdAt: row.created_at,
+  showOnline: row.show_online === 1,
 });
 
 /** A name that passes the name rule, made from what the identity provider suggests. */
@@ -56,6 +70,7 @@ export async function findOrCreatePlayer(
     name: toName(suggestedName),
     nameChosen: false,
     createdAt: Date.now(),
+    showOnline: true,
   };
   try {
     // A batch is one transaction: when the identity is taken, no player stays behind.

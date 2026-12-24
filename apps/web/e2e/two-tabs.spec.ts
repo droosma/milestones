@@ -262,3 +262,85 @@ test('a friend is added by a link', async ({ context }, testInfo) => {
   await ana.getByRole('button', { name: 'Remove', exact: true }).click();
   await ana.getByRole('button', { name: 'Stop my links' }).click();
 });
+
+test('friends see each other come and go', async ({ context }, testInfo) => {
+  // The last part waits until a closed page counts as gone.
+  test.setTimeout(240_000);
+  const run = Date.now() % 1_000_000;
+  const [me, bo, cas, dee, eli] = ['Mia', 'Bo', 'Cas', 'Dee', 'Eli'].map((n) => `${n}${run}`);
+  const open = async (name: string, address = '/') => {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.evaluate((player) => sessionStorage.setItem('milestones.dev', player), name);
+    await page.goto(address);
+    await page.reload();
+    return page;
+  };
+  const mia = await open(me!);
+  await mia.getByRole('button', { name: 'Friends' }).click();
+  // Friends by a link, made without opening the app as them.
+  await mia.evaluate(
+    async ({ owner, others }) => {
+      const post = (path: string, player: string, body: object) =>
+        fetch(`${path}?dev=${player}`, { method: 'POST', body: JSON.stringify(body) });
+      const made = await post('/api/me/friend-link', owner, {});
+      const { code } = (await made.json()) as { code: string };
+      for (const player of others) await post('/api/friend-link/accept', player, { code });
+    },
+    { owner: me!, others: [bo!, cas!, dee!] },
+  );
+  await mia.reload();
+  const row = (name: string) => mia.getByRole('listitem').filter({ hasText: name });
+  await expect(row(bo!)).toContainText('Friend');
+
+  const boPage = await open(bo!);
+  const casPage = await open(cas!);
+  await casPage.getByRole('button', { name: /^Express/ }).click();
+  await casPage.getByRole('button', { name: 'Play a friend' }).click();
+  await casPage.getByRole('button', { name: 'Share a link' }).click();
+  const link = await casPage.getByText(/#\/game\//).innerText();
+  const eliPage = await open(eli!, link);
+  await expect(eliPage.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+
+  await expect(row(bo!)).toContainText('Online', { timeout: 40_000 });
+  await expect(row(cas!)).toContainText('In a game', { timeout: 40_000 });
+  await expect(row(dee!)).not.toContainText(/Online|In a game/);
+  await expect(mia.getByRole('listitem').last()).toContainText(dee!);
+
+  const shots = async (name: string) => {
+    for (const width of [390, 1440]) {
+      await mia.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await mia.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    }
+    await mia.setViewportSize({ width: 390, height: 844 });
+  };
+  await shots('friends');
+  await mia.getByRole('button', { name: 'Play', exact: true }).click();
+  await mia.getByRole('button', { name: 'Play a friend' }).click();
+  await expect(mia.getByRole('dialog')).toContainText('In a game');
+  await shots('play-a-friend');
+  await mia.getByRole('button', { name: 'Cancel' }).click();
+  await mia.getByRole('button', { name: 'Stats' }).click();
+  await expect(mia.getByRole('switch', { name: 'Show friends when I am online' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await shots('stats');
+
+  // Bo sees Mia too, until she turns it off.
+  await boPage.getByRole('button', { name: 'Friends' }).click();
+  const miaRow = boPage.getByRole('listitem').filter({ hasText: me! });
+  await expect(miaRow).toContainText('Online');
+  await mia.getByRole('switch', { name: 'Show friends when I am online' }).click();
+  await expect(miaRow).not.toContainText('Online', { timeout: 40_000 });
+
+  // Bo closes the page: gone within about two minutes.
+  await mia.getByRole('button', { name: 'Friends' }).click();
+  await expect(row(bo!)).toContainText('Online');
+  await boPage.close();
+  await expect(row(bo!)).not.toContainText('Online', { timeout: 130_000 });
+  await resign(casPage);
+});

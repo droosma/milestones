@@ -553,7 +553,8 @@ the [rematch requests](#rematch-requests) and below them: "<name> wants to be
 friends", **Accept** and **No thanks**. At a limit the request stays, and the
 screen says who is at it.
 
-`src/screens/FriendsScreen.tsx`, the Friends tab, lists the friends by name.
+`src/screens/FriendsScreen.tsx`, the Friends tab, lists the friends, who is
+[online](#who-is-online) first and then by name.
 **Invite** asks for the mode and sends an [invite](#invites).
 **Remove friend** asks once: **Remove** ends the friendship, **Keep** does not.
 Without friends it says "Add a friend after a game: tap Add friend on the
@@ -576,6 +577,20 @@ so that the code is not in the address of the sign-in.
 
 A session that ended shows the sign-in screen. `createFakeStatsClient()` serves
 one request and two friends.
+
+### Who is online
+
+Friends and the choice of **Play a friend** mark a friend with a green dot and
+"Online" or a gold dot and "In a game" (`src/ui/PresenceMark.tsx`), else with
+nothing. `useFriends()` loads the friends again every 30 seconds
+(`FRIENDS_REFRESH_MS`) while the page is visible and at once when it becomes
+visible; a failed load keeps the list without the marks.
+
+The other way round, `games()` of the stats client adds the header
+`X-Milestones-Visible` while the page is visible, so Home, Games, Stats, Friends
+and a game on the server give a sign of life (see
+[server.md](server.md#who-is-online)). Stats has the switch "Show friends when I
+am online", which `setShowOnline` of the player client stores on the server.
 
 ### Formats
 
