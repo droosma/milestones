@@ -18,13 +18,34 @@ export function validName(name: string): string | null {
 export type CreateResult =
   { ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
 
-/** Creates a game with the signed-in player in the first seat. */
-export async function createGame(mode: ProfileId): Promise<CreateResult> {
+const botKey = (gameId: string): string => `milestones.bot.${gameId}`;
+
+/** Remembers in this tab that `gameId` is a game against the bot, so that its
+ *  screen never asks to send a friend the link while it opens. */
+export function rememberBotGame(gameId: string): void {
+  try {
+    sessionStorage.setItem(botKey(gameId), '1');
+  } catch {
+    // Blocked storage: the waiting screen shows until the server answers.
+  }
+}
+
+export function isBotGame(gameId: string): boolean {
+  try {
+    return sessionStorage.getItem(botKey(gameId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Creates a game with the signed-in player in the first seat. With the bot as
+ *  `opponent` the server deals at once. */
+export async function createGame(mode: ProfileId, opponent?: 'bot'): Promise<CreateResult> {
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode }),
+      body: JSON.stringify({ mode, opponent }),
     });
     if (isSignedOut(response)) {
       return { ok: false, reason: 'signed-out' };
@@ -33,6 +54,9 @@ export async function createGame(mode: ProfileId): Promise<CreateResult> {
       return { ok: false, reason: response.status === 409 ? 'too-many-games' : 'failed' };
     }
     const { gameId } = (await response.json()) as { gameId: string };
+    if (opponent === 'bot') {
+      rememberBotGame(gameId);
+    }
     return { ok: true, gameId };
   } catch {
     return { ok: false, reason: 'failed' };

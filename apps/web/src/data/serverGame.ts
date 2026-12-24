@@ -21,7 +21,7 @@ import { type ClientMessage, type ServerMessage, parseServerMessage } from '@mil
 
 import { wsUrl } from './api';
 import { formatTurnTime } from './format';
-import { TOO_MANY_GAMES } from './friendGame';
+import { TOO_MANY_GAMES, isBotGame, rememberBotGame } from './friendGame';
 import {
   type ConnectionState,
   type GameClient,
@@ -226,6 +226,9 @@ export type ServerGameClient = GameClient & {
   /** The name of the other player once the seat is taken; before the deal, whom
    *  the game waits for. */
   waitingFor(): string | null;
+  /** True for a game against the bot, as far as this tab knows before the
+   *  server answers. */
+  againstBot(): boolean;
   close(): void;
 };
 
@@ -256,6 +259,7 @@ export function createServerGameClient(
 
   let latest: StateMessage | null = null;
   let opponentName: string | null = null; // from `joined`
+  let bot = isBotGame(gameId); // confirmed by `joined`
   let events: GameEvent[] = []; // of the last change
   // From the live events, or from the state of a join, after a reload or a
   // reconnect. Which hand the player closed is stored, so it stays closed.
@@ -367,6 +371,7 @@ export function createServerGameClient(
       opponent: {
         name: opponentName,
         avatarColor: OPPONENT_COLOR,
+        ...(seats[them].bot && { bot: true as const }),
         rating: null, // ratings come with matchmaking
         points: opponent.penalty,
         milestone: opponent.milestone + 1,
@@ -415,6 +420,10 @@ export function createServerGameClient(
         joined = true;
         everJoined = true;
         opponentName = message.opponentName;
+        if (message.opponentBot) {
+          bot = true;
+          rememberBotGame(gameId);
+        }
         retries = 0;
         sessionChecked = false;
         clearTimeout(giveUpTimer);
@@ -682,6 +691,8 @@ export function createServerGameClient(
     dealt: () => latest !== null,
 
     waitingFor: () => opponentName,
+
+    againstBot: () => bot,
 
     rematch() {
       if (result !== null) {

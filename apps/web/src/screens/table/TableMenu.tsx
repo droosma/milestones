@@ -1,6 +1,7 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
 import { GameContext } from '../../data/game';
+import { navigate } from '../../router';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './TableMenu.module.css';
 
@@ -52,9 +53,10 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
   );
 }
 
-/** The menu of the table header: its one entry, "Resign", asks for a
- *  confirmation before it resigns the game. */
-export function TableMenu(): JSX.Element {
+/** The menu of the table header: "Resign" asks for a confirmation before it
+ *  resigns the game. A game against the bot can be left at any time, so there
+ *  the menu says so and leads Home. */
+export function TableMenu(props: { bot?: boolean | undefined }): JSX.Element {
   const client = useContext(GameContext);
   const [open, setOpen] = useState<'menu' | 'confirm' | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -91,6 +93,20 @@ export function TableMenu(): JSX.Element {
       </button>
       {open === 'menu' && (
         <div className={styles.popover}>
+          {props.bot && (
+            <>
+              <p className={styles.note}>You can leave, your game waits here.</p>
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  navigate({ screen: 'home' });
+                }}
+              >
+                Home
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={styles.menuItem}

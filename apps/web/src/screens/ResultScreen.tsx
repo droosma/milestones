@@ -16,6 +16,7 @@ import { type ShuffleCheck, checkShuffle } from '../data/shuffle';
 import { useMyGames } from '../data/stats';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
+import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
 import { MODES } from './modes';
 import styles from './ResultScreen.module.css';
@@ -159,8 +160,10 @@ export function ResultView({
   }
 
   const headline = result.winner === 'you' ? 'You win!' : `${view.opponent.name} wins`;
+  // The bot gives no strikes and cannot be a friend.
+  const bot = view.opponent.bot === true;
   const strike =
-    result.endReason === 'timeout-forfeit' || result.endReason === 'abandon'
+    !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
       ? strikeText(result.winner === 'you', firstName(view.opponent.name))
       : null;
   const milestoneTotal = getProfile(view.mode).milestones.length;
@@ -209,7 +212,12 @@ export function ResultView({
         {result.players.map((player, index) => (
           // Two friends may give the same name; the rows never reorder.
           <div className={styles.playerRow} key={index}>
-            <Avatar initials={player.initials} color={player.avatarColor} size={36} />
+            {/* You are the first row. */}
+            {bot && index === 1 ? (
+              <BotAvatar size={36} />
+            ) : (
+              <Avatar initials={player.initials} color={player.avatarColor} size={36} />
+            )}
             <div className={styles.playerInfo}>
               <div className={styles.playerName}>{player.name}</div>
               <div className={styles.playerMilestones}>
@@ -224,7 +232,9 @@ export function ResultView({
         ))}
       </section>
 
-      {gameId !== undefined && <ResultFriend gameId={gameId} opponent={view.opponent.name} />}
+      {gameId !== undefined && !bot && (
+        <ResultFriend gameId={gameId} opponent={view.opponent.name} />
+      )}
 
       {result.rating !== null && (
         <section className={styles.rating} aria-label="Rating">

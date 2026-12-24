@@ -68,6 +68,15 @@
   text-align: center;
 }
 
+.bot {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  font-size: 14px;
+}
+
 .failed {
   display: flex;
   flex-direction: column;
@@ -301,6 +310,10 @@
 
   .motion {
     min-height: 56px;
+    font-size: 16px;
+  }
+
+  .bot {
     font-size: 16px;
   }
 

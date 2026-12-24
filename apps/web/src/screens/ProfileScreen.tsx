@@ -222,6 +222,13 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
               <Numbers stats={stats.data} />
             ))}
 
+          {stats.status === 'ready' && stats.data.bot.games > 0 && (
+            <p className={styles.bot}>
+              Against the bot: {gameCount(stats.data.bot.games)} · {stats.data.bot.wins}{' '}
+              {stats.data.bot.wins === 1 ? 'win' : 'wins'}
+            </p>
+          )}
+
           {!wide && statList}
 
           <MotionSwitch />

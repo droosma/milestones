@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
+import { rememberBotGame } from '../data/friendGame';
 import { GameContext } from '../data/game';
 import { usePlayer } from '../data/player';
 import { rememberAsked, rememberOpened } from '../data/rematch';
@@ -75,12 +76,16 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   }, [asked, playerId, gameId]);
   const canLayDown = view.step === 'play' && !view.you.laidDown;
 
+  const bot = view.opponent.bot === true;
   useEffect(() => {
     if (rematchGameId === null) {
       return;
     }
+    if (bot) {
+      rememberBotGame(rematchGameId);
+    }
     redirect({ screen: 'game', gameId: rematchGameId });
-  }, [rematchGameId]);
+  }, [rematchGameId, bot]);
 
   // A sheet of a turn that ended must not come back in the next one.
   useEffect(() => {
@@ -90,6 +95,16 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   }, [canLayDown]);
 
   if (!client.dealt()) {
+    // A game against the bot waits for nobody: it is dealt already.
+    if (client.againstBot() && view.lastEvent === null) {
+      return (
+        <div className={styles.screen}>
+          <p className={styles.hint} role="status">
+            Opening your game…
+          </p>
+        </div>
+      );
+    }
     return <Waiting gameId={gameId} waitingFor={client.waitingFor()} error={view.lastEvent} />;
   }
   if (result !== null) {

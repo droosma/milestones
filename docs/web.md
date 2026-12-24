@@ -158,6 +158,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.closedHand.<playerId>.<gameId>` | `localStorage`   | the hand whose end sheet the player closed       |
 | `milestones.handOrder`                      | `localStorage`   | the order of the hand, `number` or `color`       |
 | `milestones.motion`                         | `localStorage`   | `off` once the player turned motion off          |
+| `milestones.bot.<gameId>`                   | `sessionStorage` | that the game is one against the bot             |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,
@@ -368,7 +369,8 @@ the screenshots) and false in a production build. Without previews:
   `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
   its table and result, is not affected.
 - Home has no **Find <mode> opponent**, no **Challenge a buddy** and no
-  async-games banner. **Play a friend** is the only way to start a game.
+  async-games banner. **Play a friend** and **Play the bot** are the ways to
+  start a game.
 - My games shows only the open and finished games: no async count, no **Your
   turn**, no **Waiting for them** and no invites.
 
@@ -530,6 +532,36 @@ previews, some of these are gone (see _Hidden screens_).
 - **Challenge a buddy** opens Buddies, a preview.
 - **Play a friend** creates a game of the selected mode on the server and opens
   it.
+- **Play the bot**, beside it, does the same for a game against the bot. See
+  _Play the bot_. With previews, **Find <mode> opponent** has a row of its own
+  above the two.
+
+### Play the bot
+
+One tap sends `POST /api/games` with `mode` and `"opponent": "bot"` and opens
+`#/game/<gameId>`. The server deals at once (see _The bot_ in
+[server.md](server.md)), so there is no waiting screen: until the first state
+arrives, the screen says "Opening your game…". The tab remembers that the game
+is one against the bot for this. A refused start shows the same message on Home
+as for **Play a friend**.
+
+The seat of the bot, Milo, is marked `bot` in the server's messages, and the
+view has `opponent.bot`. Everything that differs follows from it:
+
+- Milo has its own avatar, `src/ui/BotAvatar.tsx`, with a small robot mark, on
+  the table, the result and Games.
+- The game has no turn timer: see _Table_. Nothing shows seconds, and nobody
+  can end the game for the other.
+- The game menu says "You can leave, your game waits here." and has **Home**.
+  Home then says "Back to your game with Milo".
+- The result has no **Add friend** and no strike. **Rematch** starts at once,
+  because the bot agrees at once.
+- Games lists the open game with "Your turn": while nobody watches, the bot
+  plays its turn at once, so a listed game waits for the player. The list of
+  the server does not say whose turn it is.
+- Stats counts the games and wins against the bot in one line of their own,
+  "Against the bot: 3 games · 1 win", once there is such a game. The other
+  numbers count games against people only.
 
 ### Play a friend
 
@@ -814,8 +846,9 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   with the opponent's first name ("Mira's turn") when the view's `step` is
   `'done'`. `TurnTimer` feeds it: it
   counts down to the view's `deadline`, holds while `paused`, and without a
-  deadline, as in a scene, shows `secondsLeft` as it is. Under the piles, the
-  `lastEvent` text.
+  deadline, as in a scene, shows `secondsLeft` as it is. Against the bot it
+  shows a calm mark of the same size in place of the ring: "Your turn" or "Milo
+  is playing". Under the piles, the `lastEvent` text.
 
 ### Waiting
 
@@ -939,10 +972,11 @@ adding both ends the hand.
 
 ### Resign
 
-`TableMenu.tsx`, the **Game menu** button of the header, has one entry,
+`TableMenu.tsx`, the **Game menu** button of the header, has the entry
 **Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
 playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
-calls `client.resign()`; the result follows.
+calls `client.resign()`; the result follows. Against the bot the menu also has
+a line that the game can be left and waits, and **Home**.
 
 ### Connection banner
 

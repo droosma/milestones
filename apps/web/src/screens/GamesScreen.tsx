@@ -11,6 +11,7 @@ import { type Loaded, useMyGames } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
+import { BotAvatar } from '../ui/BotAvatar';
 import { ListRow } from '../ui/ListRow';
 import { AddFriend } from './AddFriend';
 import styles from './GamesScreen.module.css';
@@ -71,14 +72,20 @@ function OpenGames({ games }: { games: OpenGameItem[] }): JSX.Element {
             >
               <ListRow
                 avatar={
-                  <Avatar
-                    initials={game.opponent === null ? '?' : initials(game.opponent)}
-                    color={AVATAR_COLOR}
-                    size={36}
-                  />
+                  game.bot ? (
+                    <BotAvatar size={36} />
+                  ) : (
+                    <Avatar
+                      initials={game.opponent === null ? '?' : initials(game.opponent)}
+                      color={AVATAR_COLOR}
+                      size={36}
+                    />
+                  )
                 }
                 title={game.opponent ?? 'Waiting for a friend'}
-                subtitle={MODES[game.mode].name}
+                // The bot plays at once while nobody watches, so a game that
+                // is listed waits for you.
+                subtitle={game.bot ? `${MODES[game.mode].name} · Your turn` : MODES[game.mode].name}
               />
             </button>
           </li>
@@ -104,7 +111,7 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
                 {reason !== null && ` · ${reason}`}
               </span>
               <span className={styles.waitTime}>{formatEndedAt(game.endedAt, now)}</span>
-              {game.opponent !== null && (
+              {game.opponent !== null && !game.bot && (
                 <div className={styles.finishedFriend}>
                   <AddFriend gameId={game.gameId} status={game.friend} opponent={game.opponent} />
                 </div>

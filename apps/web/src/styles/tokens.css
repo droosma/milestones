@@ -42,6 +42,7 @@
   /* Sheets and table markers, from the design files */
   --color-overlay: rgb(4 8 13 / 0.6); /* the dimmed table behind a sheet */
   --color-handle: #3a5070; /* the drag handle of the sheets */
+  --color-bot: #24506b; /* the avatar of the bot */
   --color-slate: #5c7391; /* the offline dot and the current milestone segment */
   --color-ready-border: #2f7d63; /* the border of a ready lay-down group */
   --color-gold-deep: #d99a27; /* the coin's inner ring, MatchFound.dc.html */
