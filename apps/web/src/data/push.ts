@@ -176,7 +176,8 @@ export async function closeOverNotifications(games: MyGames): Promise<void> {
       ...games.open.filter(({ yourTurn }) => yourTurn).map(({ gameId }) => `turn:${gameId}`),
     ]);
     for (const shown of await worker.getNotifications()) {
-      if (!waiting.has(shown.tag)) shown.close();
+      // News of a new friend waits for nothing, so it stays.
+      if (!waiting.has(shown.tag) && !shown.tag.startsWith('friends:')) shown.close();
     }
   } catch (error) {
     console.warn('Could not close the notifications', error);

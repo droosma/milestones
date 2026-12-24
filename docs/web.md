@@ -387,6 +387,7 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 | `challenge` | `#/buddies?challenge=<id>`            | `challenge`: the id of the buddy to challenge. A screenshot entry that shares the `buddies` route: it captures the Challenge sheet over the list.                                                                                                                                   |
 | `games`     | `#/games`                             | none                                                                                                                                                                                                                                                                                |
 | `friends`   | `#/friends`                           | none                                                                                                                                                                                                                                                                                |
+| `friend`    | `#/friend/<code>`                     | `code`: that of a friend link; letters, digits, `_` and `-`.                                                                                                                                                                                                                        |
 | `signin`    | `#/signin?error=1`                    | `error`: optional, `1` says that the sign-in did not work. `returnTo`: optional, the hash route to open after the sign-in; a value that does not start with `#/` means Home. In fake mode, a page opened on this route is signed out, so the screenshot script captures the screen. |
 
 `#/game/<id>` opens a game on the server (see _Play a friend_). The id holds
@@ -557,6 +558,20 @@ screen says who is at it.
 **Remove friend** asks once: **Remove** ends the friendship, **Keep** does not.
 Without friends it says "Add a friend after a game: tap Add friend on the
 result."
+
+**Friend link.** Above the list, also when it is empty, `InviteFriend.tsx` has
+**Invite a friend**: it opens the share sheet with "Be my friend on Milestones"
+and the link `#/friend/<code>`, or copies the link where there is none, and a
+line says what happened. **Stop this link** shows while a link works.
+`src/data/friendLink.ts` keeps the code in `localStorage`, per player, so that
+the same link is shared again; in another browser a tap makes a new one, which
+ends the old one.
+
+`FriendLinkScreen.tsx` is the page behind the link: "<name> wants to be
+friends", **Accept** (which leads to Friends) and **No thanks** (which leads to
+Home and tells nobody). A link that is over or stopped, the own link, a
+friendship that exists and a full list each have their own line. A signed-out
+player signs in first and comes back to it.
 
 A session that ended shows the sign-in screen. `createFakeStatsClient()` serves
 one request and two friends.

@@ -311,6 +311,33 @@ Declines the request that waits for the caller, or ends the friendship for both.
 It follows the [origin rule](#origin-rule). Answers `204`, `401`, `403`, or
 `404` when the caller has no such request or friendship.
 
+### Friend link
+
+`src/friendLinks.ts` keeps one link per player: the SHA-256 of a code of 32
+random bytes, and its end after 7 days. No reply holds a player id. All routes
+need a signed-in player; `POST` and `DELETE` follow the
+[origin rule](#origin-rule). The code travels in the body, never in an address.
+
+| Route                          | Does                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `GET /api/me/friend-link`      | `200` `{ "endsAt": number \| null }`                                                       |
+| `POST /api/me/friend-link`     | `{ "code"? }`: `200` `{ "code", "endsAt" }`                                                |
+| `DELETE /api/me/friend-link`   | stops the link, `204`                                                                      |
+| `POST /api/friend-link/open`   | `{ "code" }`: `200` `{ "state": "ask" \| "own" \| "friends" \| "full", "name", "player" }` |
+| `POST /api/friend-link/accept` | `{ "code" }`: `204`, both are friends at once                                              |
+
+- `POST /api/me/friend-link` gives the same link again only when `code` is that
+  of the working link, because the server has only its hash. Else it makes a new
+  one, which ends the old one.
+- `name` is that of the owner of the link; `own` has none. `player` comes with
+  `full` only: `you` or `opponent` (the owner) has 100 friends.
+- `open` and `accept` give `404` for a wrong, stopped or ended code alike.
+- `accept` gives `409` with `{ "error": "own-link" | "already-friends" }` or
+  `{ "error": "too-many-friends", "player" }`. A request or a decline from before
+  becomes a friendship.
+- After 10 wrong codes within an hour, both give `429` with
+  `{ "error": "too-many-tries" }` until the hour is over.
+
 ### `PATCH /api/me`
 
 The signed-in player chooses a name. The body is JSON with `name`, a string that
@@ -334,7 +361,7 @@ Deletes the account of the signed-in player. It takes no body. Answers:
   for the player by [invite](#game-invites). The account stays.
 
 In one transaction it removes the player, their identities, sessions, open
-games, and the invites, rematch requests, friend requests and friendships from or to them.
+games, and the invites, rematch requests, friend requests and friendships from or to them, and their friend link.
 Before that, each game that waits for the player by invite ends as if they
 declined. The finished games stay for the
 opponents: the player's `player_id` in
@@ -377,6 +404,7 @@ session that turned it on, with the account, and when the push service answers
 | Invite to a game | `POST /api/games` invited a friend     | as long as the invite    |
 | Rematch request  | the first vote for a rematch is stored | 10 minutes               |
 | Friend request   | a new request is stored, not a repeat  | 28 days                  |
+| New friend       | somebody accepted the friend link      | 28 days                  |
 | Your turn        | a turn of a relaxed game starts        | until the turn is over   |
 | Reminder of it   | 12 hours of the turn are left          | until the turn is over   |
 
@@ -404,7 +432,9 @@ request otherwise. `npm run dev` sets it to the address of Vite,
 `PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`,
 `POST` and `DELETE /api/games/:id/rematch`,
 `POST` and `DELETE /api/games/:id/invite`,
-`POST /api/games/:id/friend` and
+`POST /api/games/:id/friend`,
+`POST` and `DELETE /api/me/friend-link`,
+`POST /api/friend-link/open` and `accept`, and
 `POST` and `DELETE /api/me/friends/:id`
 change something for the player, so their `Origin` header must equal the origin
 of the app. A missing or other `Origin` gets `403`, and nothing changes. The dev player does not lift
@@ -469,17 +499,19 @@ expired one, so a session whose cookie never comes back does not stay.
 Players, sessions, friendships, game invites, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table             | Columns                                                                                                                                    | Holds                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `players`         | `id`, `name`, `name_chosen`, `created_at`                                                                                                  | one row per player                                                                |
-| `identities`      | `provider`, `subject`, `player_id`                                                                                                         | who signs in as a player; `provider` is `google` or `dev`                         |
-| `sessions`        | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                         | one row per [session](#sessions)                                                  |
-| `open_games`      | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`                                      | one row per seated player of an [open game](#open-games)                          |
-| `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
-| `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                               | one row per seat of a finished game; `player_id` is NULL when the account is gone |
-| `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
-| `game_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`                                                                           | one row per open [invite](#game-invites)                                          |
-| `friendships`     | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                          | one row per pair of [friends or request](#friends)                                |
+| Table                | Columns                                                                                                                                    | Holds                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `players`            | `id`, `name`, `name_chosen`, `created_at`                                                                                                  | one row per player                                                                |
+| `identities`         | `provider`, `subject`, `player_id`                                                                                                         | who signs in as a player; `provider` is `google` or `dev`                         |
+| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                         | one row per [session](#sessions)                                                  |
+| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`                                      | one row per seated player of an [open game](#open-games)                          |
+| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
+| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                               | one row per seat of a finished game; `player_id` is NULL when the account is gone |
+| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
+| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`                                                                           | one row per open [invite](#game-invites)                                          |
+| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                          | one row per pair of [friends or request](#friends)                                |
+| `friend_links`       | `player_id`, `code_hash`, `ends_at`                                                                                                        | one row per [friend link](#friend-link)                                           |
+| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                             | the wrong codes of a player in the hour                                           |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore

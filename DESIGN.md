@@ -309,12 +309,21 @@ Both:
   when one of the two accounts goes. Unless the friend joined, the game then ends
   without a result, and the waiting player is told of a No or of the end of the
   time. The game counts as an open game of the friend only once they join.
-- **Proposed**: Add a buddy without a game, with an invite link (shared through
-  the phone's share sheet, for example to WhatsApp) or a 6-character friend code.
+- **Decided** (owner, 2026-12-24): a player can add a friend without a game, with
+  a friend link.
+- **Decided** (Chief of Staff, 2026-12-24): "Invite a friend" on Friends opens
+  the share sheet of the phone, or copies the link. The link holds a random code
+  of its own, never a player id. A player has one link; it works for 7 days and
+  for several people, and "Stop this link" ends it at once. Who opens it signs
+  in first and accepts or says no thanks. Accept makes both friends at once, also
+  after an earlier No; the owner of the link gets a notification of it. Only the
+  name of the owner of a working link is shown, and only to a signed-in player.
+- **Proposed**: A 6-character friend code.
 - **Proposed**: A player can block another.
 - **Proposed**: The buddy list shows presence: online, in a game, or last seen.
 - **Decided** (owner, 2026-12-23): a player who does not have Milestones open
-  gets a notification (Web Push) of a request.
+  gets a notification (Web Push) of a request, and of a friend who accepted their
+  friend link.
 - **Decided** (Chief of Staff, 2026-12-23): of a game invite, a rematch request,
   a friend request and the player's turn (below), nothing else, and never of what
   the player did themselves. A tap opens Milestones where the request shows. An invite that is
@@ -550,7 +559,9 @@ apps/web            React + Vite PWA
   until when; the open rematch requests; the open invites to a game (the game,
   who asks whom, the mode, the pace and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
-  friends or declined); the finished
+  friends or declined); the friend link of the player (a hash of its code and
+  when it ends) and how many wrong codes they tried in the current hour; the
+  finished
   games with their moves, times and numbers, and whether a game, open or
   finished, is against the bot, and the level of the bot.
 - **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.

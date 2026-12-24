@@ -7,6 +7,7 @@ import { type SignedInPlayer, usePlayer } from './data/player';
 import { syncSubscription } from './data/push';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
+import { FriendLinkScreen } from './screens/FriendLinkScreen';
 import { FriendsScreen } from './screens/FriendsScreen';
 import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
@@ -45,6 +46,8 @@ function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
       return <BuddiesScreen challenge={route.challenge} />;
     case 'friends':
       return <FriendsScreen />;
+    case 'friend':
+      return <FriendLinkScreen key={route.code} code={route.code} />;
     case 'games':
       return <GamesScreen />;
     case 'signin':
@@ -76,6 +79,7 @@ const SCREEN_TABS: Partial<Record<Route['screen'], TabId>> = {
   home: 'play',
   games: 'games',
   friends: 'friends',
+  friend: 'friends',
   // The preview of the challenge, under the tab it grew from.
   buddies: 'friends',
   profile: 'stats',

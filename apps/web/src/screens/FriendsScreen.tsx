@@ -10,13 +10,14 @@ import { useInvite } from '../data/useInvite';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
 import styles from './FriendsScreen.module.css';
+import { InviteFriend } from './InviteFriend';
 import { MODES, MODE_ORDER } from './modes';
 import { NotificationSetting } from './NotificationSetting';
 import { PaceChoice } from './PaceChoice';
 import { RematchRequests } from './RematchRequests';
 
-/** The friends screen of `#/friends`: the invites to a game, then the friends
- *  by name, each with Invite, which asks for the mode, and Remove friend, which
+/** The friends screen of `#/friends`: the invites to a game, Invite a friend,
+ *  then the friends by name, each with Invite, which asks for the mode, and Remove friend, which
  *  asks once. */
 export function FriendsScreen(): JSX.Element {
   // `useFriends()` loads on mount, so a new key is how "Try again" loads again.
@@ -28,6 +29,7 @@ export function FriendsScreen(): JSX.Element {
       <header className={styles.header}>
         <h1 className={styles.title}>Friends</h1>
       </header>
+      <InviteFriend />
       <Friends
         key={attempt}
         onRetry={() => {

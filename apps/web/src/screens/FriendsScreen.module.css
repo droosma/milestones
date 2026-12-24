@@ -85,6 +85,42 @@
   align-self: center;
 }
 
+.invite {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.primary {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-gold);
+  color: var(--color-table);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.link {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.asks {
+  margin: 24px 0 12px;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 /* The wide layout (ui/useSizes.ts). */
 @media (min-width: 900px) and (min-height: 640px) {
   .screen {

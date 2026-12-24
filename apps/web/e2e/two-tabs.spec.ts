@@ -229,3 +229,36 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
   await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
 });
+
+test('a friend is added by a link', async ({ context }, testInfo) => {
+  // No share sheet, so that the link is copied where the test can read it.
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, 'share', { value: undefined }),
+  );
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const ana = await context.newPage();
+  await ana.goto('/');
+  await ana.getByRole('button', { name: 'Play as Ana' }).click();
+  await ana.getByRole('button', { name: 'Friends' }).click();
+  await ana.getByRole('button', { name: 'Invite a friend' }).click();
+  await expect(ana.getByText(/^Link copied/)).toBeVisible();
+  const link = await ana.evaluate(() => navigator.clipboard.readText());
+  await ana.screenshot({ path: testInfo.outputPath('ana-friends.png') });
+
+  // A new name each run: Ana and Ben may be friends from an earlier one.
+  const cas = await context.newPage();
+  const name = `C${Date.now() % 100_000_000}`;
+  await cas.goto('/');
+  await cas.evaluate((player) => sessionStorage.setItem('milestones.dev', player), name);
+  await cas.goto(link);
+  await cas.reload();
+  await expect(cas.getByRole('heading', { name: 'Ana wants to be friends' })).toBeVisible();
+  await cas.screenshot({ path: testInfo.outputPath('cas-link.png') });
+  await cas.getByRole('button', { name: 'Accept' }).click();
+  await expect(cas.getByRole('button', { name: 'Remove friend Ana' })).toBeVisible();
+  await ana.reload();
+  await expect(ana.getByRole('button', { name: `Remove friend ${name}` })).toBeVisible();
+  await ana.getByRole('button', { name: `Remove friend ${name}` }).click();
+  await ana.getByRole('button', { name: 'Remove', exact: true }).click();
+  await ana.getByRole('button', { name: 'Stop this link' }).click();
+});
