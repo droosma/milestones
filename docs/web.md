@@ -562,16 +562,17 @@ result."
 **Friend link.** Above the list, also when it is empty, `InviteFriend.tsx` has
 **Invite a friend**: it opens the share sheet with "Be my friend on Milestones"
 and the link `#/friend/<code>`, or copies the link where there is none, and a
-line says what happened. **Stop this link** shows while a link works.
-`src/data/friendLink.ts` keeps the code in `localStorage`, per player, so that
-the same link is shared again; in another browser a tap makes a new one, which
-ends the old one.
+line says what happened. **Stop my links** shows while a link works, and ends
+all of them. `src/data/friendLink.ts` keeps the code in `localStorage`, per
+player, so that the same link is shared again; in another browser a tap makes a
+second link, and both work.
 
 `FriendLinkScreen.tsx` is the page behind the link: "<name> wants to be
 friends", **Accept** (which leads to Friends) and **No thanks** (which leads to
 Home and tells nobody). A link that is over or stopped, the own link, a
 friendship that exists and a full list each have their own line. A signed-out
-player signs in first and comes back to it.
+player signs in first and comes back to it: the route waits in `sessionStorage`,
+so that the code is not in the address of the sign-in.
 
 A session that ended shows the sign-in screen. `createFakeStatsClient()` serves
 one request and two friends.

@@ -1,10 +1,15 @@
-// The routes of the friend link: making and stopping the own one, and opening
+// The routes of the friend link: making and stopping the own ones, and opening
 // and accepting that of another player. No reply holds the id of a player.
 
 import { FriendLinkCode, type FriendLinkStatus, type FriendLinkView } from '@milestones/protocol';
 
 import type { Env } from './env.js';
-import { findFriendLink, friendLinkEndsAt, makeFriendLink, stopFriendLink } from './friendLinks.js';
+import {
+  findFriendLink,
+  friendLinkEndsAt,
+  makeFriendLink,
+  stopFriendLinks,
+} from './friendLinks.js';
 import { areFriends, befriendByLink, friendLimit } from './friends.js';
 import type { Player } from './players.js';
 import { notify } from './push.js';
@@ -30,9 +35,9 @@ export async function postFriendLink(
   return uncached(await makeFriendLink(env.DB, player.id, body.data.code, Date.now()));
 }
 
-/** `DELETE /api/me/friend-link`: stops the link at once. */
+/** `DELETE /api/me/friend-link`: stops every link of the player at once. */
 export async function deleteFriendLink(env: Env, player: Player): Promise<Response> {
-  await stopFriendLink(env.DB, player.id);
+  await stopFriendLinks(env.DB, player.id);
   return new Response(null, { status: 204 });
 }
 

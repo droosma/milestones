@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 
 import { chooseTestPlayer, devSignInOffered } from '../data/api';
+import { saveReturnRoute } from '../data/friendLink';
 import { usePlayer } from '../data/player';
 import { BrandMark } from '../ui/BrandMark';
 import styles from './SignInScreen.module.css';
@@ -14,6 +15,9 @@ const TEST_PLAYERS = ['Ana', 'Ben'];
 export function SignInScreen(props: { returnTo: string; failed: boolean }): JSX.Element {
   const { reload } = usePlayer();
   const [dev, setDev] = useState(false);
+
+  // A friend link holds a code that still works, so the server never gets it.
+  const secret = props.returnTo.startsWith('#/friend/');
 
   useEffect(() => {
     // A production build has no test players: it could not send their name.
@@ -45,7 +49,10 @@ export function SignInScreen(props: { returnTo: string; failed: boolean }): JSX.
         {/* A link, not a button: the server answers with a redirect to Google. */}
         <a
           className={styles.google}
-          href={`/api/auth/google/start?returnTo=${encodeURIComponent(props.returnTo)}`}
+          href={`/api/auth/google/start?returnTo=${encodeURIComponent(secret ? '#/' : props.returnTo)}`}
+          onClick={() => {
+            if (secret) saveReturnRoute(props.returnTo);
+          }}
         >
           <GoogleLogo />
           Continue with Google

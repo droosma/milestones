@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FriendLink, FriendLinkStatus, FriendLinkView, MyFriends } from '@milestones/protocol';
 
-import { FRIEND_LINK_TTL_MS, MAX_MISSES, MISS_WINDOW_MS } from '../src/friendLinks.js';
+import { FRIEND_LINK_TTL_MS, MAX_LINKS, MAX_MISSES, MISS_WINDOW_MS } from '../src/friendLinks.js';
 import { MAX_FRIENDS, askFriend, removeFriend } from '../src/friends.js';
 import { deletePlayer } from '../src/players.js';
 import { ORIGIN, START, type SignedIn, setClock, signIn } from './helpers.js';
@@ -105,17 +105,66 @@ describe('a friend link', () => {
     expect((await make(ana, first.code)).code).not.toBe(first.code);
   });
 
-  it('ends at once on stop, and when a new one is made', async () => {
+  it('keeps the earlier link when a second device makes one', async () => {
     const [ana, ben] = await two();
-    const old = await make(ana);
-    const next = await make(ana);
-    expect((await open(ben, old.code)).status).toBe(404);
-    expect(await view(ben, next.code)).toMatchObject({ state: 'ask' });
+    const phone = await make(ana);
+    const laptop = await make(ana);
+
+    for (const { code } of [phone, laptop]) {
+      expect(await view(ben, code)).toEqual({ state: 'ask', name: 'Ana' });
+    }
+  });
+
+  it('ends the oldest link when a sixth is made', async () => {
+    setClock(START);
+    const [ana, ben] = await two();
+    const links = [];
+    for (let i = 0; i <= MAX_LINKS; i += 1) {
+      setClock(START + i);
+      links.push(await make(ana));
+    }
+
+    const codes = await Promise.all(links.map(async ({ code }) => (await open(ben, code)).status));
+
+    expect(codes).toEqual([404, 200, 200, 200, 200, 200]);
+    expect(await status(ana)).toEqual({ endsAt: links[MAX_LINKS]!.endsAt });
+  });
+
+  it('ends every link at once on stop', async () => {
+    const [ana, ben] = await two();
+    const links = [await make(ana), await make(ana)];
 
     expect((await call('DELETE', '/api/me/friend-link', ana)).status).toBe(204);
 
-    expect((await accept(ben, next.code)).status).toBe(404);
+    for (const { code } of links) expect((await accept(ben, code)).status).toBe(404);
     expect(await status(ana)).toEqual({ endsAt: null });
+  });
+
+  it('keeps a count of wrong codes only while there is one in the hour', async () => {
+    setClock(START);
+    const [ana, ben] = await two();
+    const cas = await signIn('Cas');
+    const { code } = await make(ana);
+    const counted = async () =>
+      (
+        await env.DB.prepare('SELECT player_id FROM friend_link_misses WHERE player_id IN (?, ?)')
+          .bind(ben.id, cas.id)
+          .all()
+      ).results;
+
+    await open(ben, code);
+    expect(await counted()).toEqual([]);
+    await open(ben, 'wrong');
+    expect(await counted()).toEqual([{ player_id: ben.id }]);
+
+    setClock(START + MISS_WINDOW_MS);
+    await open(cas, code);
+    expect(await counted()).toEqual([]);
+
+    await open(ben, 'wrong');
+    setClock(START + 2 * MISS_WINDOW_MS);
+    await make(ana);
+    expect(await counted()).toEqual([]);
   });
 
   it('gives the link of one player only to that player', async () => {

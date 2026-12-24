@@ -19,8 +19,8 @@ const SHARED: Record<ShareOutcome, string> = {
   failed: 'Could not copy. Select the link and copy it.',
 };
 
-/** "Invite a friend" on Friends: shares the friend link of the player, and
- *  stops it while one works. */
+/** "Invite a friend" on Friends: shares a friend link of the player, and
+ *  stops all of them while one works. */
 export function InviteFriend(): JSX.Element {
   const client = useStatsClient();
   const { state, expire } = usePlayer();
@@ -39,7 +39,7 @@ export function InviteFriend(): JSX.Element {
         if (mounted && status !== null && status.endsAt !== null) setActive(true);
       },
       () => {
-        // Without an answer there is no "Stop this link" until the next tap.
+        // Without an answer there is no "Stop my links" until the next tap.
       },
     );
     return () => {
@@ -73,10 +73,10 @@ export function InviteFriend(): JSX.Element {
     const result = await client.stopFriendLink();
     setBusy(false);
     if (result === 'signed-out') return expire();
-    if (result === 'failed') return setMessage('Could not stop the link. Try again.');
+    if (result === 'failed') return setMessage('Could not stop your links. Try again.');
     setActive(false);
     setLink(null);
-    setMessage('The link is stopped.');
+    setMessage('All your links are stopped.');
   }
 
   return (
@@ -93,7 +93,7 @@ export function InviteFriend(): JSX.Element {
       </button>
       {active && (
         <>
-          <p className={styles.note}>Your link works for 7 days from when it was made.</p>
+          <p className={styles.note}>A link works for 7 days from when it was made.</p>
           <button
             type="button"
             className={styles.retry}
@@ -102,7 +102,7 @@ export function InviteFriend(): JSX.Element {
               void stop();
             }}
           >
-            Stop this link
+            Stop my links
           </button>
         </>
       )}

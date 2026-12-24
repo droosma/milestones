@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import type { JSX } from 'react';
 
-import { type Route, formatRoute, navigate, redirect, useRoute } from './router';
+import { type Route, formatRoute, navigate, parseRoute, redirect, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
+import { takeReturnRoute } from './data/friendLink';
 import { type SignedInPlayer, usePlayer } from './data/player';
 import { syncSubscription } from './data/push';
 import { BuddiesScreen } from './screens/BuddiesScreen';
@@ -115,6 +116,11 @@ export function App(): JSX.Element {
       document.title = 'Milestones';
     }
   }, [signedOut]);
+  // Back to the friend link that the player signed in from.
+  useEffect(() => {
+    const hash = signedIn ? takeReturnRoute() : null;
+    if (hash !== null) redirect(parseRoute(hash));
+  }, [signedIn]);
   // A signed-in player has nothing to do on the sign-in route.
   const leaveSignIn = signedIn && route.screen === 'signin';
   useEffect(() => {

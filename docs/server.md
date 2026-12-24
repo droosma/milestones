@@ -313,8 +313,8 @@ It follows the [origin rule](#origin-rule). Answers `204`, `401`, `403`, or
 
 ### Friend link
 
-`src/friendLinks.ts` keeps one link per player: the SHA-256 of a code of 32
-random bytes, and its end after 7 days. No reply holds a player id. All routes
+`src/friendLinks.ts` keeps up to 5 links per player: for each, the SHA-256 of a
+code of 32 random bytes and its end after 7 days. No reply holds a player id. All routes
 need a signed-in player; `POST` and `DELETE` follow the
 [origin rule](#origin-rule). The code travels in the body, never in an address.
 
@@ -322,13 +322,14 @@ need a signed-in player; `POST` and `DELETE` follow the
 | ------------------------------ | ------------------------------------------------------------------------------------------ |
 | `GET /api/me/friend-link`      | `200` `{ "endsAt": number \| null }`                                                       |
 | `POST /api/me/friend-link`     | `{ "code"? }`: `200` `{ "code", "endsAt" }`                                                |
-| `DELETE /api/me/friend-link`   | stops the link, `204`                                                                      |
+| `DELETE /api/me/friend-link`   | stops all links, `204`                                                                     |
 | `POST /api/friend-link/open`   | `{ "code" }`: `200` `{ "state": "ask" \| "own" \| "friends" \| "full", "name", "player" }` |
 | `POST /api/friend-link/accept` | `{ "code" }`: `204`, both are friends at once                                              |
 
 - `POST /api/me/friend-link` gives the same link again only when `code` is that
-  of the working link, because the server has only its hash. Else it makes a new
-  one, which ends the old one.
+  of a working link, because the server has only its hash. Else it makes a new
+  one. Earlier links keep working; a sixth ends the oldest.
+- `endsAt` of `GET` is that of the link that ends last.
 - `name` is that of the owner of the link; `own` has none. `player` comes with
   `full` only: `you` or `opponent` (the owner) has 100 friends.
 - `open` and `accept` give `404` for a wrong, stopped or ended code alike.
@@ -510,7 +511,7 @@ Players, sessions, friendships, game invites, open games and finished games live
 | `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
 | `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`                                                                           | one row per open [invite](#game-invites)                                          |
 | `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                          | one row per pair of [friends or request](#friends)                                |
-| `friend_links`       | `player_id`, `code_hash`, `ends_at`                                                                                                        | one row per [friend link](#friend-link)                                           |
+| `friend_links`       | `code_hash`, `player_id`, `ends_at`                                                                                                        | one row per [friend link](#friend-link)                                           |
 | `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                             | the wrong codes of a player in the hour                                           |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the

@@ -1,4 +1,4 @@
-// The friend link: making, sharing and stopping the own one, and opening and
+// The friend link: making, sharing and stopping the own ones, and opening and
 // accepting that of another player.
 
 import { FriendLimit, FriendLink, FriendLinkView } from '@milestones/protocol';
@@ -107,6 +107,29 @@ export function saveLinkCode(playerId: string, code: string): void {
     localStorage.setItem(key(playerId), code);
   } catch {
     // Without storage, the next tap makes a new link.
+  }
+}
+
+const RETURN_KEY = 'milestones.returnTo';
+
+/** Keeps the route of a friend link in this tab during the sign-in, so that the
+ *  code is in no address of the server. */
+export function saveReturnRoute(hash: string): void {
+  try {
+    sessionStorage.setItem(RETURN_KEY, hash);
+  } catch {
+    // Without storage, the player opens the link again.
+  }
+}
+
+/** The route kept for after the sign-in, once. */
+export function takeReturnRoute(): string | null {
+  try {
+    const hash = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return hash;
+  } catch {
+    return null;
   }
 }
 
