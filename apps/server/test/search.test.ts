@@ -343,7 +343,12 @@ describe('a search', () => {
     });
 
     // Nobody awaits the reply: only what `waitUntil` got goes on.
-    void postSearch(request, env, { ...bo!, name: 'Bo' } as Player, ctx as ExecutionContext);
+    void postSearch(
+      request,
+      env,
+      { ...bo!, name: 'Bo' } as Player,
+      ctx as unknown as ExecutionContext,
+    );
     await vi.waitFor(() => expect(kept).not.toHaveLength(0));
     expect(await kept[0]).toMatchObject({ status: 201 });
 
