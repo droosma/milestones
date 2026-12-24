@@ -5,7 +5,15 @@ import source from '../../public/sw.js?raw';
 type Handler = (event: unknown) => void;
 
 /** The service worker, run against a stand-in for its global scope. */
-function worker(apps: { postMessage: () => void; focus: () => Promise<void> }[] = []) {
+type Client = { url: string; postMessage: () => void; focus: () => Promise<void> };
+
+const client = (path: string) => ({
+  url: `https://milestones.example${path}`,
+  postMessage: vi.fn(),
+  focus: vi.fn(async () => {}),
+});
+
+function worker(apps: Client[] = []) {
   const handlers: Record<string, Handler> = {};
   const scope = {
     addEventListener: (type: string, handler: Handler) => {
@@ -61,7 +69,7 @@ describe('the service worker', () => {
   });
 
   it('brings the open app to My games', async () => {
-    const app = { postMessage: vi.fn(), focus: vi.fn(async () => {}) };
+    const app = client('/#/friends');
     const { scope, fire } = worker([app]);
 
     await fire('notificationclick', tap());
@@ -69,5 +77,27 @@ describe('the service worker', () => {
     expect(app.postMessage).toHaveBeenCalledWith({ type: 'open-requests' });
     expect(app.focus).toHaveBeenCalled();
     expect(scope.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('passes over a window that does not show the app', async () => {
+    const [privacy, app] = [client('/privacy.html'), client('/')];
+    const { scope, fire } = worker([privacy, app]);
+
+    await fire('notificationclick', tap());
+
+    expect(app.postMessage).toHaveBeenCalledWith({ type: 'open-requests' });
+    expect(app.focus).toHaveBeenCalled();
+    expect(privacy.focus).not.toHaveBeenCalled();
+    expect(scope.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('opens the app on a tap with only the privacy page open', async () => {
+    const privacy = client('/privacy.html');
+    const { scope, fire } = worker([privacy]);
+
+    await fire('notificationclick', tap());
+
+    expect(scope.clients.openWindow).toHaveBeenCalledWith('/#/games');
+    expect(privacy.focus).not.toHaveBeenCalled();
   });
 });

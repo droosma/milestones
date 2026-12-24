@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { parseRoute } from '../router';
 import { registerServiceWorker } from './install';
 import { InstallOffer } from './InstallOffer';
 
@@ -116,6 +117,21 @@ describe('registerServiceWorker', () => {
     registerServiceWorker(true);
 
     expect(register).toHaveBeenCalledExactlyOnceWith('/sw.js');
+  });
+
+  it('goes to My games when a tapped notification asks for it', () => {
+    const serviceWorker = Object.assign(new EventTarget(), { register, startMessages: vi.fn() });
+    vi.stubGlobal('navigator', { serviceWorker });
+    window.location.hash = '#/friends';
+
+    registerServiceWorker(true);
+    serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'other' } }));
+    expect(window.location.hash).toBe('#/friends');
+    serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-requests' } }));
+
+    expect(parseRoute(window.location.hash)).toEqual({ screen: 'games' });
+    expect(serviceWorker.startMessages).toHaveBeenCalled();
+    window.location.hash = '';
   });
 
   it('registers no worker in development', () => {

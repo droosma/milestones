@@ -4,10 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MyGames } from '@milestones/protocol';
 
+import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
 import { closeOverNotifications, syncSubscription } from '../data/push';
 import { createFakeStatsClient, StatsProvider } from '../data/stats';
-import { NotificationSetting } from './NotificationSetting';
+import { FriendsScreen } from './FriendsScreen';
+import { NotificationOffer, NotificationSetting } from './NotificationSetting';
+import { ProfileScreen } from './ProfileScreen';
 import { RematchRequests } from './RematchRequests';
 
 const KEY =
@@ -207,6 +210,52 @@ describe('NotificationSetting', () => {
 
     expect(over).toHaveBeenCalled();
     expect(waiting).not.toHaveBeenCalled();
+  });
+});
+
+describe('the offer and the setting on one screen', () => {
+  async function bothFollow() {
+    // The offer comes after the setting in one case and before it in the other.
+    await waitFor(() => expect(screen.getAllByRole('button', { name: ON })).toHaveLength(2));
+
+    await userEvent.click(screen.getAllByRole('button', { name: ON })[0]!);
+
+    await screen.findByRole('button', { name: OFF });
+    expect(screen.queryByRole('button', { name: ON })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
+  }
+
+  it('change together on Stats', async () => {
+    browser('default');
+    server();
+    const stats = createFakeStatsClient();
+    const games = (await stats.games())!;
+    stats.games = async () => ({ ...games, friendRequests: [{ id: 'f1', name: 'Bo' }] });
+    stats.friends = async () => ({ friends: [{ id: 'f1', name: 'Bo' }], requests: [] });
+    shownIn(
+      <AccountProvider client={createFakeAccountClient()}>
+        <ProfileScreen />
+      </AccountProvider>,
+      stats,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+
+    await bothFollow();
+  });
+
+  // Friends lists invites only, so the offer is put next to the screen here.
+  it('change together on Friends', async () => {
+    browser('default');
+    server();
+    shownIn(
+      <>
+        <FriendsScreen />
+        <NotificationOffer onClose={() => {}} />
+      </>,
+    );
+
+    await bothFollow();
   });
 });
 

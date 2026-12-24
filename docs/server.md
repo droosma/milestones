@@ -376,7 +376,8 @@ session that turned it on, with the account, and when the push service answers
 | Rematch request  | the first vote for a rematch is stored | 10 minutes               |
 | Friend request   | a new request is stored, not a repeat  | 28 days                  |
 
-Only the other player is told. Sending runs after the reply (`waitUntil`), with
+Only the other player is told, and of a rematch request only a player who has
+no live connection to that room. Sending runs after the reply (`waitUntil`), with
 a limit of 10 seconds for each push service, and a failure only logs the status
 or the kind of error, never an address.
 

@@ -142,6 +142,9 @@ export async function closeOverNotifications(games: MyGames): Promise<void> {
   }
 }
 
+/** Every `usePush` on the screen, so that a change made by one shows in all. */
+const followers = new Set<(state: PushState) => void>();
+
 /** The setting of this device for the signed-in player. */
 export function usePush(playerId: string): {
   state: PushState;
@@ -156,6 +159,17 @@ export function usePush(playerId: string): {
   });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const follow = (state: PushState): void => {
+      setLoaded((current) => ({ ...current, state }));
+      setFailed(false);
+    };
+    followers.add(follow);
+    return () => {
+      followers.delete(follow);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -177,7 +191,7 @@ export function usePush(playerId: string): {
     setFailed(false);
     try {
       const state = await to;
-      setLoaded((current) => ({ ...current, state }));
+      for (const follow of followers) follow(state);
     } catch (error) {
       console.warn('Could not change the notification setting', error);
       setFailed(true);

@@ -222,7 +222,8 @@ more there.
 
 `src/data/push.ts` holds the subscription of this browser, and
 `src/screens/NotificationSetting.tsx` shows it on Friends and Stats, and once
-after the player accepts a first friend. The browser asks for permission only
+after the player accepts a first friend. All of them on a screen share one
+state, so a change in one shows in the others at once. The browser asks for permission only
 after a tap on **Turn on notifications**.
 
 | State     | Shows                                                                 |
@@ -238,7 +239,8 @@ sign-in of another player. A sign-in of the same player sends it to the server
 again.
 
 `public/sw.js` shows each notification. A tap opens Milestones on My games,
-where every request shows. A notification of the same request replaces the
+where every request shows. It uses only a window that shows the app (path `/`),
+and opens one when there is none. A notification of the same request replaces the
 earlier one. The app closes those whose request no longer waits when it loads
 the games, and the worker closes expired ones when the next one comes: a browser
 allows no silent push to do it. The worker runs in a production build only, so
