@@ -137,8 +137,11 @@ export async function listOpenGameItems(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
          CASE mine.bot WHEN 1 THEN ?5 ELSE players.name END AS opponent, mine.bot, mine.level,
          mine.relaxed, mine.race, mine.turn, mine.ends_at AS endsAt,
-         mine.relaxed = 1 AND mine.bot = 0 AND theirs.player_id IS NULL
-           AND NOT EXISTS (SELECT 1 FROM game_invites WHERE game_id = mine.game_id) AS link
+         CASE
+           WHEN mine.bot = 1 OR theirs.player_id IS NOT NULL THEN NULL
+           WHEN EXISTS (SELECT 1 FROM game_invites WHERE game_id = mine.game_id) THEN 'invite'
+           ELSE 'link'
+         END AS waits
        FROM open_games mine
        LEFT JOIN open_games theirs
          ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
@@ -148,22 +151,22 @@ export async function listOpenGameItems(
     )
     .bind(playerId, ...oldest(now), BOT_NAME)
     .all<
-      Omit<OpenGameItem, 'bot' | 'level' | 'race' | 'pace' | 'yourTurn' | 'link'> & {
+      Omit<OpenGameItem, 'bot' | 'level' | 'race' | 'pace' | 'yourTurn' | 'waits'> & {
         level: BotLevel | null;
         bot: number;
         relaxed: number;
         race: number;
         turn: number | null;
-        link: number;
+        waits: 'link' | 'invite' | null;
       }
     >();
-  return results.map(({ bot, level, relaxed, race, turn, link, ...item }) => ({
+  return results.map(({ bot, level, relaxed, race, turn, waits, ...item }) => ({
     ...item,
     ...(race === 1 && { race: true as const }),
     pace: bot === 1 || relaxed === 1 ? 'relaxed' : 'live',
     // The bot plays its turn at once, so its rows do not follow the turns.
     yourTurn: bot === 1 || turn === 1,
-    ...(link === 1 && { link: true as const }),
+    ...(waits !== null && { waits }),
     ...(bot === 1 && { bot: true as const, level: level ?? 'normal' }),
   }));
 }

@@ -86,7 +86,7 @@
   font-size: 12px;
 }
 
-/* A game by link: its row, then Stop and why it failed. */
+/* An open game: its row, then what ends it while it waits, and why that failed. */
 .openItem {
   display: flex;
   flex-wrap: wrap;

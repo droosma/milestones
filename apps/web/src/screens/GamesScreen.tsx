@@ -6,7 +6,7 @@ import type { FinishedGameItem, MyGames, OpenGameItem } from '@milestones/protoc
 
 import { formatEndedAt, strikeText } from '../data/format';
 import { firstName, initials } from '../data/game';
-import { sentInvite } from '../data/invite';
+import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
 import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { type Loaded, useMyGames } from '../data/stats';
@@ -43,13 +43,49 @@ function endText({ endReason, won, opponent }: FinishedGameItem): string | null 
 /** Real games carry no avatar color. */
 const AVATAR_COLOR = 'var(--color-border-strong)';
 
-function OpenGames({ games }: { games: OpenGameItem[] }): JSX.Element {
+/** Ends a game that waits for the second player, under its row: Stop for a
+ *  link, which asks first, and Cancel for an invite, as on the waiting page. */
+function EndRowButton({
+  game,
+  onChanged,
+}: {
+  game: OpenGameItem;
+  /** Loads the games again, after one was ended. */
+  onChanged: () => void;
+}): JSX.Element | null {
+  const { state } = usePlayer();
+  const playerId = state.status === 'signed-in' ? state.player.id : '';
+  if (game.waits === undefined) return null;
+  const link = game.waits === 'link';
+  return (
+    <EndGameButton
+      gameId={game.gameId}
+      label={link ? 'Stop' : 'Cancel'}
+      failedText={link ? 'Could not stop the game. Try again.' : 'Could not cancel. Try again.'}
+      className={styles.stopButton!}
+      confirm={link}
+      onEnded={() => {
+        forgetInvite(playerId, game.gameId);
+        onChanged();
+      }}
+      onGone={onChanged}
+    />
+  );
+}
+
+function OpenGames({
+  games,
+  onChanged,
+}: {
+  games: OpenGameItem[];
+  onChanged: () => void;
+}): JSX.Element {
   return (
     <section className={styles.section} aria-label="Open">
       <h2 className={styles.sectionLabel}>Open</h2>
       <ul className={styles.gameList}>
         {games.map((game) => (
-          <li key={game.gameId}>
+          <li className={styles.openItem} key={game.gameId}>
             <button
               type="button"
               className={styles.waitRow}
@@ -79,6 +115,7 @@ function OpenGames({ games }: { games: OpenGameItem[] }): JSX.Element {
                 }
               />
             </button>
+            <EndRowButton game={game} onChanged={onChanged} />
           </li>
         ))}
       </ul>
@@ -96,7 +133,7 @@ function RelaxedGames({
   title: string;
   games: OpenGameItem[];
   yourTurn?: boolean;
-  /** Loads the games again, after one was stopped. */
+  /** Loads the games again, after one was ended. */
   onChanged: () => void;
 }): JSX.Element {
   const { state } = usePlayer();
@@ -135,17 +172,7 @@ function RelaxedGames({
                   }
                 />
               </button>
-              {game.link && (
-                <EndGameButton
-                  gameId={game.gameId}
-                  label="Stop"
-                  failedText="Could not stop the game. Try again."
-                  className={styles.stopButton!}
-                  confirm
-                  onEnded={onChanged}
-                  onGone={onChanged}
-                />
-              )}
+              <EndRowButton game={game} onChanged={onChanged} />
             </li>
           );
         })}
@@ -239,7 +266,7 @@ function GameLists({
         <RelaxedGames title="Your turn" games={yourTurn} yourTurn onChanged={onChanged} />
       )}
       {waiting.length > 0 && <RelaxedGames title="Waiting" games={waiting} onChanged={onChanged} />}
-      {other.length > 0 && <OpenGames games={other} />}
+      {other.length > 0 && <OpenGames games={other} onChanged={onChanged} />}
       {finished.length > 0 && <FinishedGames games={finished} />}
     </>
   );

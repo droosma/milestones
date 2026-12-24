@@ -270,13 +270,14 @@ The games of the signed-in player. Answers:
   - A [race](#race) has `"race": true` in `open`, `finished`, `rematches` and
     `invites`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
-"endsAt", "link"? }` for each [open game](#open-games), newest first. `opponent` is
+"endsAt", "waits"? }` for each [open game](#open-games), newest first. `opponent` is
     null while nobody else has a seat. `pace` is `live` or `relaxed`. `yourTurn`
     is false before the deal, and always true against the [bot](#the-bot), which
     plays at once. `endsAt` is when the time of the turn is over, which can be
     past; before the deal of an invite or of a [relaxed link](#relaxed-games) it
-    is when that ends; else null. `link` is `true` for a relaxed game that waits
-    for whoever opens its link, and absent otherwise.
+    is when that ends; else null. `waits` is there while a game with a person has
+    no second player: `link` when it waits for whoever opens its link, `invite`
+    when it waits for the invited friend.
   - `finished`:
     `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
     for the last 50 finished games, newest first. `friend` says what the
