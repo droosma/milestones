@@ -1,11 +1,13 @@
 // The bot opponent: a seat without a socket. It moves with `chooseAction` of the
-// engine, which sees only the view of its own seat.
+// engine, which sees only the view of its own seat and what everybody saw.
 
 import {
+  type BotLevel,
   type GameEvent,
   type GameState,
   type PlayerIndex,
   chooseAction,
+  recall,
   viewFor,
 } from '@milestones/engine';
 import type { Intent } from '@milestones/protocol';
@@ -30,9 +32,10 @@ function plainMove({ step, players }: GameState): Intent {
 
 /** The next move of the bot, on its turn. When the bot fails or chooses an
  *  illegal move, logs an error and makes the plain move instead. */
-export function playBot(game: StoredGame): BotMove {
+export function playBot(game: StoredGame, level: BotLevel): BotMove {
   try {
-    const intent = bot.choose(viewFor(game.state, BOT_SEAT));
+    const view = viewFor(game.state, BOT_SEAT);
+    const intent = bot.choose(view, level, recall(view, game.seed, game.picked ?? []));
     const applied = applyIntent(game, BOT_SEAT, intent);
     if (applied.ok) {
       return { ...applied.value, intent };

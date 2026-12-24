@@ -349,7 +349,24 @@ Matchmaking is for live games against strangers.
 
 **Decided** (owner, 2026-12-23): a player can also start a game against the bot
 directly (section 6). It does not go through matchmaking, and the bot is not in
-the queue. Levels of the bot are not decided.
+the queue.
+
+**Decided** (Chief of Staff, 2026-12-23): the bot has three levels. Every level
+uses only the view of its seat and what everybody saw, and the same view and the
+same seed of the game give the same move.
+
+- **Easy** makes the mistakes of a new player: it often misses that a card fits
+  a group, rarely takes the discard and gives away useful cards.
+- **Normal** plays its milestone and hits every card that fits, a pair on a run
+  of pairs too.
+- **Hard** looks at what the opponent needs: it does not discard cards that fit
+  their laid groups or that go with what they picked up, holds a Block for a
+  good moment, and lays its extra cards in the order that lets it go out.
+
+In simulated games with fixed seeds, 400 per mode, Normal wins at least 65%
+against Easy and Hard at least 55% against Normal. A player chooses the level at
+the first game against the bot and can change it there. A bot game without a
+level counts as Normal.
 
 **Proposed**: Track each player along separate dimensions, not one blended
 score. If reliability were mixed into skill, a strong player who often quits
@@ -408,7 +425,7 @@ game that was never dealt counts as nothing.
 
 **Decided** (Chief of Staff, 2026-12-23): all of these count games against
 people only. Of the games against the bot, the profile gets the number played,
-won and lost, apart. A finished game is saved with a mark that it was against
+won and lost, apart, and the same per level of the bot (section 8). A finished game is saved with a mark that it was against
 the bot. The server gives this record; the screens follow in #480.
 
 Ratings and the reliability score come with matchmaking. Until then, neither is
@@ -535,7 +552,7 @@ apps/web            React + Vite PWA
   and friend requests (the two players, who asked, when, and the state: asked,
   friends or declined); the finished
   games with their moves, times and numbers, and whether a game, open or
-  finished, is against the bot.
+  finished, is against the bot, and the level of the bot.
 - **Decided**: Deleted data can stay in backups of Cloudflare for up to 30 days.
 - **Decided**: Not stored: email address, picture, country, timezone or IP address.
   Country, timezone and data center wait for matchmaking and quiet hours.

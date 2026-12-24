@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import { BOT_LEVELS, type ProfileId } from '@milestones/engine';
 import type { PlayerStats } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
@@ -21,7 +21,7 @@ import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
 import { useSizes } from '../ui/useSizes';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
-import { MODES } from './modes';
+import { LEVELS, MODES } from './modes';
 import { NameSheet } from './NameSheet';
 import { NotificationSetting } from './NotificationSetting';
 import styles from './ProfileScreen.module.css';
@@ -228,6 +228,11 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
             <p className={styles.bot}>
               Against the bot: {gameCount(stats.data.bot.games)} · {stats.data.bot.wins}{' '}
               {stats.data.bot.wins === 1 ? 'win' : 'wins'}
+              <br />
+              Wins by level:{' '}
+              {BOT_LEVELS.map(
+                (level) => `${LEVELS[level].name} ${stats.data.botLevels[level].wins}`,
+              ).join(' · ')}
             </p>
           )}
 

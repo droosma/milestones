@@ -247,6 +247,16 @@
   min-width: 0;
 }
 
+.levelButton {
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .error {
   margin: 0;
   font-size: 13px;

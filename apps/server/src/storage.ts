@@ -3,7 +3,7 @@
 // SQL table `events`. A change to it must keep the rooms that are already
 // written readable.
 
-import type { GameState, ProfileId } from '@milestones/engine';
+import type { BotLevel, GameState, ProfileId } from '@milestones/engine';
 import type { SeatSummary } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
@@ -27,6 +27,9 @@ export type Room = {
   // A relaxed room has turns of days, or none against the bot. Absent in a
   // live room.
   pace?: 'relaxed';
+  // The level of the bot. Absent in a game against a person, and in a bot game
+  // from before the levels, which is Normal.
+  level?: BotLevel;
   createdAt: number;
   // When the second player took the seat; the wait for the deal counts from
   // then. Absent before that, in rematch rooms and in rooms written before this
@@ -74,6 +77,9 @@ export type StoredGame = {
   movedAt: number;
   // When the bot makes its next move; absent when it is not the turn of a bot.
   botAt?: number;
+  // In a game against the bot: the cards the player took from the discard pile
+  // and still holds (`notePickups`). Absent until the first move.
+  picked?: number[];
   // When a move last renewed the rows of the open games; absent until one did.
   openRenewedAt?: number;
   // The rows of the open games may be behind: when to write them again, and

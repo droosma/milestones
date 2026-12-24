@@ -1,11 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import {
+  type BotLevel,
   type GameEvent,
   type PlayerIndex,
   type ProfileId,
   applyTimeoutForfeit,
   newGame,
+  notePickups,
   other,
   viewFor,
 } from '@milestones/engine';
@@ -91,6 +93,7 @@ export type InitBody = {
   bot?: true;
   // For a relaxed rematch: the players who are there to see its deal.
   present?: string[];
+  level?: BotLevel;
 };
 
 /** The body of the internal `POST /end-invite`, by which the Worker declines an
@@ -207,6 +210,9 @@ function lastHandEnd(storage: DurableObjectStorage, { state }: StoredGame) {
   return undefined;
 }
 
+/** The level of the bot of a room with a bot. */
+const botLevel = (room: Room): BotLevel => room.level ?? 'normal';
+
 /** What the other seat did since the last turn of `seat` ended: its events,
  *  from the event log. */
 function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[] {
@@ -240,7 +246,7 @@ function stateFor(
   const seatInfo = ({ name, connected, bot }: Seat) => ({
     name,
     connected,
-    ...(bot && { bot }),
+    ...(bot && { bot, level: botLevel(room) }),
   });
   return {
     type: 'state',
@@ -309,6 +315,7 @@ function finishedGame(
     rematchOf: room.rematchOf,
     playerIds: [first.playerId ?? null, second.playerId ?? null],
     bot: second.bot === true,
+    ...(second.bot && { level: botLevel(room) }),
     relaxed: room.pace === 'relaxed',
     log,
   };
@@ -393,6 +400,7 @@ export class GameRoom extends DurableObject<Env> {
       pace,
       bot,
       present,
+      level,
     } = await request.json<InitBody>();
     const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
     const botSeat: Seat = { playerId: null, name: BOT_NAME, connected: true, bot: true };
@@ -402,6 +410,7 @@ export class GameRoom extends DurableObject<Env> {
       createdAt,
       seats: [first!, bot ? botSeat : (second ?? emptySeat())],
       ...((bot || pace) && { pace: 'relaxed' as const }),
+      ...(bot && { level: level ?? 'normal' }),
       rematchOf,
       rematchVotes: [false, false],
       rematchGameId: null,
@@ -1074,7 +1083,15 @@ export class GameRoom extends DurableObject<Env> {
       }
       // The finished game still has its row while its save is not done.
       const bot = seats[BOT_SEAT].bot;
-      const row = { gameId: id, playerId, mode, openedAt, bot, relaxed: isAsync(room) };
+      const row = {
+        gameId: id,
+        playerId,
+        mode,
+        openedAt,
+        bot,
+        ...(bot && { level: botLevel(room) }),
+        relaxed: isAsync(room),
+      };
       if (!(await claimOpenGame(this.env.DB, row, gameId))) {
         return { reason: 'too-many-games', seat };
       }
@@ -1101,7 +1118,7 @@ export class GameRoom extends DurableObject<Env> {
       mode: room.mode,
       rematchOf: room.gameId,
       ...(second.bot
-        ? { seats: [seatInit(first)], bot: true }
+        ? { seats: [seatInit(first)], bot: true, level: botLevel(room) }
         : { seats: [seatInit(first), seatInit(second)] }),
       ...(isAsync(room) && {
         pace: 'relaxed' as const,
@@ -1297,6 +1314,9 @@ export class GameRoom extends DurableObject<Env> {
       ...(newTurn &&
         isAsync(room) &&
         deadline !== null && { remindAt: deadline - REMIND_BEFORE_MS }),
+      ...(room.seats[BOT_SEAT].bot && {
+        picked: notePickups(changed.picked ?? [], entry.events, other(BOT_SEAT)),
+      }),
     };
     const now = Date.now();
     const finished = timed.state.status === 'finished';
@@ -1392,7 +1412,7 @@ export class GameRoom extends DurableObject<Env> {
         await this.schedule(room, game);
         return;
       }
-      const { game: played, intent, events } = playBot(game);
+      const { game: played, intent, events } = playBot(game, botLevel(room));
       const entry = { type: 'move', seat: BOT_SEAT, intent, events } as const;
       await this.commit(room, { ...played, movedAt: Date.now() }, entry, endsTurn(events));
     });

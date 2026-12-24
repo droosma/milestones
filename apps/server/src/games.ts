@@ -2,7 +2,7 @@
 // with its compressed event log, and one for each player.
 
 import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
-import type { FinishedGameItem, SeatSummary } from '@milestones/protocol';
+import type { BotLevel, FinishedGameItem, SeatSummary } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
 import type { StatsRow } from './stats.js';
@@ -23,6 +23,7 @@ export type FinishedGame = {
   playerIds: [string | null, string | null]; // by seat
   log: LoggedEntry[];
   bot: boolean; // seat 1 was the bot
+  level?: BotLevel; // the level of the bot
   relaxed?: boolean; // a game without a live turn timer
 };
 
@@ -41,8 +42,8 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
   const insertGame = db
     .prepare(
       `INSERT INTO games (id, mode, started_at, ended_at, starter, winner, end_reason, hands,
-         seed, rematch_of, log, bot, relaxed)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         seed, rematch_of, log, bot, relaxed, level)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
     )
     .bind(
@@ -59,6 +60,7 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
       log,
       game.bot ? 1 : 0,
       game.relaxed ? 1 : 0,
+      game.level ?? null,
     );
   const insertPlayer = db.prepare(
     `INSERT INTO game_players (game_id, seat, player_id, ended_at, won, summary)
@@ -86,7 +88,8 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
   const { results } = await db
     .prepare(
       `SELECT games.mode, mine.won, games.end_reason AS endReason,
-         mine.seat = games.starter AS startedFirst, mine.summary, games.bot, games.relaxed
+         mine.seat = games.starter AS startedFirst, mine.summary, games.bot, games.relaxed,
+         games.level
        FROM game_players mine JOIN games ON games.id = mine.game_id
        WHERE mine.player_id = ? ORDER BY mine.ended_at, mine.game_id`,
     )
@@ -99,9 +102,11 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
       summary: string;
       bot: number;
       relaxed: number;
+      level: BotLevel | null;
     }>();
-  return results.map((row) => ({
+  return results.map(({ level, ...row }) => ({
     ...row,
+    ...(row.bot === 1 && { level: level ?? 'normal' }),
     relaxed: row.relaxed === 1,
     won: row.won === 1,
     startedFirst: row.startedFirst === 1,
@@ -120,7 +125,7 @@ export async function listFinishedGames(
   const { results } = await db
     .prepare(
       `SELECT games.id AS gameId, games.mode, mine.ended_at AS endedAt, mine.won,
-         games.end_reason AS endReason, games.bot,
+         games.end_reason AS endReason, games.bot, games.level,
          CASE games.bot WHEN 1 THEN ?3 ELSE players.name END AS opponent,
          CASE
            WHEN friendships.state = 'friends' THEN 'friend'
@@ -137,11 +142,17 @@ export async function listFinishedGames(
        WHERE mine.player_id = ?1 ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?2`,
     )
     .bind(playerId, LISTED_GAMES, BOT_NAME)
-    .all<Omit<FinishedGameItem, 'won' | 'bot'> & { won: number; bot: number }>();
-  return results.map(({ bot, ...row }) => ({
+    .all<
+      Omit<FinishedGameItem, 'won' | 'bot' | 'level'> & {
+        won: number;
+        bot: number;
+        level: BotLevel | null;
+      }
+    >();
+  return results.map(({ bot, level, ...row }) => ({
     ...row,
     won: row.won === 1,
-    ...(bot === 1 && { bot: true as const }),
+    ...(bot === 1 && { bot: true as const, level: level ?? 'normal' }),
   }));
 }
 

@@ -16,7 +16,7 @@ import { BotAvatar } from '../ui/BotAvatar';
 import { ListRow } from '../ui/ListRow';
 import { AddFriend } from './AddFriend';
 import styles from './GamesScreen.module.css';
-import { MODES } from './modes';
+import { LEVELS, MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
 
 /** The title of a game row: the opponent and the mode, e.g.
@@ -71,7 +71,11 @@ function OpenGames({ games }: { games: OpenGameItem[] }): JSX.Element {
                 title={game.opponent ?? 'Waiting for a friend'}
                 // The bot plays at once while nobody watches, so a game that
                 // is listed waits for you.
-                subtitle={game.bot ? `${MODES[game.mode].name} · Your turn` : MODES[game.mode].name}
+                subtitle={
+                  game.bot
+                    ? `${MODES[game.mode].name} · ${LEVELS[game.level ?? 'normal'].name} · Your turn`
+                    : MODES[game.mode].name
+                }
               />
             </button>
           </li>
@@ -148,6 +152,7 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
               <span className={styles.finishedText}>
                 {game.won ? 'Won against' : 'Lost against'}{' '}
                 {rowTitle(game.opponent ?? 'Deleted player', game.mode)}
+                {game.bot && ` · ${LEVELS[game.level ?? 'normal'].name}`}
                 {reason !== null && ` · ${reason}`}
               </span>
               <span className={styles.waitTime}>{formatEndedAt(game.endedAt, now)}</span>

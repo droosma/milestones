@@ -6,6 +6,10 @@ import { z } from 'zod';
 
 const Mode = z.enum(['standard', 'express', 'flip']);
 
+/** How strong the bot plays. */
+export const BotLevel = z.enum(['easy', 'normal', 'hard']);
+export type BotLevel = z.infer<typeof BotLevel>;
+
 const Record3 = z.object({ games: z.number(), wins: z.number(), losses: z.number() });
 
 /** The numbers of one seat in one game, as saved with the game and sent with
@@ -31,6 +35,8 @@ export const PlayerStats = z.object({
   total: Record3,
   /** The games against the bot. */
   bot: Record3,
+  /** The same games, by the level of the bot. */
+  botLevels: z.record(BotLevel, Record3),
   modes: z.record(Mode, Record3),
   winRate: z.number().nullable(),
   /** The current run of equal results. */
@@ -65,6 +71,8 @@ export const OpenGameItem = z.object({
   opponent: z.string().nullable(),
   /** The opponent is the bot, not a person. */
   bot: z.literal(true).optional(),
+  /** The level of the bot, when the opponent is the bot. */
+  level: BotLevel.optional(),
   pace: Pace,
   /** False while the game is not dealt. */
   yourTurn: z.boolean(),
@@ -91,6 +99,8 @@ export const FinishedGameItem = z.object({
   friend: FriendStatus,
   /** The opponent is the bot, not a person. */
   bot: z.literal(true).optional(),
+  /** The level of the bot, when the opponent is the bot. */
+  level: BotLevel.optional(),
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 

@@ -1,7 +1,7 @@
 // A game with a friend: the name rule of a display name, and the request that
 // creates a game on the server.
 
-import type { ProfileId } from '@milestones/engine';
+import { BOT_LEVELS, type BotLevel, type ProfileId } from '@milestones/engine';
 import { PlayerName } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
@@ -41,14 +41,35 @@ export function isBotGame(gameId: string): boolean {
   }
 }
 
-/** Creates a game with the signed-in player in the first seat. With the bot as
- *  `opponent` the server deals at once. */
-export async function createGame(mode: ProfileId, opponent?: 'bot'): Promise<CreateResult> {
+const LEVEL_KEY = 'milestones.botLevel';
+
+/** The level the player chose for the bot, or null before the first choice. */
+export function savedBotLevel(): BotLevel | null {
+  try {
+    const saved = localStorage.getItem(LEVEL_KEY);
+    return BOT_LEVELS.find((level) => level === saved) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberBotLevel(level: BotLevel): void {
+  try {
+    localStorage.setItem(LEVEL_KEY, level);
+  } catch {
+    // Blocked storage: the player is asked again next time.
+  }
+}
+
+/** Creates a game with the signed-in player in the first seat. With a `level`
+ *  the opponent is the bot of that level, and the server deals at once. */
+export async function createGame(mode: ProfileId, level?: BotLevel): Promise<CreateResult> {
+  const opponent = level && 'bot';
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, opponent }),
+      body: JSON.stringify({ mode, opponent, level }),
     });
     if (isSignedOut(response)) {
       return { ok: false, reason: 'signed-out' };
