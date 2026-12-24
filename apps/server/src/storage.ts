@@ -79,6 +79,8 @@ export type StoredGame = {
   // The rows of the open games may be behind: when to write them again, and
   // how often that failed.
   rowDue?: { at: number; attempts: number };
+  // When to remind the player on turn of a relaxed game; absent once due.
+  remindAt?: number;
 };
 
 export type LoggedEntry = {

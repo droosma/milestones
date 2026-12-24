@@ -9,6 +9,8 @@ import { apiUrl } from './api';
 
 /** The player who turned notifications on in this browser. */
 const PLAYER_KEY = 'milestones.push';
+/** The player who turned "Your turn" off in this browser. */
+const NO_TURNS_KEY = 'milestones.push.noturns';
 /** Set once notifications were offered after a first friend. */
 export const PUSH_OFFERED_KEY = 'milestones.push.offered';
 
@@ -43,6 +45,12 @@ function madeFor(current: PushSubscription, key: string): boolean {
   const used = current.options.applicationServerKey;
   return used !== null && new Uint8Array(used).join() === bytes(key).join();
 }
+
+const wantsTurns = (playerId: string): boolean => localStorage.getItem(NO_TURNS_KEY) !== playerId;
+
+/** Stores the subscription on the server, with what the device wants. */
+const put = (made: PushSubscription, playerId: string): Promise<void> =>
+  call('PUT', { ...made.toJSON(), turns: wantsTurns(playerId) });
 
 async function call(method: 'PUT' | 'DELETE', body: unknown): Promise<void> {
   const response = await fetch(apiUrl('/api/me/push'), {
@@ -87,7 +95,7 @@ async function turnOn(key: string, playerId: string): Promise<PushState> {
     userVisibleOnly: true,
     applicationServerKey: bytes(key),
   });
-  await call('PUT', made.toJSON());
+  await put(made, playerId);
   localStorage.setItem(PLAYER_KEY, playerId);
   return 'on';
 }
@@ -110,6 +118,24 @@ async function turnOff(): Promise<PushState> {
   return 'off';
 }
 
+/** Turns "Your turn" on or off for this device; the rest stays on. */
+async function changeTurns(turns: boolean, playerId: string): Promise<PushState> {
+  const current = await subscription();
+  if (!current) return 'off';
+  const keep = (on: boolean): void => {
+    if (on) localStorage.removeItem(NO_TURNS_KEY);
+    else localStorage.setItem(NO_TURNS_KEY, playerId);
+  };
+  keep(turns);
+  try {
+    await put(current, playerId);
+  } catch (error) {
+    keep(!turns);
+    throw error;
+  }
+  return 'on';
+}
+
 /** On each sign-in: tells the server of the subscription again, so that it
  *  belongs to the current session, and ends one of another player. */
 export async function syncSubscription(playerId: string): Promise<void> {
@@ -118,13 +144,26 @@ export async function syncSubscription(playerId: string): Promise<void> {
   if (owner !== playerId) return dropSubscription();
   try {
     const current = await subscription();
-    if (current && Notification.permission === 'granted') await call('PUT', current.toJSON());
+    if (current && Notification.permission === 'granted') await put(current, playerId);
   } catch (error) {
     console.warn('Could not keep the notifications on', error);
   }
 }
 
-/** Closes the notifications whose request no longer waits for the player. */
+/** Closes the notification of the turn of a game that the player opens. */
+export async function closeTurnNotification(gameId: string): Promise<void> {
+  try {
+    const worker = await registration();
+    if (!worker) return;
+    for (const shown of await worker.getNotifications()) {
+      if (shown.tag === `turn:${gameId}`) shown.close();
+    }
+  } catch (error) {
+    console.warn('Could not close the notification', error);
+  }
+}
+
+/** Closes the notifications whose request or turn no longer waits for the player. */
 export async function closeOverNotifications(games: MyGames): Promise<void> {
   try {
     const worker = await registration();
@@ -133,6 +172,7 @@ export async function closeOverNotifications(games: MyGames): Promise<void> {
       ...games.invites.map(({ gameId }) => `invite:${gameId}`),
       ...games.rematches.map(({ gameId }) => `rematch:${gameId}`),
       ...games.friendRequests.map(({ id }) => `friend:${id}`),
+      ...games.open.filter(({ yourTurn }) => yourTurn).map(({ gameId }) => `turn:${gameId}`),
     ]);
     for (const shown of await worker.getNotifications()) {
       if (!waiting.has(shown.tag)) shown.close();
@@ -152,6 +192,9 @@ export function usePush(playerId: string): {
   failed: boolean;
   turnOn: () => void;
   turnOff: () => void;
+  /** Whether this device gets "your turn". */
+  turns: boolean;
+  setTurns: (turns: boolean) => void;
 } {
   const [loaded, setLoaded] = useState<{ state: PushState; key: string }>({
     state: 'hidden',
@@ -205,5 +248,7 @@ export function usePush(playerId: string): {
     failed,
     turnOn: () => void change(turnOn(loaded.key, playerId)),
     turnOff: () => void change(turnOff()),
+    turns: wantsTurns(playerId),
+    setTurns: (turns) => void change(changeTurns(turns, playerId)),
   };
 }

@@ -6,7 +6,7 @@ import type { MyGames } from '@milestones/protocol';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
-import { closeOverNotifications, syncSubscription } from '../data/push';
+import { closeOverNotifications, closeTurnNotification, syncSubscription } from '../data/push';
 import { createFakeStatsClient, StatsProvider } from '../data/stats';
 import { FriendsScreen } from './FriendsScreen';
 import { NotificationOffer, NotificationSetting } from './NotificationSetting';
@@ -111,7 +111,43 @@ describe('NotificationSetting', () => {
 
     await screen.findByRole('button', { name: OFF });
     expect(subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }));
-    expect(calls).toEqual([['PUT', { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } }]]);
+    expect(calls).toEqual([
+      ['PUT', { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' }, turns: true }],
+    ]);
+  });
+
+  it('turns "Your turn" off and on while the rest stays on', async () => {
+    const { unsubscribe } = browser('default');
+    const calls = server();
+    shownIn(<NotificationSetting />);
+    await userEvent.click(await screen.findByRole('button', { name: ON }));
+    const turns = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Your turn' });
+    expect(turns.checked).toBe(true);
+
+    await userEvent.click(turns);
+
+    await waitFor(() => expect(calls.at(-1)).toMatchObject(['PUT', { turns: false }]));
+    expect(turns.checked).toBe(false);
+    expect(screen.getByRole('button', { name: OFF })).toBeDefined();
+    expect(unsubscribe).not.toHaveBeenCalled();
+
+    // A sign-in keeps the choice.
+    await syncSubscription(playerId);
+    expect(calls.at(-1)).toMatchObject(['PUT', { turns: false }]);
+
+    await userEvent.click(turns);
+    await waitFor(() => expect(calls.at(-1)).toMatchObject(['PUT', { turns: true }]));
+  });
+
+  it('closes the notification of a turn of the game that is opened only', async () => {
+    const { shown } = browser('granted');
+    const [opened, another] = [vi.fn(), vi.fn()];
+    shown.push({ tag: 'turn:g', close: opened }, { tag: 'turn:h', close: another });
+
+    await closeTurnNotification('g');
+
+    expect(opened).toHaveBeenCalled();
+    expect(another).not.toHaveBeenCalled();
   });
 
   it('turns off on this device', async () => {
@@ -200,9 +236,15 @@ describe('NotificationSetting', () => {
   it('closes the notifications of requests that are over', async () => {
     const { shown } = browser('granted');
     const [over, waiting] = [vi.fn(), vi.fn()];
+    const [played, yours] = [vi.fn(), vi.fn()];
     shown.push({ tag: 'invite:old', close: over }, { tag: 'friend:f1', close: waiting });
+    shown.push({ tag: 'turn:theirs', close: played }, { tag: 'turn:mine', close: yours });
 
     await closeOverNotifications({
+      open: [
+        { gameId: 'theirs', yourTurn: false },
+        { gameId: 'mine', yourTurn: true },
+      ],
       invites: [],
       rematches: [],
       friendRequests: [{ id: 'f1', name: 'Bo' }],
@@ -210,6 +252,8 @@ describe('NotificationSetting', () => {
 
     expect(over).toHaveBeenCalled();
     expect(waiting).not.toHaveBeenCalled();
+    expect(played).toHaveBeenCalled();
+    expect(yours).not.toHaveBeenCalled();
   });
 });
 

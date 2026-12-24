@@ -63,7 +63,7 @@ export function validKeys({ p256dh, auth }: PushSubscriptionBody['keys']): boole
 export async function addSubscription(
   db: D1Database,
   playerId: string,
-  { endpoint, keys }: PushSubscriptionBody,
+  { endpoint, keys, turns = true }: PushSubscriptionBody,
   session: string | null,
   now: number,
 ): Promise<void> {
@@ -71,9 +71,10 @@ export async function addSubscription(
     db
       .prepare(
         `INSERT OR REPLACE INTO push_subscriptions
-         (endpoint, player_id, p256dh, auth, session, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+         (endpoint, player_id, p256dh, auth, session, created_at, turns)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(endpoint, playerId, keys.p256dh, keys.auth, session, now),
+      .bind(endpoint, playerId, keys.p256dh, keys.auth, session, now, turns ? 1 : 0),
     db
       .prepare(
         `DELETE FROM push_subscriptions WHERE player_id = ?1 AND endpoint NOT IN
@@ -95,17 +96,25 @@ export async function removeSubscription(
     .run();
 }
 
-/** A request that another player made of the one who gets the notification. */
+/** What a player is told of: a request of another player, or their turn in a
+ *  relaxed game. */
 export type Request =
+  | { kind: 'turn'; from: string; gameId: string; endsAt: number; reminder?: boolean }
   | { kind: 'invite'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
   | { kind: 'rematch'; from: string; mode: ProfileId; gameId: string }
   | { kind: 'friend'; from: string; friendshipId: string };
 
-/** The message of a request and how long it is worth delivering. */
+/** The message of a notification and how long it is worth delivering. */
 function messageOf(request: Request, now: number): { message: PushMessage; ttl: number } {
   if (request.kind === 'friend') {
     const body = `${request.from} wants to be friends`;
     return { message: { body, tag: `friend:${request.friendshipId}` }, ttl: FRIEND_TTL_S };
+  }
+  if (request.kind === 'turn') {
+    const { from, gameId, endsAt, reminder } = request;
+    const body = `Your turn against ${from}${reminder ? ': less than 12 hours left' : ''}`;
+    const ttl = Math.max(0, Math.floor((endsAt - now) / 1000));
+    return { message: { body, tag: `turn:${gameId}`, endsAt }, ttl };
   }
   const { kind, from, gameId } = request;
   // The names on screen are the ids with a capital letter.
@@ -156,16 +165,18 @@ async function send(
   }
 }
 
-/** Sends the request to every device of the player. Never rejects. Run it
+/** Sends the notification to every device of the player, that of a turn only to
+ *  those that want it. Never rejects. Run it
  *  after the reply, with `waitUntil`: a push service can be slow. */
 export async function notify(env: Env, playerId: string, request: Request): Promise<void> {
   const keys = vapidKeys(env);
   if (keys === null) return;
   try {
     const { results } = await env.DB.prepare(
-      'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE player_id = ?',
+      `SELECT endpoint, p256dh, auth FROM push_subscriptions
+       WHERE player_id = ? AND (turns = 1 OR ? = 0)`,
     )
-      .bind(playerId)
+      .bind(playerId, request.kind === 'turn' ? 1 : 0)
       .all<Row>();
     const { message, ttl } = messageOf(request, Date.now());
     const plaintext = new TextEncoder().encode(JSON.stringify(message));

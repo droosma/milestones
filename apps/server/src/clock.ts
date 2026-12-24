@@ -36,6 +36,10 @@ export const BOT_IDLE_GAME_MS = 30 * IDLE_GAME_MS;
 /** The time of a turn in a relaxed game between two players. */
 export const RELAXED_TURN_MS = 3 * 24 * 60 * 60 * 1000;
 
+/** The player on turn of a relaxed game is reminded once this much of the turn
+ *  is left. */
+export const REMIND_BEFORE_MS = 12 * 60 * 60 * 1000;
+
 /** The time before a move of the bot while a player watches, so that the moves
  *  can be followed. */
 export const BOT_DELAY_MS = 1000;
@@ -96,7 +100,7 @@ export function saveDelay(attempts: number): number {
 
 /** When the alarm of the room must fire: the expiry before the deal,
  *  then the next move of the bot, the next try to write the rows of the open
- *  games and the end of a running game without a move
+ *  games, the reminder of a turn and the end of a running game without a move
  *  (the end of a turn does nothing by itself), and after the end the
  *  earliest of the save, the rematch retry, the end of an unanswered rematch
  *  vote and, once saved, the deletion.
@@ -111,7 +115,12 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
         ending.saved ? ending.endedAt + KEEP_FINISHED_MS : null,
       ]
     : game
-      ? [game.movedAt + idleMs(room), game.botAt ?? null, game.rowDue?.at ?? null]
+      ? [
+          game.movedAt + idleMs(room),
+          game.botAt ?? null,
+          game.rowDue?.at ?? null,
+          game.remindAt ?? null,
+        ]
       : [
           room.invitedId !== undefined && !room.seats[1].playerId
             ? room.createdAt + inviteTtlMs(room.pace)

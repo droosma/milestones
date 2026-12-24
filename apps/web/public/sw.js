@@ -14,9 +14,14 @@ async function show({ body, tag, endsAt }) {
   for (const shown of await self.registration.getNotifications()) {
     if (shown.data?.endsAt <= Date.now()) shown.close();
   }
+  // A newer turn of the same game is heard again, but not at night: the clock
+  // of the device decides, and no timezone is stored.
+  const turn = tag.startsWith('turn:');
+  const hour = new Date().getHours();
   await self.registration.showNotification('Milestones', {
     body,
     tag,
+    ...(turn && { renotify: true, silent: hour >= 22 || hour < 8 }),
     icon: '/icons/icon-192.png',
     data: { endsAt },
   });
