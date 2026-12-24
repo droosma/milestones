@@ -181,8 +181,7 @@ describe('the search for a live game', () => {
     match('g1', 'Mia');
     game().receive(deal());
     await pass(MATCH_MOMENT_MS);
-    await pass(0);
-    expect(games()).toHaveLength(2);
+    await act(() => vi.waitFor(() => expect(games()).toHaveLength(2)));
     // Before and after the server answers the game page.
     expect(heading()).toBe('You play Mia');
     expect(text()).not.toMatch(/friend|Waiting|#\/game|Copy/);

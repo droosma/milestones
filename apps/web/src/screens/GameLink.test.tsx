@@ -32,13 +32,13 @@ const open: OpenGameItem = {
 
 /** The addresses of the sockets the app opened: a socket joins the game. */
 let sockets: string[];
-let last: Socket;
+let opened: Socket[];
 class Socket extends EventTarget {
   readyState = 0;
   constructor(url: string) {
     super();
     sockets.push(url);
-    last = this;
+    opened.push(this);
   }
   send(): void {}
   close(): void {}
@@ -64,6 +64,7 @@ const invited = () => screen.findByRole('heading', { name: 'You are invited to a
 
 beforeEach(() => {
   sockets = [];
+  opened = [];
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal('WebSocket', Socket);
@@ -144,7 +145,7 @@ describe('the link of the waiting page', () => {
     await act(async () => {});
     const joined = { type: 'joined', seat: 0, gameId: 'g1', opponentName: null };
     act(() => {
-      last.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(joined) }));
+      opened.at(-1)!.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(joined) }));
     });
     expect(
       await screen.findByText(`${location.origin}/#/game/g1?mode=express&pace=relaxed&race=1`),
