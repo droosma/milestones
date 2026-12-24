@@ -50,3 +50,22 @@ export const strikeText = (won: boolean, opponent: string): string =>
   won
     ? `${opponent} did not respond. ${opponent} gets a strike.`
     : 'You did not respond in time. You get a strike.';
+
+const HOUR_MS = 60 * 60 * 1000;
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/** The time a friend link still works. The days count from the hours rounded up,
+ *  so that a link of just now has 7 days. */
+export function formatTimeLeft(ms: number): string {
+  if (ms < HOUR_MS) return 'less than an hour left';
+  if (ms < DAY_MS) return `${count(Math.floor(ms / HOUR_MS), 'hour')} left`;
+  return `${count(Math.floor(Math.ceil(ms / HOUR_MS) / 24), 'day')} left`;
+}
+
+export const formatJoins = (joins: number) => `${count(joins, 'friend')} joined`;
+
+const dayAndMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+
+/** What a friend link without a name is called. */
+export const linkTitle = (name: string | null, madeAt: number): string =>
+  name ?? `Link of ${dayAndMonth.format(madeAt)}`;

@@ -312,7 +312,7 @@ describe('each kind of message', () => {
     const device = await subscribed(ana);
     const sent = pushService();
     const { code } = await (
-      await call('POST', '/api/me/friend-link', ana, {})
+      await call('POST', '/api/me/friend-links', ana, {})
     ).json<{
       code: string;
     }>();

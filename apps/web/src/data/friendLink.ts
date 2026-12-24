@@ -1,15 +1,16 @@
-// The friend link: making, sharing and stopping the own ones, and opening and
+// The friend links: making, sharing and changing the own ones, and opening and
 // accepting that of another player.
 
-import { FriendLimit, FriendLink, FriendLinkView } from '@milestones/protocol';
+import { FriendLimit, FriendLink, FriendLinkId, FriendLinkView } from '@milestones/protocol';
 
 import { formatRoute } from '../router';
 import { apiUrl, isSignedOut } from './api';
 
 export type MakeLinkResult =
-  { ok: true; link: FriendLink } | { ok: false; reason: 'signed-out' | 'failed' };
+  { ok: true; link: FriendLink } | { ok: false; reason: 'too-many' | 'signed-out' | 'failed' };
 
-export type StopLinkResult = 'stopped' | 'signed-out' | 'failed';
+/** Of a change to the own links. `gone`: there is no such working link. */
+export type LinkChangeResult = 'done' | 'gone' | 'signed-out' | 'failed';
 
 /** `over`: the link is wrong, stopped or ended. `limited`: too many of those. */
 type LinkRefusal = 'over' | 'limited' | 'signed-out' | 'failed';
@@ -22,14 +23,20 @@ export type AcceptLinkResult =
   | { ok: false; reason: LinkRefusal | 'own-link' | 'already-friends' }
   | ({ ok: false; reason: 'limit' } & FriendLimit);
 
-export async function makeFriendLink(code: string | null): Promise<MakeLinkResult> {
+const OWN_LINKS = '/api/me/friend-links';
+
+const post = (path: string, body: object, method = 'POST'): Promise<Response> =>
+  fetch(apiUrl(path), {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+export async function makeFriendLink(): Promise<MakeLinkResult> {
   try {
-    const response = await fetch(apiUrl('/api/me/friend-link'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(code === null ? {} : { code }),
-    });
+    const response = await fetch(apiUrl(OWN_LINKS), { method: 'POST' });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
+    if (response.status === 409) return { ok: false, reason: 'too-many' };
     if (!response.ok) return { ok: false, reason: 'failed' };
     return { ok: true, link: FriendLink.parse(await response.json()) };
   } catch {
@@ -37,22 +44,42 @@ export async function makeFriendLink(code: string | null): Promise<MakeLinkResul
   }
 }
 
-export async function stopFriendLink(): Promise<StopLinkResult> {
+async function change(send: () => Promise<Response>): Promise<LinkChangeResult> {
   try {
-    const response = await fetch(apiUrl('/api/me/friend-link'), { method: 'DELETE' });
+    const response = await send();
     if (isSignedOut(response)) return 'signed-out';
-    return response.ok ? 'stopped' : 'failed';
+    if (response.status === 404) return 'gone';
+    return response.ok ? 'done' : 'failed';
   } catch {
     return 'failed';
   }
 }
 
+const linkPath = (id: string): string => `${OWN_LINKS}/${encodeURIComponent(id)}`;
+
+export const renameFriendLink = (id: string, name: string): Promise<LinkChangeResult> =>
+  change(() => post(linkPath(id), { name }, 'PATCH'));
+
+export const extendFriendLink = (id: string): Promise<LinkChangeResult> =>
+  change(() => fetch(apiUrl(`${linkPath(id)}/extend`), { method: 'POST' }));
+
+export const stopFriendLink = (id: string): Promise<LinkChangeResult> =>
+  change(() => fetch(apiUrl(linkPath(id)), { method: 'DELETE' }));
+
+export const stopFriendLinks = (): Promise<LinkChangeResult> =>
+  change(() => fetch(apiUrl(OWN_LINKS), { method: 'DELETE' }));
+
+/** The id of the own working link with that code; null when there is none.
+ *  Throws when there is no answer. */
+export async function ownFriendLinkId(code: string): Promise<string | null> {
+  const response = await post(`${OWN_LINKS}/own`, { code });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`${OWN_LINKS}/own answered HTTP ${response.status}`);
+  return FriendLinkId.parse(await response.json()).id;
+}
+
 const send = (action: 'open' | 'accept', code: string): Promise<Response> =>
-  fetch(apiUrl(`/api/friend-link/${action}`), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code }),
-  });
+  post(`/api/friend-link/${action}`, { code });
 
 function refusalOf({ status }: Response): LinkRefusal {
   if (status === 401) return 'signed-out';
@@ -89,24 +116,45 @@ export async function acceptFriendLink(code: string): Promise<AcceptLinkResult> 
 export const friendLinkUrl = (code: string): string =>
   location.origin + location.pathname + formatRoute({ screen: 'friend', code });
 
-/** The server keeps only a hash of the code, so the browser that made the link
- *  keeps it, to share the same one again. The prefix lets the deletion of the
- *  account clear it. */
-const key = (playerId: string): string => `milestones.friendLink.${playerId}`;
+/** The server keeps only a hash of each code, so the browser that made a link
+ *  keeps it, by the id of the link, to share it again. The prefix lets the
+ *  deletion of the account clear it. */
+const codesKey = (playerId: string): string => `milestones.friendLinks.${playerId}`;
 
-export function savedLinkCode(playerId: string): string | null {
+export function savedLinkCodes(playerId: string): Record<string, string> {
   try {
-    return localStorage.getItem(key(playerId));
+    const saved: unknown = JSON.parse(localStorage.getItem(codesKey(playerId)) ?? '{}');
+    return typeof saved === 'object' && saved !== null ? (saved as Record<string, string>) : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-export function saveLinkCode(playerId: string, code: string): void {
+export function saveLinkCode(playerId: string, id: string, code: string): void {
   try {
-    localStorage.setItem(key(playerId), code);
+    const codes = { ...savedLinkCodes(playerId), [id]: code };
+    localStorage.setItem(codesKey(playerId), JSON.stringify(codes));
   } catch {
-    // Without storage, the next tap makes a new link.
+    // Without storage, the link reads as made on another device.
+  }
+}
+
+/** Earlier this browser kept the code of one link, without the id of the link.
+ *  Asks the server for the id, once, so that this link can still be shared here.
+ *  Without an answer the code stays, for the next time. */
+export async function adoptSavedCode(
+  playerId: string,
+  idOf: (code: string) => Promise<string | null>,
+): Promise<void> {
+  const key = `milestones.friendLink.${playerId}`;
+  try {
+    const code = localStorage.getItem(key);
+    if (code === null) return;
+    const id = await idOf(code);
+    if (id !== null) saveLinkCode(playerId, id, code);
+    localStorage.removeItem(key);
+  } catch {
+    // The next visit of Friends tries again.
   }
 }
 

@@ -1,13 +1,23 @@
-// The routes of the friend link: making and stopping the own ones, and opening
-// and accepting that of another player. No reply holds the id of a player.
+// The routes of the friend links: listing, making and changing the own ones, and
+// opening and accepting that of another player. No reply holds the id of a player.
 
-import { FriendLinkCode, type FriendLinkStatus, type FriendLinkView } from '@milestones/protocol';
+import {
+  FriendLinkCode,
+  type FriendLinkId,
+  FriendLinkName,
+  type FriendLinkView,
+  type MyFriendLinks,
+} from '@milestones/protocol';
 
 import type { Env } from './env.js';
 import {
+  extendFriendLink,
   findFriendLink,
-  friendLinkEndsAt,
+  listFriendLinks,
   makeFriendLink,
+  ownFriendLinkId,
+  renameFriendLink,
+  stopFriendLink,
   stopFriendLinks,
 } from './friendLinks.js';
 import { areFriends, befriendByLink, friendLimit } from './friends.js';
@@ -18,27 +28,66 @@ const uncached = (body: unknown) =>
   Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
 const refused = (status: number, body: object) => Response.json(body, { status });
 
-/** `GET /api/me/friend-link`. */
-export async function getFriendLink(env: Env, player: Player): Promise<Response> {
-  const endsAt = await friendLinkEndsAt(env.DB, player.id, Date.now());
-  return uncached({ endsAt } satisfies FriendLinkStatus);
+const done = () => new Response(null, { status: 204 });
+const notFound = () => new Response('Not found', { status: 404 });
+const badRequest = () => new Response('Bad request', { status: 400 });
+
+/** `GET /api/me/friend-links`. */
+export async function getFriendLinks(env: Env, player: Player): Promise<Response> {
+  const links = await listFriendLinks(env.DB, player.id, Date.now());
+  return uncached({ links } satisfies MyFriendLinks);
 }
 
-/** `POST /api/me/friend-link`: the link to share. */
-export async function postFriendLink(
+/** `POST /api/me/friend-links`: a new link, the one reply that holds its code. */
+export async function postFriendLink(env: Env, player: Player): Promise<Response> {
+  const link = await makeFriendLink(env.DB, player.id, Date.now());
+  return link === 'too-many' ? refused(409, { error: 'too-many-links' }) : uncached(link);
+}
+
+/** `DELETE /api/me/friend-links`: stops every link of the player at once. */
+export async function deleteFriendLinks(env: Env, player: Player): Promise<Response> {
+  await stopFriendLinks(env.DB, player.id);
+  return done();
+}
+
+/** `POST /api/me/friend-links/own`: which link of the player has this code. For
+ *  a browser that kept a code without the id of its link. */
+export async function postOwnFriendLink(
   request: Request,
   env: Env,
   player: Player,
 ): Promise<Response> {
-  const body = FriendLinkCode.partial().safeParse(await request.json().catch(() => ({})));
-  if (!body.success) return new Response('Bad request', { status: 400 });
-  return uncached(await makeFriendLink(env.DB, player.id, body.data.code, Date.now()));
+  const body = FriendLinkCode.safeParse(await request.json().catch(() => undefined));
+  if (!body.success) return badRequest();
+  const id = await ownFriendLinkId(env.DB, player.id, body.data.code, Date.now());
+  return id === null ? notFound() : uncached({ id } satisfies FriendLinkId);
 }
 
-/** `DELETE /api/me/friend-link`: stops every link of the player at once. */
-export async function deleteFriendLink(env: Env, player: Player): Promise<Response> {
-  await stopFriendLinks(env.DB, player.id);
-  return new Response(null, { status: 204 });
+/** `PATCH /api/me/friend-links/:id`: an empty name takes the name away. */
+export async function patchFriendLink(
+  request: Request,
+  env: Env,
+  player: Player,
+  id: string,
+): Promise<Response> {
+  const body = FriendLinkName.safeParse(await request.json().catch(() => undefined));
+  if (!body.success) return badRequest();
+  const name = body.data.name || null;
+  return (await renameFriendLink(env.DB, player.id, id, name, Date.now())) ? done() : notFound();
+}
+
+/** `POST /api/me/friend-links/:id/extend`: 7 days from now. */
+export async function postFriendLinkExtend(
+  env: Env,
+  player: Player,
+  id: string,
+): Promise<Response> {
+  return (await extendFriendLink(env.DB, player.id, id, Date.now())) ? done() : notFound();
+}
+
+/** `DELETE /api/me/friend-links/:id`: stops this link only. */
+export async function deleteFriendLink(env: Env, player: Player, id: string): Promise<Response> {
+  return (await stopFriendLink(env.DB, player.id, id)) ? done() : notFound();
 }
 
 /** The link of the code in the body, or the answer that says why not. */

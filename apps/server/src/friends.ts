@@ -156,19 +156,24 @@ export async function befriendByLink(
   codeHash: string,
   now: number,
 ): Promise<{ friendshipId: string } | FriendLimit | 'already-friends' | 'gone'> {
-  const { meta } = await db
-    .prepare(
-      `INSERT INTO friendships (id, asker_id, asked_id, asked_at, state)
-       SELECT ?1, ?2, ?3, ?4, 'friends'
-       WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
-         AND EXISTS (SELECT 1 FROM friend_links WHERE code_hash = ?6 AND ends_at > ?4)
-       ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'`,
-    )
-    .bind(crypto.randomUUID(), ownerId, playerId, now, MAX_FRIENDS, codeHash)
-    .run();
+  const [written] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO friendships (id, asker_id, asked_id, asked_at, state)
+         SELECT ?1, ?2, ?3, ?4, 'friends'
+         WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
+           AND EXISTS (SELECT 1 FROM friend_links WHERE code_hash = ?6 AND ends_at > ?4)
+         ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'`,
+      )
+      .bind(crypto.randomUUID(), ownerId, playerId, now, MAX_FRIENDS, codeHash),
+    // Counts only when the statement before made the two friends.
+    db
+      .prepare('UPDATE friend_links SET joins = joins + 1 WHERE code_hash = ? AND changes() > 0')
+      .bind(codeHash),
+  ]);
   const row = await pairRow(db, ownerId, playerId);
   if (row?.state === 'friends') {
-    return meta.changes > 0 ? { friendshipId: row.id } : 'already-friends';
+    return written!.meta.changes > 0 ? { friendshipId: row.id } : 'already-friends';
   }
   return (await friendLimit(db, playerId, ownerId)) ?? 'gone';
 }

@@ -8,6 +8,8 @@ import {
   formatReconnects,
   formatStreak,
   formatTurnTime,
+  formatTimeLeft,
+  linkTitle,
 } from './format';
 
 describe('the formats of the stats', () => {
@@ -50,5 +52,28 @@ describe('formatEndedAt', () => {
     ['16 Dec 2026', at(16)],
   ])('shows %s', (expected, endedAt) => {
     expect(formatEndedAt(endedAt, now)).toBe(expected);
+  });
+});
+
+describe('the texts of a friend link', () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it.each([
+    [7 * 24 * HOUR, '7 days left'],
+    [7 * 24 * HOUR - 1000, '7 days left'],
+    [6 * 24 * HOUR + 1, '6 days left'],
+    [48 * HOUR, '2 days left'],
+    [24 * HOUR, '1 day left'],
+    [24 * HOUR - 1, '23 hours left'],
+    [5.5 * HOUR, '5 hours left'],
+    [HOUR, '1 hour left'],
+    [HOUR - 1, 'less than an hour left'],
+  ])('says the time left of %i ms', (ms, text) => {
+    expect(formatTimeLeft(ms)).toBe(text);
+  });
+
+  it('calls a link without a name after its day', () => {
+    expect(linkTitle(null, new Date(2026, 11, 24, 12).getTime())).toBe('Link of 24 December');
+    expect(linkTitle('Team', 0)).toBe('Team');
   });
 });
