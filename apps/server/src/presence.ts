@@ -29,12 +29,18 @@ export async function signOfLife(db: D1Database, playerId: string, now: number):
     .run();
 }
 
-/** Turns "Show friends when I am online" on or off. Off keeps no time. */
-export async function setShowOnline(db: D1Database, playerId: string, on: boolean): Promise<void> {
-  await db
+/** Turns "Show friends when I am online" on or off. Off keeps no time. False
+ *  when there is no such player. */
+export async function setShowOnline(
+  db: D1Database,
+  playerId: string,
+  on: boolean,
+): Promise<boolean> {
+  const { meta } = await db
     .prepare(`UPDATE players SET show_online = ?2, seen_at = iif(?2, seen_at, NULL) WHERE id = ?1`)
     .bind(playerId, on ? 1 : 0)
     .run();
+  return meta.changes > 0;
 }
 
 /** Whether the player is connected to the running live game of that room. */
