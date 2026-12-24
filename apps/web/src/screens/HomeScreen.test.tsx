@@ -156,6 +156,19 @@ describe('HomeScreen', () => {
     expect(screen.queryByText(/async games/)).toBeNull();
   });
 
+  it.each([
+    ['a relaxed game with a person', false, 'Back to your gameExpress · Anytime'],
+    ['a game against the bot', true, 'Back to your game'],
+  ])('tags the banner of %s only when it is Anytime', async (_, bot, content) => {
+    const games = async (): Promise<MyGames> => {
+      const mine = await openGames(null)();
+      return { ...mine, open: mine.open.map((game) => ({ ...game, pace: 'relaxed', bot })) };
+    };
+    await renderHome(statsClient({ games }));
+    const banner = await screen.findByRole('button', { name: /^Back to your game/ });
+    expect(banner.textContent).toBe(content);
+  });
+
   it('opens Games when there are three open games', async () => {
     const user = userEvent.setup();
     await renderHome(statsClient({ games: openGames('Ben', 'Mira', null) }));
