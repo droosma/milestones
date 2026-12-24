@@ -411,16 +411,15 @@ export function LayDownSheet(props: {
               ))}
             </div>
           </div>
+        </div>
 
+        <div className={dialog.footer}>
           {/* Stays mounted, so a screen reader announces the text. */}
           <p className={styles.notice} role="status">
             {foundNothing
               ? 'Auto-arrange found no way to complete the milestone. Your placed cards stay where they are.'
               : ''}
           </p>
-        </div>
-
-        <div className={dialog.footer}>
           <div className={styles.buttons}>
             <button type="button" className={styles.autoArrangeButton} onClick={autoArrange}>
               Auto-arrange
