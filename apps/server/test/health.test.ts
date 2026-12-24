@@ -1,4 +1,4 @@
-import { SELF } from 'cloudflare:test';
+import { SELF, createExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,7 @@ import type { Env } from '../src/env.js';
 import worker from '../src/index.js';
 
 const health = (bindings: Env) =>
-  worker.fetch(new Request('https://example.com/api/health'), bindings);
+  worker.fetch(new Request('https://example.com/api/health'), bindings, createExecutionContext());
 
 /** Renames the row of a migration, as if it was never applied. */
 const rename = (from: string, to: string) =>

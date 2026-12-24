@@ -266,6 +266,28 @@ with Google.
 **Check:** Milestones opens without the browser bars, and after the sign-in you
 are still in it.
 
+## Notifications (optional)
+
+With three values of your own, players can turn on notifications of invites,
+rematch requests and friend requests. Without them the site works as before and
+offers none.
+
+1. On your own machine, in the repository, run
+   `node apps/server/scripts/vapid-keys.mjs`. It prints a new key pair and
+   stores it nowhere.
+2. In the environment `production` of [step 4](#4-give-github-the-four-secrets),
+   add the **secret** `VAPID_PRIVATE_KEY` with the private key. It is a secret
+   like the others: never put it anywhere else.
+3. In the same environment, add two **variables**: `VAPID_PUBLIC_KEY` with the
+   public key, and `VAPID_CONTACT` with an address where a push service can
+   reach you, as `mailto:you@example.com` or an `https://` page. Then
+   [run the workflow](#5-press-run-workflow).
+
+**Check:** open `<site>/api/push`: it shows your public key, not `null`.
+
+A new key pair ends every subscription: players turn notifications on again. To
+stop offering them, delete the two variables and deploy.
+
 ## Update the site
 
 A merge to `main` changes nothing online. When you want the new version, do

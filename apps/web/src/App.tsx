@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import { type Route, formatRoute, navigate, redirect, useRoute } from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { type SignedInPlayer, usePlayer } from './data/player';
+import { syncSubscription } from './data/push';
 import { BuddiesScreen } from './screens/BuddiesScreen';
 import { CardsScreen } from './screens/CardsScreen';
 import { FriendsScreen } from './screens/FriendsScreen';
@@ -86,6 +87,10 @@ export function App(): JSX.Element {
   const activeTab = SCREEN_TABS[route.screen] ?? 'play';
   const { state, reload, rename } = usePlayer();
   const signedIn = state.status === 'signed-in';
+  const playerId = state.status === 'signed-in' ? state.player.id : null;
+  useEffect(() => {
+    if (playerId !== null) void syncSubscription(playerId);
+  }, [playerId]);
   // A new player chooses a name before the first screen.
   const naming = state.status === 'signed-in' && !state.player.nameChosen;
   // Fake data for what has no server yet: buddies, invites and matchmaking.

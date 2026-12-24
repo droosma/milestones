@@ -14,6 +14,8 @@ import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
+import { notify } from './push.js';
+import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
 import type { AnswerBody, InitBody } from './room.js';
 
 export { GameRoom } from './room.js';
@@ -44,7 +46,12 @@ async function forgetNewGame(env: Env, gameId: string): Promise<void> {
 /** Creates a room with the player in seat 0, under the account name. With a
  *  friendship the second seat is kept for the friend, who is invited; with the
  *  bot as opponent the game starts at once. */
-async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
+async function createGame(
+  request: Request,
+  env: Env,
+  player: Player,
+  ctx: ExecutionContext,
+): Promise<Response> {
   const body = CreateGame.safeParse(await request.json().catch(() => undefined));
   if (
     !body.success ||
@@ -110,6 +117,10 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
       body: JSON.stringify(init),
     });
     if (response.ok) {
+      if (invitedId !== null) {
+        const from = player.name;
+        ctx.waitUntil(notify(env, invitedId, { kind: 'invite', from, mode, gameId, pace }));
+      }
       return Response.json({ gameId }, { status: 201 });
     }
   } catch (error) {
@@ -201,7 +212,7 @@ function withCookie(response: Response, setCookie: string | null): Response {
 const forbidden = () => new Response('Forbidden', { status: 403 });
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (request.method === 'GET' && pathname === '/api/health') {
       return getHealth(env);
@@ -215,7 +226,7 @@ export default {
     if (request.method === 'POST' && pathname === '/api/games') {
       // The player first: a caller without one gets 401 from any origin.
       return forPlayer(request, env, (player) =>
-        sameOrigin(request, env) ? createGame(request, env, player) : forbidden(),
+        sameOrigin(request, env) ? createGame(request, env, player, ctx) : forbidden(),
       );
     }
     if (request.method === 'GET' && pathname === '/api/me') {
@@ -234,6 +245,15 @@ export default {
     if (request.method === 'DELETE' && pathname === '/api/me') {
       if (!sameOrigin(request, env)) return forbidden();
       return forPlayer(request, env, (player) => deleteMe(request, env, player));
+    }
+    if (request.method === 'GET' && pathname === '/api/push') {
+      return getPushConfig(env);
+    }
+    if (pathname === '/api/me/push' && (request.method === 'PUT' || request.method === 'DELETE')) {
+      const change = request.method === 'PUT' ? putPush : deletePush;
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? change(request, env, player) : forbidden(),
+      );
     }
     if (request.method === 'GET' && pathname === '/api/auth/config') {
       return Response.json({ dev: devSignInAllowed(request, env) });
@@ -258,7 +278,7 @@ export default {
     const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
     if (friendOfGame !== undefined && request.method === 'POST') {
       return forPlayer(request, env, (player) =>
-        sameOrigin(request, env) ? postGameFriend(env, friendOfGame, player) : forbidden(),
+        sameOrigin(request, env) ? postGameFriend(env, friendOfGame, player, ctx) : forbidden(),
       );
     }
     if (request.method === 'GET' && pathname === '/api/me/friends') {

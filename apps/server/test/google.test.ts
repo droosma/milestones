@@ -1,3 +1,4 @@
+import { createExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -312,7 +313,8 @@ describe('with APP_ORIGIN', () => {
 });
 
 describe('routes', () => {
-  const get = (path: string) => worker.fetch(new Request(`${ORIGIN}${path}`), unconfigured);
+  const get = (path: string) =>
+    worker.fetch(new Request(`${ORIGIN}${path}`), unconfigured, createExecutionContext());
 
   it('serves the start route', async () => {
     expect((await get('/api/auth/google/start')).status).toBe(503);

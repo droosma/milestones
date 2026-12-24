@@ -46,7 +46,9 @@ It fails when `wrangler.toml` has no `[[d1_databases]]` table or names
 The workflow reads four secrets from the GitHub environment `production`:
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`. The last two go to the Worker with the deploy
-(`--secrets-file`). The migrations run before the new code is live and stay when
+(`--secrets-file`), and so does `VAPID_PRIVATE_KEY` when the environment has it.
+The variables `VAPID_PUBLIC_KEY` and `VAPID_CONTACT` of the environment go into
+`[vars]` when both are there (see [Notifications](#notifications)). The migrations run before the new code is live and stay when
 the deploy fails, so each one must also work with the old code.
 
 ### Version binding
@@ -336,6 +338,47 @@ declined. The finished games stay for the
 opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
+
+## Notifications
+
+Web Push, for a player who does not have Milestones open. `src/push.ts` sends to
+every device of a player; `src/webPush.ts` does the encryption (RFC 8291,
+`aes128gcm`) and the VAPID signature (RFC 8292) with WebCrypto, without a
+package.
+
+The server needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (a secret) and
+`VAPID_CONTACT`. When one is missing, it offers and sends nothing. For a local
+run, put them in the git-ignored `apps/server/.dev.vars`;
+`node apps/server/scripts/vapid-keys.mjs` makes a pair.
+[deploy.md](deploy.md#notifications-optional) is the guide of the owner.
+
+| Route                 | Does                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/push`       | `{ "publicKey": string \| null }`; no sign-in                                                                             |
+| `PUT /api/me/push`    | stores the device: `{ endpoint, keys: { p256dh, auth } }`. `204`, `400` for a refused address or keys, `404` without keys |
+| `DELETE /api/me/push` | removes the device of the player: `{ endpoint }`. `204`                                                                   |
+
+`PUT` and `DELETE` need a signed-in player and follow the
+[origin rule](#origin-rule).
+
+An address must be `https` of a public host name, on the default port: no IP
+address, no `localhost`, `.local`, `.internal`, `.lan` or `.home.arpa`. The
+server follows no redirect.
+
+A player has at most 10 devices; the oldest goes first. A device belongs to the
+player who turned it on last. It is removed on turn off, on sign out of the
+session that turned it on, with the account, and when the push service answers
+`404` or `410`.
+
+| Message          | Sent when                              | Kept by the push service |
+| ---------------- | -------------------------------------- | ------------------------ |
+| Invite to a game | `POST /api/games` invited a friend     | as long as the invite    |
+| Rematch request  | the first vote for a rematch is stored | 10 minutes               |
+| Friend request   | a new request is stored, not a repeat  | 28 days                  |
+
+Only the other player is told. Sending runs after the reply (`waitUntil`), with
+a limit of 10 seconds for each push service, and a failure only logs the status
+or the kind of error, never an address.
 
 ## Origin rule
 

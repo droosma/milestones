@@ -1,4 +1,4 @@
-import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
+import { SELF, createExecutionContext, runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -158,10 +158,14 @@ describe('the limit of open games', () => {
         headers: { cookie: ana.cookie, origin: ORIGIN },
         body: JSON.stringify({ mode: 'express' }),
       });
-      const response = await worker.fetch(request, {
-        ...env,
-        GAME_ROOM: rooms as unknown as typeof env.GAME_ROOM,
-      });
+      const response = await worker.fetch(
+        request,
+        {
+          ...env,
+          GAME_ROOM: rooms as unknown as typeof env.GAME_ROOM,
+        },
+        createExecutionContext(),
+      );
 
       expect(response.status).toBe(500);
       expect(await openIds(ana)).toEqual([]);

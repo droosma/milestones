@@ -17,6 +17,7 @@ import {
 } from './friends';
 import { type EndInviteResult, type SendInviteResult, endInvite, sendInvite } from './invite';
 import { usePlayer } from './player';
+import { closeOverNotifications } from './push';
 import { type AcceptResult, type DeclineResult, acceptRematch, declineRematch } from './rematch';
 
 export interface StatsClient {
@@ -259,6 +260,7 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
           if (data === null) expire();
           else {
             document.title = tabTitle(data);
+            void closeOverNotifications(data);
             setState({ status: 'ready', data });
           }
         },

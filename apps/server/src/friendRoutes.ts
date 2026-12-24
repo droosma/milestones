@@ -7,6 +7,7 @@ import type { Env } from './env.js';
 import { acceptFriend, askFriend, listFriends, removeFriend } from './friends.js';
 import { savedOpponent } from './games.js';
 import { type Player, getPlayer } from './players.js';
+import { notify } from './push.js';
 import type { OpponentBody } from './room.js';
 
 const notFound = () => new Response('Not found', { status: 404 });
@@ -36,13 +37,20 @@ async function opponentOf(
 }
 
 /** `POST /api/games/:id/friend`: asks the other player of the game. */
-export async function postGameFriend(env: Env, gameId: string, player: Player): Promise<Response> {
+export async function postGameFriend(
+  env: Env,
+  gameId: string,
+  player: Player,
+  ctx: ExecutionContext,
+): Promise<Response> {
   const opponentId = await opponentOf(env, gameId, player.id);
   if (opponentId === undefined) return notFound();
   if (opponentId === null || !(await getPlayer(env.DB, opponentId))) {
     return Response.json({ error: 'player-gone' }, { status: 409 });
   }
-  const result = await askFriend(env.DB, player.id, opponentId, Date.now());
+  const result = await askFriend(env.DB, player.id, opponentId, Date.now(), (friendshipId) => {
+    ctx.waitUntil(notify(env, opponentId, { kind: 'friend', from: player.name, friendshipId }));
+  });
   return typeof result === 'string'
     ? Response.json({ friend: result } satisfies FriendAsked)
     : Response.json(result, { status: 409 });

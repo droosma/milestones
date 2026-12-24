@@ -49,6 +49,9 @@ jobs:
         run: echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Write the deploy configuration
         env:
+          # Settings of notifications, not secrets; both may be absent.
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_CONTACT: ${{ vars.VAPID_CONTACT }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -80,10 +83,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
           secrets_file="$RUNNER_TEMP/secrets.json"
           trap 'rm -f "$secrets_file"' EXIT
-          (umask 077 && jq -n '{GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET}' > "$secrets_file")
+          (umask 077 && jq -n '{GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET} + (if (env.VAPID_PRIVATE_KEY // "") == "" then {} else {VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY} end)' > "$secrets_file")
           # wrangler also writes what it deployed to this file.
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/deploy.ndjson"
           wrangler deploy -c apps/server/wrangler.deploy.toml --secrets-file "$secrets_file"

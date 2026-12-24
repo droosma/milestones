@@ -7,6 +7,7 @@ import { addGameInvite } from '../src/gameInvites.js';
 import { listStatsRows, readLog, saveGame } from '../src/games.js';
 import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
+import { addSubscription } from '../src/push.js';
 import { putRematchInvite } from '../src/rematchInvites.js';
 import { createSession } from '../src/sessions.js';
 import { ORIGIN, START, type SignedIn, signIn } from './helpers.js';
@@ -84,6 +85,8 @@ async function accountWithData() {
     await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
   }
   await askFriend(env.DB, player.id, opponent.id, Date.now());
+  const device = { endpoint: `https://push.example.net/${name}`, keys: { p256dh: 'k', auth: 'a' } };
+  await addSubscription(env.DB, player.id, device, null, Date.now());
   // An invite to a game whose room is gone already.
   const invite = { gameId: env.GAME_ROOM.newUniqueId().toString(), mode: 'express' } as const;
   await addGameInvite(env.DB, {
@@ -115,6 +118,7 @@ describe('DELETE /api/me', () => {
         'identities',
         'open_games',
         'players',
+        'push_subscriptions',
         'rematch_invites',
         'sessions',
       ].sort(),

@@ -313,8 +313,15 @@ Both:
   the phone's share sheet, for example to WhatsApp) or a 6-character friend code.
 - **Proposed**: A player can block another.
 - **Proposed**: The buddy list shows presence: online, in a game, or last seen.
-- **Proposed**: The friend gets a push notification about an invite, besides
-  the invite in the app.
+- **Decided** (owner, 2026-12-23): a player who does not have Milestones open
+  gets a notification (Web Push) of a request.
+- **Decided** (Chief of Staff, 2026-12-23): of a game invite, a rematch request
+  and a friend request, nothing else, and never of what the player did
+  themselves. A tap opens Milestones where the request shows. An invite that is
+  over does not stay as a notification where the browser allows to replace or
+  close it. The browser asks for permission only after a tap on "Turn on
+  notifications", offered on Friends and Stats and once after a first friend,
+  and it can be turned off per device. A player has at most 10 devices.
 - **Decided**: An async game counts as one of the open games of both (section 2),
   and its stats as those of a game against a person. The median turn time counts
   live games only.
@@ -456,9 +463,12 @@ the shuffle seed and the event log.
   of games a day.
 - An async game is the same `GameRoom`, idle between turns. Its state lives in
   the Durable Object's SQLite storage; an alarm fires at the deadline.
-- Push notifications use the Web Push standard with VAPID keys (Worker secrets).
-  The browsers' push services are free. Android Chrome shows them for an
-  installed PWA.
+- Push notifications use the Web Push standard with VAPID: the private key is a
+  Worker secret, the public key and the contact are settings. Without them the
+  site offers no notifications. The Worker encrypts with WebCrypto, calls only
+  `https` addresses of public hosts, and sends after its reply. The browsers'
+  push services are free. Android Chrome shows notifications for an installed
+  PWA, an iPhone only once the site is installed.
 - The `GameRoom` is created near the two players, using a location hint from
   their regions.
 - A finished game is written to D1 as one row for the game, with the compressed
@@ -528,7 +538,11 @@ apps/web            React + Vite PWA
   name. Only the player sees their own stats.
 - **Decided**: A player can delete their account. Opponents keep their games, with
   the player shown as "Deleted player".
-- **Proposed**: Push subscriptions are stored once that feature exists.
+- **Decided**: For a player who turned on notifications, per device: the address
+  of the push service and its two keys, and which sign-in turned it on. They are
+  removed on turn off, sign out, account deletion, or when the push service says
+  the device is gone. The push service of the browser maker delivers the
+  encrypted message.
 
 ## 11. User interface
 

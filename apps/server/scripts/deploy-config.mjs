@@ -20,9 +20,10 @@ run_worker_first = ["/api/*"]
 /**
  * Pure, so a test can check it: the deploy configuration as TOML text.
  * @param {string} baseToml the text of `wrangler.toml`
- * @param {{ databaseId: string }} options
+ * @param {{ databaseId: string, vapidPublicKey?: string, vapidContact?: string }} options
+ *   the two settings of notifications; without both, the site offers none
  */
-export function deployConfig(baseToml, { databaseId }) {
+export function deployConfig(baseToml, { databaseId, vapidPublicKey, vapidContact }) {
   if (!D1_TABLE.test(baseToml)) {
     throw new Error('wrangler.toml has no [[d1_databases]] table');
   }
@@ -33,7 +34,15 @@ export function deployConfig(baseToml, { databaseId }) {
     D1_TABLE,
     (table) => `${table}\ndatabase_id = ${JSON.stringify(databaseId)}`,
   );
-  return withId + ASSETS;
+  const vars =
+    vapidPublicKey && vapidContact
+      ? `
+[vars]
+VAPID_PUBLIC_KEY = ${JSON.stringify(vapidPublicKey)}
+VAPID_CONTACT = ${JSON.stringify(vapidContact)}
+`
+      : '';
+  return withId + ASSETS + vars;
 }
 
 function main() {
@@ -48,7 +57,11 @@ function main() {
   const base = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   writeFileSync(
     new URL('../wrangler.deploy.toml', import.meta.url),
-    deployConfig(base, { databaseId }),
+    deployConfig(base, {
+      databaseId,
+      vapidPublicKey: process.env.VAPID_PUBLIC_KEY,
+      vapidContact: process.env.VAPID_CONTACT,
+    }),
   );
 }
 

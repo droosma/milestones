@@ -110,9 +110,12 @@ export async function askFriend(
   askerId: string,
   askedId: string,
   askedAt: number,
+  /** Called with the id of a new request, not for a repeat of one. */
+  onAsked?: (friendshipId: string) => void,
 ): Promise<'asked' | 'friend' | FriendLimit> {
   let row = await pairRow(db, askerId, askedId);
   if (!row) {
+    const id = crypto.randomUUID();
     const { meta } = await db
       .prepare(
         `INSERT OR IGNORE INTO friendships (id, asker_id, asked_id, asked_at, state)
@@ -121,9 +124,12 @@ export async function askFriend(
            AND (SELECT COUNT(*) FROM friendships WHERE asker_id = ?2 AND state = 'asked') < ?6
            AND (SELECT COUNT(*) FROM friendships WHERE asked_id = ?3 AND state = 'asked') < ?6`,
       )
-      .bind(crypto.randomUUID(), askerId, askedId, askedAt, MAX_FRIENDS, MAX_REQUESTS)
+      .bind(id, askerId, askedId, askedAt, MAX_FRIENDS, MAX_REQUESTS)
       .run();
-    if (meta.changes > 0) return 'asked';
+    if (meta.changes > 0) {
+      onAsked?.(id);
+      return 'asked';
+    }
     // The other one asked at the same moment, or a limit is reached.
     row = await pairRow(db, askerId, askedId);
     if (!row) return requestLimit(db, askerId, askedId);
@@ -132,7 +138,7 @@ export async function askFriend(
   if (row.askerId === askerId) return 'asked';
   const refused = await befriend(db, row, askerId);
   // Gone: the row changed meanwhile, so it is read again.
-  if (refused === 'gone') return askFriend(db, askerId, askedId, askedAt);
+  if (refused === 'gone') return askFriend(db, askerId, askedId, askedAt, onAsked);
   return refused ?? 'friend';
 }
 
