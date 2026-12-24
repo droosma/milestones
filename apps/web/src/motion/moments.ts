@@ -1,16 +1,14 @@
 // Which change of the view is a moment to celebrate: pure decisions over the
 // view before and after. What shows for it is in celebrate.ts.
 
-import type { TableView } from '../data/game';
+import type { DuelSide, TableView } from '../data/game';
 import { onlyOpponent } from '../data/game';
-
-export type Player = 'you' | 'opponent';
 
 export type Moment =
   // `endsHand`: the lay down ended the hand, so it shows on the sheet.
   | { type: 'laid-down'; who: 'you'; milestone: number; endsHand?: true }
   | { type: 'laid-down'; who: 'opponent'; endsHand?: true }
-  | { type: 'blocked'; who: Player }
+  | { type: 'blocked'; who: DuelSide }
   | { type: 'your-turn' }
   | { type: 'hand-end' };
 

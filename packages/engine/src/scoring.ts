@@ -63,7 +63,9 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     milestone: player.laidDown ? player.milestone + 1 : player.milestone,
   }));
 
-  /** Every player back on the final milestone, for a sudden-death hand. */
+  /** Every player back on the final milestone, for a sudden-death hand. In a
+   *  duel both have completed it; who joins that hand with more than two
+   *  players is not decided. */
   const onFinalMilestone = scored.map((player) => ({ ...player, milestone: last - 1 }));
 
   const handEnded: GameEvent = {

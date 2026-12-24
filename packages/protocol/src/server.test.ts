@@ -171,6 +171,41 @@ describe('parseServerMessage', () => {
     }
   });
 
+  /** The messages with a list that has one entry per seat, with `count` entries. */
+  const perSeatMessages = (count: number): [string, unknown][] => {
+    const list = <T>(entry: T): T[] => Array.from({ length: count }, () => entry);
+    const state = stateMessage(view);
+    const handEnded = {
+      type: 'handEnded',
+      handNumber: 1,
+      wentOut: null,
+      reason: 'no-cards',
+      penalties: list(5),
+      advanced: list(true),
+    };
+    const parts = list([{ kind: 'low', count: 1, value: 5 }]);
+    return [
+      ['view.players', { ...state, view: { ...view, players: list(view.players[0]!) } }],
+      ['seats', { ...state, seats: list(seats[0]!) }],
+      ['penalties and advanced', { type: 'events', events: [handEnded] }],
+      ['parts', { type: 'events', events: [{ ...handEnded, parts }] }],
+      ['rematchVotes', { ...gameOver, rematchVotes: list(false) }],
+      ['handPenalties', { ...gameOver, handPenalties: [list(5)] }],
+    ];
+  };
+
+  it.each([3, 6])('parses %i entries in every list with one entry per seat', (count) => {
+    for (const [name, message] of perSeatMessages(count)) {
+      expect(parseJson(message), name).toEqual({ ok: true, value: message });
+    }
+  });
+
+  it('refuses 7 entries in every list with one entry per seat', () => {
+    for (const [name, message] of perSeatMessages(7)) {
+      expect(parseJson(message), name).toEqual(bad);
+    }
+  });
+
   it('refuses non-JSON with bad-json', () => {
     expect(parseServerMessage('{oops}')).toEqual({ ok: false, error: 'bad-json' });
   });

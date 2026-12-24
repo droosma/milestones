@@ -3,7 +3,8 @@
 
 import { LIFT } from '../cards/Card';
 import styles from './celebrate.module.css';
-import type { Moment, Player } from './moments';
+import type { DuelSide } from '../data/game';
+import type { Moment } from './moments';
 
 export type Box = { left: number; top: number; width: number; height: number };
 type Size = { width: number; height: number };
@@ -101,7 +102,7 @@ export function createCelebrations() {
   /** Ends each thing that waits or moves. */
   const running = new Set<() => void>();
   /** The labels on show, at most one at each player. */
-  const labels = new Map<() => void, { who: Player; box: Box; onSheet: boolean }>();
+  const labels = new Map<() => void, { who: DuelSide; box: Box; onSheet: boolean }>();
 
   const stage = (): HTMLElement => {
     if (layer === null) {
@@ -181,7 +182,7 @@ export function createCelebrations() {
    *  It replaces the label of the same player. With a dialog open that `anchor`
    *  is not part of, or no free place, there is no label. */
   const label = (
-    who: Player,
+    who: DuelSide,
     text: string,
     kind: 'gold' | 'coral',
     anchor: Element,

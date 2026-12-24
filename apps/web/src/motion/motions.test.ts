@@ -203,7 +203,7 @@ describe('the other side of the opponent hand', () => {
     });
     const view = {
       ...table.view,
-      opponent: { ...table.view.opponents[0]!, handCount: row.length },
+      opponents: [{ ...table.view.opponents[0]!, handCount: row.length }],
     };
     return { view, places };
   }

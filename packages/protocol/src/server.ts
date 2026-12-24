@@ -66,6 +66,7 @@ export const PlayerView = z.object({
   you: PlayerIndex,
   side: Side,
   hand: z.array(VisibleCard),
+  // It holds one hand, so it is for a duel.
   opponentOtherSide: z.array(Face).nullable(),
   drawTopOtherSide: Face.nullable(),
   players: perSeat(PublicPlayer),
