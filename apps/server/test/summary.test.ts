@@ -110,6 +110,30 @@ describe('recordOf', () => {
 });
 
 describe('summarize', () => {
+  it('counts a Block and a hand for each of three seats', () => {
+    const seats = summarizeSeats(
+      [
+        deal(1000),
+        discard(2000, 2, ...block(0)),
+        discard(3000, 1, ...block(2), {
+          type: 'handEnded',
+          handNumber: 1,
+          wentOut: null,
+          reason: 'no-cards',
+          penalties: [5, 10, 15],
+          advanced: [true, false, true],
+        }),
+      ],
+      3,
+    );
+
+    expect(seats).toMatchObject([
+      { blocksPlayed: 0, blocksReceived: 1, hands: 1, milestones: 1, penalty: 5 },
+      { blocksPlayed: 1, blocksReceived: 0, hands: 1, milestones: 0, penalty: 10 },
+      { blocksPlayed: 1, blocksReceived: 1, hands: 1, milestones: 1, penalty: 15 },
+    ]);
+  });
+
   it.each(['both-laid-down', 'last-milestone'] as const)(
     'times a turn that a lay down ended: %s',
     (reason) => {

@@ -460,6 +460,11 @@ export class GameRoom extends DurableObject<Env> {
       level,
       race,
     } = await request.json<InitBody>();
+    // A room has two seats until larger rooms are supported, so a body with
+    // another number of players is refused rather than cut short.
+    if (seats.length < 1 || seats.length > 2) {
+      return new Response('A room takes 1 or 2 players', { status: 400 });
+    }
     const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
     const botSeat: Seat = { playerId: null, name: BOT_NAME, connected: true, bot: true };
     const taken = [first!, bot ? botSeat : (second ?? emptySeat())];
@@ -1433,7 +1438,8 @@ export class GameRoom extends DurableObject<Env> {
         isAsync(room) &&
         deadline !== null && { remindAt: deadline - REMIND_BEFORE_MS }),
       ...(room.seats[BOT_SEAT]!.bot && {
-        // What the next seat, the one before the bot's turn, took from the discard.
+        // What the seat after the bot, which can take the bot's discard, took
+        // from the discard pile.
         picked: notePickups(
           changed.picked ?? [],
           entry.events,
@@ -1695,7 +1701,7 @@ export class GameRoom extends DurableObject<Env> {
     const now = Date.now();
     const deadline = room.seats[1]!.bot ? null : turnEnd(room);
     const dealt: StoredGame = {
-      state: newGame(room.mode, seed, starter, { race: room.race }),
+      state: newGame(room.mode, seed, starter, { race: room.race, players: room.seats.length }),
       seed,
       seedHash,
       deadline,

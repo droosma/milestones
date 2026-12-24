@@ -73,6 +73,11 @@ describe('parseClientMessage', () => {
     });
   });
 
+  it.each([2, 3, 4, 5])('parses a hit on the melds of seat %i', (owner) => {
+    const message = { type: 'hit', cardId: 7, owner, meldIndex: 0 };
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
   it('parses a hit with a run end', () => {
     expect(parseJson({ type: 'hit', cardId: 7, owner: 0, meldIndex: 2, end: 'high' })).toEqual({
       ok: true,
