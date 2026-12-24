@@ -1,8 +1,18 @@
-import { type BrowserContext, type Page, expect, test } from '@playwright/test';
+import { type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test';
 
 const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
 const drawPile = (page: Page) => page.getByRole('button', { name: /^Draw pile/ });
 const discardPile = (page: Page) => page.getByRole('button', { name: /^Discard pile/ });
+
+/** The name of a hand card, without the mark that the deal may add to it. */
+const cardName = async (card: Locator) =>
+  (await card.getAttribute('aria-label'))?.replace(/, can be used$/, '') ?? '';
+
+async function resign(page: Page) {
+  await page.getByRole('button', { name: 'Game menu' }).click();
+  await page.getByRole('button', { name: 'Resign' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
+}
 
 /** Ana creates an Express game and Ben joins it by its link. One context, as
  *  when one person plays against himself: the tabs share the browser storage,
@@ -45,8 +55,8 @@ test('two tabs of one browser sign in, share a game, finish it and play a rematc
   await drawPile(mover).click();
   await expect(hand(mover)).toHaveCount(6);
   // Not a block: discarding one could skip the turn that the test waits for.
-  const card = hand(mover).and(mover.locator(':not([aria-label="block"])')).first();
-  const label = await card.getAttribute('aria-label');
+  const card = hand(mover).and(mover.locator(':not([aria-label^="block"])')).first();
+  const label = await cardName(card);
   // The next card of the fan covers the middle: tap the strip that shows.
   await card.click({ position: { x: 8, y: 20 } });
   await mover.getByRole('button', { name: `Discard ${label}`, exact: true }).click();
@@ -69,9 +79,7 @@ test('two tabs of one browser sign in, share a game, finish it and play a rematc
     await page.screenshot({ path: testInfo.outputPath(`${name}-table.png`) });
   }
 
-  await ben.getByRole('button', { name: 'Game menu' }).click();
-  await ben.getByRole('button', { name: 'Resign' }).click();
-  await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
+  await resign(ben);
   await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
   await expect(ben.getByRole('heading', { name: 'Ana wins' })).toBeVisible();
 
@@ -90,6 +98,10 @@ test('two tabs of one browser sign in, share a game, finish it and play a rematc
   }
   expect(ana.url()).toBe(ben.url());
   expect(ben.url()).not.toBe(link);
+
+  // Leave no game open: a player may have five, and the local database keeps them.
+  await resign(ben);
+  await expect(ben.getByRole('heading', { name: 'Ana wins' })).toBeVisible();
 });
 
 test('a player who waits longer than 60 seconds may play on, or the other ends the game', async ({
@@ -103,9 +115,11 @@ test('a player who waits longer than 60 seconds may play on, or the other ends t
 
   const endTurn = async (page: Page) => {
     await drawPile(page).click();
+    // The drawn card may sort in front of the others: pick once it is there.
+    await expect(hand(page)).toHaveCount(6);
     // Not a block: discarding one could skip the turn that the test waits for.
-    const card = hand(page).and(page.locator(':not([aria-label="block"])')).first();
-    const label = await card.getAttribute('aria-label');
+    const card = hand(page).and(page.locator(':not([aria-label^="block"])')).first();
+    const label = await cardName(card);
     await card.click({ position: { x: 8, y: 20 } });
     await page.getByRole('button', { name: `Discard ${label}`, exact: true }).click();
   };
