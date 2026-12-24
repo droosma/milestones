@@ -17,10 +17,14 @@ export function BlockSheet(props: {
   onBlocked: () => void;
   onClose: () => void;
 }): JSX.Element {
-  const { ref, onKeyDown } = useSheetFocus(props.onClose);
   const client = useStatsClient();
   const { expire } = usePlayer();
   const [busy, setBusy] = useState(false);
+  // A block that is on its way cannot be called off: the sheet stays until the
+  // answer.
+  const { ref, onKeyDown } = useSheetFocus(() => {
+    if (!busy) props.onClose();
+  });
   const [message, setMessage] = useState<string | null>(null);
   const { name } = props;
 
@@ -70,7 +74,7 @@ export function BlockSheet(props: {
           >
             Block {name}
           </button>
-          <button type="button" className={styles.cancel} onClick={props.onClose}>
+          <button type="button" className={styles.cancel} disabled={busy} onClick={props.onClose}>
             Cancel
           </button>
         </div>

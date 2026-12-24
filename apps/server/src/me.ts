@@ -52,14 +52,16 @@ export async function getMyGames(request: Request, env: Env, player: Player): Pr
       console.error('could not store the sign of life', error);
     }
   }
-  const [open, finished, rematches, friendRequests, invites, searches] = await Promise.all([
+  const [open, finished, rematches, friendRequests, invites] = await Promise.all([
     listOpenGameItems(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
     listRematchItems(env.DB, player.id, Date.now()),
     listFriendRequests(env.DB, player.id),
     listInviteItems(env.DB, player.id, Date.now()),
-    listSearches(env.DB, player.id, Date.now()),
   ]);
+  // After the games: a search that still waits now did not open any of them,
+  // which the web app relies on.
+  const searches = await listSearches(env.DB, player.id, Date.now());
   const games = { open, finished, rematches, friendRequests, invites, searches };
   return uncached(games satisfies MyGames);
 }

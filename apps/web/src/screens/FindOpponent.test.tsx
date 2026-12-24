@@ -320,6 +320,28 @@ describe('Block', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(message);
   });
 
+  it('cannot be called off while the block is on its way', async () => {
+    let reply!: (result: Awaited<ReturnType<StatsClient['block']>>) => void;
+    const block = () =>
+      new Promise<Awaited<ReturnType<StatsClient['block']>>>((resolve) => {
+        reply = resolve;
+      });
+    const { name, shown } = table(server({ block }).client);
+    await shown;
+    await click('Game menu');
+    await click(`Block ${name}`);
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: `Block ${name}` }),
+    );
+    expect(button('Cancel').hasAttribute('disabled')).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog').textContent).toContain('You will not meet');
+    reply('blocked');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   it('blocks from the result', async () => {
     const block = vi.fn<StatsClient['block']>(async () => 'blocked');
     await show(<ResultScreen scene="standard-win" />, server({ block }).client);

@@ -10,9 +10,11 @@ import {
   followSearches,
   loadBlocks,
   rememberSearch,
+  rememberedSearches,
   searchOpponent,
   stopSearch,
   unblockPlayer,
+  writeSearches,
 } from './search';
 
 const NOW = 2_000_000_000_000;
@@ -59,6 +61,37 @@ describe('followSearches', () => {
     expect(follow(games({ searches: [SEARCH] })).kept).toEqual([SEARCH]);
   });
 
+  /** One load of the games, which the browser remembers. */
+  const load = (data: MyGames) => writeSearches('me', follow(data).kept);
+
+  // To this browser an accepted invite and a rematch are the same: a game
+  // against a person that it did not invite to.
+  it.each<[string, Partial<OpenGameItem>]>([
+    ['an accepted invite or a rematch', {}],
+    ['a shared link that somebody opens later', { waits: 'link', opponent: null }],
+  ])('does not take %s for the found game', (_, before) => {
+    rememberSearch('me', SEARCH);
+    load(games({ searches: [SEARCH], open: [{ ...GAME, ...before }] }));
+    expect(follow(games({ open: [GAME] })).found).toEqual([]);
+    expect(follow(games({ open: [GAME] }), SEARCH.endsAt).missed).toHaveLength(1);
+  });
+
+  it('finds the game of the search beside one that was there while it waited', () => {
+    rememberSearch('me', SEARCH);
+    load(games({ searches: [SEARCH], open: [GAME] }));
+    // Asked again on this device: the same search.
+    rememberSearch('me', SEARCH);
+    const other = { ...GAME, gameId: 'g2' };
+    expect(follow(games({ open: [GAME, other] })).found.map(({ game }) => game)).toEqual([other]);
+  });
+
+  it('forgets what an earlier search saw', () => {
+    rememberSearch('me', SEARCH);
+    load(games({ searches: [SEARCH], open: [GAME] }));
+    rememberSearch('me', { ...SEARCH, endsAt: SEARCH.endsAt + 1 });
+    expect(rememberedSearches('me')).toEqual([{ ...SEARCH, endsAt: SEARCH.endsAt + 1 }]);
+  });
+
   it('finds the game of a search until the player saw it', () => {
     rememberSearch('me', SEARCH);
     expect(follow(games({ open: [GAME] })).found).toEqual([{ search: SEARCH, game: GAME }]);
@@ -101,6 +134,12 @@ describe('followSearches', () => {
   it('does not say so when the game is over already', () => {
     rememberSearch('me', SEARCH);
     expect(follow(games({ finished: [FINISHED] }), SEARCH.endsAt).missed).toEqual([]);
+  });
+
+  it('still says so after a game that was there while the search waited', () => {
+    rememberSearch('me', SEARCH);
+    load(games({ searches: [SEARCH], open: [GAME] }));
+    expect(follow(games({ finished: [FINISHED] }), SEARCH.endsAt).missed).toHaveLength(1);
   });
 
   it.each<[string, Partial<FinishedGameItem>]>([
