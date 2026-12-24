@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from './actions.js';
 import { faceOf } from './cards.js';
 import { formMeld } from './melds.js';
-import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
+import { type GameState, type PlayerIndex, allCardIds, newGame, duelOpponent } from './state.js';
 import { PROFILE_IDS, deckIds, n, sorted, unwrap, withEmptyPile } from './test-helpers.js';
 
 describe('applyAction draw', () => {
@@ -84,7 +84,7 @@ describe('applyAction draw', () => {
     // The hand ends with nobody going out: both hands score and the next
     // hand is dealt with the other player starting.
     expect(result.state.handNumber).toBe(2);
-    expect(result.state.handStarter).toBe(other(state.handStarter));
+    expect(result.state.handStarter).toBe(duelOpponent(state.handStarter, 2));
     expect(result.state.step).toBe('draw');
     expect(result.state.wentOut).toBeNull();
     expect(result.events).toEqual([
@@ -97,7 +97,7 @@ describe('applyAction draw', () => {
         advanced: [false, false],
         parts: [expect.any(Array), expect.any(Array)],
       },
-      { type: 'handStarted', handNumber: 2, starter: other(state.handStarter) },
+      { type: 'handStarted', handNumber: 2, starter: duelOpponent(state.handStarter, 2) },
     ]);
     expect(sorted(allCardIds(result.state))).toEqual(sorted(deckIds('standard')));
   });
@@ -133,7 +133,7 @@ describe('applyAction discard', () => {
     const state = newGame('standard', 'not-in-hand', 0);
     const player = state.current;
     const drawn = unwrap(applyAction(state, player, { type: 'draw', source: 'pile' }));
-    const strangerCardId = drawn.state.players[other(player)]!.hand[0]!.id;
+    const strangerCardId = drawn.state.players[duelOpponent(player, 2)]!.hand[0]!.id;
     expect(applyAction(drawn.state, player, { type: 'discard', cardId: strangerCardId })).toEqual({
       ok: false,
       error: 'card-not-in-hand',
@@ -147,7 +147,7 @@ describe('applyAction discard', () => {
     const cardId = drawn.state.players[player]!.hand[0]!.id;
 
     const result = unwrap(applyAction(drawn.state, player, { type: 'discard', cardId }));
-    expect(result.state.current).toBe(other(player));
+    expect(result.state.current).toBe(duelOpponent(player, 2));
     expect(result.state.step).toBe('draw');
     expect(result.state.drawnCardId).toBeNull();
     expect(result.state.discardPile[result.state.discardPile.length - 1]!.id).toBe(cardId);

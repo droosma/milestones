@@ -29,7 +29,7 @@ async function digest(client: Client, gameId: string): Promise<string> {
 
 it('sends the recorded messages', async () => {
   setClock(START);
-  const { gameId, host, stub } = await createRoom();
+  const { gameId, host } = await createRoom();
   const creator = await connectAs(gameId, host);
   creator.join();
   await nextOf(creator, 'joined');
@@ -51,7 +51,7 @@ it('sends the recorded messages', async () => {
     const seat = states[0]!.view.current;
     const { view } = states[seat]!;
     const intent = chooseAction(view, 'normal', recall(view, 'recorded', []));
-    clients[seat].send(JSON.stringify(intent));
+    clients[seat as 0 | 1].send(JSON.stringify(intent));
     states[0] = await stateAfter(creator);
     states[1] = await stateAfter(guest);
     moves += 1;

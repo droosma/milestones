@@ -8,16 +8,20 @@ import {
   applyAbandon,
   applyTimeout,
   newGame,
-  other,
+  duelOpponent,
 } from '@milestones/engine';
 
 import { readLog as readSavedLog } from '../src/games.js';
 import type { LogEntry } from '../src/log.js';
 import { replay } from '../src/replay.js';
-import { summarize } from '../src/summary.js';
+import { summarize as summarizeSeats } from '../src/summary.js';
 
 import { GAME_TIMEOUT_MS, playBotGame } from './botClient.js';
 import { START, readLog, readStorage } from './helpers.js';
+import type { SeatSummary } from '@milestones/protocol';
+
+const summarize = (log: Parameters<typeof summarizeSeats>[0]) =>
+  summarizeSeats(log, 2) as [SeatSummary, SeatSummary];
 
 type Stub = Parameters<typeof readStorage>[0];
 
@@ -76,7 +80,7 @@ describe('replay of a stored log', () => {
     expect(state.endReason).toBe('timeout-forfeit');
     expect(replay('express', 'seed', log)).toEqual({ ok: true, value: state });
     const summaries = summarize(log.map((entry) => ({ at: START, entry })));
-    expect(summaries[other(state.winner!)].timeouts).toBe(3);
+    expect(summaries[duelOpponent(state.winner!, 2) as 0 | 1].timeouts).toBe(3);
   });
 
   it('rebuilds an old abandoned game, with its numbers', () => {
@@ -126,7 +130,7 @@ describe('replay of a stored log', () => {
     if (!dealt.ok) {
       throw new Error(dealt.error.error);
     }
-    const seat = other(dealt.value.current);
+    const seat = duelOpponent(dealt.value.current, 2);
 
     const log: LogEntry[] = [
       { type: 'deal', starter: 0 },

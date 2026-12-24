@@ -175,7 +175,7 @@ describe('Play the bot', () => {
     await vi.waitFor(() => expect(sockets.length).toBe(1));
     join();
     const message = state() as Extract<ServerMessage, { type: 'state' }>;
-    server({ ...message, seats: [message.seats[0], { ...message.seats[1], level: 'hard' }] });
+    server({ ...message, seats: [message.seats[0]!, { ...message.seats[1]!, level: 'hard' }] });
 
     const opponent = await screen.findByRole('region', { name: 'Opponent Milo' });
     expect(opponent.textContent).toContain('Hard · Milestone 1');

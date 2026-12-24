@@ -15,16 +15,19 @@ const scene = createFakeGameClient('standard-hand3').view();
 const base: TableView = {
   ...scene,
   you: { ...scene.you, laidDown: false, melds: [] },
-  opponent: { ...scene.opponent, laidDown: false },
+  opponents: [{ ...scene.opponents[0]!, laidDown: false }],
 };
 const hand = base.you.hand;
 const card = hand[0]!;
-const meld = scene.opponent.melds[0]!;
+const meld = scene.opponents[0]!.melds[0]!;
 const summary = { handNumber: base.handNumber, wentOut: 'you' } as HandSummary;
 
 const view = (patch: Partial<TableView> = {}): TableView => ({ ...base, step: 'done', ...patch });
 const you = (patch: Partial<TableView['you']>) => ({ ...base.you, ...patch });
-const them = (patch: Partial<TableView['opponent']>) => ({ ...base.opponent, ...patch });
+const them = (patch: Partial<TableView['opponents'][number]>) => ({
+  ...base.opponents[0]!,
+  ...patch,
+});
 const names = (was: TableView, now: TableView) =>
   cuesBetween(was, now).map(({ name, level }) => (level === 1 ? name : `soft ${name}`));
 
@@ -33,7 +36,7 @@ describe('the sound of each change', () => {
     ['your draw', { you: you({ hand: [...hand, card] }) }, ['draw']],
     [
       'the draw of the opponent',
-      { opponent: them({ handCount: base.opponent.handCount + 1 }) },
+      { opponents: [them({ handCount: base.opponents[0]!.handCount + 1 })] },
       ['soft draw'],
     ],
     [
@@ -44,7 +47,7 @@ describe('the sound of each change', () => {
     [
       'the discard of the opponent',
       {
-        opponent: them({ handCount: base.opponent.handCount - 1 }),
+        opponents: [them({ handCount: base.opponents[0]!.handCount - 1 })],
         discardCount: base.discardCount + 1,
       },
       ['soft discard'],
@@ -56,17 +59,23 @@ describe('the sound of each change', () => {
     ],
     [
       'the milestone of the opponent',
-      { opponent: them({ laidDown: true, handCount: 3, melds: [...base.opponent.melds, meld] }) },
+      {
+        opponents: [
+          them({ laidDown: true, handCount: 3, melds: [...base.opponents[0]!.melds, meld] }),
+        ],
+      },
       ['soft milestone'],
     ],
     ['your card on a meld', { you: you({ hand: hand.slice(1), melds: [meld] }) }, ['add']],
     [
       'a card of the opponent on a meld',
       {
-        opponent: them({
-          handCount: base.opponent.handCount - 1,
-          melds: [...base.opponent.melds, meld],
-        }),
+        opponents: [
+          them({
+            handCount: base.opponents[0]!.handCount - 1,
+            melds: [...base.opponents[0]!.melds, meld],
+          }),
+        ],
       },
       ['soft add'],
     ],
@@ -95,14 +104,14 @@ describe('the sound of each change', () => {
 
   const empty = view({
     you: you({ hand: [] }),
-    opponent: them({ handCount: 0 }),
+    opponents: [them({ handCount: 0 })],
     discardCount: 0,
   });
   const firstDeal = view({
     handNumber: 1,
     step: 'draw',
     discardCount: 1,
-    opponent: them({ handCount: hand.length }),
+    opponents: [them({ handCount: hand.length })],
   });
 
   it('deals the first hand, and nothing for a game in play after a reload', () => {

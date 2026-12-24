@@ -6,9 +6,10 @@ import {
   type PlayerIndex,
   type ProfileId,
   applyTimeoutForfeit,
+  duelOpponent,
   newGame,
+  nextSeat,
   notePickups,
-  other,
   viewFor,
 } from '@milestones/engine';
 import {
@@ -81,7 +82,7 @@ type SeatInit = { playerId: string; name: string };
  *  and by a finished room for its rematch. */
 export type InitBody = {
   mode: ProfileId;
-  seats: [SeatInit] | [SeatInit, SeatInit];
+  seats: SeatInit[]; // the seats taken at once, from seat 0
   rematchOf: string | null;
   // A game for a friend: who the second seat is kept for, and the time of the
   // invite, from which its end counts.
@@ -247,7 +248,7 @@ function whatStayed(events: GameEvent[]): GameEvent[] {
   }, []);
 }
 
-/** What the other seat did since the last turn of `seat` ended: its events,
+/** What the other seats did since the last turn of `seat` ended: its events,
  *  from the event log, without what it took back. */
 function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[] {
   const since: GameEvent[] = [];
@@ -261,12 +262,14 @@ function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent
     if (turnEnded) {
       break;
     }
-    since.unshift(
-      ...entry.events.filter((event) => 'player' in event && event.player === other(seat)),
-    );
+    since.unshift(...entry.events.filter((event) => 'player' in event && event.player !== seat));
   }
   return whatStayed(since);
 }
+
+/** The only other seat of the room, where a duel is meant: a rematch request,
+ *  a turn notice and the name of the opponent. */
+const opposite = (room: Room, seat: PlayerIndex) => duelOpponent(seat, room.seats.length);
 
 /** The `state` message for one seat: only what that seat may see. `handEnd` and
  *  `moves` are for a socket that joins. */
@@ -285,7 +288,7 @@ function stateFor(
   return {
     type: 'state',
     view: viewFor(game.state, seat),
-    seats: [seatInfo(room.seats[0]), seatInfo(room.seats[1])],
+    seats: room.seats.map(seatInfo),
     deadline: game.deadline,
     seedHash: game.seedHash,
     ...(handEnd && { lastHandEnd: eventsFor(handEnd, seat) }),
@@ -299,14 +302,14 @@ function lostToDeploy(seat: Seat, currentVersion: string): boolean {
 }
 
 /** Whether the room still waits for the friend it was created for. */
-const invitePending = (room: Room) => room.invitedId !== undefined && !room.seats[1].playerId;
+const invitePending = (room: Room) => room.invitedId !== undefined && !room.seats[1]!.playerId;
 
 const inviteOver = (room: Room) => room.createdAt + inviteTtlMs(room.pace) <= Date.now();
 
 /** Whether the room is that of a link, live or relaxed, that waits for whoever
  *  opens it. */
 const linkPending = (room: Room) =>
-  room.invitedId === undefined && !room.seats[1].playerId && !room.seats[1].bot;
+  room.invitedId === undefined && !room.seats[1]!.playerId && !room.seats[1]!.bot;
 
 /** Whether the room is that of a relaxed link that nobody took in time. */
 const linkOver = (room: Room) =>
@@ -314,7 +317,7 @@ const linkOver = (room: Room) =>
 
 /** A relaxed game between two players: they need not be connected, so a closed
  *  socket is no drop. */
-const isAsync = (room: Room) => room.pace === 'relaxed' && !room.seats[1].bot;
+const isAsync = (room: Room) => room.pace === 'relaxed' && !room.seats[1]!.bot;
 
 /** Whether a move at `now` must renew the rows of the open games. */
 const renewalDue = (room: Room, game: StoredGame, now: number) =>
@@ -344,7 +347,7 @@ function finishedGame(
 ): FinishedGame {
   // The log of a dealt game starts with the deal.
   const { at, entry } = log[0]!;
-  const [first, second] = room.seats;
+  const second = room.seats[1]!;
   return {
     gameId: room.gameId,
     mode: room.mode,
@@ -356,7 +359,7 @@ function finishedGame(
     hands: state.handNumber,
     seed,
     rematchOf: room.rematchOf,
-    playerIds: [first.playerId ?? null, second.playerId ?? null],
+    playerIds: room.seats.map(({ playerId }) => playerId ?? null),
     bot: second.bot === true,
     ...(second.bot && { level: botLevel(room) }),
     relaxed: room.pace === 'relaxed',
@@ -372,7 +375,7 @@ const turnEnd = (room: Room) => Date.now() + turnLengthMs(room);
  *  the full time for a new turn. A turn with a take back keeps its deadline,
  *  so that changing again and again cannot stretch the clock. */
 function deadlineFor(room: Room, game: StoredGame, newTurn: boolean): number | null {
-  if (game.state.status === 'finished' || room.seats[1].bot) {
+  if (game.state.status === 'finished' || room.seats[1]!.bot) {
     return null;
   }
   if (newTurn || game.deadline === null) {
@@ -389,7 +392,7 @@ const endsTurn = (events: GameEvent[]) =>
   events.some((event) => event.type === 'discarded' || event.type === 'handStarted');
 
 const botTurn = (room: Room, { state }: StoredGame) =>
-  room.seats[BOT_SEAT].bot === true && state.status === 'playing' && state.current === BOT_SEAT;
+  room.seats[BOT_SEAT]!.bot === true && state.status === 'playing' && state.current === BOT_SEAT;
 
 /** The game with the time of the next move of the bot, `delay` from now, when
  *  it is the turn of the bot. */
@@ -459,16 +462,17 @@ export class GameRoom extends DurableObject<Env> {
     } = await request.json<InitBody>();
     const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
     const botSeat: Seat = { playerId: null, name: BOT_NAME, connected: true, bot: true };
+    const taken = [first!, bot ? botSeat : (second ?? emptySeat())];
     const room: Room = {
       gameId: this.ctx.id.toString(),
       mode,
       createdAt,
-      seats: [first!, bot ? botSeat : (second ?? emptySeat())],
+      seats: taken,
       ...((bot || pace) && { pace: 'relaxed' as const }),
       ...(bot && { level: level ?? 'normal' }),
       ...(race && { race }),
       rematchOf,
-      rematchVotes: [false, false],
+      rematchVotes: taken.map(() => false),
       rematchGameId: null,
       ...(invitedId !== undefined && { invitedId }),
     };
@@ -496,7 +500,7 @@ export class GameRoom extends DurableObject<Env> {
     const joined = room.seats.flatMap(({ playerId, version }) =>
       playerId && version !== undefined ? [playerId] : [],
     );
-    const started = room.seats[1].bot
+    const started = room.seats[1]!.bot
       ? joined.length > 0
       : (await getGame(this.ctx.storage)) !== undefined;
     if (!started && !(await this.endInvite(room.gameId, 'expired'))) {
@@ -548,7 +552,7 @@ export class GameRoom extends DurableObject<Env> {
     const room = await getRoom(this.ctx.storage);
     const declined = playerId === room?.invitedId;
     const pending = room && (invitePending(room) || linkPending(room));
-    if (!room || !pending || (!declined && playerId !== room.seats[0].playerId)) {
+    if (!room || !pending || (!declined && playerId !== room.seats[0]!.playerId)) {
       return new Response('Not found', { status: 404 });
     }
     return (await this.endInvite(room.gameId, declined ? 'invite-declined' : 'expired'))
@@ -577,7 +581,8 @@ export class GameRoom extends DurableObject<Env> {
     const room = await getRoom(this.ctx.storage);
     const seat = room?.seats.findIndex((taken) => taken.playerId === playerId) ?? -1;
     // Rooms written before sign-in have seats without a player.
-    const opponentId = seat === -1 ? null : room!.seats[other(seat as PlayerIndex)].playerId;
+    const opponentId =
+      seat === -1 ? null : room!.seats[opposite(room!, seat as PlayerIndex)]!.playerId;
     if (!opponentId || !(await getGame(this.ctx.storage))) {
       return new Response('Not found', { status: 404 });
     }
@@ -590,7 +595,7 @@ export class GameRoom extends DurableObject<Env> {
     const game = await getGame(this.ctx.storage);
     const running = room && !room.pace && game && game.state.status !== 'finished';
     const there =
-      running && this.joinedSockets().some(({ seat }) => room.seats[seat].playerId === playerId);
+      running && this.joinedSockets().some(({ seat }) => room.seats[seat]!.playerId === playerId);
     return new Response(null, { status: there ? 204 : 404 });
   }
 
@@ -667,10 +672,10 @@ export class GameRoom extends DurableObject<Env> {
     const room = await getRoom(this.ctx.storage);
     // A close can follow an error of the same socket: the seat is then already
     // disconnected.
-    if (!room || !room.seats[seat].connected) {
+    if (!room || !room.seats[seat]!.connected) {
       return;
     }
-    const dropped = room.seats[seat];
+    const dropped = room.seats[seat]!;
     dropped.connected = false;
     const byDeploy = lostToDeploy(dropped, this.env.CF_VERSION.id);
     if (byDeploy) {
@@ -715,7 +720,7 @@ export class GameRoom extends DurableObject<Env> {
   /** After the end of a game: shows the other player whether `seat` is still
    *  there, which decides whether they can send it a reaction. */
   private showSeats(room: Room, game: StoredGame, seat: PlayerIndex): void {
-    if (room.seats[1].bot) {
+    if (room.seats[1]!.bot) {
       return;
     }
     for (const joined of this.joinedSockets()) {
@@ -773,8 +778,8 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const open = new Set(this.joinedSockets().map(({ seat }) => seat));
-    for (const seat of [0, 1] as const) {
-      const info = room.seats[seat];
+    for (const [index, info] of room.seats.entries()) {
+      const seat = index as PlayerIndex;
       if (
         info.connected &&
         !info.bot &&
@@ -851,7 +856,7 @@ export class GameRoom extends DurableObject<Env> {
       return own as PlayerIndex;
     }
     const kept = room.invitedId !== undefined && room.invitedId !== player.id;
-    if (room.seats[1].playerId || room.seats[1].bot || kept) {
+    if (room.seats[1]!.playerId || room.seats[1]!.bot || kept) {
       return 'room-full';
     }
     room.seats[1] = { ...emptySeat(), playerId: player.id, name: player.name, connected: true };
@@ -860,8 +865,8 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Whether both seats have a joined, open socket. The stored `connected` flag
    *  is not enough: a deploy can close a socket without `webSocketClose`. */
-  private readyToDeal(): boolean {
-    return new Set(this.joinedSockets().map(({ seat }) => seat)).size === 2;
+  private readyToDeal(room: Room): boolean {
+    return new Set(this.joinedSockets().map(({ seat }) => seat)).size === room.seats.length;
   }
 
   /** Seats the socket, then deals or sends the current state. A seat that comes
@@ -890,15 +895,15 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     // A new seat counts toward the limit before the player gets it.
-    const newSeat = room.seats[seat].playerId !== playersBefore[seat];
+    const newSeat = room.seats[seat]!.playerId !== playersBefore[seat];
     if (newSeat && !(await this.takePlace(ws, room, player))) {
       return;
     }
     // A game against the bot is dealt before the first join, which is no return.
-    const firstJoin = room.seats[1].bot === true && room.seats[seat].version === undefined;
-    const returning = !room.seats[seat].connected && !firstJoin;
-    room.seats[seat].connected = true;
-    room.seats[seat].version = this.env.CF_VERSION.id;
+    const firstJoin = room.seats[1]!.bot === true && room.seats[seat]!.version === undefined;
+    const returning = !room.seats[seat]!.connected && !firstJoin;
+    room.seats[seat]!.connected = true;
+    room.seats[seat]!.version = this.env.CF_VERSION.id;
     const game = await getGame(this.ctx.storage);
     // The one who was there first gets the full time again to come back.
     const restartsWait = newSeat && !game;
@@ -908,8 +913,8 @@ export class GameRoom extends DurableObject<Env> {
     const returned = returning && game !== undefined && game.state.status !== 'finished';
     // No await between the writes: they are stored together or not at all.
     if (returned) {
-      const { lostToDeploy: afterDeploy } = room.seats[seat];
-      delete room.seats[seat].lostToDeploy;
+      const { lostToDeploy: afterDeploy } = room.seats[seat]!;
+      delete room.seats[seat]!.lostToDeploy;
       if (!isAsync(room)) {
         appendEvent(this.ctx.storage, Date.now(), {
           type: 'rejoin',
@@ -929,13 +934,13 @@ export class GameRoom extends DurableObject<Env> {
     }
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
-    const opponentName = room.seats[other(seat)].name;
+    const opponent = room.seats[opposite(room, seat)]!;
     send(ws, {
       type: 'joined',
       seat,
       gameId: room.gameId,
-      opponentName,
-      ...(room.seats[other(seat)].bot && { opponentBot: true as const }),
+      opponentName: opponent.name,
+      ...(opponent.bot && { opponentBot: true as const }),
       ...(isAsync(room) && { relaxed: true as const }),
       ...(room.race && { race: room.race }),
     });
@@ -958,7 +963,7 @@ export class GameRoom extends DurableObject<Env> {
           send(ws, this.gameOverFor(room, game, seat));
         }
       }
-    } else if (this.readyToDeal() || (isAsync(room) && room.seats[1].playerId)) {
+    } else if (this.readyToDeal(room) || (isAsync(room) && room.seats[1]!.playerId)) {
       // A relaxed game does not wait for both to be there.
       await this.deal(room);
     }
@@ -1012,7 +1017,7 @@ export class GameRoom extends DurableObject<Env> {
    *  and above the limits it is dropped without an answer. */
   private async react(seat: PlayerIndex, reaction: ReactionId): Promise<void> {
     const room = await getRoom(this.ctx.storage);
-    if (!room || room.seats[1].bot || !(await getGame(this.ctx.storage))) {
+    if (!room || room.seats[1]!.bot || !(await getGame(this.ctx.storage))) {
       return;
     }
     // In storage, so that hibernation or a new socket does not reset the limits.
@@ -1048,8 +1053,10 @@ export class GameRoom extends DurableObject<Env> {
     const first = !room.rematchVotes.some(Boolean);
     room.rematchVotes[seat] = true;
     // The bot always agrees.
-    if (room.seats[other(seat)].bot) {
-      room.rematchVotes[other(seat)] = true;
+    for (const [index, { bot }] of room.seats.entries()) {
+      if (bot) {
+        room.rematchVotes[index] = true;
+      }
     }
     if (first) {
       room.rematchAskedAt = Date.now();
@@ -1083,13 +1090,13 @@ export class GameRoom extends DurableObject<Env> {
     if (await this.forgetExpiredRematch(room)) {
       this.sendResult(room, game);
     }
-    const asked = room.rematchVotes[other(seat)];
+    const asked = room.rematchVotes[opposite(room, seat)];
     if (!accept) {
       // Both votes without a room: an accept failed, and can still be taken back.
       if (!asked || room.rematchGameId !== null) {
         return noRematch();
       }
-      room.rematchVotes = [false, false];
+      room.rematchVotes = room.seats.map(() => false);
       await putRoom(this.ctx.storage, room);
       await this.schedule(room, game);
       await this.forgetInvite(room.gameId);
@@ -1119,8 +1126,8 @@ export class GameRoom extends DurableObject<Env> {
   /** Shows the request of `seat` to the other player, also after they left.
    *  A failure is logged: both can still agree in this room. */
   private async invite(room: Room, seat: PlayerIndex): Promise<void> {
-    const askerId = room.seats[seat].playerId;
-    const askedId = room.seats[other(seat)].playerId;
+    const askerId = room.seats[seat]!.playerId;
+    const askedId = room.seats[opposite(room, seat)]!.playerId;
     // Rooms written before sign-in have seats without a player.
     if (!askerId || !askedId) {
       return;
@@ -1134,10 +1141,10 @@ export class GameRoom extends DurableObject<Env> {
       const row = { gameId, askerId, askedId, mode, race, askedAt: rematchAskedAt! };
       await putRematchInvite(this.env.DB, row);
       // A player who is still in this room sees the request already.
-      if (this.joinedSockets().some((joined) => joined.seat === other(seat))) {
+      if (this.joinedSockets().some((joined) => joined.seat === opposite(room, seat))) {
         return;
       }
-      const from = room.seats[seat].name!;
+      const from = room.seats[seat]!.name!;
       const request = { kind: 'rematch' as const, from, mode, race, gameId, pace: room.pace };
       this.ctx.waitUntil(notify(this.env, askedId, request));
     } catch (error) {
@@ -1163,7 +1170,7 @@ export class GameRoom extends DurableObject<Env> {
     if (endsAt === null || endsAt > Date.now()) {
       return false;
     }
-    room.rematchVotes = [false, false];
+    room.rematchVotes = room.seats.map(() => false);
     await putRoom(this.ctx.storage, room);
     await this.forgetInvite(room.gameId);
     return true;
@@ -1174,16 +1181,17 @@ export class GameRoom extends DurableObject<Env> {
   private async claimRematch(room: Room, id: string): Promise<RematchRefusal> {
     const { gameId, mode, seats } = room;
     const openedAt = Date.now();
-    for (const seat of [0, 1] as const) {
-      if (seats[seat].bot) {
+    for (const [index, taken] of seats.entries()) {
+      const seat = index as PlayerIndex;
+      if (taken.bot) {
         continue;
       }
-      const playerId = seats[seat].playerId!;
+      const playerId = taken.playerId!;
       if (!(await getPlayer(this.env.DB, playerId))) {
         return { reason: 'player-gone', seat };
       }
       // The finished game still has its row while its save is not done.
-      const bot = seats[BOT_SEAT].bot;
+      const bot = seats[BOT_SEAT]!.bot;
       const row = {
         gameId: id,
         playerId,
@@ -1215,18 +1223,18 @@ export class GameRoom extends DurableObject<Env> {
       playerId: playerId!,
       name: name!,
     });
-    const [first, second] = room.seats;
+    const second = room.seats[1]!;
     const init: InitBody = {
       mode: room.mode,
       rematchOf: room.gameId,
       ...(room.race && { race: room.race }),
       ...(second.bot
-        ? { seats: [seatInit(first)], bot: true, level: botLevel(room) }
-        : { seats: [seatInit(first), seatInit(second)] }),
+        ? { seats: [seatInit(room.seats[0]!)], bot: true, level: botLevel(room) }
+        : { seats: room.seats.map(seatInit) }),
       ...(isAsync(room) && {
         pace: 'relaxed' as const,
         present: [
-          ...this.visibleSockets().map(({ seat }) => room.seats[seat].playerId!),
+          ...this.visibleSockets().map(({ seat }) => room.seats[seat]!.playerId!),
           ...(answeredBy === undefined ? [] : [answeredBy]),
         ],
       }),
@@ -1252,7 +1260,7 @@ export class GameRoom extends DurableObject<Env> {
       await this.forgetOpenGame(id.toString());
     }
     if (refused) {
-      room.rematchVotes = [false, false];
+      room.rematchVotes = room.seats.map(() => false);
     }
     room.ending ??= settled(Date.now());
     room.ending.rematchRetryAt = created || refused ? null : Date.now() + REMATCH_RETRY_MS;
@@ -1280,7 +1288,7 @@ export class GameRoom extends DurableObject<Env> {
     { state, seed }: StoredGame,
     seat: PlayerIndex,
   ): Extract<ServerMessage, { type: 'gameOver' }> {
-    room.summaries ??= summarize(listEvents(this.ctx.storage));
+    room.summaries ??= summarize(listEvents(this.ctx.storage), room.seats.length);
     room.record ??= recordOf(listEvents(this.ctx.storage));
     return {
       type: 'gameOver',
@@ -1289,7 +1297,7 @@ export class GameRoom extends DurableObject<Env> {
       seed,
       rematchVotes: room.rematchVotes,
       rematchGameId: room.rematchGameId,
-      summary: room.summaries[seat],
+      summary: room.summaries[seat]!,
       ...room.record,
       ...(room.race && { race: room.race }),
     };
@@ -1315,7 +1323,7 @@ export class GameRoom extends DurableObject<Env> {
       return false;
     }
     room.rematchGameId = null;
-    room.rematchVotes = [false, false];
+    room.rematchVotes = room.seats.map(() => false);
     await putRoom(this.ctx.storage, room);
     return false;
   }
@@ -1371,7 +1379,7 @@ export class GameRoom extends DurableObject<Env> {
     try {
       await followOpenGame(this.env.DB, room.gameId, {
         movedAt,
-        turnOf: room.seats[game.state.current].playerId,
+        turnOf: room.seats[game.state.current]!.playerId,
         endsAt: deadline,
       });
     } catch (error) {
@@ -1424,13 +1432,18 @@ export class GameRoom extends DurableObject<Env> {
       ...(newTurn &&
         isAsync(room) &&
         deadline !== null && { remindAt: deadline - REMIND_BEFORE_MS }),
-      ...(room.seats[BOT_SEAT].bot && {
-        picked: notePickups(changed.picked ?? [], entry.events, other(BOT_SEAT)),
+      ...(room.seats[BOT_SEAT]!.bot && {
+        // What the next seat, the one before the bot's turn, took from the discard.
+        picked: notePickups(
+          changed.picked ?? [],
+          entry.events,
+          nextSeat(BOT_SEAT, room.seats.length),
+        ),
       }),
     };
     const now = Date.now();
     const finished = timed.state.status === 'finished';
-    const turnChanged = !room.seats[1].bot && (newTurn || timed.deadline !== changed.deadline);
+    const turnChanged = !room.seats[1]!.bot && (newTurn || timed.deadline !== changed.deadline);
     const listed =
       !finished && (turnChanged || timed.rowDue !== undefined || renewalDue(room, timed, now));
     this.unlisted = listed;
@@ -1455,7 +1468,7 @@ export class GameRoom extends DurableObject<Env> {
     if (finished) {
       // Once, with the last entry: a rejoin does not read the log again.
       const log = listEvents(this.ctx.storage);
-      room.summaries = summarize(log);
+      room.summaries = summarize(log, room.seats.length);
       room.record = recordOf(log);
     }
     await Promise.all([
@@ -1480,8 +1493,8 @@ export class GameRoom extends DurableObject<Env> {
     { present = [], reminder = false }: { present?: string[]; reminder?: boolean } = {},
   ): void {
     const seat = state.current;
-    const playerId = room.seats[seat].playerId;
-    const from = room.seats[other(seat)].name;
+    const playerId = room.seats[seat]!.playerId;
+    const from = room.seats[opposite(room, seat)]!.name;
     if (!isAsync(room) || !playerId || !from || deadline === null || present.includes(playerId)) {
       return;
     }
@@ -1676,10 +1689,11 @@ export class GameRoom extends DurableObject<Env> {
   /** Deals the first hand and sends every joined socket its own view. */
   private async deal(room: Room, present: string[] = []): Promise<void> {
     const { seed, seedHash } = await createSeed();
-    // The coin toss: one random bit picks the starter.
-    const starter = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) as PlayerIndex;
+    // The coin toss: one random byte picks the starter.
+    const [random] = crypto.getRandomValues(new Uint8Array(1));
+    const starter = (random! % room.seats.length) as PlayerIndex;
     const now = Date.now();
-    const deadline = room.seats[1].bot ? null : turnEnd(room);
+    const deadline = room.seats[1]!.bot ? null : turnEnd(room);
     const dealt: StoredGame = {
       state: newGame(room.mode, seed, starter, { race: room.race }),
       seed,
@@ -1690,7 +1704,7 @@ export class GameRoom extends DurableObject<Env> {
       ...(isAsync(room) && { rowDue: { at: now + saveDelay(1), attempts: 0 } }),
     };
     // The rows of a game against the bot do not follow its turns.
-    this.unlisted = !room.seats[1].bot;
+    this.unlisted = !room.seats[1]!.bot;
     // The delay also when nobody is there yet: the player connects just after
     // the game is created, and sees the bot start.
     const game = withBotTime(room, dealt, BOT_DELAY_MS);

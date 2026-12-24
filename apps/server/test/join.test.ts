@@ -66,7 +66,7 @@ describe('GET /api/games/:id', () => {
       });
       expect(states[seat].view.you).toBe(seat);
       expect(states[seat].view.hand.map((card) => card.id)).toEqual(
-        game!.state.players[seat].hand.map((card) => card.id),
+        game!.state.players[seat]!.hand.map((card) => card.id),
       );
     }
   });
@@ -136,7 +136,7 @@ describe('GET /api/games/:id', () => {
     await nextOf(client, 'error');
     expect(await client.closed).toBe(1008);
     const { room, alarm } = await readStorage(stub);
-    expect(room.seats[1].playerId).toBeNull();
+    expect(room.seats[1]!.playerId).toBeNull();
     expect(alarm).not.toBeNull();
     const guest = await connectAs(gameId, await signIn('Bo'));
     guest.join();
@@ -189,7 +189,7 @@ describe('GET /api/games/:id', () => {
     creator.join();
 
     expect(await creator.next()).toMatchObject({ type: 'error', code: 'bad-message' });
-    expect((await readStorage(stub)).room.seats[1].playerId).toBeNull();
+    expect((await readStorage(stub)).room.seats[1]!.playerId).toBeNull();
   });
 
   it('answers 404 for a malformed id', async () => {

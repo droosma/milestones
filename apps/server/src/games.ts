@@ -20,7 +20,7 @@ export type FinishedGame = {
   hands: number;
   seed: string;
   rematchOf: string | null;
-  playerIds: [string | null, string | null]; // by seat
+  playerIds: (string | null)[]; // by seat
   log: LoggedEntry[];
   bot: boolean; // seat 1 was the bot
   level?: BotLevel; // the level of the bot
@@ -69,14 +69,14 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
      VALUES (?, ?, (SELECT id FROM players WHERE id = ?), ?, ?, ?)
      ON CONFLICT DO NOTHING`,
   );
-  const summaries = summarize(game.log);
+  const summaries = summarize(game.log, game.playerIds.length);
   await db.batch([
     insertGame,
-    ...([0, 1] as const).map((seat) =>
+    ...game.playerIds.map((playerId, seat) =>
       insertPlayer.bind(
         game.gameId,
         seat,
-        game.playerIds[seat],
+        playerId,
         game.endedAt,
         seat === game.winner ? 1 : 0,
         JSON.stringify(summaries[seat]),
@@ -121,7 +121,8 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
 
 const LISTED_GAMES = 50;
 
-/** The last finished games of the player, newest first. */
+/** The last finished games of the player, newest first. They are duels: the
+ *  list names one opponent. */
 export async function listFinishedGames(
   db: D1Database,
   playerId: string,

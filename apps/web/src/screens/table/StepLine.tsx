@@ -2,7 +2,7 @@ import { type JSX } from 'react';
 
 import { canTakeDiscard, faceOf } from '@milestones/engine';
 
-import { type TableView, firstName, useGameView } from '../../data/game';
+import { onlyOpponent, type TableView, firstName, useGameView } from '../../data/game';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
 import { lastPair, usableCards } from './usableCards';
@@ -15,7 +15,7 @@ export function discardTakable(view: TableView): boolean {
 /** What the player can do now, in words. */
 function stepText(view: TableView, timeIsUp: boolean): string {
   if (view.step === 'done') {
-    const opponent = firstName(view.opponent.name);
+    const opponent = firstName(onlyOpponent(view.opponents).name);
     if (timeIsUp) return `${opponent} has not played for a while`;
     // A race has nothing left to win after your lay down. On your own turn the
     // line still says how to end it.
@@ -72,7 +72,7 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
       {timeIsUp && view.step !== 'done' && (
         <span className={styles.stepLate}>
           {view.relaxed ? 'Your time is up:' : 'Take your time, but'}{' '}
-          {firstName(view.opponent.name)} may now end the game
+          {firstName(onlyOpponent(view.opponents).name)} may now end the game
         </span>
       )}
       <span key={nudge} className={nudge > 0 ? styles.stepNudge : undefined}>

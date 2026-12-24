@@ -34,7 +34,7 @@ describe('a rejoin', () => {
     expect(again.state).toMatchObject({ deadline: START + TURN_MS });
     const seen = await nextOf(waiting.client, 'state');
     expect(seen).toMatchObject({ deadline: START + TURN_MS });
-    expect(seen.seats[onTurn.seat].connected).toBe(true);
+    expect(seen.seats[onTurn.seat]!.connected).toBe(true);
   });
 });
 

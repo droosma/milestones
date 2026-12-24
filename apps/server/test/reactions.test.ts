@@ -48,9 +48,9 @@ describe('reactions', () => {
     const log = await readLog(stub);
 
     react(onTurn.client, 'party');
-    await received([creator, guest], onTurn.seat, 'party');
+    await received([creator, guest], onTurn.seat as 0 | 1, 'party');
     react(waiting.client, 'wave');
-    await received([creator, guest], waiting.seat, 'wave');
+    await received([creator, guest], waiting.seat as 0 | 1, 'wave');
 
     expect(await readStorage(stub)).toEqual(before);
     expect(await readLog(stub)).toEqual(log);
@@ -133,13 +133,13 @@ describe('reactions', () => {
     await received([creator, guest], 1, 'think');
 
     guest.close();
-    expect((await nextOf(creator, 'state')).seats[1].connected).toBe(false);
+    expect((await nextOf(creator, 'state')).seats[1]!.connected).toBe(false);
 
     const back = await connectAs(gameId, players[1]);
     back.join();
     await nextOf(back, 'joined');
     await nextOf(back, 'state');
-    expect((await nextOf(creator, 'state')).seats[1].connected).toBe(true);
+    expect((await nextOf(creator, 'state')).seats[1]!.connected).toBe(true);
   });
 
   it('is not passed on in a game against the bot', async () => {

@@ -9,6 +9,7 @@ import {
   type SceneData,
   createFakeGameClient,
   initials,
+  onlyOpponent,
   useGameView,
 } from './game';
 import { SCENES } from './scenes';
@@ -48,7 +49,7 @@ function spareCard(scene: SceneData, spec: FaceSpec): Card {
     ...scene.you.hand,
     ...scene.scriptedDraws,
     ...scene.discardPile,
-    ...scene.opponent.melds.flatMap((meld) => meld.cards),
+    ...scene.opponents[0]!.melds.flatMap((meld) => meld.cards),
   ];
   const usedIds = new Set(used.map((card) => card.id));
   const unused = createDeck('classic').filter((card) => !usedIds.has(card.id));
@@ -105,7 +106,7 @@ describe('createFakeGameClient', () => {
       const view = createFakeGameClient(sceneId).view();
       // The avatar colour docs/design/Main.dc.html draws for Mira K., the same
       // colour the fake account client serves for her.
-      expect(view.opponent.avatarColor).toBe('#3A2E5C');
+      expect(view.opponents[0]!.avatarColor).toBe('#3A2E5C');
     }
   });
 });
@@ -386,7 +387,7 @@ describe('standard-hand3 hit', () => {
     expect(before.you.hand).toHaveLength(6); // the old view never mutates
     expect(after.you.hand).toHaveLength(5);
     expect(after.you.hand.some((card) => card.id === two.id)).toBe(false);
-    const meld = after.opponent.melds[0]!;
+    const meld = after.opponents[0]!.melds[0]!;
     expect(meld.kind).toBe('run');
     expect(meld.start).toBe(2); // the run grew at the low end
     expect(meld.end).toBe(9);
@@ -401,7 +402,7 @@ describe('standard-hand3 hit', () => {
     const result = client.hit(wild.id, 1, 0, 'low');
 
     expect(result.ok).toBe(true);
-    const meld = client.view().opponent.melds[0]!;
+    const meld = client.view().opponents[0]!.melds[0]!;
     // Without `end` the wild would have joined the high end, making 10.
     expect(meld.start).toBe(2);
     expect(meld.end).toBe(9);
@@ -443,7 +444,7 @@ describe('standard-hand3 hit', () => {
     expect(after.you.melds[0]).toEqual(before.you.melds[0]);
     expect(after.you.hand).toHaveLength(before.you.hand.length - 1);
     expect(after.you.hand.some((card) => card.id === eight.id)).toBe(false);
-    expect(after.opponent.melds).toEqual(before.opponent.melds);
+    expect(after.opponents[0]!.melds).toEqual(before.opponents[0]!.melds);
     expect(after.step).toBe('play');
   });
 
@@ -502,7 +503,7 @@ describe('standard-hand3 hit', () => {
     }
     expect(listener).not.toHaveBeenCalled();
     expect(client.view()).toBe(before);
-    expect(before.opponent.melds[0]!.cards).toHaveLength(7);
+    expect(before.opponents[0]!.melds[0]!.cards).toHaveLength(7);
     expect(before.you.hand).toHaveLength(6);
   });
 
@@ -616,8 +617,8 @@ describe('flip-wild', () => {
     expect(view.handNumber).toBe(2);
     expect(view.side).toBe('wild');
     expect(view.you.hand).toHaveLength(10);
-    expect(view.opponent.otherSide).toHaveLength(view.opponent.handCount);
-    expect(view.opponent.otherSide).toHaveLength(8);
+    expect(view.opponents[0]!.otherSide).toHaveLength(view.opponents[0]!.handCount);
+    expect(view.opponents[0]!.otherSide).toHaveLength(8);
     expect(view.lastEvent).toBe('Mira flipped it');
     // Every card of your hand is a Flip card seen from the wild side.
     for (const card of view.you.hand) {
@@ -657,7 +658,7 @@ describe('view().connection and the turn deadline', () => {
       const view = createFakeGameClient(sceneId).view();
       expect(view.connection).toEqual({
         you: 'connected',
-        opponent: 'connected',
+        opponents: ['connected'],
       });
     }
   });
@@ -700,9 +701,9 @@ describe('result()', () => {
     // The hand totals are the penalty points both players carry.
     const view = client.view();
     const youTotal = result?.hands.reduce((sum, hand) => sum + hand.you, 0);
-    const opponentTotal = result?.hands.reduce((sum, hand) => sum + hand.opponent, 0);
+    const opponentTotal = result?.hands.reduce((sum, hand) => sum + hand.opponents[0]!, 0);
     expect(youTotal).toBe(view.you.points);
-    expect(opponentTotal).toBe(view.opponent.points);
+    expect(opponentTotal).toBe(view.opponents[0]!.points);
     // The player rows carry the same totals, with the design's avatars and
     // milestone counts.
     expect(result?.players).toHaveLength(2);
@@ -755,7 +756,7 @@ describe('resign()', () => {
   it('derives the opponent initials from the name', () => {
     const client = createChangedClient((scene) => ({
       ...scene,
-      opponent: { ...scene.opponent, name: 'Jo de Vries' },
+      opponents: [{ ...scene.opponents[0]!, name: 'Jo de Vries' }],
     }));
 
     client.resign();
@@ -900,5 +901,15 @@ describe('useGameView', () => {
 
   it('throws outside a provider with a client', () => {
     expect(() => renderHook(() => useGameView())).toThrow(/GameContext/);
+  });
+});
+
+describe('onlyOpponent', () => {
+  it('gives the one opponent of a duel', () => {
+    expect(onlyOpponent(['Mira'])).toBe('Mira');
+  });
+
+  it.each([[[]], [['Mira', 'Jo']]])('refuses %j', (opponents) => {
+    expect(() => onlyOpponent(opponents)).toThrow('a duel has 1 opponent');
   });
 });

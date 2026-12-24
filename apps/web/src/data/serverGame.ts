@@ -14,8 +14,9 @@ import {
   hitPair,
   ok,
   err,
+  duelOpponent,
   faceOf,
-  other,
+  otherSeats,
   planMilestone,
 } from '@milestones/engine';
 import {
@@ -38,6 +39,7 @@ import {
   type Step,
   type TableView,
   checkLayDown,
+  type DuelSide,
   handBeforeLayDown,
   initials,
   milestoneProgress,
@@ -112,8 +114,12 @@ function meldOf(meld: PlayerView['players'][number]['melds'][number]): LaidMeld 
 }
 
 /** The line the table shows for an event. */
-function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): string {
-  const who = (player: PlayerIndex): string => (player === me ? 'You' : opponent);
+function describeEvent(
+  event: GameEvent,
+  me: PlayerIndex,
+  nameOf: (seat: PlayerIndex) => string,
+): string {
+  const who = (player: PlayerIndex): string => (player === me ? 'You' : nameOf(player));
   switch (event.type) {
     case 'drew':
       return `${who(event.player)} drew from the ${event.source === 'pile' ? 'pile' : 'discard'}`;
@@ -132,7 +138,9 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
     case 'blocked':
       return `${who(event.player)} played a block`;
     case 'turnSkipped':
-      return event.player === me ? 'Your turn is skipped' : `${opponent}'s turn is skipped`;
+      return event.player === me
+        ? 'Your turn is skipped'
+        : `${nameOf(event.player)}'s turn is skipped`;
     case 'wentOut':
       return `${who(event.player)} went out`;
     case 'handEnded':
@@ -142,7 +150,7 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
     case 'timedOut':
       return `${who(event.player)} did not respond`;
     case 'gameEnded':
-      return event.winner === me ? 'You win' : `${opponent} wins`;
+      return event.winner === me ? 'You win' : `${nameOf(event.winner)} wins`;
   }
 }
 
@@ -180,13 +188,13 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
     return null;
   }
   const { event, starter, byDiscard, hitOwner } = ended;
-  const who = (seat: PlayerIndex): 'you' | 'opponent' => (seat === game.you ? 'you' : 'opponent');
+  const who = (seat: PlayerIndex): DuelSide => (seat === game.you ? 'you' : 'opponent');
   const score = (seat: PlayerIndex): HandSummary['you'] => ({
-    points: event.penalties[seat],
-    total: game.players[seat].penalty,
-    milestone: game.players[seat].milestone + 1,
-    advanced: event.advanced[seat],
-    ...(event.parts && { parts: event.parts[seat] }),
+    points: event.penalties[seat]!,
+    total: game.players[seat]!.penalty,
+    milestone: game.players[seat]!.milestone + 1,
+    advanced: event.advanced[seat]!,
+    ...(event.parts && { parts: event.parts[seat]! }),
   });
   return {
     handNumber: event.handNumber,
@@ -194,7 +202,7 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
     byDiscard,
     ...(hitOwner !== undefined && { meldOwner: who(hitOwner) }),
     you: score(game.you),
-    opponent: score(other(game.you)),
+    opponents: otherSeats(game.you, game.players.length).map(score),
     starter: who(starter),
     suddenDeath: game.suddenDeath,
     ...(event.reason === 'both-laid-down' && { bothLaidDown: true as const }),
@@ -339,7 +347,7 @@ export function createServerGameClient(
       joins,
       connection: {
         you: connection,
-        opponent: 'connected' as ConnectionState['opponent'],
+        opponents: ['connected'] as ConnectionState['opponents'],
       },
     };
     if (latest === null) {
@@ -363,17 +371,19 @@ export function createServerGameClient(
           laidDown: false,
           progress: milestoneProgress('standard', 1, [], 'color'),
         },
-        opponent: {
-          name: 'Opponent',
-          avatarColor: OPPONENT_COLOR,
-          rating: null,
-          points: 0,
-          milestone: 1,
-          handCount: 0,
-          melds: [],
-          laidDown: false,
-          otherSide: [],
-        },
+        opponents: [
+          {
+            name: 'Opponent',
+            avatarColor: OPPONENT_COLOR,
+            rating: null,
+            points: 0,
+            milestone: 1,
+            handCount: 0,
+            melds: [],
+            laidDown: false,
+            otherSide: [],
+          },
+        ],
         drawCount: 0,
         drawTopOtherSide: null,
         discardTop: null,
@@ -386,10 +396,9 @@ export function createServerGameClient(
 
     const { view: game, seats } = latest;
     const me = game.you;
-    const them = other(me);
-    const you = game.players[me];
-    const opponent = game.players[them];
-    const opponentName = seats[them].name ?? 'Opponent';
+    const them = otherSeats(me, game.players.length);
+    const you = game.players[me]!;
+    const nameOf = (seat: PlayerIndex): string => seats[seat]!.name ?? 'Opponent';
     const hand = game.hand.map((card) => cardOf(card.id, card.face));
     // The engine counts completed milestones; the screens number from 1.
     const milestone = you.milestone + 1;
@@ -404,12 +413,16 @@ export function createServerGameClient(
     }
     // In a relaxed game nobody has to be there.
     // The result has no such wait: it only offers what needs the other player.
-    if (!seats[them].connected && !relaxed && (away || result !== null)) {
-      shared.connection.opponent = result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
-    }
+    const connections = them.map((seat) => {
+      if (seats[seat]!.connected || relaxed || (!away && result === null)) {
+        return 'connected';
+      }
+      return result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
+    });
 
     return {
       ...shared,
+      connection: { you: connection, opponents: connections },
       mode: game.profileId,
       handNumber: game.handNumber,
       step,
@@ -422,7 +435,7 @@ export function createServerGameClient(
       ...(recap !== null && { recap }),
       side: game.side,
       you: {
-        name: seats[me].name ?? name,
+        name: seats[me]!.name ?? name,
         points: you.penalty,
         milestone,
         hand,
@@ -432,21 +445,26 @@ export function createServerGameClient(
         ...(progress.tookBack?.[me] === game.handNumber && { tookBack: true as const }),
         progress: milestoneProgress(game.profileId, milestone, hand, game.side),
       },
-      opponent: {
-        name: opponentName,
-        avatarColor: OPPONENT_COLOR,
-        ...(seats[them].bot && { bot: true as const }),
-        ...(seats[them].level && { level: seats[them].level }),
-        rating: null, // ratings come with matchmaking
-        points: opponent.penalty,
-        milestone: opponent.milestone + 1,
-        handCount: opponent.handCount,
-        melds: opponent.melds.map(meldOf),
-        laidDown: opponent.laidDown,
-        ...(progress.tookBack?.[them] === game.handNumber && { tookBack: true as const }),
-        // These faces have no ids: negative ones keep them apart from cards.
-        otherSide: (game.opponentOtherSide ?? []).map((face, index) => cardOf(-1 - index, face)),
-      },
+      opponents: them.map((seat) => {
+        const opponent = game.players[seat]!;
+        const { bot: isBot, level } = seats[seat]!;
+        return {
+          name: nameOf(seat),
+          avatarColor: OPPONENT_COLOR,
+          ...(isBot && { bot: true as const }),
+          ...(level && { level }),
+          rating: null, // ratings come with matchmaking
+          points: opponent.penalty,
+          milestone: opponent.milestone + 1,
+          handCount: opponent.handCount,
+          melds: opponent.melds.map(meldOf),
+          laidDown: opponent.laidDown,
+          ...(progress.tookBack?.[seat] === game.handNumber && { tookBack: true as const }),
+          // These faces have no ids: negative ones keep them apart from cards.
+          // The view holds one hand: that of the only opponent of a duel.
+          otherSide: (game.opponentOtherSide ?? []).map((face, index) => cardOf(-1 - index, face)),
+        };
+      }),
       drawCount: game.drawCount,
       drawTopOtherSide: game.drawTopOtherSide,
       discardTop:
@@ -455,7 +473,7 @@ export function createServerGameClient(
       drawnCardId:
         step === 'play' && hand.some((card) => card.id === drawnCardId) ? drawnCardId : null,
       // The table has no other line for text, so an error takes this one.
-      lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, opponentName)),
+      lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, nameOf)),
       handSummary: endedHand?.event.handNumber === closedHand ? null : summaryOf(endedHand, game),
       ...(block !== undefined && { block }),
     };
@@ -521,7 +539,11 @@ export function createServerGameClient(
           secondsLeft = turnSeconds;
         }
         latest = message;
-        if (message.seats[other(message.view.you)].connected) {
+        if (
+          otherSeats(message.view.you, message.view.players.length).every(
+            (seat) => message.seats[seat]!.connected,
+          )
+        ) {
           clearTimeout(awayTimer);
           awayTimer = undefined;
           away = false;
@@ -536,7 +558,8 @@ export function createServerGameClient(
           joins += 1;
           endedAway = message.view.status !== 'playing';
           const { view: game, seats } = message;
-          const name = seats[other(game.you)].name ?? 'Opponent';
+          const opponent = duelOpponent(game.you, game.players.length);
+          const name = seats[opponent]!.name ?? 'Opponent';
           recap = describeMoves(message.lastMoves ?? [], name, game.discardTop);
         }
         sawPlay ||= message.view.status === 'playing';
@@ -612,21 +635,22 @@ export function createServerGameClient(
         }
         const { view: game, seats } = latest;
         const row = (seat: PlayerIndex, color: string): GameResult['players'][number] => {
-          const playerName = seats[seat].name ?? (seat === game.you ? name : 'Opponent');
+          const playerName = seats[seat]!.name ?? (seat === game.you ? name : 'Opponent');
           return {
             name: playerName,
             initials: initials(playerName),
             avatarColor: color,
-            milestonesDone: game.players[seat].milestone,
-            points: game.players[seat].penalty,
+            milestonesDone: game.players[seat]!.milestone,
+            points: game.players[seat]!.penalty,
           };
         };
+        const them = otherSeats(game.you, game.players.length);
         result = {
           winner: message.winner === game.you ? 'you' : 'opponent',
           endReason: message.endReason,
           rematchAsked: {
-            you: message.rematchVotes[game.you],
-            opponent: message.rematchVotes[other(game.you)],
+            you: message.rematchVotes[game.you]!,
+            opponents: them.map((seat) => message.rematchVotes[seat]!),
           },
           rematchGameId: message.rematchGameId,
           ...(message.rematchRefused && {
@@ -636,11 +660,11 @@ export function createServerGameClient(
             },
           }),
           hands: message.handPenalties.map((hand) => ({
-            you: hand[game.you],
-            opponent: hand[other(game.you)],
+            you: hand[game.you]!,
+            opponents: them.map((seat) => hand[seat]!),
           })),
           minutes: Math.round((message.endedAt - message.startedAt) / 60_000),
-          players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
+          players: [row(game.you, YOUR_COLOR), ...them.map((seat) => row(seat, OPPONENT_COLOR))],
           rating: null, // ratings come with matchmaking
           kpis: kpisOf(message.summary, relaxed),
           replay: !sawPlay,
@@ -790,7 +814,7 @@ export function createServerGameClient(
       }
       const card = view.you.hand.find((candidate) => candidate.id === cardId);
       // `owner` is relative to you here, and a seat on the wire.
-      const meld = (owner === 0 ? view.you : view.opponent).melds[meldIndex];
+      const meld = (owner === 0 ? view.you : view.opponents[owner - 1])?.melds[meldIndex];
       const second = view.you.hand.find((candidate) => candidate.id === secondCardId);
       if (
         card === undefined ||
@@ -811,7 +835,8 @@ export function createServerGameClient(
         type: 'hit',
         cardId,
         ...(secondCardId === undefined ? {} : { secondCardId }),
-        owner: owner === 0 ? me : other(me),
+        // The opponents count in the order of play from your seat.
+        owner: ((me + owner) % latest.view.players.length) as PlayerIndex,
         meldIndex,
         ...(end === undefined ? {} : { end }),
       });

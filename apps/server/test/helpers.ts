@@ -2,7 +2,7 @@ import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, vi } from 'vitest';
 
-import { type GameState, type PlayerIndex, other } from '@milestones/engine';
+import { type GameState, type PlayerIndex, duelOpponent } from '@milestones/engine';
 import { type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { findOrCreatePlayer } from '../src/players.js';
@@ -130,14 +130,17 @@ export const giveOdds = (stub: Awaited<ReturnType<typeof createRoom>>['stub']) =
     const { state } = game;
     const seat = state.current;
     const hand = [...ODDS, FIFTH_ODD, KEPT];
-    const all = [...state.players[0].hand, ...state.players[1].hand].concat(
+    const all = [...state.players[0]!.hand, ...state.players[1]!.hand].concat(
       state.drawPile,
       state.discardPile,
     );
     const rest = all.filter((card) => !hand.includes(card.id));
     const players: GameState['players'] = [...state.players];
-    players[seat] = { ...players[seat], hand: hand.map((id) => all.find((c) => c.id === id)!) };
-    players[other(seat)] = { ...players[other(seat)], hand: rest.splice(0, 5) };
+    players[seat] = { ...players[seat]!, hand: hand.map((id) => all.find((c) => c.id === id)!) };
+    players[duelOpponent(seat, 2)] = {
+      ...players[duelOpponent(seat, 2)]!,
+      hand: rest.splice(0, 5),
+    };
     const discardPile = rest.splice(0, 1);
     await putGame(storage, {
       ...game,
@@ -169,10 +172,10 @@ export async function runningRoom() {
   const seated = (seat: PlayerIndex) => ({
     seat,
     client: [room.creator, room.guest][seat]!,
-    player: room.players[seat],
+    player: room.players[seat as 0 | 1],
     state: [room.creatorState, room.guestState][seat]!,
   });
-  return { ...room, onTurn: seated(current), waiting: seated(other(current)) };
+  return { ...room, onTurn: seated(current), waiting: seated(duelOpponent(current, 2)) };
 }
 
 /** Joins the seat of the player again and reads `joined` and `state`. */

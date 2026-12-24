@@ -8,7 +8,7 @@ import { BOT_LEVELS, chooseAction } from './bot/index.js';
 import { type Card, type CardId, createDeck, faceOf } from './cards.js';
 import { getProfile } from './profiles.js';
 import { simulateGame } from './simulate.js';
-import { type GameState, type PlayerIndex, newGame, other } from './state.js';
+import { type GameState, type PlayerIndex, newGame, duelOpponent } from './state.js';
 import { PROFILE_IDS, giveHand, layDownSetup, unwrap } from './test-helpers.js';
 import { viewFor } from './view.js';
 
@@ -40,8 +40,8 @@ const patch = (
   seat: PlayerIndex,
   change: Partial<GameState['players'][0]>,
 ): GameState => {
-  const players: GameState['players'] = [{ ...state.players[0] }, { ...state.players[1] }];
-  Object.assign(players[seat], change);
+  const players: GameState['players'] = [{ ...state.players[0]! }, { ...state.players[1]! }];
+  Object.assign(players[seat]!, change);
   return { ...state, players };
 };
 
@@ -50,7 +50,7 @@ const patch = (
 function ready(player: PlayerIndex, theirs: boolean, starter: PlayerIndex = 0, race = true) {
   const state = newGame('express', 'race', starter, { race });
   const set = layDownSetup(state, player, numbers(1, 3, 5, 7, 2));
-  return patch(set, other(player), { laidDown: theirs });
+  return patch(set, duelOpponent(player, 2), { laidDown: theirs });
 }
 
 const act = (state: GameState, player: PlayerIndex, action: Action) =>
@@ -76,7 +76,7 @@ describe('a race', () => {
         [1, 0, false],
       ]);
       expect(state.handNumber).toBe(2);
-      expect(state.handStarter).toBe(other(starter));
+      expect(state.handStarter).toBe(duelOpponent(starter, 2));
       expect(state.race).toBe(true);
       expect(state.beforeLayDown).toBeUndefined();
     },
@@ -133,7 +133,7 @@ describe('a race', () => {
         .slice(0, 5)
         .map((card) => card.id);
       let set = layDownSetup(state, player, ids, LAST);
-      set = patch(set, other(player), { laidDown: theirs, milestone: theirs ? 2 : LAST });
+      set = patch(set, duelOpponent(player, 2), { laidDown: theirs, milestone: theirs ? 2 : LAST });
 
       const { state: won, events } = act(set, player, lay(ids));
 
@@ -174,7 +174,7 @@ describe('a race', () => {
     })!.id;
     let state = newGame('flip', 'race', 0, { race: true });
     state = giveHand(state, 1, [wild(1), wild(2), wild(3), wild(4)]);
-    state = giveHand(state, 0, [flipper, state.players[0].hand[0]!.id]);
+    state = giveHand(state, 0, [flipper, state.players[0]!.hand[0]!.id]);
     state = { ...patch(state, 0, { laidDown: true }), step: 'play' };
 
     const flipped = act(state, 0, { type: 'discard', cardId: flipper }).state;
@@ -212,7 +212,7 @@ describe('a race', () => {
         });
         expect(result.final.players.map((p) => p.penalty)).toEqual([0, 0]);
         expect(result.final.suddenDeath).toBe(false);
-        expect(result.final.players[result.winner].milestone).toBe(
+        expect(result.final.players[result.winner]!.milestone).toBe(
           getProfile(mode).milestones.length,
         );
       });

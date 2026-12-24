@@ -107,7 +107,7 @@ describe('StepLine', () => {
     renderTable((view) => ({
       step: 'play',
       you: { ...view.you, laidDown: true },
-      opponent: { ...view.opponent, melds: [] },
+      opponents: [{ ...view.opponents[0]!, melds: [] }],
     }));
     expect(line()).toBe(`Your milestone is down. ${PLAY}`);
   });
@@ -128,7 +128,7 @@ describe('StepLine', () => {
         // The wild of the hand fits Mira's run.
         hand: view.you.hand.filter((card) => faceOf(card, view.side).kind === 'wild'),
       },
-      opponent: fits ? view.opponent : { ...view.opponent, melds: [] },
+      opponents: [fits ? view.opponents[0]! : { ...view.opponents[0]!, melds: [] }],
     }));
     expect(line()).toBe(text);
   });

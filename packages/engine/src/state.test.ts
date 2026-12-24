@@ -2,17 +2,34 @@ import { describe, expect, it } from 'vitest';
 
 import { createDeck, faceOf } from './cards.js';
 import { PROFILES } from './profiles.js';
-import { type GameState, allCardIds, dealHand, newGame, other } from './state.js';
+import {
+  type GameState,
+  allCardIds,
+  dealHand,
+  duelOpponent,
+  newGame,
+  nextSeat,
+  otherSeats,
+} from './state.js';
 import { PROFILE_IDS, deckIds, sorted } from './test-helpers.js';
 
-describe('other', () => {
-  it('swaps the two players', () => {
-    expect(other(0)).toBe(1);
-    expect(other(1)).toBe(0);
+describe('the seats', () => {
+  it('go round the table in order', () => {
+    expect([nextSeat(0, 2), nextSeat(1, 2), nextSeat(5, 6)]).toEqual([1, 0, 0]);
+    expect(otherSeats(2, 4)).toEqual([3, 0, 1]);
+  });
+
+  it('have one opponent only in a duel', () => {
+    expect([duelOpponent(0, 2), duelOpponent(1, 2)]).toEqual([1, 0]);
+    expect(() => duelOpponent(0, 3)).toThrow('a duel has 2 players, not 3');
   });
 });
 
 describe('newGame', () => {
+  it.each([1, 3, 6])('refuses %i players', (players) => {
+    expect(() => newGame('express', 'seats', 0, { players })).toThrow('a game has 2 players');
+  });
+
   it.each(PROFILE_IDS)('%s deals handSize cards each, flips one discard, keeps the rest', (id) => {
     const { handSize } = PROFILES[id];
     const state = newGame(id, 'deal-test', 0);
@@ -93,7 +110,7 @@ describe('newGame', () => {
       const topIsBlock = faceOf(state.discardPile[0]!, 'color').kind === 'block';
       if (topIsBlock) {
         blockSeed = seed;
-        expect(state.current).toBe(other(0));
+        expect(state.current).toBe(duelOpponent(0, 2));
       } else {
         expect(state.current).toBe(0);
       }

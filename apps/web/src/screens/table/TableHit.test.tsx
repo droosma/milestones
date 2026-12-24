@@ -121,7 +121,7 @@ describe('hitting a meld', () => {
     );
 
     expect(hit).toHaveBeenCalledWith(wild.id, 1, 0, 'low');
-    expect(client.view().opponent.melds[0]!.start).toBe(2);
+    expect(client.view().opponents[0]!.melds[0]!.start).toBe(2);
     // The wild of the run and the one added at the low end show their numbers.
     const melds = screen.getByRole('group', { name: 'Laid-down melds' });
     expect(within(melds).getByRole('img', { name: 'wild as 2' }).textContent).toContain('2');
@@ -168,7 +168,7 @@ describe('hitting a meld', () => {
         mode: 'express',
         step: 'play',
         you: { ...scene.you, hand, laidDown: true, melds: [] },
-        opponent: { ...scene.opponent, melds: [run.value] },
+        opponents: [{ ...scene.opponents[0]!, melds: [run.value] }],
       };
     };
     renderTable(createFakeGameClient('two-ends'));
@@ -184,8 +184,8 @@ describe('hitting a meld', () => {
       return {
         ...scene,
         step: 'play',
-        you: { ...scene.you, laidDown: true, melds: scene.opponent.melds },
-        opponent: { ...scene.opponent, melds: [] },
+        you: { ...scene.you, laidDown: true, melds: scene.opponents[0]!.melds },
+        opponents: [{ ...scene.opponents[0]!, melds: [] }],
       };
     };
     const client = createFakeGameClient('two-ends');

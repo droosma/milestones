@@ -1,7 +1,14 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
-import { type PlayerIndex, createDeck, faceOf, formMeld, other, viewFor } from '@milestones/engine';
+import {
+  type PlayerIndex,
+  createDeck,
+  faceOf,
+  formMeld,
+  duelOpponent,
+  viewFor,
+} from '@milestones/engine';
 
 import { getGame, putGame } from '../src/storage.js';
 import { connectAs, createRoom, dealtRoom, nextOf, readLog, readStorage } from './helpers.js';
@@ -14,7 +21,12 @@ async function turnRoom() {
   const room = await dealtRoom();
   const current: PlayerIndex = room.creatorState.view.current;
   const clients = [room.creator, room.guest] as const;
-  return { ...room, current, player: clients[current], opponent: clients[other(current)] };
+  return {
+    ...room,
+    current,
+    player: clients[current as 0 | 1],
+    opponent: clients[duelOpponent(current, 2) as 0 | 1],
+  };
 }
 
 /** Reads the `events` and the `state` that every move sends to a client. */
@@ -31,13 +43,13 @@ describe('game intents', () => {
     player.send(JSON.stringify({ type: 'draw', source: 'pile' }));
     const drawn = [await nextMove(creator), await nextMove(guest)] as const;
 
-    const { hand } = (await readStorage(stub)).game!.state.players[current];
+    const { hand } = (await readStorage(stub)).game!.state.players[current]!;
     const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
     player.send(JSON.stringify({ type: 'discard', cardId: card.id }));
     const discarded = [await nextMove(creator), await nextMove(guest)] as const;
 
     const { state } = (await readStorage(stub)).game!;
-    expect(state.current).toBe(other(current));
+    expect(state.current).toBe(duelOpponent(current, 2));
     const drew = [expect.objectContaining({ type: 'drew', player: current, source: 'pile' })];
     const discard = [{ type: 'discarded', player: current, cardId: card.id }];
     for (const seat of [0, 1] as const) {
@@ -54,7 +66,7 @@ describe('game intents', () => {
         type: 'move',
         seat: current,
         intent: { type: 'draw', source: 'pile' },
-        events: drawn[current].events,
+        events: drawn[current as 0 | 1].events,
       },
       {
         type: 'move',
@@ -73,8 +85,8 @@ describe('game intents', () => {
     await runInDurableObject(stub, async (_room, state) => {
       const game = (await getGame(state.storage))!;
       game.state.step = 'play';
-      game.state.players[current].milestone = 5;
-      game.state.players[current].hand = [0, 1, 2, 3, 16, 8].map((id) => deck[id]!);
+      game.state.players[current]!.milestone = 5;
+      game.state.players[current]!.hand = [0, 1, 2, 3, 16, 8].map((id) => deck[id]!);
       await putGame(state.storage, game);
     });
     const layDown = { type: 'layDown', groups: [{ cardIds: [0, 1, 2, 3], runStart: 1 }] };
@@ -108,7 +120,7 @@ describe('game intents', () => {
       game.state.step = 'play';
       const run = formMeld({ kind: 'pairRun', size: 4 }, laid, 'color');
       if (!run.ok) throw new Error(run.error);
-      Object.assign(game.state.players[current], {
+      Object.assign(game.state.players[current]!, {
         laidDown: true,
         melds: [run.value],
         hand: [first!, second!, deck[0]!],
@@ -156,8 +168,12 @@ describe('game intents', () => {
 
     for (const client of clients) {
       const { events, view } = await nextMove(client);
-      expect(events).toEqual([{ type: 'gameEnded', winner: other(seat) }]);
-      expect(view).toMatchObject({ status: 'finished', winner: other(seat), endReason: 'resign' });
+      expect(events).toEqual([{ type: 'gameEnded', winner: duelOpponent(seat, 2) }]);
+      expect(view).toMatchObject({
+        status: 'finished',
+        winner: duelOpponent(seat, 2),
+        endReason: 'resign',
+      });
       await nextOf(client, 'gameOver');
     }
     clients[seat].send(JSON.stringify({ type: 'resign' }));

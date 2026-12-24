@@ -49,7 +49,7 @@ async function move({ onTurn, waiting }: Room, intent: object) {
 const draw = (room: Room) => move(room, { type: 'draw', source: 'pile' });
 
 async function discard(room: Room) {
-  const { hand } = (await readStorage(room.stub)).game!.state.players[room.onTurn.seat];
+  const { hand } = (await readStorage(room.stub)).game!.state.players[room.onTurn.seat]!;
   const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
   return move(room, { type: 'discard', cardId: card.id });
 }
@@ -249,7 +249,7 @@ describe('a game without a move for 24 hours', () => {
     const room = await runningRoom();
     setClock(START + IDLE_GAME_MS - 1);
     expect(await runDurableObjectAlarm(room.stub)).toBe(true);
-    expect([await openOf(room.players[0]), await openOf(room.players[1])]).toEqual([
+    expect([await openOf(room.players[0]!), await openOf(room.players[1]!)]).toEqual([
       [room.gameId],
       [room.gameId],
     ]);
@@ -288,7 +288,7 @@ describe('a game without a move for 24 hours', () => {
 
     await vi.waitFor(async () => {
       setClock(later + IDLE_GAME_MS - 1);
-      expect(await openOf(room.players[0])).toEqual([room.gameId]);
+      expect(await openOf(room.players[0]!)).toEqual([room.gameId]);
     });
   });
 
@@ -300,8 +300,8 @@ describe('a game without a move for 24 hours', () => {
 
     await vi.waitFor(async () => {
       setClock(later + IDLE_GAME_MS - 1);
-      expect(await openOf(room.players[0])).toEqual([room.gameId]);
-      expect(await openOf(room.players[1])).toEqual([room.gameId]);
+      expect(await openOf(room.players[0]!)).toEqual([room.gameId]);
+      expect(await openOf(room.players[1]!)).toEqual([room.gameId]);
     });
   });
 });

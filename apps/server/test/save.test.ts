@@ -64,7 +64,7 @@ async function expectSaved(room: Room, winner: PlayerIndex, endReason: string) {
     expect.arrayContaining(
       ([0, 1] as const).map((seat) => ({
         seat,
-        player_id: room.players[seat].id,
+        player_id: room.players[seat]!.id,
         won: seat === winner ? 1 : 0,
       })),
     ),
@@ -154,7 +154,7 @@ describe('the save of a finished game', () => {
     // The player on turn is at the last milestone, has drawn and holds one card.
     await runInDurableObject(room.stub, async (_room, state) => {
       const game = (await getGame(state.storage))!;
-      const player = game.state.players[seat];
+      const player = game.state.players[seat]!;
       const card = player.hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
       player.hand = [card];
       player.milestone = 9;
@@ -162,7 +162,7 @@ describe('the save of a finished game', () => {
       game.state.step = 'play';
       await putGame(state.storage, game);
     });
-    const { hand } = (await readStorage(room.stub)).game!.state.players[seat];
+    const { hand } = (await readStorage(room.stub)).game!.state.players[seat]!;
 
     room.onTurn.client.send(JSON.stringify({ type: 'discard', cardId: hand[0]!.id }));
     expect(await readEnd(room.onTurn.client)).toMatchObject({ endReason: 'completed' });
@@ -357,7 +357,7 @@ const empty = { keys: [], tables: [], alarm: null };
 
 /** The player gets `expired` on a join and is turned away. */
 async function expectExpired(room: Room) {
-  const late = await connectAs(room.gameId, room.players[0]);
+  const late = await connectAs(room.gameId, room.players[0]!);
   late.join();
   expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });
   expect(await late.closed).toBe(1008);
@@ -380,14 +380,14 @@ describe('the deletion of a finished room', () => {
     const room = await savedRoom();
 
     await alarmAt(room.stub, dayLater - 60 * 60 * 1000);
-    const again = await connectAs(room.gameId, room.players[1]);
+    const again = await connectAs(room.gameId, room.players[1]!);
     again.join();
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
     expect(await nextOf(again, 'gameOver')).toMatchObject({ winner: 1 });
     expect((await readStorage(room.stub)).alarm).toBe(dayLater);
     // A socket that has not joined is closed too.
-    const idle = await connectAs(room.gameId, room.players[0]);
+    const idle = await connectAs(room.gameId, room.players[0]!);
 
     await alarmAt(room.stub, dayLater);
 

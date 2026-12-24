@@ -2,6 +2,7 @@
 // before and after a change. The DOM work is in useCardMotion.ts.
 
 import type { TableView } from '../data/game';
+import { onlyOpponent } from '../data/game';
 
 /** Where a card lies on the screen, in px of the window. */
 export type Rect = { left: number; top: number; width: number; height: number };
@@ -59,9 +60,9 @@ export function cardsOf(view: TableView): string {
     view.side,
     view.handSummary !== null,
     ids(view.you.hand),
-    view.opponent.handCount,
+    onlyOpponent(view.opponents).handCount,
     view.you.melds.map((meld) => ids(meld.cards)),
-    view.opponent.melds.map((meld) => ids(meld.cards)),
+    onlyOpponent(view.opponents).melds.map((meld) => ids(meld.cards)),
     view.discardTop?.id ?? null,
     view.discardCount,
   ]);

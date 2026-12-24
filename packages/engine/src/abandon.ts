@@ -5,7 +5,7 @@
 
 import { type GameEvent } from './actions.js';
 import { type Result, err, ok } from './result.js';
-import { type GameState, type PlayerIndex, other } from './state.js';
+import { type GameState, type PlayerIndex, duelOpponent } from './state.js';
 
 /** Ends a running game: the abandoning player leaves for good and the other
  *  player wins. Like `resign` it is allowed at any time while the game is
@@ -22,7 +22,7 @@ export function applyAbandon(
     return err('game-over');
   }
 
-  const winner = other(player);
+  const winner = duelOpponent(player, state.players.length);
   return ok({
     state: {
       ...state,

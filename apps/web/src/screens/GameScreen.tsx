@@ -5,7 +5,7 @@ import type { MyGames } from '@milestones/protocol';
 
 import { foundOpponent } from '../data/found';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
-import { GameContext, firstName, initials } from '../data/game';
+import { onlyOpponent, GameContext, firstName, initials } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
@@ -106,7 +106,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const canLayDown =
     view.step === 'play' && (!view.you.laidDown || view.you.takeBack !== undefined);
 
-  const bot = view.opponent.bot === true;
+  const bot = onlyOpponent(view.opponents).bot === true;
   useEffect(() => {
     if (rematchGameId === null) {
       return;
@@ -174,7 +174,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
       {!bot && (
         <ReactionPopups
           subscribe={client.onReaction}
-          opponentName={firstName(view.opponent.name)}
+          opponentName={firstName(onlyOpponent(view.opponents).name)}
         />
       )}
     </ReactionContext.Provider>

@@ -7,6 +7,8 @@
 import { type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
+import { PlayerIndex } from './seats.js';
+
 /** The name rule of a display name: trimmed, then 1 to 20 characters. */
 export const PlayerName = z.string().trim().min(1).max(20);
 
@@ -49,7 +51,7 @@ export const Hit = z.object({
   cardId: z.number(),
   /** The other card of a pair on a run of pairs. */
   secondCardId: z.number().optional(),
-  owner: z.union([z.literal(0), z.literal(1)]),
+  owner: PlayerIndex,
   meldIndex: z.number().int().min(0),
   end: z.enum(['low', 'high']).optional(),
 });

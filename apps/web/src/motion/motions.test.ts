@@ -52,7 +52,7 @@ function picture({
         hand: hand.map(card),
         melds: [],
       },
-      opponent: { ...base.opponent, handCount: theirs },
+      opponents: [{ ...base.opponents[0]!, handCount: theirs }],
       discardTop: top === undefined ? null : card(top),
       discardCount: discard.length,
     },
@@ -203,7 +203,7 @@ describe('the other side of the opponent hand', () => {
     });
     const view = {
       ...table.view,
-      opponent: { ...table.view.opponent, handCount: row.length },
+      opponent: { ...table.view.opponents[0]!, handCount: row.length },
     };
     return { view, places };
   }

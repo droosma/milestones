@@ -103,7 +103,7 @@ describe('the numbers of the game that ended', () => {
       await nextOf(client, 'events');
       await nextOf(client, 'state');
     }
-    const { hand } = (await readStorage(room.stub)).game!.state.players[onTurn.seat];
+    const { hand } = (await readStorage(room.stub)).game!.state.players[onTurn.seat]!;
     const card = hand.find((candidate) => faceOf(candidate, 'color').kind !== 'block')!;
     onTurn.client.send(JSON.stringify({ type: 'discard', cardId: card.id }));
     for (const client of [onTurn.client, waiting.client]) {
@@ -207,8 +207,8 @@ describe('rematch', () => {
     const next = await readStorage(stubOf(rematchGameId));
     expect(next.room).toMatchObject({ mode: 'express', rematchOf: room.gameId });
     expect(next.room.seats).toMatchObject([
-      { playerId: room.players[0].id, name: 'Ana', connected: false },
-      { playerId: room.players[1].id, name: 'Bo', connected: false },
+      { playerId: room.players[0]!.id, name: 'Ana', connected: false },
+      { playerId: room.players[1]!.id, name: 'Bo', connected: false },
     ]);
     expect(next.game).toBeUndefined();
 
@@ -259,12 +259,12 @@ describe('rematch', () => {
     const rematchGameId = await agreeRematch(room);
     const order = [firstSeat, firstSeat === 0 ? 1 : 0] as const;
 
-    const first = await connectAs(rematchGameId, room.players[order[0]]);
+    const first = await connectAs(rematchGameId, room.players[order[0]]!);
     first.join();
     expect(await nextOf(first, 'joined')).toMatchObject({ seat: order[0] });
     expect((await readStorage(stubOf(rematchGameId))).game).toBeUndefined();
 
-    const second = await connectAs(rematchGameId, room.players[order[1]]);
+    const second = await connectAs(rematchGameId, room.players[order[1]]!);
     second.join();
     expect(await nextOf(second, 'joined')).toMatchObject({ seat: order[1] });
     const states = [await nextOf(first, 'state'), await nextOf(second, 'state')];
@@ -293,7 +293,7 @@ describe('rematch', () => {
       rematchVotes: [true, false],
       rematchGameId: null,
     });
-    const again = await connectAs(room.gameId, room.players[1]);
+    const again = await connectAs(room.gameId, room.players[1]!);
     again.join();
     await nextOf(again, 'joined');
     await nextOf(again, 'state');
@@ -303,7 +303,7 @@ describe('rematch', () => {
   it('expires a rematch game that only one player joined', async () => {
     const room = await finishedRoom();
     const rematchGameId = await agreeRematch(room);
-    const client = await connectAs(rematchGameId, room.players[0]);
+    const client = await connectAs(rematchGameId, room.players[0]!);
     client.join();
     await nextOf(client, 'joined');
 
@@ -312,7 +312,7 @@ describe('rematch', () => {
     // The player who waits is told, not left waiting.
     expect(await client.next()).toMatchObject({ type: 'error', code: 'expired' });
     expect(await client.closed).toBe(1008);
-    const late = await connectAs(rematchGameId, room.players[1]);
+    const late = await connectAs(rematchGameId, room.players[1]!);
     late.join();
     expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });
   });
@@ -388,13 +388,13 @@ describe('rematch', () => {
 
   it.each([0, 1] as const)('refuses when seat %i has 5 open games', async (seat) => {
     const room = await finishedRoom();
-    await openGames(room.players[seat].id, MAX_OPEN_GAMES);
+    await openGames(room.players[seat]!.id, MAX_OPEN_GAMES);
 
     await expectRefused(room, { reason: 'too-many-games', seat });
 
     for (const { id } of room.players) {
       const games = await listOpenGames(env.DB, id, Date.now());
-      expect(games).toHaveLength(id === room.players[seat].id ? MAX_OPEN_GAMES : 0);
+      expect(games).toHaveLength(id === room.players[seat]!.id ? MAX_OPEN_GAMES : 0);
     }
   });
 
@@ -416,7 +416,7 @@ describe('rematch', () => {
 
   it.each([0, 1] as const)('refuses after the player of seat %i is deleted', async (seat) => {
     const room = await finishedRoom();
-    await deletePlayer(env.DB, room.players[seat].id);
+    await deletePlayer(env.DB, room.players[seat]!.id);
 
     await expectRefused(room, { reason: 'player-gone', seat });
   });
@@ -477,7 +477,7 @@ describe('rematch', () => {
       };
       Object.defineProperty(instance, 'env', { value: { ...real, GAME_ROOM: slow } });
     });
-    const again = await connectAs(room.gameId, room.players[1]);
+    const again = await connectAs(room.gameId, room.players[1]!);
 
     again.join();
     // The state is sent before the check, the result after it.
@@ -509,7 +509,7 @@ describe('rematch', () => {
     const room = await finishedRoom();
     const expiredId = await agreeRematch(room);
     expect(await runDurableObjectAlarm(stubOf(expiredId))).toBe(true);
-    const again = await connectAs(room.gameId, room.players[0]);
+    const again = await connectAs(room.gameId, room.players[0]!);
 
     again.join();
 

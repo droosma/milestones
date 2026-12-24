@@ -1,7 +1,13 @@
 import { useContext, useId } from 'react';
 import type { JSX } from 'react';
 
-import { GameContext, type HandSummary, firstName, useGameView } from '../../data/game';
+import {
+  onlyOpponent,
+  GameContext,
+  type HandSummary,
+  firstName,
+  useGameView,
+} from '../../data/game';
 import { CountUp } from '../../motion/CountUp';
 import { useSheetFocus } from '../../ui/useSheetFocus';
 import dialog from '../../ui/Dialog.module.css';
@@ -38,7 +44,7 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
     client?.closeHandSummary();
   };
   const sheet = useSheetFocus(close);
-  const opponent = firstName(view.opponent.name);
+  const opponent = firstName(onlyOpponent(view.opponents).name);
   const [title, explanation] = howItEnded(summary, opponent);
 
   return (
@@ -71,7 +77,7 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
         <p className={styles.line}>{explanation}</p>
         <ul className={styles.players}>
           {(['you', 'opponent'] as const).map((player) => {
-            const score = summary[player];
+            const score = player === 'you' ? summary.you : onlyOpponent(summary.opponents);
             // Sudden death sends a player who laid down back to the last milestone.
             const next = score.advanced && !summary.suddenDeath ? 'next' : 'again';
             return (

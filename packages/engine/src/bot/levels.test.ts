@@ -117,9 +117,9 @@ describe('Hard', () => {
     const stop = block();
     const hand = [stop, num('amber', 1), num('teal', 5), num('violet', 9), num('coral', 12)];
     const calm = viewOf({ hand });
-    calm.players[1].handCount = 10;
+    calm.players[1]!.handCount = 10;
     const urgent = viewOf({ hand });
-    urgent.players[1].handCount = 2;
+    urgent.players[1]!.handCount = 2;
 
     expect(discardOf(calm, 'normal')).toBe(stop.id);
     expect(discardOf(calm, 'hard')).not.toBe(stop.id);
@@ -160,7 +160,7 @@ describe('what the player picked up', () => {
   it('shows with its face, unless it lies on the table', () => {
     const view = viewOf({ hand: [] });
     expect(recall(view, 's', [0]).pickedUp).toMatchObject([{ id: 0, face: { value: 1 } }]);
-    view.players[1].melds = [set([{ ...num('amber', 1), id: 0 }], 1)];
+    view.players[1]!.melds = [set([{ ...num('amber', 1), id: 0 }], 1)];
     expect(recall(view, 's', [0]).pickedUp).toEqual([]);
   });
 });
@@ -174,7 +174,7 @@ describe('every level', () => {
         const player = state.current;
         const view = viewFor(state, player);
         // The same game with the hidden cards of the other places swapped round.
-        const them = state.players[player === 0 ? 1 : 0];
+        const them = state.players[player === 0 ? 1 : 0]!;
         const hidden = [...them.hand, ...state.drawPile].reverse();
         const players = [...state.players] as typeof state.players;
         players[player === 0 ? 1 : 0] = { ...them, hand: hidden.slice(0, them.hand.length) };

@@ -142,7 +142,7 @@ describe('an invite to a game', () => {
 
     expect(await nextOf(stranger, 'error')).toMatchObject({ code: 'room-full' });
     expect(await stranger.closed).toBe(1008);
-    expect((await readStorage(roomOf(room.gameId))).room.seats[1].playerId).toBeNull();
+    expect((await readStorage(roomOf(room.gameId))).room.seats[1]!.playerId).toBeNull();
     expect(await invitesOf(room.bo)).toHaveLength(1);
   });
 

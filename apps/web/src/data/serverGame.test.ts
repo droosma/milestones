@@ -123,16 +123,18 @@ describe('state', () => {
       side: 'color',
       drawCount: view.drawCount,
       discardCount: 1,
-      connection: { you: 'connected', opponent: 'connected' },
+      connection: { you: 'connected', opponents: ['connected'] },
       you: { name: 'Ana', points: 0, milestone: 1, laidDown: false, melds: [] },
-      opponent: {
-        name: 'Ben',
-        rating: null,
-        milestone: 1,
-        handCount: 10,
-        melds: [],
-        otherSide: [],
-      },
+      opponents: [
+        {
+          name: 'Ben',
+          rating: null,
+          milestone: 1,
+          handCount: 10,
+          melds: [],
+          otherSide: [],
+        },
+      ],
     });
     expect(table.you.hand.map((card) => ({ id: card.id, face: card.front }))).toEqual(view.hand);
     expect(table.you.progress.total).toBe(10);
@@ -147,7 +149,7 @@ describe('state', () => {
   it('shows the other side of the opponent hand in Flip', () => {
     const view = dealt(0, 'flip');
     const table = seated(state(view)).view();
-    expect(table.opponent.otherSide.map((card) => card.front)).toEqual(view.opponentOtherSide);
+    expect(table.opponents[0]!.otherSide.map((card) => card.front)).toEqual(view.opponentOtherSide);
   });
 
   it('reports a dropped opponent, whose turn time runs on', () => {
@@ -159,7 +161,7 @@ describe('state', () => {
     vi.advanceTimersByTime(1000);
     expect(client.view().connection).toEqual({
       you: 'connected',
-      opponent: 'reconnecting',
+      opponents: ['reconnecting'],
     });
   });
 
@@ -171,10 +173,10 @@ describe('state', () => {
     const seat = { name: 'Ana', connected: true };
     socket().receive(state(dealt(), { seats: [seat, { name: 'Ben', connected: false }] }));
     vi.advanceTimersByTime(ms);
-    expect(client.view().connection.opponent).toBe(shown);
+    expect(client.view().connection.opponents[0]!).toBe(shown);
     socket().receive(state(dealt(), { seats: [seat, { name: 'Ben', connected: true }] }));
     vi.advanceTimersByTime(2000);
-    expect(client.view().connection.opponent).toBe('connected');
+    expect(client.view().connection.opponents[0]!).toBe('connected');
   });
 
   it('shows no time left once the turn time is over', () => {
@@ -297,7 +299,10 @@ describe('intents', () => {
       start: null,
       end: null,
     };
-    const [opponent, you] = view.players;
+    const [opponent, you] = view.players as [
+      PlayerView['players'][number],
+      PlayerView['players'][number],
+    ];
     const client = seated(
       state({
         ...view,
@@ -331,7 +336,10 @@ describe('intents', () => {
       start: 9,
       end: 10,
     };
-    const [you, opponent] = view.players;
+    const [you, opponent] = view.players as [
+      PlayerView['players'][number],
+      PlayerView['players'][number],
+    ];
     const client = seated(
       state({
         ...view,
@@ -398,7 +406,7 @@ describe('too many games', () => {
 /** A view in hand `handNumber` with the penalty totals by seat. */
 function after(handNumber: number, [first, second]: [number, number]): PlayerView {
   const view = dealt();
-  const [a, b] = view.players;
+  const [a, b] = view.players as [PlayerView['players'][number], PlayerView['players'][number]];
   return {
     ...view,
     handNumber,
@@ -446,8 +454,8 @@ describe('game over', () => {
     expect(client.result()).toMatchObject({
       minutes: 2,
       hands: [
-        { you: 5, opponent: 40 },
-        { you: 0, opponent: 30 },
+        { you: 5, opponents: [40] },
+        { you: 0, opponents: [30] },
       ],
     });
   });
@@ -456,8 +464,8 @@ describe('game over', () => {
     const client = seated(state(dealt(1)));
     socket().receive(gameOver);
     expect(client.result()?.hands).toEqual([
-      { you: 40, opponent: 5 },
-      { you: 30, opponent: 0 },
+      { you: 40, opponents: [5] },
+      { you: 30, opponents: [0] },
     ]);
   });
 
@@ -483,7 +491,7 @@ describe('game over', () => {
       endReason: 'resign',
       rematchGameId: null,
       minutes: 3,
-      hands: [{ you: 5, opponent: 40 }],
+      hands: [{ you: 5, opponents: [40] }],
       players: [{ name: 'Ana' }, { name: 'Ben' }],
       fairShuffle: { seed: 'abc123', seedHash: null },
     });
@@ -491,9 +499,9 @@ describe('game over', () => {
     client.rematch();
     expect(socket().sent.at(-1)).toEqual({ type: 'rematch' });
     socket().receive({ ...over, rematchVotes: [true, false] });
-    expect(client.result()?.rematchAsked).toEqual({ you: true, opponent: false });
+    expect(client.result()?.rematchAsked).toEqual({ you: true, opponents: [false] });
     socket().receive({ ...over, rematchVotes: [false, true] });
-    expect(client.result()?.rematchAsked).toEqual({ you: false, opponent: true });
+    expect(client.result()?.rematchAsked).toEqual({ you: false, opponents: [true] });
     socket().receive({ ...over, rematchRefused: { reason: 'player-gone', seat: 1 } });
     expect(client.result()?.rematchRefused).toEqual({
       reason: 'player-gone',
@@ -793,7 +801,10 @@ describe('a lay down of this turn', () => {
         end: null,
       };
     };
-    const [you, opponent] = dealt().players;
+    const [you, opponent] = dealt().players as [
+      PlayerView['players'][number],
+      PlayerView['players'][number],
+    ];
     return {
       ...view(),
       hand: [card(7, 9)],
@@ -860,10 +871,10 @@ describe('a lay down of this turn', () => {
     socket().receive(state());
 
     expect(client.view().lastEvent).toBe('Ben changed the cards on the table');
-    expect(client.view().opponent.tookBack).toBe(true);
+    expect(client.view().opponents[0]!.tookBack).toBe(true);
     expect(client.view().you).not.toHaveProperty('tookBack');
 
     socket().receive(state({ ...dealt(), handNumber: 2 }));
-    expect(client.view().opponent).not.toHaveProperty('tookBack');
+    expect(client.view().opponents[0]!).not.toHaveProperty('tookBack');
   });
 });

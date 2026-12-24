@@ -128,7 +128,7 @@ it('deals a new hand once the sheet of the last one is closed', () => {
       wentOut: 'you',
       byDiscard: true,
       you: score,
-      opponent: score,
+      opponents: [score],
       starter: 'you',
       suddenDeath: false,
     },
@@ -136,7 +136,7 @@ it('deals a new hand once the sheet of the last one is closed', () => {
   // The discard that went out: your whole hand leaves for the pile.
   expect(copies()).toHaveLength(view.you.hand.length);
   set({ handSummary: null });
-  expect(copies()).toHaveLength(view.you.hand.length + view.opponent.handCount);
+  expect(copies()).toHaveLength(view.you.hand.length + view.opponents[0]!.handCount);
 });
 
 it('shows the lay down of the opponent that ends a hand', () => {
@@ -151,12 +151,12 @@ it('shows the lay down of the opponent that ends a hand', () => {
       wentOut: 'opponent',
       byDiscard: false,
       you: score,
-      opponent: score,
+      opponents: [score],
       starter: 'you',
       suddenDeath: false,
     },
   });
-  expect(copies()).toHaveLength(view.opponent.handCount);
+  expect(copies()).toHaveLength(view.opponents[0]!.handCount);
 });
 
 it('lets the last move land when the result takes the place of the table', () => {

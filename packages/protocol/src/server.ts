@@ -4,13 +4,15 @@
 // `GameEvent` and `ActionError` field by field, except that `cardId` of `drew`
 // is optional here; the type-level tests in server.test.ts keep them in step.
 
-import { COLORS, type Result, err, ok } from '@milestones/engine';
+import { COLORS, MAX_PLAYERS, MIN_PLAYERS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
 import { BotLevel, SeatSummary } from './account.js';
 import { ReactionId } from './client.js';
+import { PlayerIndex } from './seats.js';
 
-const PlayerIndex = z.union([z.literal(0), z.literal(1)]);
+/** One entry per seat, in seat order. */
+const perSeat = <T extends z.ZodType>(entry: T) => z.array(entry).min(MIN_PLAYERS).max(MAX_PLAYERS);
 const Side = z.enum(['color', 'wild']);
 const Color = z.enum(COLORS);
 const PointParts = z.array(
@@ -66,7 +68,7 @@ export const PlayerView = z.object({
   hand: z.array(VisibleCard),
   opponentOtherSide: z.array(Face).nullable(),
   drawTopOtherSide: Face.nullable(),
-  players: z.tuple([PublicPlayer, PublicPlayer]),
+  players: perSeat(PublicPlayer),
   discardTop: VisibleCard.nullable(),
   discardCount: z.number(),
   drawCount: z.number(),
@@ -112,9 +114,9 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     handNumber: z.number(),
     wentOut: PlayerIndex.nullable(),
     reason: z.enum(['went-out', 'both-laid-down', 'last-milestone', 'no-cards']),
-    penalties: z.tuple([z.number(), z.number()]),
-    advanced: z.tuple([z.boolean(), z.boolean()]),
-    parts: z.tuple([PointParts, PointParts]).optional(),
+    penalties: perSeat(z.number()),
+    advanced: perSeat(z.boolean()),
+    parts: perSeat(PointParts).optional(),
   }),
   z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
   z.object({ type: z.literal('timedOut'), player: PlayerIndex, count: z.number() }),
@@ -210,7 +212,7 @@ export const Joined = z.object({
 export const State = z.object({
   type: z.literal('state'),
   view: PlayerView,
-  seats: z.tuple([SeatInfo, SeatInfo]),
+  seats: perSeat(SeatInfo),
   deadline: z.number().int().nullable(),
   seedHash: z
     .string()
@@ -246,7 +248,7 @@ export const GameOver = z.object({
   winner: PlayerIndex,
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']),
   seed: z.string(),
-  rematchVotes: z.tuple([z.boolean(), z.boolean()]),
+  rematchVotes: perSeat(z.boolean()),
   rematchGameId: z.string().nullable(),
   rematchRefused: z
     .object({ reason: z.enum(['too-many-games', 'player-gone', 'declined']), seat: PlayerIndex })
@@ -254,7 +256,7 @@ export const GameOver = z.object({
   summary: SeatSummary,
   startedAt: z.number().int(),
   endedAt: z.number().int(),
-  handPenalties: z.array(z.tuple([z.number(), z.number()])),
+  handPenalties: z.array(perSeat(z.number())),
   race: z.literal(true).optional(),
 });
 

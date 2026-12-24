@@ -43,7 +43,7 @@ describe('a deploy in a running game', () => {
     setClock(START + 90_000);
     const first = await rejoin(gameId, waiting.player);
     expect(first.state.deadline).toBe(START + 90_000 + TURN_MS);
-    expect(first.state.seats[onTurn.seat].connected).toBe(false);
+    expect(first.state.seats[onTurn.seat]!.connected).toBe(false);
     first.send(JSON.stringify({ type: 'claimTimeout' }));
     expect(await nextOf(first, 'error')).toMatchObject({ code: 'claim-too-early' });
     setClock(START + 100_000);
@@ -128,7 +128,7 @@ describe('a socket that a deploy closed before the deal', () => {
 
     const before = await readStorage(stub);
     // The stored flag is stale: nothing told the room of the close.
-    expect(before.room.seats[0].connected).toBe(true);
+    expect(before.room.seats[0]!.connected).toBe(true);
     expect(before.game).toBeUndefined();
 
     const back = await rejoin(gameId, host);

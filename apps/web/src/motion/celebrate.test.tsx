@@ -107,7 +107,7 @@ const summaryOf = (handNumber: number): HandSummary => ({
   wentOut: 'opponent',
   byDiscard: true,
   you: score,
-  opponent: score,
+  opponents: [score],
   starter: 'you',
   suddenDeath: false,
 });
@@ -117,13 +117,13 @@ function layDown({ client, set }: ReturnType<typeof testClient>): void {
   const view = client.view();
   set({
     you: { ...view.you, laidDown: true },
-    opponent: { ...view.opponent, laidDown: true },
+    opponents: [{ ...view.opponents[0]!, laidDown: true }],
   });
 }
 
 const notLaidDown = (): Partial<TableView> => {
-  const { opponent } = createFakeGameClient('standard-hand3').view();
-  return { opponent: { ...opponent, laidDown: false, melds: [] } };
+  const opponent = createFakeGameClient('standard-hand3').view().opponents[0]!;
+  return { opponents: [{ ...opponent, laidDown: false, melds: [] }] };
 };
 
 describe('the moments', () => {
@@ -152,7 +152,7 @@ describe('the moments', () => {
       );
     const before = segments();
     layDown(game);
-    const { milestone } = game.client.view().opponent;
+    const { milestone } = game.client.view().opponents[0]!;
     const after = segments();
     expect(after[milestone - 1]).toBe(before[0]); // done, as the first one
     expect(after.filter((name, index) => name !== before[index])).toHaveLength(1);
@@ -398,8 +398,8 @@ describe('one label for each player', () => {
   it('shows one for each player for a block with a lay down', () => {
     const game = testClient(notLaidDown());
     render(<Table client={game.client} />);
-    const { opponent } = game.client.view();
-    game.set({ opponent: { ...opponent, laidDown: true }, block: { at: 'you', count: 1 } });
+    const opponent = game.client.view().opponents[0]!;
+    game.set({ opponents: [{ ...opponent, laidDown: true }], block: { at: 'you', count: 1 } });
     wait(400);
     expect(labels()).toEqual(['You are blocked', 'Laid down']);
     game.set({ block: { at: 'opponent', count: 2 } });
@@ -459,10 +459,11 @@ describe('a lay down that ends the hand of a race', () => {
 
   it('marks the row of the opponent when their lay down ends the hand', () => {
     const table = testClient({ race: true });
-    const { you, opponent, handNumber } = table.client.view();
+    const { you, opponents, handNumber } = table.client.view();
+    const opponent = opponents[0]!;
     table.set({
       you: { ...you, laidDown: true },
-      opponent: { ...opponent, laidDown: false },
+      opponents: [{ ...opponent, laidDown: false }],
     });
     render(<Table client={table.client} />);
     table.set({
@@ -473,7 +474,7 @@ describe('a lay down that ends the hand of a race', () => {
         ...summaryOf(handNumber),
         wentOut: null,
         bothLaidDown: true,
-        opponent: { ...score, advanced: true },
+        opponents: [{ ...score, advanced: true }],
       },
     });
     wait(500);

@@ -8,7 +8,7 @@ import { type Card, type Color, type Face, createDeck, faceOf, penaltyPoints } f
 import { type RunEnd, canHit, hit, hitPair, pairHits } from '../hits.js';
 import { type LaidMeld } from '../melds.js';
 import { type Milestone, getProfile } from '../profiles.js';
-import { type PlayerIndex, other } from '../state.js';
+import { type PlayerIndex, nextSeat, otherSeats } from '../state.js';
 import { type PlayerView, type VisibleCard } from '../view.js';
 import { chooseDraw } from './draw.js';
 import { toCard, toLaidMeld } from './laid.js';
@@ -93,7 +93,7 @@ function drawableFaces(view: PlayerView, milestone: Milestone): { face: Face; co
 /** How much the opponent gains from `card` on top of the discard pile: 2 when
  *  they can hit it on the table, 1 when it goes with what they picked up. */
 function dangerOf(view: PlayerView, memory: BotMemory): (card: VisibleCard) => number {
-  const them = view.players[other(view.you)]!;
+  const them = view.players[nextSeat(view.you, view.players.length)]!;
   const melds = view.players.flatMap((player) => player.melds).map(toLaidMeld);
   const { milestones } = getProfile(view.profileId);
   const milestone = milestones[them.milestone]!;
@@ -151,7 +151,7 @@ function goesWith(taken: Face, face: Face, milestone: Milestone): boolean {
  *  the opponent is about to score, or the extra turn can finish something. */
 function goodMomentForBlock(view: PlayerView): boolean {
   const me = view.players[view.you]!;
-  const them = view.players[other(view.you)]!;
+  const them = view.players[nextSeat(view.you, view.players.length)]!;
   return (
     me.laidDown ||
     them.laidDown ||
@@ -212,7 +212,8 @@ const SEARCH_LIMIT = 2000;
  *  null when there are none. Unlike the plain hits it tries every order and
  *  both ends of a run for a wild. */
 function goingOut(view: PlayerView): Hit | null {
-  const table: Table = ([view.you, other(view.you)] as const).flatMap((owner) =>
+  const owners = [view.you, ...otherSeats(view.you, view.players.length)];
+  const table: Table = owners.flatMap((owner) =>
     view.players[owner]!.melds.map((meld, meldIndex) => ({
       owner,
       meldIndex,

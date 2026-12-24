@@ -1,7 +1,7 @@
 // The numbers of each player in one game, all derived from its event log
 // (DESIGN.md section 9). Pure: no I/O.
 
-import { type PlayerIndex, other } from '@milestones/engine';
+import type { PlayerIndex } from '@milestones/engine';
 import type { SeatSummary, ServerMessage } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
@@ -21,8 +21,9 @@ const emptySummary = (): SeatSummary => ({
 
 export function summarize(
   log: readonly { at: number; entry: LogEntry }[],
-): [SeatSummary, SeatSummary] {
-  const seats: [SeatSummary, SeatSummary] = [emptySummary(), emptySummary()];
+  players: number,
+): SeatSummary[] {
+  const seats = Array.from({ length: players }, emptySummary);
   let turnStart = 0;
   // Who was away at some time since `turnStart`.
   const dropped = new Set<PlayerIndex>();
@@ -42,17 +43,17 @@ export function summarize(
       continue;
     }
     if (entry.type === 'drop') {
-      seats[entry.seat].drops += 1;
+      seats[entry.seat]!.drops += 1;
       dropped.add(entry.seat);
       unreturned.add(entry.seat);
       continue;
     }
     if (entry.type === 'rejoin') {
       if (!entry.afterDeploy) {
-        seats[entry.seat].reconnects += 1;
+        seats[entry.seat]!.reconnects += 1;
         // The log has no drop from before the deal: its return counts it, so
         // that a seat never has more reconnects than drops.
-        seats[entry.seat].drops += unreturned.delete(entry.seat) ? 0 : 1;
+        seats[entry.seat]!.drops += unreturned.delete(entry.seat) ? 0 : 1;
       }
       // A player who comes back in this turn was away in it, also after a drop
       // in an earlier turn or before the deal, which the log does not have.
@@ -62,25 +63,26 @@ export function summarize(
 
     for (const event of entry.events) {
       if (event.type === 'hit') {
-        seats[event.player].hits += 1;
+        seats[event.player]!.hits += 1;
         turnHits += 1;
       } else if (event.type === 'tookBack') {
-        seats[event.player].hits -= turnHits;
+        seats[event.player]!.hits -= turnHits;
         turnHits = 0;
       } else if (event.type === 'blocked') {
-        seats[event.player].blocksReceived += 1;
-        seats[other(event.player)].blocksPlayed += 1;
+        seats[event.player]!.blocksReceived += 1;
+        // A Block hits the next seat, so the seat before it played it.
+        seats[(event.player + players - 1) % players]!.blocksPlayed += 1;
       } else if (event.type === 'handEnded') {
-        for (const seat of [0, 1] as const) {
-          seats[seat].hands += 1;
-          seats[seat].milestones += event.advanced[seat] ? 1 : 0;
-          seats[seat].penalty += event.penalties[seat];
+        for (const [seat, summary] of seats.entries()) {
+          summary.hands += 1;
+          summary.milestones += event.advanced[seat] ? 1 : 0;
+          summary.penalty += event.penalties[seat]!;
         }
       }
     }
 
     if (entry.type === 'timeout') {
-      seats[entry.seat].timeouts += 1;
+      seats[entry.seat]!.timeouts += 1;
       startTurn(at);
       continue;
     }
@@ -93,7 +95,7 @@ export function summarize(
           (event.reason === 'both-laid-down' || event.reason === 'last-milestone')),
     );
     if (ended && !dropped.has(entry.seat)) {
-      seats[entry.seat].turnMs.push(at - turnStart);
+      seats[entry.seat]!.turnMs.push(at - turnStart);
     }
     // A draw that finds no card ends the hand without ending a turn by a move.
     if (ended || entry.events.some((event) => event.type === 'handStarted')) {

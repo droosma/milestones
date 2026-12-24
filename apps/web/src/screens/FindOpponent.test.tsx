@@ -338,7 +338,7 @@ describe('Find an opponent', () => {
 describe('Block', () => {
   function table(client: StatsClient) {
     const game = createFakeGameClient('standard-hand3');
-    const name = game.view().opponent.name.split(' ')[0]!;
+    const name = game.view().opponents[0]!.name.split(' ')[0]!;
     return {
       name,
       shown: show(

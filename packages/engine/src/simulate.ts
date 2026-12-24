@@ -14,7 +14,7 @@ import {
   type PlayerIndex,
   allCardIds,
   newGame,
-  other,
+  nextSeat,
 } from './state.js';
 import { viewFor } from './view.js';
 
@@ -29,8 +29,8 @@ export type SimulationResult = {
 
 /** The coin toss of the simulation (DESIGN.md section 6): the starter comes
  *  from the seed, so the same seed always gives the same game. */
-function starterFor(seed: string): PlayerIndex {
-  const [starter] = nextInt(seedRng(seed), 2);
+function starterFor(seed: string, players: number): PlayerIndex {
+  const [starter] = nextInt(seedRng(seed), players);
   return starter as PlayerIndex;
 }
 
@@ -40,7 +40,7 @@ function starterFor(seed: string): PlayerIndex {
 export function simulateGame(
   profileId: ProfileId,
   seed: string,
-  levels: readonly [BotLevel, BotLevel] = ['normal', 'normal'],
+  levels: readonly BotLevel[] = ['normal', 'normal'],
   maxActions = 20000,
   options: GameOptions = {},
 ): SimulationResult {
@@ -49,12 +49,13 @@ export function simulateGame(
   for (const card of createDeck(getProfile(profileId).deck)) {
     expected.set(card.id, (expected.get(card.id) ?? 0) + 1);
   }
-  let state = newGame(profileId, seed, starterFor(seed), options);
+  const players = levels.length;
+  let state = newGame(profileId, seed, starterFor(seed, players), { ...options, players });
   let actions = 0;
   let flips = 0;
   let turns = 0;
   // By seat: the cards that player took from the discard pile and still holds.
-  const picked: [number[], number[]] = [[], []];
+  const picked: number[][] = levels.map(() => []);
 
   while (state.status === 'playing') {
     if (state.step === 'hand-over') {
@@ -66,8 +67,8 @@ export function simulateGame(
 
     const player = state.current;
     const view = viewFor(state, player);
-    const memory = recall(view, seed, picked[other(player)]!);
-    const action: Action = chooseAction(view, levels[player], memory);
+    const memory = recall(view, seed, picked[nextSeat(player, players)]!);
+    const action: Action = chooseAction(view, levels[player]!, memory);
     const result = applyAction(state, player, action);
     if (!result.ok) {
       throw new Error(
@@ -77,8 +78,8 @@ export function simulateGame(
 
     state = result.value.state;
     actions += 1;
-    for (const seat of [0, 1] as const) {
-      picked[seat] = notePickups(picked[seat], result.value.events, seat);
+    for (const [seat, ids] of picked.entries()) {
+      picked[seat] = notePickups(ids, result.value.events, seat as PlayerIndex);
     }
     for (const event of result.value.events) {
       if (event.type === 'drew') {

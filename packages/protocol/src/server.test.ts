@@ -95,7 +95,7 @@ describe('parseServerMessage', () => {
 
   it('round-trips a state with a meld on the table', () => {
     const state: GameState = newGame('flip', 'seed', 0);
-    const [card, ...hand] = state.players[0].hand;
+    const [card, ...hand] = state.players[0]!.hand;
     const meld = {
       kind: 'set' as const,
       cards: [card!],
@@ -107,7 +107,7 @@ describe('parseServerMessage', () => {
     };
     const withMeld: GameState = {
       ...state,
-      players: [{ ...state.players[0], hand, melds: [meld] }, state.players[1]],
+      players: [{ ...state.players[0]!, hand, melds: [meld] }, state.players[1]!],
     };
     const message = stateMessage(viewFor(withMeld, 1));
     expect(parseJson(message)).toEqual({ ok: true, value: message });
@@ -149,7 +149,7 @@ describe('parseServerMessage', () => {
       null,
       [],
       { type: 'fly' },
-      { ...joined, seat: 2 },
+      { ...joined, seat: 6 },
       { ...joined, gameId: undefined },
       { ...state, view: { ...view, hand: undefined } },
       { ...state, seats: [seats[0]] },

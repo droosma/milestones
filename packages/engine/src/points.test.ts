@@ -75,9 +75,9 @@ describe('penaltyParts', () => {
         expect(handEnded?.type).toBe('handEnded');
         if (handEnded?.type !== 'handEnded') continue;
         for (const seat of [0, 1] as const) {
-          const sum = handEnded.parts![seat].reduce((total, p) => total + p.count * p.value, 0);
+          const sum = handEnded.parts![seat]!.reduce((total, p) => total + p.count * p.value, 0);
           const cards = state.players[seat]!.hand;
-          expect(sum).toBe(handEnded.penalties[seat]);
+          expect(sum).toBe(handEnded.penalties[seat]!);
           expect(sum).toBe(
             cards.reduce(
               (total, card) => total + penaltyPoints(faceOf(card, state.side), scoring),

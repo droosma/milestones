@@ -160,7 +160,7 @@ async function playAway(room: BotGame) {
     }
     client.close();
     await vi.waitFor(async () =>
-      expect((await readStorage(room.stub)).room.seats[0].connected).toBe(false),
+      expect((await readStorage(room.stub)).room.seats[0]!.connected).toBe(false),
     );
   }
 }
@@ -188,7 +188,7 @@ async function giveBot(room: BotGame, hand: Card[]) {
   await runInDurableObject(room.stub, async (_room, ctx) => {
     const current = (await getGame(ctx.storage))!;
     const players = [...current.state.players] as StoredGame['state']['players'];
-    players[1] = { ...players[1], hand };
+    players[1] = { ...players[1]!, hand };
     const state = { ...current.state, players, current: 1 as const, step: 'play' as const };
     await putGame(ctx.storage, { ...current, state, botAt: now });
   });
@@ -304,7 +304,7 @@ describe('a full game against the bot', () => {
       for (const [view] of seen.mock.calls) {
         expect(view.you).toBe(1);
         expect(view).not.toHaveProperty('drawPile');
-        expect(view.players[0]).not.toHaveProperty('hand');
+        expect(view.players[0]!).not.toHaveProperty('hand');
       }
       const played = await events(room);
       if (mode === 'flip') {
@@ -361,7 +361,7 @@ describe('the turn of the bot', () => {
     await runInDurableObject(room.stub, async (_room, ctx) => {
       const current = (await getGame(ctx.storage))!;
       const players = [...current.state.players] as StoredGame['state']['players'];
-      players[0] = { ...players[0], hand: [cardsOf('express', 'block')[1]!, ...players[0].hand] };
+      players[0] = { ...players[0]!, hand: [cardsOf('express', 'block')[1]!, ...players[0]!.hand] };
       const state = { ...current.state, players, current: 0 as const, step: 'play' as const };
       await putGame(ctx.storage, { ...current, state, botAt: undefined });
     });

@@ -26,7 +26,7 @@ export function usableCards(view: TableView): ReadonlySet<CardId> {
   if (view.step !== 'play') {
     return new Set();
   }
-  const melds = [...view.you.melds, ...view.opponent.melds];
+  const melds = [...view.you.melds, ...view.opponents.flatMap((opponent) => opponent.melds)];
   return new Set(
     view.you.hand
       .filter(
@@ -45,7 +45,7 @@ export function lastPair(view: TableView): boolean {
   if (view.step !== 'play' || !laidDown || hand.length !== 2) {
     return false;
   }
-  return [...view.you.melds, ...view.opponent.melds].some((meld) =>
+  return [...view.you.melds, ...view.opponents.flatMap((opponent) => opponent.melds)].some((meld) =>
     hand.some((card) => pairHits(meld, card, hand, view.side).length > 0),
   );
 }

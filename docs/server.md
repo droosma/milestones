@@ -775,7 +775,7 @@ A row of `game_players`, one for each seat:
 
 ### Game summary
 
-`summarize` in `apps/server/src/summary.ts` derives the numbers of both seats
+`summarize` in `apps/server/src/summary.ts` derives the numbers of each seat
 from the event log alone. They are stored in `game_players.summary`.
 
 | Field            | Definition                                                                 |
@@ -784,7 +784,7 @@ from the event log alone. They are stored in `game_players.summary`.
 | `milestones`     | scored hands in which the seat had laid down its milestone                 |
 | `penalty`        | the sum of the seat's penalty points over the scored hands                 |
 | `hits`           | `hit` events of the seat that stayed; a pair is one hit                    |
-| `blocksPlayed`   | `blocked` events of the other seat                                         |
+| `blocksPlayed`   | `blocked` events of the next seat: the Blocks the seat played              |
 | `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
 | `timeouts`       | `timeout` entries of the seat, which only old logs have                    |
 | `drops`          | `drop` entries of the seat, and returns that have no such entry            |
@@ -996,22 +996,22 @@ are already written readable.
 
 Written when the game is created.
 
-| Field            | Type           | Meaning                                                               |
-| ---------------- | -------------- | --------------------------------------------------------------------- |
-| `gameId`         | string         | the id of the Durable Object                                          |
-| `mode`           | profile id     | `standard`, `express` or `flip`                                       |
-| `createdAt`      | number         | creation time, epoch milliseconds                                     |
-| `waitingSince`   | number, absent | when the second player took the seat                                  |
-| `seats`          | two `Seat`s    | seat 0 is the creator                                                 |
-| `invitedId`      | string, absent | the friend the second seat is kept for                                |
-| `race`           | `true`, absent | a [race](#race)                                                       |
-| `rematchOf`      | string or null | null for a new game                                                   |
-| `rematchVotes`   | two booleans   | `[false, false]` for a new game                                       |
-| `rematchGameId`  | string or null | null for a new game                                                   |
-| `rematchAskedAt` | number, absent | when the first rematch vote came                                      |
-| `ending`         | `Ending`       | absent until the game ends                                            |
-| `summaries`      | two summaries  | absent until the game ends; the [summary](#game-summary) of each seat |
-| `record`         | object         | absent until the game ends; the times and penalties of `gameOver`     |
+| Field            | Type            | Meaning                                                               |
+| ---------------- | --------------- | --------------------------------------------------------------------- |
+| `gameId`         | string          | the id of the Durable Object                                          |
+| `mode`           | profile id      | `standard`, `express` or `flip`                                       |
+| `createdAt`      | number          | creation time, epoch milliseconds                                     |
+| `waitingSince`   | number, absent  | when the second player took the seat                                  |
+| `seats`          | `Seat` per seat | seat 0 is the creator                                                 |
+| `invitedId`      | string, absent  | the friend the second seat is kept for                                |
+| `race`           | `true`, absent  | a [race](#race)                                                       |
+| `rematchOf`      | string or null  | null for a new game                                                   |
+| `rematchVotes`   | booleans        | one per seat, all `false` for a new game                              |
+| `rematchGameId`  | string or null  | null for a new game                                                   |
+| `rematchAskedAt` | number, absent  | when the first rematch vote came                                      |
+| `ending`         | `Ending`        | absent until the game ends                                            |
+| `summaries`      | summaries       | absent until the game ends; the [summary](#game-summary) of each seat |
+| `record`         | object          | absent until the game ends; the times and penalties of `gameOver`     |
 
 An `Ending` is what a finished room still has to do. Times are in epoch
 milliseconds. A room that finished before games were saved has none until it
@@ -1250,6 +1250,10 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 ### Server messages
 
+A seat (`player`, `owner`, `starter`, `winner`, `from`) is a number from 0 to 5.
+Every list per seat (`seats`, `view.players`, `rematchVotes`, each entry of
+`handPenalties`) holds 2 to 6 entries. A room has 2 seats for now.
+
 #### `joined`
 
 Sent once after a join.
@@ -1361,14 +1365,14 @@ Each game event has its own `type`:
 | `timedOut`    | `player`, `count`                                                                     |
 | `gameEnded`   | `winner`                                                                              |
 
-`penalties` is a pair of numbers and `advanced` a pair of booleans, by player
-index. `reason` is `went-out`, `both-laid-down`, `last-milestone` or
+`penalties` is a list of numbers and `advanced` a list of booleans, one entry
+per seat (2 to 6), by player index. `reason` is `went-out`, `both-laid-down`, `last-milestone` or
 `no-cards`; the middle two happen in a [race](#race) only.
 
-`parts` is a pair of lists by player index, how `penalties` are made up: each
+`parts` is a list per seat, by player index, how `penalties` are made up: each
 entry is `{ kind, count, value }` with the `kind` `low`, `high`, `wild` or
-`block`, only the kinds that are there, the highest value first. Both players
-get both lists; they hold counts, never cards. It is absent in a race and in a
+`block`, only the kinds that are there, the highest value first. Every player
+gets every list; they hold counts, never cards. It is absent in a race and in a
 hand logged before the server kept it.
 
 #### `error`
@@ -1404,7 +1408,7 @@ The end of the game.
 | `winner`         | player index                                              |
 | `endReason`      | `completed`, `resign`, `timeout-forfeit` or `abandon`     |
 | `seed`           | string, the revealed shuffle seed                         |
-| `rematchVotes`   | two booleans: who asked for a rematch, by seat            |
+| `rematchVotes`   | a boolean per seat: who asked for a rematch               |
 | `rematchGameId`  | string or null                                            |
 | `rematchRefused` | absent, or `{ reason, seat }`: a rematch was just refused |
 | `summary`        | the [summary](#game-summary) of the receiving seat        |

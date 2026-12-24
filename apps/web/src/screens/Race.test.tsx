@@ -481,7 +481,7 @@ describe('the celebration in a race', () => {
     ...base,
     race: true,
     you: { ...base.you, laidDown: false },
-    opponent: { ...base.opponent, laidDown: true },
+    opponents: [{ ...base.opponents[0]!, laidDown: true }],
   };
   const score = { points: 0, total: 0, milestone: 4, advanced: true };
   const summary: HandSummary = {
@@ -489,7 +489,7 @@ describe('the celebration in a race', () => {
     wentOut: null,
     byDiscard: false,
     you: score,
-    opponent: score,
+    opponents: [score],
     starter: 'you',
     suddenDeath: false,
     bothLaidDown: true,
@@ -499,7 +499,7 @@ describe('the celebration in a race', () => {
     step: 'done',
     handNumber: base.handNumber + 1,
     handSummary: summary,
-    opponent: { ...base.opponent, laidDown: false },
+    opponents: [{ ...base.opponents[0]!, laidDown: false }],
   };
 
   it('shows your milestone when your lay down ends the hand', () => {
@@ -513,7 +513,7 @@ describe('the celebration in a race', () => {
     const youFirst: TableView = {
       ...was,
       you: { ...base.you, laidDown: true },
-      opponent: { ...base.opponent, laidDown: false },
+      opponents: [{ ...base.opponents[0]!, laidDown: false }],
     };
     const after = { ...next, you: { ...base.you, laidDown: false } };
     expect(momentsBetween(youFirst, after)).toEqual([

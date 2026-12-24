@@ -95,20 +95,20 @@ behind `#/game/<id>`.
 
 The one interface every table screen reads:
 
-| Method                                               | What it does                                                                                                                                                                                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `view()`                                             | the current `TableView`, the same object until the next change                                                                                                                                                                        |
-| `subscribe(listener)`                                | registers a listener for the next change and returns the removal                                                                                                                                                                      |
-| `draw(source)`                                       | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                                                     |
-| `discard(cardId)`                                    | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                                                        |
-| `layDown(groups)`                                    | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                                                             |
-| `takeBack()`                                         | takes back the lay down of this turn, with the cards added since. Ignored unless `you.takeBack` is there in the play step.                                                                                                            |
-| `changeLayDown(groups)`                              | `takeBack` and `layDown` in one step, checked like `layDown`.                                                                                                                                                                         |
-| `hit(cardId, owner, meldIndex, end?, secondCardId?)` | adds a hand card, or with `secondCardId` a pair, to a laid-down meld, yours (`owner` 0) or the opponent's (1), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
-| `resign()`                                           | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                                                  |
-| `arrangement()`                                      | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                                                               |
-| `result()`                                           | the `GameResult` end state of the game, or null while the game runs                                                                                                                                                                   |
-| `closeHandSummary()`                                 | drops `handSummary` from the view, on this device only                                                                                                                                                                                |
+| Method                                               | What it does                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view()`                                             | the current `TableView`, the same object until the next change                                                                                                                                                                                                    |
+| `subscribe(listener)`                                | registers a listener for the next change and returns the removal                                                                                                                                                                                                  |
+| `draw(source)`                                       | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                                                                                 |
+| `discard(cardId)`                                    | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                                                                                    |
+| `layDown(groups)`                                    | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                                                                                         |
+| `takeBack()`                                         | takes back the lay down of this turn, with the cards added since. Ignored unless `you.takeBack` is there in the play step.                                                                                                                                        |
+| `changeLayDown(groups)`                              | `takeBack` and `layDown` in one step, checked like `layDown`.                                                                                                                                                                                                     |
+| `hit(cardId, owner, meldIndex, end?, secondCardId?)` | adds a hand card, or with `secondCardId` a pair, to a laid-down meld, yours (`owner` 0) or an opponent's (1 and up, in the order of play), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
+| `resign()`                                           | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                                                                              |
+| `arrangement()`                                      | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                                                                                           |
+| `result()`                                           | the `GameResult` end state of the game, or null while the game runs                                                                                                                                                                                               |
+| `closeHandSummary()`                                 | drops `handSummary` from the view, on this device only                                                                                                                                                                                                            |
 
 `createFakeGameClient(sceneId)` builds the fake client for a scene; an
 unknown scene id throws.
@@ -165,14 +165,16 @@ The rules of the seam, for both clients:
 number, the turn `step` (`'draw'`, `'play'` or `'done'`), the timer
 (`secondsLeft` of `secondsTotal`), the `side` in play for Flip, the local
 player as `YouView` (name, penalty points, milestone, hand, melds, laid
-Down, and the `progress` of the milestone), the opponent as `OpponentView`
+Down, and the `progress` of the milestone), `opponents`, a list of `OpponentView` in the order of play from your seat
 (the same plus the rating, the avatar colour, the hidden hand only as
 `handCount`, and Flip's `otherSide`), the draw count, Flip's
 `drawTopOtherSide` — the other side of the draw pile's top card, as a face
 only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
 — the discard top and count, the card drawn this turn (`drawnCardId`) and the
 `lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
-null), `paused` and `connection`: whether you and the opponent are connected.
+null), `paused` and `connection`: whether you and each opponent are connected.
+The screens show a duel: `onlyOpponent(list)` gives the entry of the only
+opponent, and throws for any other number.
 `handSummary` is the hand that just ended, or null.
 The fake client reports both connected. The server has no pause, so the server
 client reports `paused: false`.
@@ -220,7 +222,7 @@ Scenes are built from real engine cards (`createDeck`, `faceOf`,
 load instead of drawing a wrong table.
 
 To add a scene, write a factory that returns a `SceneData` — mode, hand
-number, step, timer, side, the `you` and `opponent` views, `drawCount`,
+number, step, timer, side, the `you` view, the `opponents` views, `drawCount`,
 `drawTopOtherSide` (or null), the `scriptedDraws` order, the `discardPile`,
 the `arrangement` (or null) and the `result` (or null) — and register its id
 in `SCENES`. Open it with

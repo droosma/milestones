@@ -79,14 +79,14 @@ describe('Connection banner', () => {
   });
 
   it('names a disconnected opponent without a countdown', () => {
-    renderBoard(patchedClient({ connection: { you: 'connected', opponent: 'reconnecting' } }));
+    renderBoard(patchedClient({ connection: { you: 'connected', opponents: ['reconnecting'] } }));
     expect(screen.getByText('Mira K. disconnected').getAttribute('role')).toBe('status');
   });
 
   it('shows that you are reconnecting', () => {
     renderBoard(
       patchedClient({
-        connection: { you: 'reconnecting', opponent: 'connected' },
+        connection: { you: 'reconnecting', opponents: ['connected'] },
       }),
     );
     expect(screen.getByText('Reconnecting…').getAttribute('role')).toBe('status');

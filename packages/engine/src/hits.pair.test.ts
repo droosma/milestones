@@ -158,8 +158,8 @@ describe('a hit action with a pair', () => {
   it.each([0, 1] as const)('moves both cards onto the run of seat %i', (owner) => {
     const result = applyAction(game(owner, [first, second, other]), 0, action(owner));
     if (!result.ok) throw new Error(result.error);
-    expect(result.value.state.players[0].hand).toEqual([other]);
-    expect(result.value.state.players[owner].melds[0]!.end).toBe(11);
+    expect(result.value.state.players[0]!.hand).toEqual([other]);
+    expect(result.value.state.players[owner]!.melds[0]!.end).toBe(11);
     expect(result.value.events).toEqual([
       {
         type: 'hit',

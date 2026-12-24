@@ -67,7 +67,7 @@ export const BOT_DELAY_MS = 1000;
 
 /** How long the running game of the room is kept without a move. */
 export const idleMs = ({ pace, seats }: Room) => {
-  if (seats[1].bot) {
+  if (seats[1]!.bot) {
     return BOT_IDLE_GAME_MS;
   }
   return pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
@@ -123,7 +123,7 @@ export function saveDelay(attempts: number): number {
  *  relaxed link works for 7 days from the creation of the game, whoever came
  *  and went since. */
 export const waitEndsAt = ({ pace, seats, createdAt, waitingSince }: Room) =>
-  pace === 'relaxed' && !seats[1].playerId && !seats[1].bot
+  pace === 'relaxed' && !seats[1]!.playerId && !seats[1]!.bot
     ? createdAt + RELAXED_INVITE_TTL_MS
     : (waitingSince ?? createdAt) + JOIN_TIMEOUT_MS;
 
@@ -151,7 +151,7 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
           game.remindAt ?? null,
         ]
       : [
-          room.invitedId !== undefined && !room.seats[1].playerId
+          room.invitedId !== undefined && !room.seats[1]!.playerId
             ? room.createdAt + inviteTtlMs(room.pace)
             : waitEndsAt(room),
         ];

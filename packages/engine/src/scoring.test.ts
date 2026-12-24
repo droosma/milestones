@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createDeck, faceOf, penaltyPoints } from './cards.js';
 import { PROFILES } from './profiles.js';
 import { endHand } from './scoring.js';
-import { type GameState, allCardIds, newGame, other } from './state.js';
+import { type GameState, allCardIds, newGame, duelOpponent } from './state.js';
 import { block, deckIds, n, sorted, wild } from './test-helpers.js';
 
 describe('endHand scoring', () => {
@@ -206,7 +206,7 @@ describe('endHand the next hand', () => {
     const { state: next, events } = endHand(state);
 
     expect(next.handNumber).toBe(2);
-    expect(next.handStarter).toBe(other(state.handStarter));
+    expect(next.handStarter).toBe(duelOpponent(state.handStarter, 2));
     expect(next.side).toBe('color');
     expect(next.step).toBe('draw');
     expect(next.current).toBe(next.handStarter);

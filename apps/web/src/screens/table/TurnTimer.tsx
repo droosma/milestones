@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 
-import { useGameView } from '../../data/game';
+import { onlyOpponent, useGameView } from '../../data/game';
 import { formatTimeLeft } from '../../data/relaxed';
 import { useCountdown } from '../../ui/useCountdown';
 import { useSizes } from '../../ui/useSizes';
@@ -14,7 +14,7 @@ const URGENT_SECONDS = 15;
  *  counts no seconds: a relaxed one and one against the bot. */
 export function TurnTimer(): JSX.Element {
   const view = useGameView();
-  return view.opponent.bot || view.relaxed ? <TurnMark /> : <CountdownRing />;
+  return onlyOpponent(view.opponents).bot || view.relaxed ? <TurnMark /> : <CountdownRing />;
 }
 
 /** Takes the place and the size of the ring. The step line announces the turn,
@@ -26,7 +26,9 @@ function TurnMark(): JSX.Element {
   // Ticks, so that the time left of a relaxed game stays right.
   useCountdown(view.deadline, view.paused);
   // The mark is too small for a name: only its accessible name carries it.
-  const whose = view.relaxed ? `${view.opponent.name}'s turn` : `${view.opponent.name} is playing`;
+  const whose = view.relaxed
+    ? `${onlyOpponent(view.opponents).name}'s turn`
+    : `${onlyOpponent(view.opponents).name} is playing`;
   return (
     <div
       className={yourTurn ? `${styles.turnMark} ${styles.turnMarkYours}` : styles.turnMark}
@@ -58,7 +60,7 @@ function CountdownRing(): JSX.Element {
       secondsLeft={secondsLeft}
       turnSeconds={view.secondsTotal}
       label={yourTurn ? 'Your turn' : 'Their turn'}
-      owner={yourTurn ? undefined : view.opponent.name}
+      owner={yourTurn ? undefined : onlyOpponent(view.opponents).name}
       urgent={yourTurn && secondsLeft <= URGENT_SECONDS}
     />
   );

@@ -5,8 +5,12 @@ import { applyAction, chooseAction, newGame, viewFor } from '@milestones/engine'
 
 import { type FinishedGame, readLog, saveGame } from '../src/games.js';
 import type { LoggedEntry } from '../src/storage.js';
-import { summarize } from '../src/summary.js';
+import { summarize as summarizeSeats } from '../src/summary.js';
 import { signIn } from './helpers.js';
+import type { SeatSummary } from '@milestones/protocol';
+
+const summarize = (log: Parameters<typeof summarizeSeats>[0]) =>
+  summarizeSeats(log, 2) as [SeatSummary, SeatSummary];
 
 /** A whole Standard game of two bots, with the log that its room would keep. */
 function botGame() {

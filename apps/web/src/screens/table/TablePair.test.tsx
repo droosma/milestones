@@ -29,7 +29,7 @@ function renderPairs(values: (number | null)[]): GameClient {
       mode: 'express',
       step: 'play',
       you: { ...scene.you, hand, laidDown: true, melds: [] },
-      opponent: { ...scene.opponent, melds: [run.value] },
+      opponents: [{ ...scene.opponents[0]!, melds: [run.value] }],
     };
   };
   const client = createFakeGameClient('pairs');
@@ -61,7 +61,7 @@ describe('adding a pair', () => {
     expect(target.textContent).toBe('Both 11s');
     await user.click(target);
 
-    expect(client.view().opponent.melds[0]!.end).toBe(11);
+    expect(client.view().opponents[0]!.melds[0]!.end).toBe(11);
     expect(client.view().you.hand).toHaveLength(2);
     expect(
       within(screen.getByRole('group', { name: 'Laid-down melds' })).getAllByRole('img'),

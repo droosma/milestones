@@ -66,7 +66,7 @@ describe('take back and change', () => {
 
     expect(theirs.events).toEqual([{ type: 'tookBack', player: game.onTurn.seat }]);
     expect(mine.state.view.hand.map(({ id }) => id)).toEqual([...ODDS, FIFTH_ODD, KEPT]);
-    expect(mine.state.view.players[game.onTurn.seat]).toMatchObject({
+    expect(mine.state.view.players[game.onTurn.seat]!).toMatchObject({
       laidDown: false,
       melds: [],
     });

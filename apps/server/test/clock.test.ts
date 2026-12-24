@@ -111,7 +111,7 @@ describe('nextAlarm of a saved room', () => {
 });
 
 describe('voteEndsAt', () => {
-  const voted = (rematchVotes: [boolean, boolean], rematchGameId: string | null = null) =>
+  const voted = (rematchVotes: boolean[], rematchGameId: string | null = null) =>
     ({ rematchVotes, rematchGameId, rematchAskedAt: 1_000 }) as Room;
 
   it.each([
