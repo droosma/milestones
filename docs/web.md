@@ -1424,11 +1424,17 @@ _createServerGameClient_. **Rematch** sends the request to the server and is dis
 connected.
 
 The shuffle check (`src/data/shuffle.ts`) hashes the revealed seed with Web
-Crypto in the browser and compares it with the `seedHash` of the deal. The line
-says that they match, warns that they do not, or says that nothing was checked
-(no hash is kept, or the page has no `crypto.subtle`, which needs a secure
-context). **Details** shows the seed and the hash. The check says nothing about
-how the deck follows from the seed.
+Crypto in the browser and compares it with the `seedHash` of the deal. While it
+runs the line says "Checking the shuffle…", then "Fair shuffle: checked" with a
+green shield, or the warning "The shuffle check failed. The cards may have been
+changed during the game.", or "The shuffle could not be checked" (no hash is
+kept, or the page has no `crypto.subtle`, which needs a secure context).
+**What is this?** says: "The order of the cards was fixed before the first card
+was dealt. Milestones gave your device a fingerprint of it at the start and the
+key to it at the end." With a match it adds: "They match, so the order was not
+changed during the game." Below, smaller, are the hash as "Fingerprint at the
+start" and the seed as "Key at the end". The check says nothing about how the
+deck follows from the seed.
 
 On the fake scenes, the six KPI tiles (Avg turn, Hands won, Hits, Blocks played,
 Wilds used, Milestones), the rating before and after, the player avatars and the

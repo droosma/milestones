@@ -167,8 +167,8 @@
   font-size: 17px;
 }
 
-/* The fair shuffle line: the shield, the outcome and Details, which opens
-   below the line. */
+/* The fair shuffle line: the shield, the outcome and "What is this?", which
+   opens below the line. */
 
 .fair {
   display: flex;
@@ -199,8 +199,17 @@
   flex-basis: 100%;
 }
 
+.fairExplanation {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 400;
+}
+
+/* Smaller than the explanation above them. */
 .fairValues {
   margin: var(--space-2) 0 0;
+  font-size: 0.9em;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
