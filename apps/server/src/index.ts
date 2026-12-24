@@ -22,7 +22,7 @@ const CreateGame = z.object({
   mode: z.enum(Object.keys(PROFILES) as [ProfileId, ...ProfileId[]]),
   /** The second seat is kept for the friend of this friendship. */
   friendshipId: z.string().optional(),
-  /** The bot takes the second seat. */
+  /** The bot takes the second seat. The web app starts using it in #480. */
   opponent: z.literal('bot').optional(),
 });
 
