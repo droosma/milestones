@@ -6,7 +6,7 @@ import { BlockContext } from '../../data/search';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
-import { BlockSheet } from '../Block';
+import { BlockSheet, useBlocked } from '../Block';
 import { AnytimeTag } from '../GameName';
 import styles from './TableMenu.module.css';
 
@@ -70,7 +70,7 @@ export function TableMenu(props: {
   const reactionsHidden = useReactionsHidden();
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
   const blockGameId = useContext(BlockContext);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, markBlocked] = useBlocked(blockGameId);
   const name = client === null ? '' : firstName(client.view().opponent.name);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -168,7 +168,7 @@ export function TableMenu(props: {
           gameId={blockGameId}
           name={name}
           onBlocked={() => {
-            setBlocked(true);
+            markBlocked();
             close();
           }}
           onClose={close}

@@ -11,7 +11,8 @@ import { apiUrl, isSignedOut } from './api';
 export const MAX_OPEN_GAMES = 5;
 
 /** What a player at the limit of open games reads. */
-export const TOO_MANY_GAMES = 'You already have 5 open games. Finish one first.';
+export const TOO_MANY_GAMES =
+  'You are at the limit of 5 open games and searches. Finish a game or stop a search first.';
 
 /** The name as the server takes it (1 to 20 characters, trimmed), or null. */
 export function validName(name: string): string | null {

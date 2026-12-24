@@ -49,8 +49,12 @@ export function FindOpponent(props: {
   onWaiting: () => void;
   onClose: () => void;
 }): JSX.Element {
-  const { ref, onKeyDown } = useSheetFocus(props.onClose);
   const { search, busy, message } = useSearch();
+  // A search that is on its way cannot be called off: the sheet stays until
+  // the answer, which opens the game or shows the search with Stop.
+  const { ref, onKeyDown } = useSheetFocus(() => {
+    if (!busy) props.onClose();
+  });
   return (
     <div className={`${styles.overlay} ${dialog.overlay}`}>
       <section
@@ -86,7 +90,7 @@ export function FindOpponent(props: {
           >
             Search
           </button>
-          <button type="button" className={styles.cancel} onClick={props.onClose}>
+          <button type="button" className={styles.cancel} disabled={busy} onClick={props.onClose}>
             Cancel
           </button>
         </div>

@@ -526,6 +526,27 @@ describe('an invite that waits', () => {
     expect(window.location.hash).toBe('');
   });
 
+  const searches = [{ mode: 'flip' as const, endsAt: Date.now() + 1000 }];
+
+  it('counts a waiting search toward the limit', async () => {
+    const games = async () => ({ ...invited(), open: open(4), searches });
+    await show(<HomeScreen />, client({ games }));
+
+    await press('Play');
+
+    expect(screen.getByText(TOO_MANY_GAMES)).toBeDefined();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('opens the game just below the limit', async () => {
+    const games = async () => ({ ...invited(), open: open(3), searches });
+    await show(<HomeScreen />, client({ games }));
+
+    await press('Play');
+
+    expect(window.location.hash).toBe('#/game/inv');
+  });
+
   it('counts in the title of the tab, with the rematch requests', async () => {
     const games = vi.fn(async (): Promise<MyGames> => invited());
     await show(<HomeScreen />, client({ games }));

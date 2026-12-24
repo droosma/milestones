@@ -205,7 +205,10 @@ describe('Play the bot', () => {
   });
 
   it.each([
-    [409, 'You already have 5 open games. Finish one first.'],
+    [
+      409,
+      'You are at the limit of 5 open games and searches. Finish a game or stop a search first.',
+    ],
     [500, 'Could not create the game. Try again.'],
   ])('stays on Home when the start is refused with %s', async (status, text) => {
     const user = userEvent.setup();

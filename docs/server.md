@@ -329,8 +329,9 @@ The games of the signed-in player. Answers:
     no second player: `link` when it waits for whoever opens its link, `invite`
     when it waits for the invited friend.
   - `finished`:
-    `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
-    for the last 50 finished games, newest first. `friend` says what the
+    `{ "gameId", "mode", "startedAt", "endedAt", "won", "endReason", "opponent", "friend" }`
+    for the last 50 finished games, newest first. `startedAt` is when the cards
+    were dealt. `friend` says what the
     opponent is: `friend`, `asked` (by this player, also when they declined) or
     `none`. `pace` is `relaxed` for a relaxed game between two players, and
     absent otherwise.

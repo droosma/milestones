@@ -88,7 +88,10 @@ export function Searches({
       {followed.found
         .filter(({ search: item }) => shown(item))
         .map(({ search: item, game }) => (
-          <Row key={game.gameId} text={`Your game against ${game.opponent} has started`}>
+          <Row
+            key={game.gameId}
+            text={`Your game against ${game.opponent ?? 'Deleted player'} has started`}
+          >
             <button
               type="button"
               className={styles.primary}
@@ -143,6 +146,8 @@ export function Searches({
             disabled={searching}
             onClick={() => {
               end(item);
+              // Home lays itself out by the searches it remembers.
+              onChanged();
             }}
           >
             No thanks
