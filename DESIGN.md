@@ -291,9 +291,16 @@ Games against the bot (Decided):
 
 Async games between friends:
 
-- **Decided** (Chief of Staff, 2026-12-24): on screen an async game is "Over
-  several days" and a live one "Play now". **Play a friend** always offers both,
-  also to a player without friends, and the device remembers the last choice.
+- **Decided** (Chief of Staff, 2026-12-24): on screen an async game is
+  "Anytime" ("Play when it suits you. Up to 3 days per turn.") and a live one
+  "Live" ("You are both here. 60 seconds per turn."). **Play a friend** always
+  offers both, also to a player without friends, and the device remembers the
+  last choice.
+- **Decided** (Chief of Staff, 2026-12-24): "Anytime" is a tag with a small
+  calendar mark and a color of its own, wherever a game is named, for example
+  "Express · Anytime", also in notifications. A live game and a game against the
+  bot have no tag. Home says below its two buttons how many Anytime games wait
+  for the player, which leads to Games.
 - **Decided** (Chief of Staff, 2026-12-23): an async game is a room of the pace
   **relaxed**. A turn has 3 days. As in live games nothing happens by itself
   when they are over: no automatic move. The player can still play, and then
@@ -329,10 +336,10 @@ Both:
   link. The second seat is kept for that friend: nobody else can take it, also
   not with the link. Only friends can be invited, and two players have at most
   one open invite, whoever asked.
-- **Decided**: An invite is **live** or **relaxed** ("over several days"). A live
+- **Decided**: An invite is **live** or **relaxed** ("Anytime"). A live
   invite lives 10 minutes, a relaxed one 7 days. The game of a relaxed invite is
   dealt when the friend accepts; nobody needs to be connected.
-- **Decided** (Chief of Staff, 2026-12-24): a game over several days can also
+- **Decided** (Chief of Staff, 2026-12-24): an Anytime game can also
   be started with a link, without a friendship. The link works for 7 days, the
   game is dealt when the other player joins, and then nobody else can take the
   seat. It counts as an open game of the player who made it while it waits.
@@ -395,7 +402,8 @@ Both:
   matchmaking. Their stats are recorded and shown separately.
 - **Decided** (owner, 2026-12-23): in a relaxed game with a friend, a player
   whose turn comes while they do not have that game open gets a notification.
-- **Decided** (Chief of Staff, 2026-12-23): it reads "Your turn against Ben".
+- **Decided** (Chief of Staff, 2026-12-23): it reads
+  "Your turn against Ben · Express · Anytime".
   There is one per game: a newer one replaces it, and opening the game closes it
   where the browser allows. One reminder follows when less than 12 hours of the
   turn are left. Between 22:00 and 8:00 on the device it is silent; the device

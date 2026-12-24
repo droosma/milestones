@@ -7,20 +7,14 @@ import type { OpenGameItem, Pace, ViewerEvent } from '@milestones/protocol';
 
 import { cardLabel } from '../cards/Card';
 
-/** The name of each pace, the same on every screen. */
-export const PACE_TEXT: Record<Pace, string> = {
-  live: 'Play now',
-  relaxed: 'Over several days',
-};
-
 /** What the choice of a pace says below its name. */
 export const PACE_LINE: Record<Pace, string> = {
   live: 'You are both here. 60 seconds per turn.',
-  relaxed: 'Up to 3 days per turn. Play when it suits you.',
+  relaxed: 'Play when it suits you. Up to 3 days per turn.',
 };
 
 /** A relaxed game with a person; the game against the bot has no turn time. */
-const isRelaxed = (game: OpenGameItem): boolean => game.pace === 'relaxed' && !game.bot;
+export const isAnytime = (game: OpenGameItem): boolean => game.pace === 'relaxed' && !game.bot;
 
 const endOf = (game: OpenGameItem): number => game.endsAt ?? Number.MAX_SAFE_INTEGER;
 
@@ -31,11 +25,11 @@ export function splitOpenGames(open: OpenGameItem[]): {
   waiting: OpenGameItem[];
   other: OpenGameItem[];
 } {
-  const relaxed = open.filter(isRelaxed).sort((a, b) => endOf(a) - endOf(b));
+  const relaxed = open.filter(isAnytime).sort((a, b) => endOf(a) - endOf(b));
   return {
     yourTurn: relaxed.filter((game) => game.yourTurn),
     waiting: relaxed.filter((game) => !game.yourTurn),
-    other: open.filter((game) => !isRelaxed(game)),
+    other: open.filter((game) => !isAnytime(game)),
   };
 }
 

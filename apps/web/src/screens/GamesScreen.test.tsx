@@ -108,9 +108,32 @@ describe('GamesScreen', () => {
     );
 
     const waiting = within(await screen.findByRole('region', { name: 'Waiting' }));
-    expect(waiting.getByRole('button').textContent).toContain('Express · Over several days');
+    expect(waiting.getByRole('button').textContent).toContain('Express · Anytime');
     const live = within(screen.getByRole('region', { name: 'Open' }));
-    expect(live.getByRole('button').textContent).not.toContain('Over several days');
+    expect(live.getByRole('button').textContent).not.toContain('Anytime');
+  });
+
+  it('tags a finished Anytime game, not a live one', async () => {
+    const item = {
+      endedAt: 1,
+      won: true,
+      endReason: 'completed' as const,
+      friend: 'friend' as const,
+    };
+    renderGames(
+      listing({
+        finished: [
+          { ...item, gameId: 'a', mode: 'express', opponent: 'Ben', pace: 'relaxed' },
+          { ...item, gameId: 'b', mode: 'flip', opponent: 'Cas' },
+        ],
+      }),
+    );
+
+    const finished = within(await screen.findByRole('region', { name: 'Finished' }));
+    const [anytime, live] = finished.getAllByRole('listitem');
+    expect(anytime!.textContent).toContain('Ben · Express · Anytime');
+    expect(live!.textContent).toContain('Cas · Flip');
+    expect(live!.textContent).not.toContain('Anytime');
   });
 
   const byLink = {

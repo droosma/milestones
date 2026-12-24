@@ -19,7 +19,7 @@ import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
-import { PACE_TEXT } from '../data/relaxed';
+import { GameName } from './GameName';
 import { modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './ResultScreen.module.css';
@@ -255,8 +255,8 @@ function Result({
         <h1 className={styles.title}>{headline}</h1>
         {strike !== null && <p className={styles.strike}>{strike}</p>}
         <p className={styles.meta}>
-          {modeName(view.mode, view.race)} · {result.hands.length}{' '}
-          {result.hands.length === 1 ? 'hand' : 'hands'}
+          <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} /> ·{' '}
+          {result.hands.length} {result.hands.length === 1 ? 'hand' : 'hands'}
           {!view.relaxed && ` · ${result.minutes} min`}
         </p>
       </section>
@@ -323,7 +323,11 @@ function Result({
       <p className={styles.rematchNotice} role="status">
         {notice}
       </p>
-      {view.relaxed && <p className={styles.rematchPace}>Rematch: {PACE_TEXT.relaxed}</p>}
+      {view.relaxed && (
+        <p className={styles.rematchPace}>
+          Rematch: <GameName mode={view.mode} race={view.race} anytime />
+        </p>
+      )}
 
       <div className={styles.actions}>
         <button

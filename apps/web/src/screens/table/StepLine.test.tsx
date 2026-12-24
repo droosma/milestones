@@ -53,9 +53,9 @@ describe('StepLine', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Game menu' }));
 
-    const note = 'Over several days. You can leave, your game waits here.';
-    expect(screen.queryByText(note) !== null).toBe(relaxed);
-    expect(screen.queryByText(/Over several days/) !== null).toBe(relaxed);
+    expect(screen.queryByText('You can leave, your game waits here.') !== null).toBe(relaxed);
+    // In the header and in the menu.
+    expect(screen.queryAllByText('Anytime')).toHaveLength(relaxed ? 2 : 0);
   });
 
   it('asks to draw in the draw step and offers both piles', () => {

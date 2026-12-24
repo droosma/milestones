@@ -23,7 +23,7 @@ async function startGame(context: BrowserContext) {
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play a friend' }).click();
-  await ana.getByRole('button', { name: 'Play now' }).click();
+  await ana.getByRole('button', { name: 'Live' }).click();
   await ana.getByRole('button', { name: 'Share a link' }).click();
   await expect(ana.getByRole('heading', { name: 'Waiting for your friend' })).toBeVisible();
   const link = await ana.getByText(/#\/game\//).innerText();
@@ -237,7 +237,7 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
 });
 
-test('a game over several days is played by link', async ({ context }, testInfo) => {
+test('an Anytime game is played by link', async ({ context }, testInfo) => {
   // New names each run: without friends, and below the limit of open games.
   const run = Date.now() % 1_000_000;
   const open = async (name: string) => {
@@ -266,11 +266,11 @@ test('a game over several days is played by link', async ({ context }, testInfo)
   const ana = await open(`Ada${run}`);
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play a friend' }).click();
-  await ana.getByRole('button', { name: 'Over several days' }).click();
+  await ana.getByRole('button', { name: 'Anytime' }).click();
   await expect(ana.getByText(/^No friends yet/)).toBeVisible();
   await shots(ana, 'sheet-without-friends');
   await ana.getByRole('button', { name: 'Share a link' }).click();
-  await expect(ana.getByText(/^Over several days\. The link works for 7 days/)).toBeVisible();
+  await expect(ana.getByText(/^The link works for 7 days/)).toBeVisible();
   await shots(ana, 'link-waiting');
   const link = await ana.getByText(/#\/game\//).innerText();
   // The one who made the link leaves.
@@ -279,9 +279,9 @@ test('a game over several days is played by link', async ({ context }, testInfo)
   const ben = await open(`Bea${run}`);
   await ben.goto(link);
   await ben.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(ben.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+  await expect(ben.getByRole('heading', { name: 'Express · Anytime · Hand 1' })).toBeVisible();
   await ana.goto(link);
-  await expect(ana.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+  await expect(ana.getByRole('heading', { name: 'Express · Anytime · Hand 1' })).toBeVisible();
 
   // Some turns, each with only the player on turn at the table.
   await expect

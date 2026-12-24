@@ -332,7 +332,8 @@ The games of the signed-in player. Answers:
     `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
     for the last 50 finished games, newest first. `friend` says what the
     opponent is: `friend`, `asked` (by this player, also when they declined) or
-    `none`.
+    `none`. `pace` is `relaxed` for a relaxed game between two players, and
+    absent otherwise.
   - `rematches`: `{ "gameId", "mode", "opponent", "endsAt", "pace"? }` for each
     [rematch request](#rematch-requests) that waits for this player, newest
     first. `gameId` is the finished game, `opponent` the player who asks and
@@ -528,6 +529,10 @@ session that turned it on, with the account, and when the push service answers
 | New friend       | somebody accepted the friend link           | 28 days                  |
 | Your turn        | a turn of a relaxed game starts             | until the turn is over   |
 | Reminder of it   | 12 hours of the turn are left               | until the turn is over   |
+
+A message names the game by its mode, and an Anytime game as "Express ·
+Anytime" (`PACE_TEXT` of `@milestones/protocol`): "Ana invites you to a game of
+Express · Anytime", "Your turn against Ben · Express · Anytime".
 
 "Your turn" goes only to devices stored with `turns` not `false`
 (`migrations/0011_push_turns.sql`), and only when the player on turn has no

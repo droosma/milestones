@@ -129,7 +129,7 @@ export async function listFinishedGames(
   const { results } = await db
     .prepare(
       `SELECT games.id AS gameId, games.mode, mine.ended_at AS endedAt, mine.won,
-         games.end_reason AS endReason, games.bot, games.level, games.race,
+         games.end_reason AS endReason, games.bot, games.level, games.relaxed, games.race,
          CASE games.bot WHEN 1 THEN ?3 ELSE players.name END AS opponent,
          CASE
            WHEN friendships.state = 'friends' THEN 'friend'
@@ -147,17 +147,20 @@ export async function listFinishedGames(
     )
     .bind(playerId, LISTED_GAMES, BOT_NAME)
     .all<
-      Omit<FinishedGameItem, 'won' | 'bot' | 'level' | 'race'> & {
+      Omit<FinishedGameItem, 'won' | 'bot' | 'level' | 'pace' | 'race'> & {
         won: number;
         bot: number;
+        relaxed: number;
         level: BotLevel | null;
         race: number;
       }
     >();
-  return results.map(({ bot, level, race, ...row }) => ({
+  return results.map(({ bot, level, relaxed, race, ...row }) => ({
     ...row,
     won: row.won === 1,
     ...(race === 1 && { race: true as const }),
+    // A game against the bot has no turn time either, but is not Anytime.
+    ...(relaxed === 1 && bot !== 1 && { pace: 'relaxed' as const }),
     ...(bot === 1 && { bot: true as const, level: level ?? 'normal' }),
   }));
 }

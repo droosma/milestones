@@ -24,6 +24,7 @@
   --color-card-violet: #a887f2;
   --color-card-coral: #f2806e;
   --color-on-coral: #2a0d08; /* the text of a block label */
+  --color-anytime: var(--color-card-violet); /* the tag of an Anytime game */
 
   /* Card faces: the dark ink per color and the dark faces, from
      docs/design/Card.dc.html */

@@ -172,8 +172,8 @@ describe('the line with the last moves', () => {
 });
 
 describe.each([
-  ['live', 'Play now', 10 * 60 * 1000],
-  ['relaxed', 'Over several days', 7 * DAY],
+  ['live', 'Live', 10 * 60 * 1000],
+  ['relaxed', 'Anytime', 7 * DAY],
 ] as const)('a %s invite from Home', (pace, label, ttl) => {
   it('goes out with its pace, which the waiting page keeps', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
@@ -193,6 +193,7 @@ describe.each([
     expect(sentInvite(PLAYER, 'g1')).toMatchObject({ pace, endsAt: sentAt + ttl });
     expect(screen.getByRole('heading', { name: 'Waiting for Ben.' })).toBeDefined();
     expect(screen.getByText(pace === 'live' ? '10:00 left' : '7 days left')).toBeDefined();
+    expect(screen.queryByText('Anytime') !== null).toBe(pace === 'relaxed');
   });
 });
 
@@ -207,7 +208,7 @@ describe('an invite that waits', () => {
       }),
     });
 
-    expect(screen.getByText('Over several days')).toBeDefined();
+    expect(screen.getByText('Anytime').parentElement?.textContent).toBe('Flip · Anytime');
   });
 });
 
@@ -223,11 +224,29 @@ describe('the games that wait for you', () => {
 
     const banners = screen.getAllByRole('button', { name: /^Your turn against/ });
     expect(banners.map((banner) => banner.textContent)).toEqual([
-      'Your turn against Ben',
-      'Your turn against Cas',
+      'Your turn against BenExpress · Anytime',
+      'Your turn against CasExpress · Anytime',
     ]);
-    await press('Your turn against Ben');
+    await press(/^Your turn against Ben/);
     expect(window.location.hash).toBe('#/game/old');
+  });
+
+  it.each([
+    [0, null],
+    [1, 'Anytime games: 1 waits for you'],
+    [3, 'Anytime games: 3 wait for you'],
+  ])('are counted below the buttons of Home: %i', async (count, text) => {
+    const waiting = Array.from({ length: count }, (_, at) => relaxed(`g${at}`, 'Ben', true, DAY));
+    await open('#/', { games: games([...waiting, relaxed('theirs', 'Dee', false, DAY)]) });
+
+    const line = screen.queryByRole('button', { name: /^Anytime games/ });
+    expect(line?.textContent ?? null).toBe(text);
+    if (line !== null) {
+      const bot = screen.getByRole('button', { name: 'Play the bot' });
+      expect(bot.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      await press(/^Anytime games/);
+      expect(window.location.hash).toBe('#/games');
+    }
   });
 
   it('are counted on the Games tab and in the title of the browser tab', async () => {
@@ -288,7 +307,9 @@ describe('the table of a relaxed game', () => {
     await table(false, Date.now() + 2 * DAY + HOUR);
 
     expect(screen.getByText('Ben can play now. You can leave, your game waits here')).toBeDefined();
-    await press('Next: your turn against Dee');
+    const next = screen.getByRole('button', { name: /^Next: your turn against Dee/ });
+    expect(next.textContent).toBe('Next: your turn against Dee · Express · Anytime');
+    await press(/^Next: your turn against Dee/);
     expect(window.location.hash).toBe('#/game/next');
   });
 

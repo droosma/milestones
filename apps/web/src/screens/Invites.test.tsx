@@ -269,9 +269,9 @@ describe('the two ways to play', () => {
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getByText(text)).toBeDefined();
     expect(within(sheet).getByText('You are both here. 60 seconds per turn.')).toBeDefined();
-    expect(within(sheet).getByText('Up to 3 days per turn. Play when it suits you.')).toBeDefined();
-    expect(marked('Play now')).toBe(true);
-    expect(marked('Over several days')).toBe(false);
+    expect(within(sheet).getByText('Play when it suits you. Up to 3 days per turn.')).toBeDefined();
+    expect(marked('Live')).toBe(true);
+    expect(marked('Anytime')).toBe(false);
     expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
   });
 
@@ -290,7 +290,7 @@ describe('the two ways to play', () => {
     await show(<HomeScreen />, client());
 
     await press('Play a friend');
-    await press('Over several days');
+    await press('Anytime');
     await press('Share a link');
 
     expect(fetch).toHaveBeenCalledWith(
@@ -303,14 +303,14 @@ describe('the two ways to play', () => {
   it('remember the last choice, also for Friends', async () => {
     await show(<HomeScreen />, client());
     await press('Play a friend');
-    await press('Over several days');
+    await press('Anytime');
     cleanup();
 
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<FriendsScreen />, client({ sendInvite }));
     await press('Invite Ben');
 
-    expect(marked('Over several days')).toBe(true);
+    expect(marked('Anytime')).toBe(true);
     await press('Standard');
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'relaxed', false);
   });
@@ -332,9 +332,9 @@ describe('the two ways to play', () => {
     await show(<FriendsScreen />, client({ sendInvite }));
     await press('Invite Ben');
 
-    await press('Over several days');
-    expect(marked('Over several days')).toBe(true);
-    await press('Play now');
+    await press('Anytime');
+    expect(marked('Anytime')).toBe(true);
+    await press('Live');
     await press('Flip');
 
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', false);
@@ -343,10 +343,14 @@ describe('the two ways to play', () => {
 
 describe('the waiting page of a link', () => {
   it.each([
-    ['says that a game over several days waits', true as const],
-    ['says nothing of days for a live game', undefined],
-  ])('%s', async (_, relaxed) => {
-    await game(client());
+    ['says that a game over several days waits', true as const, false, 'Anytime'],
+    ['names the mode of a game over several days', true as const, true, 'Express · Anytime'],
+    ['says nothing of days for a live game', undefined, false, undefined],
+  ])('%s', async (_, relaxed, listed, tag) => {
+    const games = listed
+      ? [{ ...open(1)[0]!, gameId: 'g1', mode: 'express' as const, pace: 'relaxed' as const }]
+      : [];
+    await game(client({ games: async () => ({ ...NONE, open: games }) }));
 
     await receive({
       type: 'joined',
@@ -357,9 +361,9 @@ describe('the waiting page of a link', () => {
     });
 
     expect(screen.getByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
-    const line =
-      'Over several days. The link works for 7 days. You can leave, your game waits here.';
+    const line = 'The link works for 7 days. You can leave, your game waits here.';
     expect(screen.queryByText(line) !== null).toBe(relaxed === true);
+    expect(screen.queryByText('Anytime')?.parentElement?.textContent).toBe(tag);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
   });
@@ -536,8 +540,11 @@ describe('an invite that waits', () => {
     expect(document.title).toBe('Milestones');
   });
 
-  it('is one line in a running game, without buttons', async () => {
-    await game(client({ games: async () => invited() }));
+  it.each([
+    ['live', 'Ana invites you · Flip'],
+    ['relaxed', 'Ana invites you · Flip · Anytime'],
+  ] as const)('is one line in a running game, without buttons (%s)', async (pace, text) => {
+    await game(client({ games: async () => ({ ...NONE, invites: [{ ...invite(), pace }] }) }));
     await receive({
       type: 'state',
       view: viewFor(newGame('standard', 'seed', 0), 0),
@@ -550,7 +557,8 @@ describe('an invite that waits', () => {
     });
     await pass();
 
-    const line = screen.getByText('Ana invites you · Flip · Play now');
+    const line = screen.getByText(/^Ana invites you/);
+    expect(line.textContent).toBe(text);
     expect(within(line).queryByRole('button')).toBeNull();
     expect(document.title).toBe('(1) Milestones');
   });
@@ -630,6 +638,23 @@ describe('the wait for an invited friend', () => {
     await press('Invite Ben again');
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g2');
+  });
+
+  it.each(['live', 'relaxed'] as const)('tags a %s invite that is over', async (pace) => {
+    rememberInvite(PLAYER, {
+      gameId: 'g1',
+      friendshipId: 'f1',
+      name: 'Ben',
+      mode: 'flip',
+      pace,
+      endsAt: Date.now() + INVITE_TTL_MS,
+    });
+    await game(client());
+
+    await receive({ type: 'error', code: 'invite-declined', message: 'server text' });
+
+    expect(screen.getByRole('alert').textContent).toBe('Ben cannot play now');
+    expect(screen.queryByText('Anytime') !== null).toBe(pace === 'relaxed');
   });
 
   it.each([

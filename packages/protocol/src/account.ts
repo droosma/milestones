@@ -62,6 +62,12 @@ export type PlayerStats = z.infer<typeof PlayerStats>;
 export const Pace = z.enum(['live', 'relaxed']);
 export type Pace = z.infer<typeof Pace>;
 
+/** The name of each pace, on every screen and in every notification. */
+export const PACE_TEXT: Record<Pace, string> = {
+  live: 'Live',
+  relaxed: 'Anytime',
+};
+
 /** An open game as `GET /api/me/games` lists it. */
 export const OpenGameItem = z.object({
   gameId: z.string(),
@@ -106,6 +112,8 @@ export const FinishedGameItem = z.object({
   bot: z.literal(true).optional(),
   /** The level of the bot, when the opponent is the bot. */
   level: BotLevel.optional(),
+  /** Set for a relaxed game between two players. */
+  pace: z.literal('relaxed').optional(),
   race: z.literal(true).optional(),
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;

@@ -1,0 +1,20 @@
+/* The tag of an Anytime game. */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--color-anytime);
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.mark {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}

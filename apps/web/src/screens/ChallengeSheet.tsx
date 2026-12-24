@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 
 import { type ProfileId } from '@milestones/engine';
+import { PACE_TEXT } from '@milestones/protocol';
 
 import { type Presence, useAccount } from '../data/account';
 import { navigate } from '../router';
@@ -26,8 +27,8 @@ const TURN_HOURS: readonly TurnHours[] = [8, 24, 72];
 /** The two paces of the picker: the name and the one-line description the
  *  design shows under it. */
 const PACES: { id: Pace; name: string; description: string }[] = [
-  { id: 'live', name: 'Live', description: 'Play now, turn timer on' },
-  { id: 'async', name: 'Async', description: 'Take turns whenever you like' },
+  { id: 'live', name: PACE_TEXT.live, description: 'Play now, turn timer on' },
+  { id: 'async', name: PACE_TEXT.relaxed, description: 'Take turns whenever you like' },
 ];
 
 /** The presence line under the name, one per presence value. */
@@ -48,7 +49,9 @@ const SENT_CLOSE_MS = 700;
  *  async deadline. Live games have no deadline (DESIGN.md sections 6 and 7). */
 export function challengeSummary(mode: ProfileId, pace: Pace, hours: TurnHours): string {
   const modeName = MODES[mode].name;
-  return pace === 'live' ? `Live ${modeName}` : `Async ${modeName} · ${hours} h`;
+  return pace === 'live'
+    ? `${PACE_TEXT.live} ${modeName}`
+    : `${PACE_TEXT.relaxed} ${modeName} · ${hours} h`;
 }
 
 /** The challenge sheet of docs/design/Challenge.dc.html, shown over the dimmed

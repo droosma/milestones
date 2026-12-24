@@ -202,7 +202,16 @@ describe('ResultScreen', () => {
     const view = { ...client.view(), ...(relaxed && { relaxed: true as const }) };
     render(<ResultView client={{ ...client, view: () => view }} />);
 
-    expect(screen.queryByText('Rematch: Over several days') !== null).toBe(relaxed);
+    const tags = screen.queryAllByText('Anytime');
+    // The mode line of the result and the line about the rematch.
+    expect(tags.map((tag) => tag.parentElement?.textContent?.split(' · ').slice(0, 2))).toEqual(
+      relaxed
+        ? [
+            ['Standard', 'Anytime'],
+            ['Rematch: Standard', 'Anytime'],
+          ]
+        : [],
+    );
   });
 
   it('goes home on "Home"', async () => {

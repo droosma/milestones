@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { BotLevel, ProfileId } from '@milestones/engine';
-import type { ListedFriend, Pace } from '@milestones/protocol';
+import { type ListedFriend, type OpenGameItem, PACE_TEXT, type Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import { formatRate, formatStreak } from '../data/format';
@@ -17,7 +17,7 @@ import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
 import { raceSwitch } from '../data/race';
-import { splitOpenGames } from '../data/relaxed';
+import { isAnytime, splitOpenGames } from '../data/relaxed';
 import { useMyGames, useStats, useStatsClient } from '../data/stats';
 import { previewsEnabled } from '../previews';
 import { navigate } from '../router';
@@ -25,18 +25,31 @@ import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { useSizes } from '../ui/useSizes';
 import { FriendChoice } from './FriendChoice';
+import { GameName } from './GameName';
 import { LevelSheet } from './LevelSheet';
 import { LEVELS, MODES, MODE_ORDER, modeName } from './modes';
 import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 import styles from './HomeScreen.module.css';
 
-type BannerProps = { text: string; onClick: () => void };
+type BannerProps = {
+  text: string;
+  /** The Anytime game of the banner, which it names below the text. */
+  game?: OpenGameItem | undefined;
+  onClick: () => void;
+};
 
-function Banner({ text, onClick }: BannerProps): JSX.Element {
+function Banner({ text, game, onClick }: BannerProps): JSX.Element {
   return (
     <button type="button" className={styles.banner} onClick={onClick}>
-      <span className={styles.bannerText}>{text}</span>
+      <span className={styles.bannerText}>
+        {text}
+        {game !== undefined && (
+          <span className={styles.bannerGame}>
+            <GameName mode={game.mode} race={game.race} anytime />
+          </span>
+        )}
+      </span>
       <svg
         width="18"
         height="18"
@@ -242,6 +255,7 @@ export function HomeScreen(): JSX.Element {
           <Banner
             key={game.gameId}
             text={`Your turn against ${game.opponent ?? 'Deleted player'}`}
+            game={game}
             onClick={() => {
               navigate({ screen: 'game', gameId: game.gameId });
             }}
@@ -256,6 +270,7 @@ export function HomeScreen(): JSX.Element {
                 ? 'Back to your game'
                 : `Back to your game with ${openGame.opponent}`
             }
+            game={isAnytime(openGame) ? openGame : undefined}
             onClick={() => {
               navigate({ screen: 'game', gameId: openGame.gameId });
             }}
@@ -324,6 +339,14 @@ export function HomeScreen(): JSX.Element {
             <p className={styles.error} role="alert">
               {failureText}
             </p>
+          )}
+          {yourTurn.length > 0 && (
+            <Banner
+              text={`${PACE_TEXT.relaxed} games: ${yourTurn.length} ${yourTurn.length === 1 ? 'waits' : 'wait'} for you`}
+              onClick={() => {
+                navigate({ screen: 'games' });
+              }}
+            />
           )}
           {previews && (
             <button

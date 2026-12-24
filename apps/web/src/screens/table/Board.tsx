@@ -9,7 +9,8 @@ import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
 import { isCompactTable, useSizes } from '../../ui/useSizes';
-import { LEVELS, modeName } from '../modes';
+import { LEVELS } from '../modes';
+import { GameName } from '../GameName';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
@@ -68,7 +69,8 @@ export function Board(props: {
         )}
         <div className={styles.headerTitles}>
           <h1 className={styles.headerTitle}>
-            {modeName(view.mode, view.race)} · Hand {view.handNumber}
+            <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} /> · Hand{' '}
+            {view.handNumber}
           </h1>
           <p className={styles.headerPoints}>
             {view.race

@@ -1,4 +1,4 @@
-// The last choice between Play now and Over several days, stored on this device
+// The last choice between Live and Anytime, stored on this device
 // only. With a storage that is blocked, the choice holds until a reload.
 
 import { useSyncExternalStore } from 'react';
