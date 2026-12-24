@@ -15,6 +15,7 @@ import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';
 import { ListRow } from '../ui/ListRow';
 import { AddFriend } from './AddFriend';
+import { EndGameButton } from './EndGameButton';
 import styles from './GamesScreen.module.css';
 import { LEVELS, MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
@@ -90,10 +91,13 @@ function RelaxedGames({
   title,
   games,
   yourTurn,
+  onChanged,
 }: {
   title: string;
   games: OpenGameItem[];
   yourTurn?: boolean;
+  /** Loads the games again, after one was stopped. */
+  onChanged: () => void;
 }): JSX.Element {
   const { state } = usePlayer();
   const playerId = state.status === 'signed-in' ? state.player.id : '';
@@ -106,7 +110,7 @@ function RelaxedGames({
           // Before the friend accepted, only this browser knows their name.
           const name = game.opponent ?? sentInvite(playerId, game.gameId)?.name ?? null;
           return (
-            <li key={game.gameId}>
+            <li className={styles.openItem} key={game.gameId}>
               <button
                 type="button"
                 className={yourTurn ? styles.gameCard : styles.waitRow}
@@ -131,6 +135,17 @@ function RelaxedGames({
                   }
                 />
               </button>
+              {game.link && (
+                <EndGameButton
+                  gameId={game.gameId}
+                  label="Stop"
+                  failedText="Could not stop the game. Try again."
+                  className={styles.stopButton!}
+                  confirm
+                  onEnded={onChanged}
+                  onGone={onChanged}
+                />
+              )}
             </li>
           );
         })}
@@ -173,10 +188,10 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
  *  while there are none to show. */
 function RealGames({
   games,
-  onRetry,
+  onReload,
 }: {
   games: Loaded<MyGames>;
-  onRetry: () => void;
+  onReload: () => void;
 }): JSX.Element {
   if (games.status === 'loading') {
     return <p className={styles.note}>Loading your games…</p>;
@@ -187,16 +202,20 @@ function RealGames({
         <p className={styles.note} role="alert">
           Your games did not load.
         </p>
-        <button type="button" className={styles.playButton} onClick={onRetry}>
+        <button type="button" className={styles.playButton} onClick={onReload}>
           Try again
         </button>
       </div>
     );
   }
-  return <GameLists {...games.data} />;
+  return <GameLists {...games.data} onChanged={onReload} />;
 }
 
-function GameLists({ open, finished }: MyGames): JSX.Element {
+function GameLists({
+  open,
+  finished,
+  onChanged,
+}: MyGames & { onChanged: () => void }): JSX.Element {
   if (open.length === 0 && finished.length === 0) {
     return (
       <div className={styles.empty}>
@@ -216,8 +235,10 @@ function GameLists({ open, finished }: MyGames): JSX.Element {
   const { yourTurn, waiting, other } = splitOpenGames(open);
   return (
     <>
-      {yourTurn.length > 0 && <RelaxedGames title="Your turn" games={yourTurn} yourTurn />}
-      {waiting.length > 0 && <RelaxedGames title="Waiting" games={waiting} />}
+      {yourTurn.length > 0 && (
+        <RelaxedGames title="Your turn" games={yourTurn} yourTurn onChanged={onChanged} />
+      )}
+      {waiting.length > 0 && <RelaxedGames title="Waiting" games={waiting} onChanged={onChanged} />}
       {other.length > 0 && <OpenGames games={other} />}
       {finished.length > 0 && <FinishedGames games={finished} />}
     </>
@@ -240,7 +261,7 @@ export function GamesScreen(): JSX.Element {
 
       <RealGames
         games={myGames}
-        onRetry={() => {
+        onReload={() => {
           setAttempt((count) => count + 1);
         }}
       />

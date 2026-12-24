@@ -523,8 +523,15 @@ against the bot. `src/data/relaxed.ts` splits and sorts them, formats the time
 left and writes the line of last moves.
 
 - **By link.** The waiting page of a link says "Over several days. The link
-  works for 7 days. You can leave, your game waits here." and has **Cancel**,
-  which ends the link and frees its place, and **Home**.
+  works for 7 days. You can leave, your game waits here." and has **Cancel** and
+  **Home**. The waiting page of a live link has the same **Cancel**, once the
+  server gave the player a seat.
+- **Stop a link.** **Cancel** on the waiting page of a link, and **Stop** under
+  the row of a relaxed link on Games (`link` of the open game), ask once: "Stop
+  this game? The link no longer works." **Stop game** ends the game and frees
+  its place; whoever opens the link then reads "This game is over". Both are
+  `src/screens/EndGameButton.tsx`, which **Cancel** of an invite also uses,
+  without the question.
 
 - **Home** has a banner "Your turn against <name>" for each one that waits for
   you, first the one with the least time left, which waits longest.

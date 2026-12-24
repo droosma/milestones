@@ -8,10 +8,13 @@ import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { GamesScreen } from './GamesScreen';
 
-function renderGames(games: StatsClient['games'] = createFakeStatsClient().games): void {
+function renderGames(
+  games: StatsClient['games'] = createFakeStatsClient().games,
+  endInvite: StatsClient['endInvite'] = createFakeStatsClient().endInvite,
+): void {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
-      <StatsProvider client={{ ...createFakeStatsClient(), games }}>
+      <StatsProvider client={{ ...createFakeStatsClient(), games, endInvite }}>
         <AccountProvider client={createFakeAccountClient()}>
           <GamesScreen />
         </AccountProvider>
@@ -107,6 +110,61 @@ describe('GamesScreen', () => {
     expect(waiting.getByRole('button').textContent).toContain('Express · Over several days');
     const live = within(screen.getByRole('region', { name: 'Open' }));
     expect(live.getByRole('button').textContent).not.toContain('Over several days');
+  });
+
+  const byLink = {
+    gameId: 'link',
+    mode: 'express' as const,
+    openedAt: 1,
+    pace: 'relaxed' as const,
+    link: true as const,
+    yourTurn: false,
+    endsAt: null,
+    opponent: null,
+  };
+
+  it('offers Stop only for a game that waits by link', async () => {
+    const { link: _, ...invited } = { ...byLink, gameId: 'invite' };
+    renderGames(listing({ open: [byLink, invited] }));
+
+    await screen.findByRole('region', { name: 'Waiting' });
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1);
+  });
+
+  it.each(['ended', 'gone'] as const)(
+    'stops a game by link after asking once, and loads the games again: %s',
+    async (result) => {
+      const user = userEvent.setup();
+      let open = [byLink];
+      const endInvite = vi.fn(async () => {
+        open = [];
+        return result;
+      });
+      renderGames(async () => listing({ open })(), endInvite);
+
+      await user.click(await screen.findByRole('button', { name: 'Stop' }));
+      expect(screen.getByRole('dialog').textContent).toContain(
+        'Stop this game? The link no longer works.',
+      );
+      expect(endInvite).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Stop game' }));
+
+      expect(endInvite).toHaveBeenCalledWith('link');
+      expect(await screen.findByText('No games yet')).toBeDefined();
+    },
+  );
+
+  it('keeps the row and says so when stopping fails', async () => {
+    const user = userEvent.setup();
+    renderGames(listing({ open: [byLink] }), async () => 'failed');
+
+    await user.click(await screen.findByRole('button', { name: 'Stop' }));
+    await user.click(screen.getByRole('button', { name: 'Stop game' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not stop the game. Try again.',
+    );
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeDefined();
   });
 
   it('goes to the game on a tap on an open game', async () => {

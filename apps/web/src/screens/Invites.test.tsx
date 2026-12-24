@@ -313,15 +313,35 @@ describe('the waiting page of a link', () => {
     const line =
       'Over several days. The link works for 7 days. You can leave, your game waits here.';
     expect(screen.queryByText(line) !== null).toBe(relaxed === true);
-    // A live link ends by itself after 10 minutes.
-    expect(screen.queryByRole('button', { name: 'Cancel' }) !== null).toBe(relaxed === true);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
+  });
+
+  it('offers no Cancel before the server gave this player a seat', async () => {
+    await game(client());
+
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
+  it('keeps the link when the player says so', async () => {
+    const endInvite = vi.fn(async () => 'ended' as const);
+    await game(client({ endInvite }));
+    await receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: null });
+
+    await press('Cancel');
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Stop this game? The link no longer works.',
+    );
+    await press('Keep it');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(endInvite).not.toHaveBeenCalled();
   });
 
   it.each([
     ['ended' as const, '#/', false],
     ['failed' as const, '#/game/g1', true],
-  ])('takes back a link over several days: %s', async (result, hash, failed) => {
+  ])('takes back a link after asking once: %s', async (result, hash, failed) => {
     history.replaceState(null, '', '/#/game/g1');
     const endInvite = vi.fn(async () => result);
     await game(client({ endInvite }));
@@ -334,6 +354,7 @@ describe('the waiting page of a link', () => {
     });
 
     await press('Cancel');
+    await press('Stop game');
 
     expect(endInvite).toHaveBeenCalledWith('g1');
     expect(window.location.hash).toBe(hash);
@@ -519,7 +540,7 @@ describe('the wait for an invited friend', () => {
   it('keeps why the room was gone when the time is over later', async () => {
     sent(Date.now() + 15_000);
     await game(client());
-    await receive({ type: 'error', code: 'expired', message: 'This game no longer exists' });
+    await receive({ type: 'error', code: 'expired', message: 'This game is over' });
 
     await pass(30_000);
 
@@ -571,7 +592,7 @@ describe('the wait for an invited friend', () => {
     sent(Date.now() + left);
     await game(client());
 
-    await receive({ type: 'error', code: 'expired', message: 'This game no longer exists' });
+    await receive({ type: 'error', code: 'expired', message: 'This game is over' });
 
     expect(screen.getByRole('alert').textContent).toBe(text);
   });

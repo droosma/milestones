@@ -134,7 +134,7 @@ const ERROR_TEXT = {
   'invite-declined': 'Your friend declined the invite',
   'invite-expired': 'The time of the invite is over',
   unavailable: 'The server could not add the game. Try again in a moment',
-  expired: 'This game no longer exists',
+  expired: 'This game is over',
   'not-started': 'The game has not started yet',
   'claim-too-early': 'Your opponent still has time',
   'claim-own-turn': 'You cannot claim the game on your own turn',
@@ -298,16 +298,14 @@ const invitePending = (room: Room) => room.invitedId !== undefined && !room.seat
 
 const inviteOver = (room: Room) => room.createdAt + inviteTtlMs(room.pace) <= Date.now();
 
-/** Whether the room is that of a relaxed link that waits for whoever opens
- *  it. */
+/** Whether the room is that of a link, live or relaxed, that waits for whoever
+ *  opens it. */
 const linkPending = (room: Room) =>
-  room.pace === 'relaxed' &&
-  room.invitedId === undefined &&
-  !room.seats[1].playerId &&
-  !room.seats[1].bot;
+  room.invitedId === undefined && !room.seats[1].playerId && !room.seats[1].bot;
 
 /** Whether the room is that of a relaxed link that nobody took in time. */
-const linkOver = (room: Room) => linkPending(room) && waitEndsAt(room) <= Date.now();
+const linkOver = (room: Room) =>
+  room.pace === 'relaxed' && linkPending(room) && waitEndsAt(room) <= Date.now();
 
 /** A relaxed game between two players: they need not be connected, so a closed
  *  socket is no drop. */
@@ -514,7 +512,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Ends the invite for one of its two players: the friend declines, or the
-   *  player who asked takes it back. So does the creator of a waiting relaxed
+   *  player who asked takes it back. So does the creator of a waiting
    *  link. Runs only inside `blockConcurrencyWhile`, which the caller holds. */
   private async answerEndInvite({ playerId }: EndInviteBody): Promise<Response> {
     await this.settle();

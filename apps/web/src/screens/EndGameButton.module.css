@@ -1,0 +1,61 @@
+/* The sheet that asks before a game by link ends, a bottom sheet at the
+   phone-first width, and why ending it failed. */
+
+.failed {
+  width: 100%;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-overlay);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 390px;
+  padding: var(--space-4) var(--space-4) 20px;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: 24px 24px 0 0;
+  background: var(--color-card);
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+  font-size: 21px;
+  text-align: center;
+}
+
+.stop,
+.keep {
+  height: 54px;
+  border-radius: var(--radius-lg);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.stop {
+  border: 2px solid var(--color-card-coral);
+  background: var(--color-table);
+  color: var(--color-card-coral);
+}
+
+.keep {
+  border: none;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
