@@ -56,6 +56,7 @@ describe('the package entry point', () => {
       'notePickups',
       'recall',
       'planMilestone',
+      'possibleStarts',
       'simulateGame',
     ] as const;
     expect(Object.keys(engine).sort()).toEqual([...documented].sort());
