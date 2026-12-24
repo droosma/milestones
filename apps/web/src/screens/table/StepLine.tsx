@@ -14,17 +14,14 @@ export function discardTakable(view: TableView): boolean {
 
 /** What the player can do now, in words. */
 function stepText(view: TableView, timeIsUp: boolean): string {
-  // A race has nothing left to win after your lay down. The draw still needs
-  // its own words, and a late opponent theirs.
-  if (view.race && view.you.laidDown && view.step !== 'draw') {
-    if (!(view.step === 'done' && timeIsUp)) {
-      const other = firstName(view.opponent.name);
-      return `You are done. The hand ends when ${other} lays down too, or when one of you has no cards left.`;
-    }
-  }
   if (view.step === 'done') {
     const opponent = firstName(view.opponent.name);
     if (timeIsUp) return `${opponent} has not played for a while`;
+    // A race has nothing left to win after your lay down. On your own turn the
+    // line still says how to end it.
+    if (view.race && view.you.laidDown) {
+      return `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
+    }
     return view.relaxed
       ? `${opponent} can play now. You can leave, your game waits here`
       : `${opponent} is playing`;

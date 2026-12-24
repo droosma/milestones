@@ -281,7 +281,8 @@ function Waiting(props: {
   const copy = async (): Promise<void> => {
     try {
       // The clipboard is missing on a page that is not secure.
-      await navigator.clipboard.writeText(link);
+      // Whoever opens a link is dealt in at once: the message must say it.
+      await navigator.clipboard.writeText(race ? `Join my Milestones race: ${link}` : link);
       setCopied('copied');
     } catch {
       setCopied('failed');
