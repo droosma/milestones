@@ -662,12 +662,14 @@ describe('your turn', () => {
   });
 
   describe('at the deal of a rematch', () => {
-    /** The seat that starts each deal from here on: 0 is Ana. */
+    /** The seat on turn after each deal from here on: 0 is Ana. The seed is
+     *  fixed too, as a Block as first discard would skip the starter. */
     function startWith(seat: 0 | 1) {
       const random = crypto.getRandomValues.bind(crypto);
       vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
         const bytes = random(array as Uint8Array<ArrayBuffer>);
         if (bytes.length === 1) bytes[0] = seat;
+        if (bytes.length === 32) bytes.fill(1);
         return array;
       });
     }
@@ -691,8 +693,13 @@ describe('your turn', () => {
     async function accept(game: Game) {
       const response = await call('POST', `/api/games/${game.gameId}/rematch`, game.bo);
       expect(response.status).toBe(200);
-      return (await response.json<{ gameId: string }>()).gameId;
+      const { gameId } = await response.json<{ gameId: string }>();
+      return gameId;
     }
+
+    const onTurnIn = async (gameId: string) =>
+      (await readStorage(env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId)))).game!.state
+        .current;
 
     async function leave(game: Game, client: Client) {
       client.close();
@@ -706,6 +713,7 @@ describe('your turn', () => {
       await leave(game, client);
 
       const gameId = await accept(game);
+      expect(await onTurnIn(gameId)).toBe(0);
 
       await vi.waitFor(() => expect(game.sent).toHaveLength(1));
       expect((await messageTo(game, game.ana, game.sent[0]!)).tag).toBe(`turn:${gameId}`);
@@ -714,7 +722,8 @@ describe('your turn', () => {
     it('says nothing to a starter who is still in the old room', async () => {
       const { game } = await asked(0);
 
-      await accept(game);
+      const gameId = await accept(game);
+      expect(await onTurnIn(gameId)).toBe(0);
 
       await onlySends(game, game.ana);
     });
@@ -724,6 +733,7 @@ describe('your turn', () => {
       await hide(game, client);
 
       const gameId = await accept(game);
+      expect(await onTurnIn(gameId)).toBe(0);
 
       await vi.waitFor(() => expect(game.sent).toHaveLength(1));
       expect((await messageTo(game, game.ana, game.sent[0]!)).tag).toBe(`turn:${gameId}`);
@@ -733,7 +743,8 @@ describe('your turn', () => {
       const { game, client } = await asked(1);
       await leave(game, client);
 
-      await accept(game);
+      const gameId = await accept(game);
+      expect(await onTurnIn(gameId)).toBe(1);
 
       await onlySends(game, game.bo);
     });
