@@ -1,6 +1,6 @@
 # Milestones web app: the hand and the lay-down sheet
 
-### Hand
+## Hand
 
 `Hand.tsx`: the player's cards, 52 px on a phone, overlapping so a full hand
 of twelve fits the 390 px reference screen (for the wide window, see [Wide
@@ -16,7 +16,7 @@ hand ("Sorted by number" or "Sorted by color") switches. The device keeps the
 choice; with a blocked storage it holds until the page closes. The drawn card
 stays raised at its sorted place, and the lay-down sheet uses the same order.
 
-#### Dragging
+### Dragging
 
 A hand card can be dragged with a finger or the mouse to the discard pile or to
 a group that takes it (`useCardDrag.ts`). Taps and the keyboard work as without
@@ -44,7 +44,7 @@ ends in ", can be used". `usableCards.ts` takes every answer from the engine:
 
 The lay-down sheet marks hand cards too, see _Lay-down sheet_.
 
-### Lay-down sheet
+## Lay-down sheet
 
 `LayDownSheet.tsx`, opened with `sheet=laydown`: a bottom sheet over the
 dimmed table of `docs/design/LayDown.dc.html`, one row per requirement of

@@ -1,6 +1,6 @@
 # Milestones web app: invites, relaxed games and friends
 
-### Invites
+## Invites
 
 A player invites a friend to a game without a link (see [server.md](../server.md),
 _Game invites_).
@@ -51,7 +51,7 @@ of a running game an invite is one line above the header, "<name> invites you ·
 Flip · Anytime"), without
 buttons.
 
-### Relaxed games
+## Relaxed games
 
 A relaxed game with a friend is an open game with the pace `relaxed` that is not
 against the bot. `src/data/relaxed.ts` splits and sorts them, formats the time
@@ -94,7 +94,7 @@ left and writes the line of last moves.
 - **Result.** It has no **Avg turn** and no minutes, and says "Rematch: Express
   · Anytime". A rematch request and a ready rematch have the tag too.
 
-### Rematch requests
+## Rematch requests
 
 A player who left a finished game answers a rematch request on Home, Games or
 Stats. `src/screens/RematchRequests.tsx` shows the requests at the top of each,
@@ -117,7 +117,7 @@ asked.
 
 `createFakeStatsClient()` serves one request, so `npm run dev:fake` shows it.
 
-### Friends
+## Friends
 
 A player adds the opponent of a game as a friend. `src/screens/AddFriend.tsx`
 is on the result of a game on the server and on each finished game in My games:
@@ -167,7 +167,7 @@ so that the code is not in the address of the sign-in.
 A session that ended shows the sign-in screen. `createFakeStatsClient()` serves
 one request and two friends.
 
-### Who is online
+## Who is online
 
 Friends and the choice of **Play a friend** mark a friend with a green dot and
 "Online" or a gold dot and "In a game" (`src/ui/PresenceMark.tsx`), else with
