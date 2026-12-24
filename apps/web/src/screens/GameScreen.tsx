@@ -22,7 +22,7 @@ import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
 import { ReactionPopups } from './table/ReactionPopups';
-import { TableBody } from './table/TableScreen';
+import { TableBody, TableFrame } from './table/TableScreen';
 import tableStyles from './table/Table.module.css';
 import { useCountdown } from '../ui/useCountdown';
 
@@ -134,7 +134,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
       <ResultView client={client} offline={view.connection.you !== 'connected'} gameId={gameId} />
     ) : (
       <GameContext.Provider value={client}>
-        <div ref={table} className={tableStyles.screen}>
+        <TableFrame ref={table} mode={view.mode}>
           <RunningGame
             gameId={gameId}
             handNumber={view.handNumber}
@@ -150,7 +150,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
               }}
             />
           ) : null}
-        </div>
+        </TableFrame>
       </GameContext.Provider>
     );
   // Nobody sends the bot a reaction. Around the table and the result, so that a

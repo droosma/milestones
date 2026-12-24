@@ -90,6 +90,32 @@ function drag(from: HTMLElement, to: Element | null, by = 100, end: 'up' | 'canc
   });
 }
 
+describe('a card held near the edge of a scrolling area', () => {
+  it('scrolls it down at the bottom edge and up at the top edge', () => {
+    table('play');
+    const area = document.createElement('div');
+    document.body.append(area);
+    Object.defineProperties(area, {
+      scrollHeight: { value: 200 },
+      clientHeight: { value: 50 },
+    });
+    area.getBoundingClientRect = () => new DOMRect(0, -40, 100, 50);
+    under = area;
+    pointer('pointerDown', card(/^coral 3/), 0);
+
+    // The pointer is at y 0: 10 px above the bottom edge of the area.
+    pointer('pointerMove', window, 50);
+    expect(area.scrollTop).toBe(8);
+
+    area.getBoundingClientRect = () => new DOMRect(0, -10, 100, 50);
+    pointer('pointerMove', window, 60);
+    expect(area.scrollTop).toBe(0);
+
+    pointer('pointerCancel', window, 60);
+    area.remove();
+  });
+});
+
 describe('the discard pile', () => {
   it('discards the selected card on a tap, with a coral edge', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

@@ -330,92 +330,95 @@ export function LayDownSheet(props: {
           {summary}
         </p>
 
-        {requirements.map((req, index) => {
-          const status = statuses[index]!;
-          const groupCards = cardsOf(groups[index]);
-          const emptySlots = Math.max(0, req.size - groupCards.length);
-          const groupClasses = [
-            styles.group,
-            status.ok ? styles.groupReady : styles.groupOpen,
-            index === highlighted ? styles.groupActive : '',
-          ]
-            .filter((name) => name !== '')
-            .join(' ');
-          return (
-            <div
-              key={`${req.kind}-${req.size}-${index}`}
-              className={groupClasses}
-              role="group"
-              aria-label={requirementLabel(req)}
-            >
-              <button
-                type="button"
-                className={styles.groupHead}
-                aria-pressed={index === highlighted}
-                onClick={() => {
-                  setHighlighted(index);
-                }}
+        {/* On a phone only this part scrolls, between the title and the buttons. */}
+        <div className={styles.body}>
+          {requirements.map((req, index) => {
+            const status = statuses[index]!;
+            const groupCards = cardsOf(groups[index]);
+            const emptySlots = Math.max(0, req.size - groupCards.length);
+            const groupClasses = [
+              styles.group,
+              status.ok ? styles.groupReady : styles.groupOpen,
+              index === highlighted ? styles.groupActive : '',
+            ]
+              .filter((name) => name !== '')
+              .join(' ');
+            return (
+              <div
+                key={`${req.kind}-${req.size}-${index}`}
+                className={groupClasses}
+                role="group"
+                aria-label={requirementLabel(req)}
               >
-                <span className={styles.groupLabel}>{requirementLabel(req)}</span>
-                <span className={status.ok ? styles.statusOk : styles.statusOpen}>
-                  {status.text}
-                </span>
-              </button>
-              <div className={styles.groupCards}>
-                {groupCards.map((card) => (
+                <button
+                  type="button"
+                  className={styles.groupHead}
+                  aria-pressed={index === highlighted}
+                  onClick={() => {
+                    setHighlighted(index);
+                  }}
+                >
+                  <span className={styles.groupLabel}>{requirementLabel(req)}</span>
+                  <span className={status.ok ? styles.statusOk : styles.statusOpen}>
+                    {status.text}
+                  </span>
+                </button>
+                <div className={styles.groupCards}>
+                  {groupCards.map((card) => (
+                    <Card
+                      key={card.id}
+                      face={faceOf(card, view.side)}
+                      side={view.side}
+                      width={sizes.sheetGroup}
+                      onClick={() => {
+                        removeCard(card.id);
+                      }}
+                    />
+                  ))}
+                  {Array.from({ length: emptySlots }, (_, slot) => (
+                    <div
+                      key={`empty-${slot}`}
+                      className={styles.emptySlot}
+                      // The shape of a card of the group (cards/Card.tsx).
+                      style={{
+                        width: sizes.sheetGroup,
+                        height: Math.round((sizes.sheetGroup * 80) / 56),
+                      }}
+                      aria-hidden="true"
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className={styles.handSection}>
+            <p className={styles.handHint}>Tap a card to add it to the highlighted group</p>
+            <div className={styles.handCards} role="group" aria-label="Your hand">
+              {hand.map((card) => (
+                <span key={card.id} className={styles.handCard}>
                   <Card
-                    key={card.id}
                     face={faceOf(card, view.side)}
                     side={view.side}
-                    width={sizes.sheetGroup}
+                    width={sizes.sheetHand}
+                    usable={extras.has(card.id)}
                     onClick={() => {
-                      removeCard(card.id);
+                      addCard(card.id);
                     }}
                   />
-                ))}
-                {Array.from({ length: emptySlots }, (_, slot) => (
-                  <div
-                    key={`empty-${slot}`}
-                    className={styles.emptySlot}
-                    // The shape of a card of the group (cards/Card.tsx).
-                    style={{
-                      width: sizes.sheetGroup,
-                      height: Math.round((sizes.sheetGroup * 80) / 56),
-                    }}
-                    aria-hidden="true"
-                  />
-                ))}
-              </div>
+                  {extras.has(card.id) && <UsablePointer />}
+                </span>
+              ))}
             </div>
-          );
-        })}
-
-        <div className={styles.handSection}>
-          <p className={styles.handHint}>Tap a card to add it to the highlighted group</p>
-          <div className={styles.handCards} role="group" aria-label="Your hand">
-            {hand.map((card) => (
-              <span key={card.id} className={styles.handCard}>
-                <Card
-                  face={faceOf(card, view.side)}
-                  side={view.side}
-                  width={sizes.sheetHand}
-                  usable={extras.has(card.id)}
-                  onClick={() => {
-                    addCard(card.id);
-                  }}
-                />
-                {extras.has(card.id) && <UsablePointer />}
-              </span>
-            ))}
           </div>
-        </div>
 
-        {/* Stays mounted, so a screen reader announces the text. */}
-        <p className={styles.notice} role="status">
-          {foundNothing
-            ? 'Auto-arrange found no way to complete the milestone. Your placed cards stay where they are.'
-            : ''}
-        </p>
+          {/* Stays mounted, so a screen reader announces the text. */}
+          <p className={styles.notice} role="status">
+            {foundNothing
+              ? 'Auto-arrange found no way to complete the milestone. Your placed cards stay where they are.'
+              : ''}
+          </p>
+        </div>
 
         <div className={dialog.footer}>
           <div className={styles.buttons}>

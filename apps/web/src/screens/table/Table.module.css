@@ -146,7 +146,7 @@
   color: var(--color-gold);
   border-radius: 999px;
   padding: 6px 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   margin-right: 6px;
 }
@@ -154,7 +154,7 @@
 /* The caption above the opponent's other side, in small caps as
    docs/design/Flip.dc.html draws it. */
 .otherSideCaption {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-muted);
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -449,7 +449,7 @@
 
 .timerLabel {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-gold);
   font-weight: 600;
 }
@@ -490,6 +490,182 @@
 .handSlot {
   flex: 1;
   min-height: 88px;
+}
+
+/* The phone table (below the wide layout): exactly as high as the visible
+   window. The hand slot stays at the bottom; the board takes what is left and,
+   when that is too little, its laid cards scroll. TableFrame sets the marks,
+   with `data-compact` and `data-tight` for lower windows (ui/useSizes.ts). */
+.screen[data-phone] {
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.screen[data-phone] > * {
+  flex-shrink: 0;
+}
+
+/* Out to the edges of the window, so the glow of the panel is not cut. The
+   board scrolls only if the laid cards alone cannot give up enough. */
+.screen[data-phone] > .board {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: -12px -16px 0;
+  padding: 12px 16px 0;
+  overflow-y: auto;
+}
+
+[data-phone] .board > * {
+  flex-shrink: 0;
+}
+
+/* Your laid cards give up height and scroll. */
+[data-phone] .board > [data-anchor='melds'] {
+  flex-shrink: 1;
+}
+
+[data-phone] .handSlot {
+  flex: none;
+}
+
+/* The opponent gives up height only for their laid cards, and never less than
+   the rest of the panel and one row of those cards need. */
+[data-phone] .board > .panel:has(.melds:not(:empty)) {
+  --side-min: 44px;
+  flex-shrink: 1;
+  min-height: calc(66px + var(--side-min));
+}
+
+[data-phone] .board > .panel:has(.otherSideRow):has(.melds:not(:empty)) {
+  --side-min: 113px;
+}
+
+[data-tight] .board > .panel:has(.otherSideRow):has(.melds:not(:empty)) {
+  --side-min: 90px;
+}
+
+[data-phone] .panel > * {
+  flex-shrink: 0;
+}
+
+[data-phone] .opponentSide {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  flex-shrink: 1;
+  min-height: var(--side-min, 0);
+}
+
+[data-phone] .opponentSide:not(:has(> :not(:empty))) {
+  display: none;
+}
+
+[data-phone] .opponentSide > * {
+  flex-shrink: 0;
+}
+
+[data-phone] .opponentSide > .melds {
+  flex-shrink: 1;
+  /* One row of cards with the edge of a hit target. */
+  min-height: 44px;
+  overflow-y: auto;
+}
+
+[data-phone] .opponentSide > .melds:empty {
+  display: none;
+}
+
+/* The other side of the opponent's hand in one row, overlapping when there is
+   no room. 100cqi is the width of the row. */
+[data-phone] .otherSideRow {
+  container-type: inline-size;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+[data-phone] .otherSideRow > * + * {
+  margin-left: min(
+    4px,
+    (100cqi - var(--other-width) * var(--other-count)) / (var(--other-count) - 1)
+  );
+}
+
+[data-compact].screen {
+  gap: 6px;
+  padding-top: 8px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+[data-compact].screen > .board {
+  gap: 6px;
+  margin-top: -8px;
+  padding-top: 8px;
+}
+
+[data-compact] .panel {
+  gap: 6px;
+  padding: 6px 10px;
+}
+
+/* The opponent on one line, which wraps only when it has to. */
+[data-compact] .opponentInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+}
+
+.opponentPoints {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Both piles get half of the room, so what happened fits on one line. */
+[data-compact] .piles {
+  gap: 8px;
+  padding: 4px 0;
+}
+
+[data-compact] .pileColumn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+[data-compact] .pileLabel {
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* The card shows the other side by itself. */
+[data-compact] .pileHint {
+  display: none;
+}
+
+[data-compact] .timerSeconds {
+  font-size: 20px;
+}
+
+[data-compact] .timerUrgent .timerSeconds {
+  font-size: 24px;
+}
+
+[data-compact] .timerWaiting .timerSeconds {
+  font-size: 14px;
+}
+
+[data-compact] .timerLabel {
+  line-height: 1.1;
+}
+
+[data-compact] .stepLine {
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+[data-tight] .otherSideCaption {
+  display: none;
 }
 
 /* The wide layout (ui/useSizes.ts). */

@@ -110,3 +110,11 @@
   font-size: 15px;
   cursor: pointer;
 }
+
+/* The phone sheet: the button stays in sight while the rest scrolls behind it. */
+[data-phone] .nextButton {
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+  box-shadow: 0 18px 0 var(--color-card);
+}

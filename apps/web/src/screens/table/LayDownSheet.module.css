@@ -243,6 +243,57 @@
   box-shadow: 0 0 0 9px var(--color-gold-glow);
 }
 
+/* No box on a wide window, where the sheet itself scrolls. */
+.body {
+  display: contents;
+}
+
+/* The phone sheet: the buttons stay in sight, the groups and the hand scroll. */
+[data-phone] .sheet {
+  max-height: 100dvh;
+  overflow: hidden;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+
+[data-phone] .body {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+[data-phone] .body > * {
+  flex-shrink: 0;
+}
+
+[data-phone] .groupHead {
+  align-items: center;
+  min-height: 44px;
+}
+
+[data-phone] .group {
+  gap: 4px;
+  padding: 4px 12px 12px;
+}
+
+[data-compact] .sheet {
+  gap: 8px;
+}
+
+[data-compact] .body {
+  gap: 8px;
+}
+
+[data-compact] .title {
+  font-size: 18px;
+}
+
+[data-compact] .notice:empty {
+  margin-top: -8px;
+}
+
 /* The wide layout (ui/useSizes.ts). */
 @media (min-width: 900px) and (min-height: 640px) {
   .sheet {

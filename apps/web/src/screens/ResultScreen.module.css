@@ -100,7 +100,7 @@
 
 .pointsLabel {
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* The rating card: the mode rating before and after, and the change. */
@@ -157,7 +157,7 @@
 
 .kpiLabel {
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .kpiValue {
@@ -189,6 +189,8 @@
 }
 
 .fairDetails summary {
+  min-height: 44px;
+  line-height: 44px;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -226,9 +228,15 @@
   margin-top: calc(-1 * var(--space-4));
 }
 
+/* At the bottom of the window also when the page is higher than it. */
 .actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
   gap: 10px;
+  margin: -8px -20px;
+  padding: 8px 20px max(8px, env(safe-area-inset-bottom));
+  background: var(--color-table);
 }
 
 .homeButton {
@@ -354,6 +362,18 @@
 
   .spacer {
     display: none;
+  }
+
+  .actions {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .fairDetails summary {
+    min-height: 0;
+    line-height: normal;
   }
 
   .rematchNotice {

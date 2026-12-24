@@ -1,6 +1,7 @@
 import {
   type JSX,
   type ReactNode,
+  type Ref,
   useContext,
   useMemo,
   useRef,
@@ -8,7 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { type CardId, getProfile } from '@milestones/engine';
+import { type CardId, type ProfileId, getProfile } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
 import { useCardMotion } from '../../motion/useCardMotion';
@@ -25,6 +26,7 @@ import { HandEndSheet } from './HandEndSheet';
 import { type Hitting, LaidCards } from './LaidCards';
 import { LayDownSheet } from './LayDownSheet';
 import { MilestonePanel } from './MilestonePanel';
+import { StepLine } from './StepLine';
 import styles from './Table.module.css';
 import { usableCards } from './usableCards';
 
@@ -40,6 +42,29 @@ const HIT_ERROR_TEXT = {
 } satisfies Record<HitErrorName, string>;
 
 type HitErrorName = Extract<ReturnType<GameClient['hit']>, { ok: false }>['error'];
+
+/** The box of the table. On a phone it is as high as the visible window; the
+ *  marks let the style sheets follow the steps of useSizes. Flip is compact at
+ *  every phone height: it also shows the other side of the opponent's hand. */
+export function TableFrame(props: {
+  ref: Ref<HTMLDivElement>;
+  mode: ProfileId;
+  children: ReactNode;
+}): JSX.Element {
+  const { wide, compact } = useSizes();
+  const flip = getProfile(props.mode).deck === 'flip';
+  return (
+    <div
+      ref={props.ref}
+      className={styles.screen}
+      data-phone={!wide || undefined}
+      data-compact={(!wide && (compact > 0 || flip)) || undefined}
+      data-tight={compact === 2 || undefined}
+    >
+      {props.children}
+    </div>
+  );
+}
 
 /** The board and the hand slot of the table: the milestone panel, the meld
  *  area, the hand and the action bar, as the bottom of
@@ -112,6 +137,19 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
     </div>
   );
 
+  const stepLine = <StepLine nudge={nudge} />;
+  const sort = (
+    <button
+      type="button"
+      className={handStyles.sort}
+      onClick={() => {
+        setOrder(order === 'number' ? 'color' : 'number');
+      }}
+    >
+      Sorted by {order}
+    </button>
+  );
+
   return (
     <>
       <Board
@@ -123,31 +161,37 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
             : undefined
         }
         hitting={hitting(1)}
-        nudge={nudge}
         left={wide ? milestonePanel : undefined}
         right={wide ? meldArea : undefined}
+        below={
+          wide ? undefined : (
+            <>
+              {milestonePanel}
+              {meldArea}
+            </>
+          )
+        }
       />
-      <ClaimTimeout />
-      {props.after}
       {view.handSummary !== null && <HandEndSheet summary={view.handSummary} />}
+      {/* On a phone this part stays at the bottom of the window. */}
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
-          {!wide && milestonePanel}
-          {!wide && meldArea}
+          {wide ? (
+            stepLine
+          ) : (
+            <div className={handStyles.instruction}>
+              {stepLine}
+              {sort}
+            </div>
+          )}
+          <ClaimTimeout />
+          {props.after}
           {hitError !== null && (
             <div className={styles.errorLine} role="alert">
               {HIT_ERROR_TEXT[hitError]}
             </div>
           )}
-          <button
-            type="button"
-            className={handStyles.sort}
-            onClick={() => {
-              setOrder(order === 'number' ? 'color' : 'number');
-            }}
-          >
-            Sorted by {order}
-          </button>
+          {wide && sort}
           <Hand
             cards={sortHand(view.you.hand, view.side, order)}
             side={view.side}
@@ -187,10 +231,10 @@ export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): 
   }
   return (
     <GameContext.Provider value={client}>
-      <div ref={table} className={styles.screen}>
+      <TableFrame ref={table} mode={client.view().mode}>
         <TableBody key={props.scene} />
         {props.sheet === 'laydown' ? <LayDownSheet /> : null}
-      </div>
+      </TableFrame>
     </GameContext.Provider>
   );
 }

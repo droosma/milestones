@@ -1,4 +1,4 @@
-import { type JSX, type ReactNode, useContext } from 'react';
+import { type CSSProperties, type JSX, type ReactNode, useContext } from 'react';
 
 import { type Side, faceOf, getProfile } from '@milestones/engine';
 
@@ -15,7 +15,7 @@ import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
 import { ReactionButton } from './ReactionButton';
-import { StepLine, discardTakable } from './StepLine';
+import { discardTakable } from './StepLine';
 import styles from './Table.module.css';
 import { TableMenu } from './TableMenu';
 import { TurnTimer } from './TurnTimer';
@@ -30,12 +30,12 @@ function flippedSide(side: Side): Side {
 /** The middle of the table of docs/design/Main.dc.html: the opponent strip,
  *  both piles around the turn timer and the milestone trail. Reads the view
  *  from the game client and draws the piles as buttons, enabled only in the
- *  draw step, and the line that says what to do. `hitting` makes the opponent's
- *  melds targets of a hit; `nudge` draws attention to the line. On a wide
- *  window `left` and `right` stand beside the piles. */
+ *  draw step. `hitting` makes the opponent's melds targets of a hit. On a wide
+ *  window `left` and `right` stand beside the piles; on a phone `below` follows
+ *  them. */
 export function Board(props: {
   hitting?: Hitting;
-  nudge?: number;
+  below?: ReactNode;
   left?: ReactNode;
   /** Discards the selected card; set only when that is allowed. The discard
    *  pile then takes a tap or a dropped card. */
@@ -110,6 +110,9 @@ export function Board(props: {
                   : view.opponent.rating !== null && `· ${view.opponent.rating}`}
               </span>
             </div>
+            {sizes.compact > 0 && (
+              <div className={styles.opponentPoints}>{view.opponent.points} pts</div>
+            )}
             <div className={styles.opponentMilestone}>
               Milestone {view.opponent.milestone}
               {opponentMilestone === undefined ? '' : ` · ${opponentMilestone.label}`}
@@ -143,6 +146,13 @@ export function Board(props: {
                 data-zone="theirs"
                 role="group"
                 aria-label={`The other side of ${view.opponent.name}'s hand`}
+                // The style sheet makes the overlap from the width and the count.
+                style={
+                  {
+                    '--other-width': `${sizes.otherSide}px`,
+                    '--other-count': opponentOtherSide.length,
+                  } as CSSProperties
+                }
               >
                 {opponentOtherSide.map((card, index) => (
                   <Card
@@ -202,7 +212,7 @@ export function Board(props: {
               Draw · <span>{view.drawCount}</span>
             </span>
             {view.drawTopOtherSide !== null && (
-              <span className={styles.pileLabel}>other side shown</span>
+              <span className={`${styles.pileLabel} ${styles.pileHint}`}>other side shown</span>
             )}
           </div>
           <TurnTimer />
@@ -244,7 +254,7 @@ export function Board(props: {
 
       {view.recap !== undefined && <p className={styles.recap}>{view.recap}</p>}
 
-      <StepLine nudge={props.nudge} />
+      {props.below}
     </div>
   );
 }
