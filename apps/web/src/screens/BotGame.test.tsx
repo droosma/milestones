@@ -93,7 +93,18 @@ const NO_GAMES: MyGames = {
 
 const botOpen: MyGames = {
   ...NO_GAMES,
-  open: [{ gameId: 'g1', mode: 'express', openedAt: 1, opponent: 'Milo', bot: true }],
+  open: [
+    {
+      gameId: 'g1',
+      mode: 'express',
+      openedAt: 1,
+      opponent: 'Milo',
+      bot: true,
+      pace: 'relaxed',
+      yourTurn: true,
+      endsAt: null,
+    },
+  ],
 };
 
 function renderApp(hash: string, stats: Partial<StatsClient> = {}): void {
