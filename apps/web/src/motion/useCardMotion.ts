@@ -56,9 +56,31 @@ function look(root: HTMLElement, copy: boolean): Snapshot {
   return { places, targets, faces };
 }
 
+/** Cards that were let go away from their place, by key: their next move
+ *  starts there. */
+const held = new Map<string, Rect>();
+
+/** Makes the next move of the card `key` start at `rect`. */
+export function holdCard(key: string, rect: Rect): void {
+  held.set(key, rect);
+}
+
+/** The places with each held card where it was let go. */
+function withHeld(places: Picture['places']): Picture['places'] {
+  const moved = new Map(places);
+  for (const [key, rect] of held) {
+    const place = moved.get(key);
+    if (place !== undefined) {
+      moved.set(key, { ...place, rect });
+    }
+  }
+  held.clear();
+  return moved;
+}
+
 /** False for a player who asked for less motion, in a hidden tab, and in a
  *  browser that cannot animate. */
-function motionAllowed(): boolean {
+export function motionAllowed(): boolean {
   return (
     typeof Element.prototype.animate === 'function' &&
     document.visibilityState !== 'hidden' &&
@@ -73,6 +95,7 @@ function copyOf(face: HTMLElement): HTMLElement {
     copy.removeAttribute(attribute);
   }
   copy.style.transform = 'none';
+  copy.style.translate = '';
   return copy;
 }
 
@@ -281,6 +304,11 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
     shown.current = { client, view, cards, hand: covered ? was.hand : view.handNumber };
     const old = before.current;
     before.current = null;
+    if (old !== null) {
+      old.places = withHeld(old.places);
+    } else {
+      held.clear();
+    }
     if (was === null || old === null || !motionAllowed()) {
       return;
     }

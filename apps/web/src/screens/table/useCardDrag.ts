@@ -1,0 +1,149 @@
+// Dragging a hand card. It adds no rule: a drag selects the card as a tap does,
+// which shows the targets, and a drop on a target clicks it.
+
+import { type PointerEvent, useEffect, useRef } from 'react';
+
+import type { CardId } from '@milestones/engine';
+
+import { holdCard, motionAllowed } from '../../motion/useCardMotion';
+
+/** A press that moves less than this many px stays a tap. */
+const DRAG_PX = 9;
+const RETURN_MS = 260;
+
+type Drag = { card: HTMLElement; abort: () => void };
+
+/** The pointer-down handler of a hand card. `disabled` ends a running drag. */
+export function useCardDrag(
+  onSelect: (id: CardId) => void,
+  disabled: boolean,
+): (event: PointerEvent<HTMLElement>, id: CardId) => void {
+  const running = useRef<Drag | null>(null);
+
+  // The card may leave the hand, or your turn may end, while it is held.
+  useEffect(() => {
+    if (running.current !== null && (disabled || !running.current.card.isConnected)) {
+      running.current.abort();
+    }
+  });
+  useEffect(() => () => running.current?.abort(), []);
+
+  return (event, id) => {
+    const wrapper = event.currentTarget;
+    const card = wrapper.querySelector('button');
+    if (card === null || event.button !== 0 || !event.isPrimary) {
+      return;
+    }
+    running.current?.abort();
+    const { pointerId, clientX: startX, clientY: startY } = event;
+    // The targets that appear may move the hand: the card stays under the pointer.
+    const start = wrapper.getBoundingClientRect();
+    let dragging = false;
+
+    const move = (now: globalThis.PointerEvent): void => {
+      if (now.pointerId !== pointerId) {
+        return;
+      }
+      const x = now.clientX - startX;
+      const y = now.clientY - startY;
+      if (!dragging) {
+        if (Math.hypot(x, y) < DRAG_PX) {
+          return;
+        }
+        dragging = true;
+        wrapper.dataset.dragging = '';
+        card.style.zIndex = '20';
+        // So the element under the pointer is the target and not the card.
+        card.style.pointerEvents = 'none';
+        onSelect(id);
+      }
+      const box = wrapper.getBoundingClientRect();
+      card.style.translate = `${x - (box.left - start.left)}px ${y - (box.top - start.top)}px`;
+    };
+
+    const stop = (): void => {
+      running.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      document.removeEventListener('selectstart', preventDefault);
+    };
+    const rest = (): void => {
+      delete wrapper.dataset.dragging;
+      card.style.zIndex = '';
+      card.style.pointerEvents = '';
+      card.style.translate = '';
+    };
+    const comeBack = (): void => {
+      const from = card.getBoundingClientRect();
+      rest();
+      if (motionAllowed()) {
+        const to = card.getBoundingClientRect();
+        card.animate(
+          [{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0 0' }],
+          { duration: RETURN_MS, easing: 'ease-out' },
+        );
+      }
+    };
+    const abort = (): void => {
+      stop();
+      rest();
+    };
+
+    const up = (now: globalThis.PointerEvent): void => {
+      if (now.pointerId !== pointerId) {
+        return;
+      }
+      stop();
+      if (!dragging) {
+        return;
+      }
+      swallowClick();
+      const target = document
+        .elementFromPoint(now.clientX, now.clientY)
+        ?.closest<HTMLElement>('[data-drop]');
+      if (target === null || target === undefined) {
+        comeBack();
+        return;
+      }
+      // The flight of the card starts where it was let go.
+      holdCard(`card-${id}`, card.getBoundingClientRect());
+      rest();
+      // After the click of this drag, which must not reach the target's click.
+      setTimeout(() => {
+        target.click();
+      });
+    };
+    const cancel = (now: globalThis.PointerEvent): void => {
+      if (now.pointerId !== pointerId) {
+        return;
+      }
+      stop();
+      if (dragging) {
+        comeBack();
+      }
+    };
+
+    running.current = { card, abort };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    document.addEventListener('selectstart', preventDefault);
+  };
+}
+
+function preventDefault(event: Event): void {
+  event.preventDefault();
+}
+
+/** A mouse sends a click after a drag: it must not count as a tap. */
+function swallowClick(): void {
+  const swallow = (click: Event): void => {
+    click.stopPropagation();
+    click.preventDefault();
+  };
+  window.addEventListener('click', swallow, true);
+  setTimeout(() => {
+    window.removeEventListener('click', swallow, true);
+  });
+}
