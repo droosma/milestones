@@ -386,7 +386,7 @@ test('two players find each other', async ({ context }, testInfo) => {
 
   await resign(hal);
   await expect(gia.getByRole('heading', { name: 'You win!' })).toBeVisible();
-  await expect(gia.getByRole('button', { name: `Block Hal${run}` })).toBeVisible();
+  await expect(gia.getByText(`Hal${run} is blocked`)).toBeVisible();
   await shots(gia, 'find-result', gia.getByRole('button', { name: `Rematch Hal${run}` }));
   await gia.getByRole('button', { name: 'Home' }).click();
   await gia.getByRole('button', { name: 'Friends' }).click();
