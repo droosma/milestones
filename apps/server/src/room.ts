@@ -987,6 +987,10 @@ export class GameRoom extends DurableObject<Env> {
       const { gameId, mode, rematchAskedAt } = room;
       const row = { gameId, askerId, askedId, mode, askedAt: rematchAskedAt! };
       await putRematchInvite(this.env.DB, row);
+      // A player who is still in this room sees the request already.
+      if (this.joinedSockets().some((joined) => joined.seat === other(seat))) {
+        return;
+      }
       const from = room.seats[seat].name!;
       this.ctx.waitUntil(notify(this.env, askedId, { kind: 'rematch', from, mode, gameId }));
     } catch (error) {

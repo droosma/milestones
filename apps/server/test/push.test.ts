@@ -232,16 +232,24 @@ describe('each kind of message', () => {
     expect(message.endsAt).toBeGreaterThanOrEqual(before + INVITE_TTL_MS);
   });
 
-  it('tells the other player of a rematch request, once', async () => {
+  /** Ends the game, so that a rematch can be asked. */
+  async function resigned() {
     const room = await dealtRoom();
     const device = await subscribed(room.players[1]);
     await subscribed(room.players[0]);
     const sent = pushService();
-    // Ends the game, so that a rematch can be asked.
     room.creator.send(JSON.stringify({ type: 'resign' }));
     for (const type of ['events', 'state', 'gameOver'] as const) {
       await nextOf(room.creator, type);
     }
+    return { ...room, device, sent };
+  }
+
+  it('tells the other player of a rematch request, once', async () => {
+    const { device, sent, ...room } = await resigned();
+    room.guest.close();
+    // The creator hears of the drop once the room has handled it.
+    await nextOf(room.creator, 'state');
 
     room.creator.send(JSON.stringify({ type: 'rematch' }));
     await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -253,6 +261,23 @@ describe('each kind of message', () => {
     expect(message.tag).toBe(`rematch:${room.gameId}`);
     expect(sent[0]!.headers.get('TTL')).toBe(String(REMATCH_TTL_MS / 1000));
     expect(sent).toHaveLength(1);
+  });
+
+  it('says nothing of a rematch to a player who is still in the room', async () => {
+    const { device, sent, ...room } = await resigned();
+
+    room.creator.send(JSON.stringify({ type: 'rematch' }));
+    await vi.waitFor(async () => {
+      const row = await env.DB.prepare('SELECT 1 FROM rematch_invites WHERE game_id = ?')
+        .bind(room.gameId)
+        .first();
+      expect(row).not.toBeNull();
+    });
+    // A later message to the same player is the only one.
+    await call('POST', `/api/games/${room.gameId}/friend`, room.players[0]);
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect((await decrypt(device, sent[0]!.body)).tag).toMatch(/^friend:/);
   });
 
   it('tells a player of a new friend request, once', async () => {

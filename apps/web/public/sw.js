@@ -26,9 +26,12 @@ self.addEventListener('push', (event) => {
   event.waitUntil(show(event.data.json()));
 });
 
-// A tap opens Milestones on My games, where every request shows.
+// A tap opens Milestones on My games, where every request shows. Only a window
+// with the app (path `/`) can go there: a static page such as the privacy page
+// does not listen.
 async function open() {
-  const [app] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const app = windows.find((client) => new URL(client.url).pathname === '/');
   if (!app) {
     await self.clients.openWindow('/#/games');
     return;
