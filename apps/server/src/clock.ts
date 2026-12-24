@@ -103,7 +103,7 @@ export function saveDelay(attempts: number): number {
  *  relaxed link works for 7 days from the creation of the game, whoever came
  *  and went since. */
 export const waitEndsAt = ({ pace, seats, createdAt, waitingSince }: Room) =>
-  pace === 'relaxed' && !seats[1].playerId
+  pace === 'relaxed' && !seats[1].playerId && !seats[1].bot
     ? createdAt + RELAXED_INVITE_TTL_MS
     : (waitingSince ?? createdAt) + JOIN_TIMEOUT_MS;
 

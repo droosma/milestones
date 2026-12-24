@@ -30,7 +30,8 @@ export function acceptInvite(env: Env, gameId: string, { id, name }: Player): Pr
 }
 
 /** Ends the invite of the game for the player, who declines it or takes it
- *  back: 204, 404 when there is no such invite for them, or 503 when D1 fails. */
+ *  back, or their waiting relaxed link: 204, 404 when there is nothing of
+ *  theirs to end, or 503 when D1 fails. */
 export function endInvite(env: Env, gameId: string, { id }: { id: string }): Promise<Response> {
   const body: EndInviteBody = { playerId: id };
   return askRoom(env, gameId, 'end-invite', body);

@@ -313,7 +313,31 @@ describe('the waiting page of a link', () => {
     const line =
       'Over several days. The link works for 7 days. You can leave, your game waits here.';
     expect(screen.queryByText(line) !== null).toBe(relaxed === true);
+    // A live link ends by itself after 10 minutes.
+    expect(screen.queryByRole('button', { name: 'Cancel' }) !== null).toBe(relaxed === true);
     expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
+  });
+
+  it.each([
+    ['ended' as const, '#/', false],
+    ['failed' as const, '#/game/g1', true],
+  ])('takes back a link over several days: %s', async (result, hash, failed) => {
+    history.replaceState(null, '', '/#/game/g1');
+    const endInvite = vi.fn(async () => result);
+    await game(client({ endInvite }));
+    await receive({
+      type: 'joined',
+      seat: 0,
+      gameId: 'g1',
+      opponentName: null,
+      relaxed: true,
+    });
+
+    await press('Cancel');
+
+    expect(endInvite).toHaveBeenCalledWith('g1');
+    expect(window.location.hash).toBe(hash);
+    expect(screen.queryByText('Could not cancel. Try again.') !== null).toBe(failed);
   });
 });
 

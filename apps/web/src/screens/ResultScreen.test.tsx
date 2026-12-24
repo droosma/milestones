@@ -194,6 +194,17 @@ describe('ResultScreen', () => {
     expect(window.location.hash).toBe(''); // stayed: both players must accept
   });
 
+  it.each([
+    ['names the pace of the rematch of a game over several days', true],
+    ['names no pace for the rematch of a live game', false],
+  ])('%s', (_, relaxed) => {
+    const client = createFakeGameClient('standard-win');
+    const view = { ...client.view(), ...(relaxed && { relaxed: true as const }) };
+    render(<ResultView client={{ ...client, view: () => view }} />);
+
+    expect(screen.queryByText('Rematch: Over several days') !== null).toBe(relaxed);
+  });
+
   it('goes home on "Home"', async () => {
     const user = userEvent.setup();
     renderSample();

@@ -289,13 +289,16 @@ const invitePending = (room: Room) => room.invitedId !== undefined && !room.seat
 
 const inviteOver = (room: Room) => room.createdAt + inviteTtlMs(room.pace) <= Date.now();
 
-/** Whether the room is that of a relaxed link that nobody took in time. */
-const linkOver = (room: Room) =>
+/** Whether the room is that of a relaxed link that waits for whoever opens
+ *  it. */
+const linkPending = (room: Room) =>
   room.pace === 'relaxed' &&
   room.invitedId === undefined &&
   !room.seats[1].playerId &&
-  !room.seats[1].bot &&
-  waitEndsAt(room) <= Date.now();
+  !room.seats[1].bot;
+
+/** Whether the room is that of a relaxed link that nobody took in time. */
+const linkOver = (room: Room) => linkPending(room) && waitEndsAt(room) <= Date.now();
 
 /** A relaxed game between two players: they need not be connected, so a closed
  *  socket is no drop. */
@@ -498,13 +501,14 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Ends the invite for one of its two players: the friend declines, or the
-   *  player who asked takes it back. Runs only inside `blockConcurrencyWhile`,
-   *  which the caller holds. */
+   *  player who asked takes it back. So does the creator of a waiting relaxed
+   *  link. Runs only inside `blockConcurrencyWhile`, which the caller holds. */
   private async answerEndInvite({ playerId }: EndInviteBody): Promise<Response> {
     await this.settle();
     const room = await getRoom(this.ctx.storage);
     const declined = playerId === room?.invitedId;
-    if (!room || !invitePending(room) || (!declined && playerId !== room.seats[0].playerId)) {
+    const pending = room && (invitePending(room) || linkPending(room));
+    if (!room || !pending || (!declined && playerId !== room.seats[0].playerId)) {
       return new Response('Not found', { status: 404 });
     }
     return (await this.endInvite(room.gameId, declined ? 'invite-declined' : 'expired'))
@@ -512,7 +516,7 @@ export class GameRoom extends DurableObject<Env> {
       : Response.json({ error: 'unavailable' }, { status: 503 });
   }
 
-  /** Ends a game whose friend has not joined: frees the place of the player who
+  /** Ends a game whose second player has not joined: frees the place of the player who
    *  asked, removes the invite and deletes the room. D1 goes first: when it
    *  fails, the room stays, so that this can run again, and the result is false. */
   private async endInvite(gameId: string, code: Refusal): Promise<boolean> {

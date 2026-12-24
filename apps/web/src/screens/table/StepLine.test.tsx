@@ -34,6 +34,30 @@ const button = (name: string | RegExp): HTMLButtonElement =>
 afterEach(cleanup);
 
 describe('StepLine', () => {
+  it.each([
+    [true, 'Your time is up: '],
+    [false, 'Take your time, but '],
+  ])('says once the time is up (over several days: %s) "%s…"', (relaxed, start) => {
+    renderTable(() => ({ deadline: Date.now() - 1000, ...(relaxed && { relaxed: true }) }));
+
+    expect(line()).toContain(start);
+    expect(line()).toContain('may now end the game');
+    expect(line()?.includes('Your time is up')).toBe(relaxed);
+  });
+
+  it.each([
+    ['names the pace in the menu of a game over several days', true],
+    ['names no pace in the menu of a live game', false],
+  ])('%s', async (_, relaxed) => {
+    renderTable(() => (relaxed ? { relaxed: true } : {}));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Game menu' }));
+
+    const note = 'Over several days. You can leave, your game waits here.';
+    expect(screen.queryByText(note) !== null).toBe(relaxed);
+    expect(screen.queryByText(/Over several days/) !== null).toBe(relaxed);
+  });
+
   it('asks to draw in the draw step and offers both piles', () => {
     renderTable();
     expect(line()).toBe(DRAW_BOTH);

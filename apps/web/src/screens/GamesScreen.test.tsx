@@ -92,6 +92,23 @@ describe('GamesScreen', () => {
     expect(screen.queryByText('No games yet')).toBeNull();
   });
 
+  it('names the pace of a game over several days, not of a live one', async () => {
+    const item = { openedAt: 1, yourTurn: false, endsAt: null };
+    renderGames(
+      listing({
+        open: [
+          { ...item, gameId: 'a', mode: 'express', pace: 'relaxed', opponent: 'Ben' },
+          { ...item, gameId: 'b', mode: 'flip', pace: 'live', opponent: 'Cas' },
+        ],
+      }),
+    );
+
+    const waiting = within(await screen.findByRole('region', { name: 'Waiting' }));
+    expect(waiting.getByRole('button').textContent).toContain('Express · Over several days');
+    const live = within(screen.getByRole('region', { name: 'Open' }));
+    expect(live.getByRole('button').textContent).not.toContain('Over several days');
+  });
+
   it('goes to the game on a tap on an open game', async () => {
     const user = userEvent.setup();
     renderGames(

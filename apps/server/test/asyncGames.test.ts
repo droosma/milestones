@@ -294,6 +294,31 @@ describe('a relaxed link', () => {
     expect(await openIds(ana)).toEqual([]);
   });
 
+  it('is taken back by its creator only, which frees the place', async () => {
+    const { ana, bo, gameId } = await linked();
+    const end = (player: SignedIn) => call('DELETE', `/api/games/${gameId}/invite`, player);
+
+    expect((await end(bo)).status).toBe(404);
+    expect((await end(ana)).status).toBe(204);
+
+    expect(await openIds(ana)).toEqual([]);
+    const late = await connectAs(gameId, bo);
+    late.join();
+    expect(await nextOf(late, 'error')).toMatchObject({ code: 'expired' });
+  });
+
+  it('cannot be taken back once the other one joined', async () => {
+    const { ana, bo, gameId } = await linked();
+    const client = await connectAs(gameId, bo);
+    client.join();
+    await nextOf(client, 'joined');
+
+    const response = await call('DELETE', `/api/games/${gameId}/invite`, ana);
+
+    expect(response.status).toBe(404);
+    expect(await openIds(bo)).toEqual([gameId]);
+  });
+
   it('is refused at the limit of 5 open games', async () => {
     const ana = await signIn('Ana');
     for (let place = 0; place < MAX_OPEN_GAMES; place += 1) {

@@ -332,6 +332,15 @@ function Waiting(props: {
             {copied === 'copied' && 'Link copied'}
             {copied === 'failed' && 'Could not copy. Select the link and copy it.'}
           </p>
+          {/* A live link ends by itself after 10 minutes. */}
+          {props.severalDays && (
+            <CancelWait
+              gameId={props.gameId}
+              onEnded={() => {
+                navigate({ screen: 'home' });
+              }}
+            />
+          )}
         </>
       )}
       <HomeButton />
@@ -353,52 +362,30 @@ function HomeButton(): JSX.Element {
   );
 }
 
-/** The wait for an invited friend, with the time left and Cancel. */
-function InviteWaiting({
-  playerId,
-  sent,
-  invites,
-}: {
-  playerId: string;
-  sent: SentInvite;
-  invites: JSX.Element;
-}): JSX.Element {
+/** Cancel on a waiting page: ends the invite or the link of the game. */
+function CancelWait({ gameId, onEnded }: { gameId: string; onEnded: () => void }): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
-  const left = useCountdown(sent.endsAt, false) ?? 0;
-  const relaxed = sent.pace === 'relaxed';
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   async function cancel(): Promise<void> {
     setBusy(true);
     setFailed(false);
-    const result = await client.endInvite(sent.gameId);
+    const result = await client.endInvite(gameId);
     if (result === 'signed-out') {
       expire();
     } else if (result === 'ended') {
-      forgetInvite(playerId, sent.gameId);
-      navigate({ screen: 'home' });
+      onEnded();
     } else {
-      // `gone`: the friend joined or the invite is over, as the socket tells.
+      // `gone`: the other one joined or the wait is over, as the socket tells.
       setBusy(false);
       setFailed(result === 'failed');
     }
   }
 
   return (
-    <div className={styles.screen}>
-      {invites}
-      <h1 className={styles.title}>Waiting for {sent.name}.</h1>
-      <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
-      {relaxed && (
-        <p className={styles.hint}>{PACE_TEXT.relaxed}. You can leave, your game waits here.</p>
-      )}
-      <p className={styles.timeLeft}>
-        {relaxed
-          ? formatTimeLeft(sent.endsAt, Date.now())
-          : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`}
-      </p>
+    <>
       {failed && (
         <p className={styles.hint} role="alert">
           Could not cancel. Try again.
@@ -414,6 +401,43 @@ function InviteWaiting({
       >
         Cancel
       </button>
+    </>
+  );
+}
+
+/** The wait for an invited friend, with the time left and Cancel. */
+function InviteWaiting({
+  playerId,
+  sent,
+  invites,
+}: {
+  playerId: string;
+  sent: SentInvite;
+  invites: JSX.Element;
+}): JSX.Element {
+  const left = useCountdown(sent.endsAt, false) ?? 0;
+  const relaxed = sent.pace === 'relaxed';
+
+  return (
+    <div className={styles.screen}>
+      {invites}
+      <h1 className={styles.title}>Waiting for {sent.name}.</h1>
+      <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
+      {relaxed && (
+        <p className={styles.hint}>{PACE_TEXT.relaxed}. You can leave, your game waits here.</p>
+      )}
+      <p className={styles.timeLeft}>
+        {relaxed
+          ? formatTimeLeft(sent.endsAt, Date.now())
+          : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`}
+      </p>
+      <CancelWait
+        gameId={sent.gameId}
+        onEnded={() => {
+          forgetInvite(playerId, sent.gameId);
+          navigate({ screen: 'home' });
+        }}
+      />
       {relaxed && <HomeButton />}
     </div>
   );
