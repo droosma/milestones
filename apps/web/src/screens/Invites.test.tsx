@@ -640,6 +640,40 @@ describe('the wait for an invited friend', () => {
     expect(window.location.hash).toBe('#/game/g2');
   });
 
+  it('invites again to a race', async () => {
+    rememberInvite(PLAYER, {
+      gameId: 'g1',
+      friendshipId: 'f1',
+      name: 'Ben',
+      mode: 'flip',
+      race: true,
+      endsAt: Date.now() + INVITE_TTL_MS,
+    });
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g2' }));
+    await game(client({ sendInvite }));
+
+    await receive({ type: 'error', code: 'invite-declined', message: 'server text' });
+    await press('Invite Ben again');
+
+    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', true);
+  });
+
+  it('names an Anytime race in one line while it waits', async () => {
+    rememberInvite(PLAYER, {
+      gameId: 'g1',
+      friendshipId: 'f1',
+      name: 'Ben',
+      mode: 'flip',
+      race: true,
+      pace: 'relaxed',
+      endsAt: Date.now() + INVITE_TTL_MS,
+    });
+    await game(client());
+
+    expect(screen.getByText('Anytime').parentElement?.textContent).toBe('Flip · Race · Anytime');
+    expect(screen.queryByText('Flip · Race')).toBeNull();
+  });
+
   it.each(['live', 'relaxed'] as const)('tags a %s invite that is over', async (pace) => {
     rememberInvite(PLAYER, {
       gameId: 'g1',

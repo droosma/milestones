@@ -71,7 +71,7 @@ export async function openMatch(
     for (const [seat, player] of [first!, second!].entries()) {
       if (player.playerId === asker?.playerId) continue;
       const from = seat === 0 ? second!.name : first!.name;
-      ctx.waitUntil(notify(env, player.playerId, { kind: 'match', from, mode, gameId }));
+      ctx.waitUntil(notify(env, player.playerId, { kind: 'match', from, mode, race, gameId }));
     }
   } catch (error) {
     console.error('could not set up the matched game', error);

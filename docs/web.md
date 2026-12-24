@@ -181,6 +181,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.sound`                          | `localStorage`   | `off` once the player turned sound off           |
 | `milestones.race`                           | `localStorage`   | `on` while the race switch is on                 |
 | `milestones.bot.<gameId>`                   | `sessionStorage` | that the game is one against the bot             |
+| `milestones.link.<gameId>`                  | `sessionStorage` | what a game made for a link is                   |
 | `milestones.invite.<playerId>`              | `localStorage`   | the last [invites](#invites) the player sent     |
 | `milestones.botLevel`                       | `localStorage`   | the level of the bot the player chose            |
 
@@ -502,9 +503,10 @@ it holds until a reload, and the first choice is **Live**. Both work by invite
 and by link. The two names are `PACE_TEXT` of `@milestones/protocol`, which the
 notifications use too.
 
-**The Anytime tag.** `src/screens/GameName.tsx` names a game: the mode, and for
-a relaxed game between two players " · " and the tag, a calendar mark with
-"Anytime" in `--color-anytime`. Invites, the waiting page, Home, Games, the
+**The Anytime tag.** `src/screens/GameName.tsx` names a game: the mode, " · Race"
+for a race, and for a relaxed game between two players " · " and the tag, a
+calendar mark with "Anytime" in `--color-anytime`, such as
+"Express · Race · Anytime". Invites, the waiting page, Home, Games, the
 table and its menu, the result and the rematch use it. A live game and a game
 against the bot have no tag.
 
@@ -715,7 +717,8 @@ of Friends. It is off at first and stored on this device
 (`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
 `race: true` when it is on.
 
-`modeName(mode, race)` in `src/screens/modes.ts` names a game, "Express · Race".
+`modeName(mode, race)` in `src/screens/modes.ts` names a game, "Express · Race",
+and `GameName` adds the Anytime tag after it, "Express · Race · Anytime".
 Home, the invites and rematch requests, the waiting page, Games, the table and
 the result use it. The view and the lists carry the option. The waiting page
 takes the mode from the list of open games or the remembered invite, and says
@@ -749,8 +752,8 @@ The words only show what the game is: the game itself decides. The router keeps
 only known values and ignores the rest, and no text of the link is shown.
 
 A link with a known mode or `race=1` opens `src/screens/InvitedScreen.tsx` before
-the game: "You are invited to a game", the mode such as "Express · Race", the
-pace, one line about a race when it is one, **Play** and **No thanks**. **Play**
+the game: "You are invited to a game", the game such as "Express · Race ·
+Anytime", "Live" for a live game, one line about a race when it is one, **Play** and **No thanks**. **Play**
 opens `#/game/<id>`, which joins. **No thanks** opens Home and tells nobody. A
 bare link, as made before these words, joins at once. A player whose open or
 finished games list the game, such as the one who made it, never sees the page.

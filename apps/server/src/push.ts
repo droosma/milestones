@@ -105,22 +105,37 @@ export type Request =
       kind: 'turn';
       from: string;
       mode: ProfileId;
+      race?: boolean | undefined;
       gameId: string;
       endsAt: number;
       reminder?: boolean;
     }
-  | { kind: 'invite'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
-  | { kind: 'rematch'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
-  | { kind: 'match'; from: string; mode: ProfileId; gameId: string }
+  | {
+      kind: 'invite';
+      from: string;
+      mode: ProfileId;
+      race?: boolean | undefined;
+      gameId: string;
+      pace?: 'relaxed';
+    }
+  | {
+      kind: 'rematch';
+      from: string;
+      mode: ProfileId;
+      race?: boolean | undefined;
+      gameId: string;
+      pace?: 'relaxed';
+    }
+  | { kind: 'match'; from: string; mode: ProfileId; race?: boolean | undefined; gameId: string }
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
 /** The names of the modes on screen are the ids with a capital letter. */
 const modeName = (mode: ProfileId) => mode[0]!.toUpperCase() + mode.slice(1);
 
-/** How a notification names a game, e.g. "Express · Anytime". */
-const gameName = (mode: ProfileId, anytime: boolean) =>
-  anytime ? `${modeName(mode)} · ${PACE_TEXT.relaxed}` : modeName(mode);
+/** How a notification names a game, e.g. "Express · Race · Anytime". */
+const gameName = (mode: ProfileId, race: boolean | undefined, anytime: boolean) =>
+  [modeName(mode), race && 'Race', anytime && PACE_TEXT.relaxed].filter(Boolean).join(' · ');
 
 /** The message of a notification and how long it is worth delivering. */
 function messageOf(request: Request, now: number): { message: PushMessage; ttl: number } {
@@ -133,9 +148,9 @@ function messageOf(request: Request, now: number): { message: PushMessage; ttl: 
     return { message: { body, tag: `friends:${request.friendshipId}` }, ttl: FRIEND_TTL_S };
   }
   if (request.kind === 'turn') {
-    const { from, mode, gameId, endsAt, reminder } = request;
+    const { from, mode, race, gameId, endsAt, reminder } = request;
     // Only an Anytime game tells of a turn.
-    const turn = `Your turn against ${from} · ${gameName(mode, true)}`;
+    const turn = `Your turn against ${from} · ${gameName(mode, race, true)}`;
     const body = `${turn}${reminder ? ': less than 12 hours left' : ''}`;
     const ttl = Math.max(0, Math.floor((endsAt - now) / 1000));
     return { message: { body, tag: `turn:${gameId}`, endsAt }, ttl };
@@ -143,10 +158,10 @@ function messageOf(request: Request, now: number): { message: PushMessage; ttl: 
   const { kind, from, gameId } = request;
   if (kind === 'match') {
     // A search only ever finds an Anytime game.
-    const body = `Opponent found: a game of ${gameName(request.mode, true)} against ${from}`;
+    const body = `Opponent found: a game of ${gameName(request.mode, request.race, true)} against ${from}`;
     return { message: { body, tag: `match:${gameId}` }, ttl: MATCH_TTL_S };
   }
-  const game = gameName(request.mode, request.pace === 'relaxed');
+  const game = gameName(request.mode, request.race, request.pace === 'relaxed');
   const length = request.kind === 'invite' ? inviteTtlMs(request.pace) : REMATCH_TTL_MS;
   const body =
     kind === 'invite'

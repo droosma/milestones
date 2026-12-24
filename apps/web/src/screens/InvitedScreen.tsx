@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { JSX } from 'react';
 
-import { PACE_TEXT } from '../data/relaxed';
+import { PACE_TEXT } from '@milestones/protocol';
 import { useMyGames } from '../data/stats';
 import { type LinkWords, navigate, redirect } from '../router';
 import { AnytimeTag, GameName } from './GameName';

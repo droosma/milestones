@@ -530,9 +530,10 @@ session that turned it on, with the account, and when the push service answers
 | Your turn        | a turn of a relaxed game starts             | until the turn is over   |
 | Reminder of it   | 12 hours of the turn are left               | until the turn is over   |
 
-A message names the game by its mode, and an Anytime game as "Express ·
-Anytime" (`PACE_TEXT` of `@milestones/protocol`): "Ana invites you to a game of
-Express · Anytime", "Your turn against Ben · Express · Anytime".
+A message names the game by its mode, then "Race" for a race and "Anytime"
+(`PACE_TEXT` of `@milestones/protocol`) for an Anytime game, such as "Express ·
+Race · Anytime": "Ana invites you to a game of Express · Anytime", "Your turn
+against Ben · Express · Anytime".
 
 "Your turn" goes only to devices stored with `turns` not `false`
 (`migrations/0011_push_turns.sql`), and only when the player on turn has no

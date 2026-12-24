@@ -1110,7 +1110,7 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
       const from = room.seats[seat].name!;
-      const request = { kind: 'rematch' as const, from, mode, gameId, pace: room.pace };
+      const request = { kind: 'rematch' as const, from, mode, race, gameId, pace: room.pace };
       this.ctx.waitUntil(notify(this.env, askedId, request));
     } catch (error) {
       console.error('could not add the rematch request', error);
@@ -1460,8 +1460,8 @@ export class GameRoom extends DurableObject<Env> {
     if (this.visibleSockets().some((joined) => joined.seat === seat)) {
       return;
     }
-    const { gameId, mode } = room;
-    const turn = { kind: 'turn' as const, from, mode, gameId, endsAt: deadline, reminder };
+    const { gameId, mode, race } = room;
+    const turn = { kind: 'turn' as const, from, mode, race, gameId, endsAt: deadline, reminder };
     this.ctx.waitUntil(notify(this.env, playerId, turn));
   }
 

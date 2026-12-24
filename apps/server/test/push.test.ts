@@ -255,6 +255,19 @@ describe('each kind of message', () => {
     expect(message.body).toBe('Ana invites you to a game of Express · Anytime');
   });
 
+  it('names an Anytime race in the invite, the race first', async () => {
+    const { ana, bo, friendshipId } = await friends();
+    const device = await subscribed(bo);
+    const sent = pushService();
+    const body = { mode: 'express', friendshipId, pace: 'relaxed', race: true };
+
+    await call('POST', '/api/games', ana, body);
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const message = await decrypt(device, sent[0]!.body);
+    expect(message.body).toBe('Ana invites you to a game of Express · Race · Anytime');
+  });
+
   /** Ends the game, so that a rematch can be asked. */
   async function resigned() {
     const room = await dealtRoom();
