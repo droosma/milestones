@@ -16,6 +16,7 @@ import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
 import { setMotionSwitch, useMotionSwitch } from '../motion/preference';
 import { InstallOffer } from '../pwa/InstallOffer';
+import { SoundSwitch } from '../sound/SoundSwitch';
 import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
 import { useSizes } from '../ui/useSizes';
@@ -230,6 +231,8 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
           )}
 
           {!wide && statList}
+
+          <SoundSwitch className={styles.motion!} track={styles.motionTrack!} />
 
           <MotionSwitch />
 

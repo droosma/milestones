@@ -270,6 +270,9 @@ export function createServerGameClient(
   let drawnCardId: CardId | null = null;
   let block: TableView['block'];
   let sawPlay = false; // some state showed the game in play
+  let awaitingState = true; // the current socket has sent no state yet
+  let joins = 0;
+  let endedAway = false; // the game was over in the state of a join
   let secondsLeft = 0;
   let result: GameResult | null = null;
   let connection: ConnectionState['you'] = 'connected';
@@ -284,6 +287,7 @@ export function createServerGameClient(
 
   function render(): TableView {
     const shared = {
+      joins,
       connection: {
         you: connection,
         opponent: 'connected' as ConnectionState['opponent'],
@@ -440,6 +444,11 @@ export function createServerGameClient(
           secondsLeft = turnSeconds;
         }
         latest = message;
+        if (awaitingState) {
+          awaitingState = false;
+          joins += 1;
+          endedAway = message.view.status !== 'playing';
+        }
         sawPlay ||= message.view.status === 'playing';
         errorText = null;
         progress.seedHash ??= message.seedHash;
@@ -516,6 +525,7 @@ export function createServerGameClient(
           rating: null, // ratings come with matchmaking
           kpis: kpisOf(message.summary),
           replay: !sawPlay,
+          ...(endedAway && { resumed: true }),
           fairShuffle: { seed: message.seed, seedHash: progress.seedHash ?? null },
         };
         break;
@@ -527,6 +537,7 @@ export function createServerGameClient(
   function connect(): void {
     const current = socketFactory(wsUrl(`/api/games/${gameId}`));
     socket = current;
+    awaitingState = true;
     current.addEventListener('open', () => {
       current.send(JSON.stringify({ type: 'join' } satisfies ClientMessage));
     });

@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { createFakeAccountClient } from './account';
 import { apiUrl, forgetTestPlayer, isSignedOut } from './api';
 import { refreshMotionSwitch } from '../motion/preference';
+import { refreshSoundSwitch } from '../sound/preference';
 
 export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
 
@@ -204,6 +205,7 @@ export function PlayerProvider({
         if (outcome === 'deleted') {
           clearStoredKeys();
           refreshMotionSwitch();
+          refreshSoundSwitch();
         }
         if (outcome !== 'open-games') {
           setState({ status: 'signed-out' });

@@ -8,6 +8,7 @@ import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
+import { useGameSounds } from '../sound/useGameSounds';
 import styles from './GameScreen.module.css';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
@@ -55,6 +56,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   // Above TableBody, which every hand draws anew.
   const table = useRef<HTMLDivElement>(null);
   useCardMotion(table, client);
+  useGameSounds(client);
   const rematchGameId = result?.rematchGameId ?? null;
   const [sheetOpen, setSheetOpen] = useState(false);
   const { state } = usePlayer();

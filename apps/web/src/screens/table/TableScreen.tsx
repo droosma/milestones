@@ -4,6 +4,7 @@ import { type CardId, getProfile } from '@milestones/engine';
 
 import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
 import { useCardMotion } from '../../motion/useCardMotion';
+import { useGameSounds } from '../../sound/useGameSounds';
 import { useSizes } from '../../ui/useSizes';
 import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
@@ -171,6 +172,7 @@ export function TableScreen(props: { scene: string; sheet: 'laydown' | null }): 
   const result = useSyncExternalStore(client.subscribe, client.result);
   const table = useRef<HTMLDivElement>(null);
   useCardMotion(table, client);
+  useGameSounds(client);
   if (result !== null) {
     return <ResultView key={props.scene} client={client} />;
   }

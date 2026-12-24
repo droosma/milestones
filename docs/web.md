@@ -158,6 +158,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.closedHand.<playerId>.<gameId>` | `localStorage`   | the hand whose end sheet the player closed       |
 | `milestones.handOrder`                      | `localStorage`   | the order of the hand, `number` or `color`       |
 | `milestones.motion`                         | `localStorage`   | `off` once the player turned motion off          |
+| `milestones.sound`                          | `localStorage`   | `off` once the player turned sound off           |
 | `milestones.bot.<gameId>`                   | `sessionStorage` | that the game is one against the bot             |
 
 Deleting the account removes every `milestones.` key of both storages of this
@@ -312,6 +313,7 @@ The modules of the app shell:
   _Table_.
 - `src/motion/` — the cards that travel on the table and the celebrations. See
   _Card motion_ and _Celebrations_.
+- `src/sound/` — the sounds of a game and their switch. See _Sounds_.
 - `src/ui/useCountdown.ts` — the hook that counts the seconds to a deadline.
 - `src/styles/tokens.css` — the design tokens: the palette, fonts, radii and
   spacing of `DESIGN.md` section 11, and the card, sheet and marker colours of
@@ -972,8 +974,8 @@ adding both ends the hand.
 
 ### Resign
 
-`TableMenu.tsx`, the **Game menu** button of the header, has the entry
-**Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
+`TableMenu.tsx`, the **Game menu** button of the header, has the switch
+**Sound** (see _Sounds_) and the entry **Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
 playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
 calls `client.resign()`; the result follows. Against the bot the menu also has
 a line that the game can be left and waits, and **Home**.
@@ -1168,6 +1170,49 @@ rise in and buttons give way when pressed (`styles/motion.css`).
 The switch **Motion and vibration** on _Profile_ turns all motion and vibration
 off on this device (`src/motion/preference.ts`). With it off, or with
 `prefers-reduced-motion`, nothing moves or vibrates.
+
+### Sounds
+
+Short, soft sounds follow the moments of the motion. They are tones and noise
+made with the Web Audio API, so there is no audio file and the
+Content-Security-Policy stays as it is. `src/sound/`:
+
+- `sounds.ts` holds each sound as data: its voices with length and peak level.
+- `cues.ts` holds pure functions: which sounds a change of the view brings, and
+  how loud. A move of the opponent plays at 45 percent of your own.
+- `speaker.ts` makes the sounds. `useGameSounds.ts` plays them for `GameScreen`
+  and `TableScreen`.
+
+| Sound       | When                                          | Length |
+| ----------- | --------------------------------------------- | ------ |
+| `draw`      | a card is drawn                               | 0.11 s |
+| `discard`   | a card is discarded, but not a block          | 0.09 s |
+| `add`       | a card joins a meld                           | 0.15 s |
+| `milestone` | a milestone is laid down                      | 0.56 s |
+| `deal`      | a hand is dealt, or the hand-end sheet closes | 0.30 s |
+| `block`     | a block                                       | 0.25 s |
+| `your-turn` | your turn comes                               | 0.42 s |
+| `hand-end`  | a hand ends                                   | 0.56 s |
+| `win`       | you win                                       | 0.91 s |
+| `lose`      | the opponent wins                             | 0.85 s |
+
+The rules:
+
+- One change gives one sound of a kind, also for several cards.
+- The first view of a table, after a load or a reload, has no sound, and nor has
+  the state after a reconnect (`TableView.joins`) or a game that ended meanwhile
+  (`GameResult.resumed`). The one exception is a first hand that nobody has
+  played in, which sounds as a deal.
+- A browser allows sound only after a tap. `listenForTap` of `speaker.ts` makes
+  the audio context then; before that a sound is dropped, not saved.
+- A hidden page plays only `your-turn`.
+- Where the browser can tell the kind of sound (`navigator.audioSession`,
+  Safari), it is `ambient`, so music of another app plays on.
+- Without Web Audio the game goes on without sound and without an error.
+
+The switch **Sound**, in the game menu of the table and on _Profile_, turns all
+sound off on this device, also what plays at that moment. It is apart from
+**Motion and vibration**.
 
 ### Result
 

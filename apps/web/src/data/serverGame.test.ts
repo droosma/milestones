@@ -672,4 +672,19 @@ describe('celebrations', () => {
     socket().receive(gameOver);
     expect(live.result()?.replay).toBe(false);
   });
+
+  it('marks the state of a reconnect, and a result that came while away', () => {
+    const client = seated();
+    socket().receive(state());
+    expect(client.view().joins).toBe(1);
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    socket().open();
+    socket().receive(joined);
+    expect(client.view().joins).toBe(1);
+    socket().receive(state({ ...dealt(), status: 'finished', endReason: 'completed', winner: 0 }));
+    socket().receive(gameOver);
+    expect(client.view().joins).toBe(2);
+    expect(client.result()?.resumed).toBe(true);
+  });
 });

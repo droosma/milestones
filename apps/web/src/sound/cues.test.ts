@@ -1,0 +1,140 @@
+import { createDeck } from '@milestones/engine';
+import { describe, expect, it } from 'vitest';
+
+import {
+  createFakeGameClient,
+  type GameResult,
+  type HandSummary,
+  type TableView,
+} from '../data/game';
+import { cuesBetween, resultCues } from './cues';
+import { lengthOf, type SoundName, SOUNDS } from './sounds';
+
+const scene = createFakeGameClient('standard-hand3').view();
+/** The table of the scene before anyone laid down. */
+const base: TableView = {
+  ...scene,
+  you: { ...scene.you, laidDown: false, melds: [] },
+  opponent: { ...scene.opponent, laidDown: false },
+};
+const hand = base.you.hand;
+const card = hand[0]!;
+const meld = scene.opponent.melds[0]!;
+const summary = { handNumber: base.handNumber, wentOut: 'you' } as HandSummary;
+
+const view = (patch: Partial<TableView> = {}): TableView => ({ ...base, step: 'done', ...patch });
+const you = (patch: Partial<TableView['you']>) => ({ ...base.you, ...patch });
+const them = (patch: Partial<TableView['opponent']>) => ({ ...base.opponent, ...patch });
+const names = (was: TableView, now: TableView) =>
+  cuesBetween(was, now).map(({ name, level }) => (level === 1 ? name : `soft ${name}`));
+
+describe('the sound of each change', () => {
+  const cases: [string, Partial<TableView>, string[]][] = [
+    ['your draw', { you: you({ hand: [...hand, card] }) }, ['draw']],
+    [
+      'the draw of the opponent',
+      { opponent: them({ handCount: base.opponent.handCount + 1 }) },
+      ['soft draw'],
+    ],
+    [
+      'your discard',
+      { you: you({ hand: hand.slice(1) }), discardCount: base.discardCount + 1 },
+      ['discard'],
+    ],
+    [
+      'the discard of the opponent',
+      {
+        opponent: them({ handCount: base.opponent.handCount - 1 }),
+        discardCount: base.discardCount + 1,
+      },
+      ['soft discard'],
+    ],
+    [
+      'your milestone, one sound for all its cards',
+      { you: you({ hand: hand.slice(6), laidDown: true, melds: [meld, meld] }) },
+      ['milestone'],
+    ],
+    [
+      'the milestone of the opponent',
+      { opponent: them({ laidDown: true, handCount: 3, melds: [...base.opponent.melds, meld] }) },
+      ['soft milestone'],
+    ],
+    ['your card on a meld', { you: you({ hand: hand.slice(1), melds: [meld] }) }, ['add']],
+    [
+      'a card of the opponent on a meld',
+      {
+        opponent: them({
+          handCount: base.opponent.handCount - 1,
+          melds: [...base.opponent.melds, meld],
+        }),
+      },
+      ['soft add'],
+    ],
+    ['your block', { block: { at: 'opponent', count: 1 } }, ['block']],
+    ['the block of the opponent', { block: { at: 'you', count: 1 } }, ['soft block']],
+    ['your turn', { step: 'draw' }, ['your-turn']],
+    ['the end of a hand', { handNumber: base.handNumber + 1, handSummary: summary }, ['hand-end']],
+    ['a new hand', { handNumber: base.handNumber + 1 }, ['deal']],
+    ['nothing new', {}, []],
+  ];
+
+  it.each(cases)('%s', (_, patch, expected) => {
+    expect(names(view(), view(patch))).toEqual(expected);
+  });
+
+  it('deals when the sheet of the last hand closes', () => {
+    expect(names(view({ handSummary: summary }), view())).toEqual(['deal']);
+  });
+
+  it('leaves out the discard sound for a block', () => {
+    const block = createDeck('classic').find((c) => c.front.kind === 'block')!;
+    expect(names(view(), view({ discardTop: block, discardCount: base.discardCount + 1 }))).toEqual(
+      [],
+    );
+  });
+
+  const empty = view({
+    you: you({ hand: [] }),
+    opponent: them({ handCount: 0 }),
+    discardCount: 0,
+  });
+  const firstDeal = view({
+    handNumber: 1,
+    step: 'draw',
+    discardCount: 1,
+    opponent: them({ handCount: hand.length }),
+  });
+
+  it('deals the first hand, and nothing for a game in play after a reload', () => {
+    expect(names(empty, firstDeal)).toEqual(['deal']);
+    expect(names(empty, view({ step: 'draw' }))).toEqual([]);
+  });
+
+  it('is silent for the state of a reconnect', () => {
+    expect(names(view({ joins: 1 }), view({ joins: 2, step: 'draw', discardCount: 40 }))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('the sound of the result', () => {
+  const won = { winner: 'you' } as GameResult;
+
+  it('tells a win from a loss', () => {
+    expect(resultCues(null, won)).toEqual([{ name: 'win', level: 1 }]);
+    expect(resultCues(null, { ...won, winner: 'opponent' })).toEqual([{ name: 'lose', level: 1 }]);
+  });
+
+  it('is silent for an old result', () => {
+    expect(resultCues(won, won)).toEqual([]);
+    expect(resultCues(null, { ...won, replay: true })).toEqual([]);
+    expect(resultCues(null, { ...won, resumed: true })).toEqual([]);
+  });
+});
+
+it('keeps every sound short and soft', () => {
+  for (const name of Object.keys(SOUNDS) as SoundName[]) {
+    expect(lengthOf(name)).toBeLessThan(1);
+    for (const voice of SOUNDS[name]) expect(voice.peak).toBeLessThanOrEqual(0.15);
+  }
+});
