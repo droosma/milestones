@@ -239,7 +239,8 @@
   cursor: pointer;
 }
 
-.friendButton {
+.friendButton,
+.halfButton {
   flex-shrink: 0;
   height: 54px;
   padding: 0 var(--space-3);
@@ -251,6 +252,12 @@
   font-weight: 600;
   font-size: 15px;
   cursor: pointer;
+}
+
+/* The two ways side by side when finding an opponent has a row of its own. */
+.halfButton {
+  flex: 1;
+  min-width: 0;
 }
 
 .error {
@@ -357,7 +364,8 @@
     font-size: 20px;
   }
 
-  .friendButton {
+  .friendButton,
+  .halfButton {
     height: 62px;
     padding: 0 var(--space-4);
     font-size: 17px;

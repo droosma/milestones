@@ -43,10 +43,10 @@ function Banner({ count, text, onClick }: BannerProps): JSX.Element {
 }
 
 /** The home screen of docs/design/Home.dc.html: the signed-in player and their
- *  totals, the mode picker, a banner and the two ways to start a game. The
+ *  totals, the mode picker, a banner and the ways to start a game. The
  *  banner leads back to an open game. Without one, previews show the
- *  async-games banner. Without previews, the only way to start is to play a
- *  friend. */
+ *  async-games banner. Without previews, the ways to start are to play a
+ *  friend and to play the bot. */
 export function HomeScreen(): JSX.Element {
   const previews = previewsEnabled();
   const account = useAccount();
@@ -86,10 +86,10 @@ export function HomeScreen(): JSX.Element {
     };
   }, []);
 
-  const playFriend = async (): Promise<void> => {
+  const play = async (opponent?: 'bot'): Promise<void> => {
     setCreating(true);
     setFailure(null);
-    const created = await createGame(selectedId);
+    const created = await createGame(selectedId, opponent);
     if (!mounted.current) {
       return;
     }
@@ -220,8 +220,8 @@ export function HomeScreen(): JSX.Element {
         )}
 
         <div className={styles.actions}>
-          <div className={styles.startRow}>
-            {previews && (
+          {previews && (
+            <div className={styles.startRow}>
               <button
                 type="button"
                 className={styles.findButton}
@@ -231,16 +231,28 @@ export function HomeScreen(): JSX.Element {
               >
                 Find {selected.name} opponent
               </button>
-            )}
+            </div>
+          )}
+          <div className={styles.startRow}>
             <button
               type="button"
-              className={previews ? styles.friendButton : styles.findButton}
+              className={previews ? styles.halfButton : styles.findButton}
               disabled={creating}
               onClick={() => {
-                void playFriend();
+                void play();
               }}
             >
               Play a friend
+            </button>
+            <button
+              type="button"
+              className={previews ? styles.halfButton : styles.friendButton}
+              disabled={creating}
+              onClick={() => {
+                void play('bot');
+              }}
+            >
+              Play the bot
             </button>
           </div>
           {failure !== null && (

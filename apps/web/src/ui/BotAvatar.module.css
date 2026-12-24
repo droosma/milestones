@@ -1,0 +1,21 @@
+/* The avatar of the bot with its mark at the lower right edge. */
+
+.bot {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.mark {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--color-paper);
+  color: var(--color-on-gold);
+}

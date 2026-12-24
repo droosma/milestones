@@ -333,6 +333,27 @@
   flex-shrink: 0;
 }
 
+/* In place of the ring when no turn timer runs. */
+.turnMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.turnMarkYours {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+}
+
 .timerProgress {
   stroke: var(--color-gold);
   stroke-width: 7;

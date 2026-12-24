@@ -5,6 +5,7 @@ import { type Side, faceOf, getProfile } from '@milestones/engine';
 import { Card, cardLabel } from '../../cards/Card';
 import { GameContext, initials, useGameView, firstName } from '../../data/game';
 import { Avatar } from '../../ui/Avatar';
+import { BotAvatar } from '../../ui/BotAvatar';
 import { useSizes } from '../../ui/useSizes';
 import { MODES } from '../modes';
 import { ConnectionBanner } from './ConnectionBanner';
@@ -65,7 +66,7 @@ export function Board(props: {
           </p>
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
-        <TableMenu />
+        <TableMenu bot={view.opponent.bot} />
       </header>
 
       <ConnectionBanner />
@@ -78,13 +79,17 @@ export function Board(props: {
         data-active={view.step === 'done'}
       >
         <div className={styles.opponentTop}>
-          <Avatar
-            initials={initials(view.opponent.name)}
-            color={view.opponent.avatarColor}
-            size={36}
-            fontSize={14}
-            ariaHidden
-          />
+          {view.opponent.bot ? (
+            <BotAvatar size={36} />
+          ) : (
+            <Avatar
+              initials={initials(view.opponent.name)}
+              color={view.opponent.avatarColor}
+              size={36}
+              fontSize={14}
+              ariaHidden
+            />
+          )}
           <div className={styles.opponentInfo}>
             <div className={styles.opponentName}>
               {view.opponent.name}{' '}

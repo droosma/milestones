@@ -90,6 +90,8 @@ export type OpponentView = {
    *  no player has a stored colour, so a game on the server uses a fixed one and
    *  the fake scenes serve the design value of docs/design/Main.dc.html. */
   avatarColor: string;
+  /** The opponent is the bot: the game has no turn timer. */
+  bot?: true;
   /** The opponent's rating, shown next to the name in the opponent strip;
    *  null when there is none. */
   rating: number | null;
