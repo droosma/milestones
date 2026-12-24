@@ -1512,6 +1512,34 @@ the current screen and a deep link highlights its tab too; every other screen
 highlights Play. The Buddies preview highlights
 Friends. The table route shows no tab bar.
 
+## Low phone windows
+
+The browser bars of a phone leave about 640 to 740 px of the 844 px reference
+height. Below the wide layout the game table is exactly as high as the visible
+window (`100dvh`) and the page does not scroll. The instruction line with the
+sort button, the hand and the two action buttons stay at the bottom, above the
+safe area of the phone. The part above takes what is left.
+
+`sizesFor` in `src/ui/useSizes.ts` gives the step, and `TableFrame` marks the
+table with it for the style sheets:
+
+| Window height | Step | What changes                                                                                                                 |
+| ------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 780 px up     | 0    | the table as drawn                                                                                                           |
+| 720 to 779 px | 1    | small gaps, a two-line milestone panel, no empty meld box, smaller piles and timer, the opponent on one line with the points |
+| below 720 px  | 2    | still smaller piles and timer, in Flip no caption over the other side, and no milestone panel once laid down                 |
+
+Flip is compact at every phone height, so step 0 draws it as step 1 does, with
+the larger piles. When the laid cards are too many, only their areas scroll; a card held near the
+top or bottom edge of such an area scrolls it. The other side of the
+opponent's hand in Flip is one row that overlaps when there is no room. The
+lay-down sheet keeps its title and buttons in sight and scrolls the groups and
+the hand. The sheet after a hand and the result page keep their buttons in
+sight too.
+
+Test a change of the table at 390 x 664, 360 x 640, 412 x 732 and
+390 x 844 px, in Express, Standard and Flip, before and after laying down.
+
 ## Wide window
 
 A window at least 900 px wide and 640 px high is wide. Below that, everything

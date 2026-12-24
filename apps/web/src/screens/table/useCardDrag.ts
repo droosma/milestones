@@ -11,6 +11,9 @@ import { holdCard } from '../../motion/useCardMotion';
 /** A press that moves less than this many px stays a tap. */
 const DRAG_PX = 9;
 const RETURN_MS = 260;
+/** A card held this close to the edge of a scrolling area scrolls it. */
+const SCROLL_EDGE_PX = 24;
+const SCROLL_STEP_PX = 8;
 
 type Drag = { card: HTMLElement; abort: () => void };
 
@@ -60,6 +63,7 @@ export function useCardDrag(
       }
       const box = wrapper.getBoundingClientRect();
       card.style.translate = `${x - (box.left - start.left)}px ${y - (box.top - start.top)}px`;
+      scrollNearEdge(now.clientX, now.clientY);
     };
 
     const stop = (): void => {
@@ -131,6 +135,25 @@ export function useCardDrag(
     window.addEventListener('pointercancel', cancel);
     document.addEventListener('selectstart', preventDefault);
   };
+}
+
+/** Scrolls the laid cards under the pointer when it is near their top or bottom,
+ *  so a target out of sight can be reached while a card is held. */
+function scrollNearEdge(x: number, y: number): void {
+  // jsdom has no elementFromPoint.
+  let element = document.elementFromPoint?.(x, y) ?? null;
+  while (element !== null && element.scrollHeight <= element.clientHeight) {
+    element = element.parentElement;
+  }
+  if (element === null || element === document.documentElement) {
+    return;
+  }
+  const { top, bottom } = element.getBoundingClientRect();
+  if (y < top + SCROLL_EDGE_PX) {
+    element.scrollTop -= SCROLL_STEP_PX;
+  } else if (y > bottom - SCROLL_EDGE_PX) {
+    element.scrollTop += SCROLL_STEP_PX;
+  }
 }
 
 function preventDefault(event: Event): void {

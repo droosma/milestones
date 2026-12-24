@@ -223,6 +223,101 @@
   opacity: 0.7;
 }
 
+/* The phone table (below the wide layout, Table.module.css): the instruction
+   line with the sort button beside it. */
+.instruction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.instruction > p {
+  flex: 1;
+  min-width: 0;
+}
+
+.instruction > .sort {
+  align-self: center;
+  min-height: 44px;
+  max-width: 84px;
+}
+
+/* Room for a raised card below the line. */
+[data-phone] .hand {
+  padding-top: 8px;
+}
+
+[data-phone] .meldAreaFilled {
+  /* Shrinks and scrolls when the laid cards are too many. */
+  overflow-y: auto;
+}
+
+[data-compact] .handArea {
+  gap: 6px;
+}
+
+[data-compact] .actionButton {
+  height: 48px;
+}
+
+/* The panel in two lines: the milestone and how far away it is, then the
+   groups. */
+[data-compact] .milestonePanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 10px;
+}
+
+[data-compact] .milestoneHead {
+  display: contents;
+}
+
+[data-compact] .milestoneCaption {
+  display: none;
+}
+
+[data-compact] .milestoneHead > span:last-child {
+  grid-area: 1 / 2;
+}
+
+[data-compact] .milestoneRequirement {
+  grid-area: 1 / 1;
+  font-size: 14px;
+}
+
+[data-compact] .milestoneNote,
+[data-compact] .milestoneGroups,
+[data-compact] .milestonePanel > [role='img'] {
+  grid-column: 1 / -1;
+}
+
+[data-compact] .milestonePanel > [role='img'] > div {
+  height: 4px;
+}
+
+[data-compact] .milestoneGroup {
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+/* No empty box before the lay down. */
+[data-compact] .meldArea {
+  display: none;
+}
+
+[data-compact] .meldAreaFilled {
+  min-height: 48px;
+  padding: 2px 8px;
+}
+
+/* In Flip, which has no trail here, the laid cards say it all. */
+[data-tight] .milestonePanel[data-laid]:not(:has([role='img'])) {
+  display: none;
+}
+
 /* The wide layout (ui/useSizes.ts). */
 @media (min-width: 900px) and (min-height: 640px) {
   /* The hand area has no box: the hand and the buttons are rows of the table. */

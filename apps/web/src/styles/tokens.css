@@ -74,6 +74,15 @@
   --hand-count: 12;
   --hand-overlap: -26px;
 
+  /* The same for the other side of the opponent hand in Flip, which Board.tsx
+     sets (screens/table/Table.module.css) */
+  --other-width: 28px;
+  --other-count: 10;
+
+  /* The least height of the laid cards of the opponent, which Table.module.css
+     raises where they must give up height */
+  --side-min: 0px;
+
   /* The width of a dialog on a wide window (ui/Dialog.module.css) */
   --dialog-width: 480px;
 

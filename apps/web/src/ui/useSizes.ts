@@ -9,6 +9,9 @@ export const WIDE_MIN_HEIGHT = 640;
  *  px, and whether the window gets the wide layout. */
 export type Sizes = {
   wide: boolean;
+  /** How compact the phone table is: 0 as drawn (docs/design/), higher steps
+   *  for lower windows. Always 0 on a wide window. */
+  compact: 0 | 1 | 2;
   hand: number;
   pile: number;
   meld: number;
@@ -22,6 +25,7 @@ export type Sizes = {
 /** The reference phone, 390 px wide. */
 const PHONE: Sizes = {
   wide: false,
+  compact: 0,
   hand: 52,
   pile: 64,
   meld: 30,
@@ -32,6 +36,14 @@ const PHONE: Sizes = {
   sheetHand: 44,
 };
 
+/** Phone windows lower than these get the compact steps: the browser bars
+ *  leave about 640 to 740 px of a phone 844 px high. */
+export const COMPACT_HEIGHT = 780;
+export const TIGHT_HEIGHT = 720;
+
+const COMPACT: Sizes = { ...PHONE, compact: 1, pile: 54, timer: 80 };
+const TIGHT: Sizes = { ...PHONE, compact: 2, pile: 46, timer: 76 };
+
 /** The width of twelve overlapping hand cards, in card widths: one card and
  *  eleven that show all but the quarter of Hand.module.css (0.24). */
 const TWELVE_CARDS = 1 + 11 * 0.76;
@@ -39,11 +51,11 @@ const TWELVE_CARDS = 1 + 11 * 0.76;
 /** The padding left and right of the wide table. */
 const TABLE_PADDING = 48;
 
-/** The sizes for a window: the phone sizes, or on a wide window sizes that grow
+/** The sizes for a window: the phone sizes for its height, or on a wide window sizes that grow
  *  with its height, so the whole table fits without scrolling. */
 export function sizesFor(width: number, height: number): Sizes {
   if (width < WIDE_MIN_WIDTH || height < WIDE_MIN_HEIGHT) {
-    return PHONE;
+    return height < TIGHT_HEIGHT ? TIGHT : height < COMPACT_HEIGHT ? COMPACT : PHONE;
   }
   // From the smallest wide window to 880 px high.
   const grow = Math.min(1, (height - WIDE_MIN_HEIGHT) / 240);
@@ -53,6 +65,7 @@ export function sizesFor(width: number, height: number): Sizes {
     Math.round((low + (high - low) * grow) * large);
   return {
     wide: true,
+    compact: 0,
     // A high, narrow window: twelve cards still fit beside each other.
     hand: Math.min(between(72, 112), Math.floor((width - TABLE_PADDING) / TWELVE_CARDS)),
     pile: between(68, 108),

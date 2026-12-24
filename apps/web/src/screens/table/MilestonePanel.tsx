@@ -113,7 +113,11 @@ export function MilestonePanel(props: {
   // other away states keep the gold of docs/design/Main.dc.html.
   const ready = !laidDown && progress.away === 0;
   return (
-    <section className={styles.milestonePanel} aria-label="Your milestone">
+    <section
+      className={styles.milestonePanel}
+      aria-label="Your milestone"
+      data-laid={laidDown || undefined}
+    >
       <div className={styles.milestoneHead}>
         <span className={styles.milestoneCaption}>
           Your milestone {progress.milestone} of {progress.total}

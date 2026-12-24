@@ -10,6 +10,7 @@ import { WIDE_MIN_HEIGHT, WIDE_MIN_WIDTH, sizesFor } from './useSizes';
 
 const PHONE = {
   wide: false,
+  compact: 0,
   hand: 52,
   pile: 64,
   meld: 30,
@@ -39,7 +40,18 @@ describe('sizesFor', () => {
   it('gives the phone sizes below the limit in either direction', () => {
     expect(sizesFor(390, 844)).toEqual(PHONE);
     expect(sizesFor(899, 1200)).toEqual(PHONE);
-    expect(sizesFor(1920, 639)).toEqual(PHONE);
+    expect(sizesFor(1920, 780)).toMatchObject({ wide: true });
+  });
+
+  it.each([
+    { width: 390, height: 844, compact: 0, pile: 64, timer: 92 },
+    { width: 412, height: 780, compact: 0, pile: 64, timer: 92 },
+    { width: 390, height: 740, compact: 1, pile: 54, timer: 80 },
+    { width: 390, height: 664, compact: 2, pile: 46, timer: 76 },
+    { width: 360, height: 640, compact: 2, pile: 46, timer: 76 },
+    { width: 1920, height: 639, compact: 2, pile: 46, timer: 76 },
+  ])('gives the phone sizes of $width x $height', ({ width, height, ...sizes }) => {
+    expect(sizesFor(width, height)).toEqual({ ...PHONE, ...sizes });
   });
 
   it('gives the wide sizes from the limit in both directions', () => {
@@ -125,6 +137,40 @@ describe('the table', () => {
 
     resize(1440, 900);
     expect(order()).toEqual(['milestone', 'piles', 'melds', 'hand']);
+  });
+});
+
+describe('a low phone window', () => {
+  it('marks the table, and puts the sort button beside the instruction line', () => {
+    resize(390, 664);
+    render(<TableScreen scene="standard-hand3" sheet={null} />);
+
+    const line = screen.getByRole('status');
+    const sort = screen.getByRole('button', { name: 'Sorted by number' });
+    expect(sort.parentElement).toBe(line.parentElement);
+    const table = line.closest('[data-phone]');
+    expect(table?.hasAttribute('data-compact')).toBe(true);
+    expect(table?.hasAttribute('data-tight')).toBe(true);
+    // The opponent's points stand in their line.
+    const opponent = screen.getByRole('region', { name: /^Opponent / });
+    expect(within(opponent).getByText('35 pts')).toBeDefined();
+
+    resize(390, 844);
+    expect(table?.hasAttribute('data-compact')).toBe(false);
+    expect(within(opponent).queryByText('35 pts')).toBeNull();
+
+    resize(1440, 900);
+    expect(table?.hasAttribute('data-phone')).toBe(false);
+    expect(table?.hasAttribute('data-compact')).toBe(false);
+  });
+
+  it('draws Flip compact at the reference height too', () => {
+    resize(390, 844);
+    render(<TableScreen scene="flip-wild" sheet={null} />);
+
+    const table = screen.getByRole('status', { name: '' }).closest('[data-phone]');
+    expect(table?.hasAttribute('data-compact')).toBe(true);
+    expect(table?.hasAttribute('data-tight')).toBe(false);
   });
 });
 
