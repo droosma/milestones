@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ListedFriend, Pace } from '@milestones/protocol';
+import type { ListedFriend } from '@milestones/protocol';
 
 import { initials } from '../data/game';
+import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
 import { useFriends, useMyGames, useStatsClient } from '../data/stats';
 import { useInvite } from '../data/useInvite';
@@ -94,7 +95,7 @@ function Friend({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [pace, setPace] = useState<Pace>('live');
+  const [pace, setPace] = usePace();
   const { invite, busy: inviting, message } = useInvite();
 
   async function remove(): Promise<void> {

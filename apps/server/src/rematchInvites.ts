@@ -45,12 +45,16 @@ export async function listRematchItems(
   const { results } = await db
     .prepare(
       `SELECT invite.game_id AS gameId, invite.mode, players.name AS opponent,
-         invite.asked_at + ?1 AS endsAt
+         invite.asked_at + ?1 AS endsAt, games.relaxed
        FROM rematch_invites invite JOIN players ON players.id = invite.asker_id
+       LEFT JOIN games ON games.id = invite.game_id
        WHERE invite.asked_id = ?2 AND invite.asked_at > ?3 - ?1
        ORDER BY invite.asked_at DESC, invite.game_id`,
     )
     .bind(REMATCH_TTL_MS, playerId, now)
-    .all<RematchItem>();
-  return results;
+    .all<Omit<RematchItem, 'pace'> & { relaxed: number | null }>();
+  return results.map(({ relaxed, ...item }) => ({
+    ...item,
+    ...(relaxed === 1 && { pace: 'relaxed' as const }),
+  }));
 }

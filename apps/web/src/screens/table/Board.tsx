@@ -75,7 +75,7 @@ export function Board(props: {
           </p>
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
-        <TableMenu leavable={view.opponent.bot || view.relaxed} />
+        <TableMenu leavable={view.opponent.bot || view.relaxed} severalDays={view.relaxed} />
       </header>
 
       <ConnectionBanner />

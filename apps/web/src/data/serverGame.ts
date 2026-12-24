@@ -246,6 +246,8 @@ export type ServerGameClient = GameClient & {
   /** True for a game against the bot, as far as this tab knows before the
    *  server answers. */
   againstBot(): boolean;
+  /** True for a game over several days with a person, once the server said so. */
+  severalDays(): boolean;
   /** The error that turned this client away for good, or null. */
   refusal(): ErrorCode | null;
   /** Sends a quick reaction; while disconnected it is lost. */
@@ -773,6 +775,7 @@ export function createServerGameClient(
     waitingFor: () => opponentName,
 
     againstBot: () => bot,
+    severalDays: () => relaxed,
     refusal: () => refusal,
 
     rematch() {

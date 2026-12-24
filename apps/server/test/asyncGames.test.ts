@@ -212,13 +212,94 @@ describe('a relaxed invite', () => {
 
   it('needs a friend, and a live invite cannot be accepted this way', async () => {
     const { ana, bo, friendshipId } = await friends();
-    const link = await call('POST', '/api/games', ana, { mode: 'express', pace: 'relaxed' });
-    expect(link.status).toBe(400);
+    const bot = await call('POST', '/api/games', ana, {
+      mode: 'express',
+      opponent: 'bot',
+      pace: 'relaxed',
+    });
+    expect(bot.status).toBe(400);
 
     const live = await call('POST', '/api/games', ana, { mode: 'express', friendshipId });
     const { gameId } = await live.json<{ gameId: string }>();
 
     expect((await accept(gameId, bo)).status).toBe(404);
+  });
+});
+
+describe('a relaxed link', () => {
+  async function linked() {
+    const [ana, bo] = [await signIn('Ana'), await signIn('Bo')];
+    const response = await call('POST', '/api/games', ana, { mode: 'express', pace: 'relaxed' });
+    expect(response.status).toBe(201);
+    const { gameId } = await response.json<{ gameId: string }>();
+    return { ana, bo, gameId, stub: stubOf(gameId) };
+  }
+
+  /** The creator opens the game and leaves it. */
+  async function visit(gameId: string, player: SignedIn) {
+    const client = await connectAs(gameId, player);
+    client.join();
+    expect(await nextOf(client, 'joined')).toMatchObject({ relaxed: true, opponentName: null });
+    client.close();
+  }
+
+  it('counts as an open game and waits 7 days, also after its creator left', async () => {
+    const { ana, gameId, stub } = await linked();
+    const endsAt = START + RELAXED_INVITE_TTL_MS;
+
+    await visit(gameId, ana);
+
+    await vi.waitFor(async () => {
+      expect((await readStorage(stub)).room.seats[0].connected).toBe(false);
+    });
+    expect((await readStorage(stub)).alarm).toBe(endsAt);
+    expect((await gamesOf(ana)).open).toMatchObject([
+      { gameId, pace: 'relaxed', opponent: null, yourTurn: false, endsAt },
+    ]);
+    // Your own link, again: the same seat.
+    advance(DAY);
+    await visit(gameId, ana);
+    expect((await readStorage(stub)).room.seats[1].playerId).toBeNull();
+  });
+
+  it('starts when the other one joins after 6 days, and the seat is then taken', async () => {
+    const { ana, bo, gameId, stub } = await linked();
+    await visit(gameId, ana);
+    advance(6 * DAY);
+
+    const client = await connectAs(gameId, bo);
+    client.join();
+    await nextOf(client, 'joined');
+
+    expect((await nextOf(client, 'state')).deadline).toBe(now + RELAXED_TURN_MS);
+    expect(await openIds(bo)).toEqual([gameId]);
+    const late = await connectAs(gameId, await signIn('Cas'));
+    late.join();
+    expect(await nextOf(late, 'error')).toMatchObject({ code: 'room-full' });
+    expect((await readStorage(stub)).room.seats[1].playerId).toBe(bo.id);
+  });
+
+  it('does not work after 8 days, also when the alarm is late', async () => {
+    const { ana, bo, gameId } = await linked();
+    advance(8 * DAY);
+
+    const client = await connectAs(gameId, bo);
+    client.join();
+
+    expect(await nextOf(client, 'error')).toMatchObject({ code: 'expired' });
+    expect(await openIds(ana)).toEqual([]);
+  });
+
+  it('is refused at the limit of 5 open games', async () => {
+    const ana = await signIn('Ana');
+    for (let place = 0; place < MAX_OPEN_GAMES; place += 1) {
+      const row = { gameId: crypto.randomUUID(), playerId: ana.id, mode: 'flip' } as const;
+      await claimOpenGame(env.DB, { ...row, openedAt: now });
+    }
+
+    const response = await call('POST', '/api/games', ana, { mode: 'express', pace: 'relaxed' });
+
+    expect(response.status).toBe(409);
   });
 });
 
@@ -376,6 +457,9 @@ describe('a relaxed game', () => {
     client.send(JSON.stringify({ type: 'rematch' }));
     await nextOf(client, 'gameOver');
     client.close();
+    await vi.waitFor(async () => {
+      expect((await gamesOf(game.bo)).rematches).toMatchObject([{ pace: 'relaxed' }]);
+    });
 
     const response = await call('POST', `/api/games/${game.gameId}/rematch`, game.bo);
 

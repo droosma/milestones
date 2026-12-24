@@ -53,8 +53,7 @@ This starts the server (`wrangler dev`, port 8787, see
 origin. Ctrl-C stops both.
 
 1. Open the app, sign in (see _Sign-in_), confirm your name the first time,
-   pick a mode and press **Play a friend**, and **Share a link** when the app
-   asks whom to play.
+   pick a mode and press **Play a friend**, then **Share a link**.
 2. Send the friend the link of the waiting screen, `#/game/<id>`.
 3. The friend opens it, signs in and takes the second seat. The server deals,
    and both see the table.
@@ -63,8 +62,8 @@ See _Play a friend_ for the screens of the game route.
 
 To play both seats on one machine, use the two test players, one per tab:
 
-1. In the first tab, press **Play as Ana**, then **Play a friend** (and
-   **Share a link** when Ana has friends), and copy the link.
+1. In the first tab, press **Play as Ana**, then **Play a friend** and
+   **Share a link**, and copy the link.
 2. Paste the link into a new tab and press **Play as Ben**. The tab opens the
    game, and the server deals.
 
@@ -457,19 +456,25 @@ games that wait for you (`useWaitingCount()`, from the last answer).
 A player invites a friend to a game without a link (see [server.md](server.md),
 _Game invites_).
 
-**Sending.** **Play a friend** on Home opens `src/screens/FriendChoice.tsx` for
-the selected mode: the friends by name, each with **Invite**, and **Share a
-link** for everybody else. Without friends it goes on to the link at once. On
-Friends, **Invite** asks for the mode. `src/data/useInvite.ts` sends the invite
-and opens the waiting page. When none goes out, the screen says why: 5 open
-games, a friendship that ended, or an open invite of that friend. While the
-invite or the game for the link is on its way, the sheet cannot be closed. An
-invite that goes out after the player left the screen is remembered too.
+**Sending.** **Play a friend** on Home always opens
+`src/screens/FriendChoice.tsx` for the selected mode: the choice of the pace,
+then the friends by name, each with **Invite**, and **Share a link** for
+everybody else. Without friends it says "No friends yet. Share a link, or invite
+a friend on the Friends page", with **Friends page**. When the friends did not
+load it says so; the choice and the link still work. On Friends, **Invite** asks
+for the pace and the mode. `src/data/useInvite.ts` sends the invite and opens
+the waiting page. When none goes out, the screen says why: 5 open games, a
+friendship that ended, or an open invite of that friend. While the invite or the
+game for the link is on its way, the sheet cannot be closed. An invite that goes
+out after the player left the screen is remembered too.
 
 **Pace.** Both places have the choice of `src/screens/PaceChoice.tsx`: **Play
-now**, which is selected first, or **Take your time: up to 3 days per turn**, a
-[relaxed game](#relaxed-games). The invite and the waiting page name the pace.
-The link is for **Play now** only, so **Share a link** goes with the other one.
+now**, "You are both here. 60 seconds per turn.", or **Over several days**, "Up
+to 3 days per turn. Play when it suits you.", a
+[relaxed game](#relaxed-games). `src/data/pace.ts` remembers the last choice on
+the device; with blocked storage it holds until a reload, and the first choice is
+**Play now**. Both work by invite and by link. Invites, the waiting page, Games,
+the table and the rematch use the same two names.
 
 **Waiting.** The waiting page says "Waiting for <name>.", "<name> sees your
 invite in Milestones.", the time left and **Cancel**, and shows no link. A No
@@ -495,15 +500,19 @@ A relaxed game with a friend is an open game with the pace `relaxed` that is not
 against the bot. `src/data/relaxed.ts` splits and sorts them, formats the time
 left and writes the line of last moves.
 
+- **By link.** The waiting page of a link says "Over several days. The link
+  works for 7 days. You can leave, your game waits here." and has **Home**.
+
 - **Home** has a banner "Your turn against <name>" for each one that waits for
   you, first the one with the least time left, which waits longest.
-- **Games** lists them under **Your turn** and **Waiting**, each with the time
-  left: whole days, hours on the last day, "Less than 1 hour left" or "Time is
+- **Games** lists them under **Your turn** and **Waiting**, each with the mode,
+  "Over several days" and the time left: whole days, hours on the last day, "Less than 1 hour left" or "Time is
   over". For an invite that is not accepted it is the time of the invite.
 - **Waiting page.** It adds the pace, the days left and **Home**.
 - **Table.** `joined.relaxed` gives the view `relaxed`. The calm mark replaces
   the turn ring: "Your turn" or "<name>'s turn" with the time left, and no
-  seconds. A disconnected opponent is not named. The game menu has **Home**.
+  seconds. A disconnected opponent is not named. The game menu says "Over several
+  days. You can leave, your game waits here." and has **Home**.
 - **After your turn** the step line says "<name> can play now. You can leave,
   your game waits here", and **Next: your turn against <name>** opens the next
   game that waits for you, when there is one.
@@ -513,7 +522,8 @@ left and writes the line of last moves.
   you end your turn or the opponent moves. The end of a hand shows its sheet.
 - **Overdue.** Once the 3 days of the opponent are over, **End game** asks the
   same question as in a live game.
-- **Result.** It has no **Avg turn** and no minutes.
+- **Result.** It has no **Avg turn** and no minutes, and says "Rematch: Over
+  several days". A rematch request and a ready rematch name the pace too.
 
 ### Rematch requests
 
@@ -679,9 +689,9 @@ previews, some of these are gone (see _Hidden screens_).
   `#/games`.
 - **Find <mode> opponent** opens Searching with the selected mode.
 - **Challenge a buddy** opens Buddies, a preview.
-- **Play a friend** offers the friends to [invite](#invites). Without friends,
-  and with **Share a link**, it creates a game of the selected mode on the server
-  and opens it.
+- **Play a friend** always opens the choice of the pace and the friends to
+  [invite](#invites). **Share a link** creates a game of the selected mode and
+  pace on the server and opens it.
 - **Play the bot**, beside it, does the same for a game against the bot. See
   _Play the bot_. With previews, **Find <mode> opponent** has a row of its own
   above the two.
@@ -725,7 +735,8 @@ from them:
 ### Play a friend
 
 `src/data/friendGame.ts` holds the create request of the link. It sends
-`POST /api/games` with the mode only and opens `#/game/<gameId>`. The server
+`POST /api/games` with the mode, and `"pace": "relaxed"` for a game over several
+days, and opens `#/game/<gameId>`. The server
 gives the seat to the signed-in player, under the name of the account.
 
 When the server does not create the game, Home says "Could not create the game.
@@ -1019,7 +1030,8 @@ nothing happens by itself and the table shows that the game waits:
 - The turn ring is full, in a calm colour, and says "Waiting". On your own turn
   the ring stands out in its last 15 seconds.
 - On your turn the step line adds "Take your time, but <opponent> may now end
-  the game". Everything still works.
+  the game" ("Your time is up: <opponent> may now end the game" in a
+  [relaxed game](#relaxed-games)). Everything still works.
 - On the opponent's turn the step line says "<opponent> has not played for a
   while" and `ClaimTimeout.tsx`, below it, offers **End game**. It asks once,
   "End the game? You win, and <opponent> gets a strike for not responding.",

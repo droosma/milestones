@@ -171,8 +171,7 @@ describe('Play a friend', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Play a friend' }));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Share a link' }));
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

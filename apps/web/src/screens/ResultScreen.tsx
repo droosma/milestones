@@ -19,6 +19,7 @@ import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
+import { PACE_TEXT } from '../data/relaxed';
 import { MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './ResultScreen.module.css';
@@ -299,6 +300,7 @@ function Result({
       <p className={styles.rematchNotice} role="status">
         {notice}
       </p>
+      {view.relaxed && <p className={styles.rematchPace}>Rematch: {PACE_TEXT.relaxed}</p>}
 
       <div className={styles.actions}>
         <button

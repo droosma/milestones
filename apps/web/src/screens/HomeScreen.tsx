@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { BotLevel, ProfileId } from '@milestones/engine';
-import type { ListedFriend } from '@milestones/protocol';
+import type { ListedFriend, Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import { formatRate, formatStreak } from '../data/format';
@@ -100,7 +100,7 @@ export function HomeScreen(): JSX.Element {
   // The friends to choose from; `failed` when they did not load.
   const [choice, setChoice] = useState<ListedFriend[] | 'failed' | null>(null);
 
-  /** Opens the choice of friends, or goes on to the link without any. */
+  /** Opens the choice behind Play a friend, also without any friends. */
   const playFriend = async (): Promise<void> => {
     setCreating(true);
     setFailure(null);
@@ -110,20 +110,18 @@ export function HomeScreen(): JSX.Element {
     }
     if (loaded === null) {
       expire();
-    } else if (loaded !== 'failed' && loaded.friends.length === 0) {
-      await play();
     } else {
       setCreating(false);
       setChoice(loaded === 'failed' ? loaded : loaded.friends);
     }
   };
 
-  /** Creates a game for a friend with the link, or with a `botLevel` one
-   *  against the bot. */
-  const play = async (botLevel?: BotLevel): Promise<void> => {
+  /** Creates a game for a friend with the link, at `pace`, or with a `botLevel`
+   *  one against the bot. */
+  const play = async (botLevel?: BotLevel, pace?: Pace): Promise<void> => {
     setCreating(true);
     setFailure(null);
-    const created = await createGame(selectedId, botLevel);
+    const created = await createGame(selectedId, botLevel, pace);
     if (!mounted.current) {
       return;
     }
@@ -345,8 +343,8 @@ export function HomeScreen(): JSX.Element {
           friends={choice}
           busy={creating}
           error={failureText}
-          onShareLink={() => {
-            void play();
+          onShareLink={(pace) => {
+            void play(undefined, pace);
           }}
           onClose={() => {
             setChoice(null);

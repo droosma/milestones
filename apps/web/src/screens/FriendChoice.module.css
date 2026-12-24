@@ -40,6 +40,9 @@
 .list {
   display: flex;
   flex-direction: column;
+  /* A long list scrolls by itself, so that the buttons stay in view. */
+  min-height: 42px;
+  overflow-y: auto;
   gap: 8px;
   margin: 0;
   padding: 0;

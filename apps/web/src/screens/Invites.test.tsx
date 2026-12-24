@@ -151,7 +151,7 @@ describe('the choice behind Play a friend', () => {
     await show(<HomeScreen />, client({ friends: async () => friends }));
 
     await press('Play a friend');
-    if (how === 'with Share a link') await press('Share a link');
+    await press('Share a link');
 
     expect(window.location.hash).toBe(hash);
     expect(fetch).toHaveBeenCalledWith(
@@ -192,6 +192,128 @@ describe('the choice behind Play a friend', () => {
     expect(screen.queryByText('Ben invites you already. Answer that invite first.') !== null).toBe(
       hash === '',
     );
+  });
+});
+
+describe('the two ways to play', () => {
+  const NOBODY: MyFriends = { friends: [], requests: [] };
+  const marked = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true';
+
+  it.each([
+    ['with friends', async () => BEN, 'Ben'],
+    [
+      'without friends',
+      async () => NOBODY,
+      'No friends yet. Share a link, or invite a friend on the Friends page',
+    ],
+    [
+      'after a failed load',
+      async (): Promise<MyFriends> => {
+        throw new Error('offline');
+      },
+      'Your friends did not load.',
+    ],
+  ])('show %s', async (_, friends, text) => {
+    await show(<HomeScreen />, client({ friends }));
+
+    await press('Play a friend');
+
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText(text)).toBeDefined();
+    expect(within(sheet).getByText('You are both here. 60 seconds per turn.')).toBeDefined();
+    expect(within(sheet).getByText('Up to 3 days per turn. Play when it suits you.')).toBeDefined();
+    expect(marked('Play now')).toBe(true);
+    expect(marked('Over several days')).toBe(false);
+    expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
+  });
+
+  it('leads to the Friends page without friends', async () => {
+    await show(<HomeScreen />, client({ friends: async () => NOBODY }));
+
+    await press('Play a friend');
+    await press('Friends page');
+
+    expect(window.location.hash).toBe('#/friends');
+  });
+
+  it('creates a game over several days by link', async () => {
+    const fetch = vi.fn(async () => Response.json({ gameId: 'linked' }, { status: 201 }));
+    vi.stubGlobal('fetch', fetch);
+    await show(<HomeScreen />, client());
+
+    await press('Play a friend');
+    await press('Over several days');
+    await press('Share a link');
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/games'),
+      expect.objectContaining({ body: JSON.stringify({ mode: 'express', pace: 'relaxed' }) }),
+    );
+    expect(window.location.hash).toBe('#/game/linked');
+  });
+
+  it('remember the last choice, also for Friends', async () => {
+    await show(<HomeScreen />, client());
+    await press('Play a friend');
+    await press('Over several days');
+    cleanup();
+
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await show(<FriendsScreen />, client({ sendInvite }));
+    await press('Invite Ben');
+
+    expect(marked('Over several days')).toBe(true);
+    await press('Standard');
+    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'relaxed');
+  });
+
+  it('can be chosen with blocked storage', async () => {
+    const { getItem, setItem } = Storage.prototype;
+    const refuse = (key: string) => {
+      if (key === 'milestones.pace') throw new Error('blocked');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      refuse(key);
+      return getItem.call(this, key);
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      refuse(key);
+      setItem.call(this, key, value);
+    });
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await show(<FriendsScreen />, client({ sendInvite }));
+    await press('Invite Ben');
+
+    await press('Over several days');
+    expect(marked('Over several days')).toBe(true);
+    await press('Play now');
+    await press('Flip');
+
+    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live');
+  });
+});
+
+describe('the waiting page of a link', () => {
+  it.each([
+    ['says that a game over several days waits', true as const],
+    ['says nothing of days for a live game', undefined],
+  ])('%s', async (_, relaxed) => {
+    await game(client());
+
+    await receive({
+      type: 'joined',
+      seat: 0,
+      gameId: 'g1',
+      opponentName: null,
+      ...(relaxed && { relaxed }),
+    });
+
+    expect(screen.getByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
+    const line =
+      'Over several days. The link works for 7 days. You can leave, your game waits here.';
+    expect(screen.queryByText(line) !== null).toBe(relaxed === true);
+    expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
   });
 });
 

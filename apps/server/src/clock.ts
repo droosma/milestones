@@ -13,7 +13,8 @@ export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
  *  deal of its room, from the time the game was created. */
 export const INVITE_TTL_MS = JOIN_TIMEOUT_MS;
 
-/** How long a relaxed invite waits for the friend (DESIGN.md section 7). */
+/** How long a relaxed invite waits for the friend, and a relaxed link for
+ *  whoever opens it (DESIGN.md section 7). */
 export const RELAXED_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const inviteTtlMs = (pace: Room['pace']) =>
@@ -98,6 +99,14 @@ export function saveDelay(attempts: number): number {
   return Math.min(SAVE_RETRY_MS * 2 ** (attempts - 1), MAX_SAVE_RETRY_MS);
 }
 
+/** When a room that waits for its second player expires, without an invite. A
+ *  relaxed link works for 7 days from the creation of the game, whoever came
+ *  and went since. */
+export const waitEndsAt = ({ pace, seats, createdAt, waitingSince }: Room) =>
+  pace === 'relaxed' && !seats[1].playerId
+    ? createdAt + RELAXED_INVITE_TTL_MS
+    : (waitingSince ?? createdAt) + JOIN_TIMEOUT_MS;
+
 /** When the alarm of the room must fire: the expiry before the deal,
  *  then the next move of the bot, the next try to write the rows of the open
  *  games, the reminder of a turn and the end of a running game without a move
@@ -124,7 +133,7 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
       : [
           room.invitedId !== undefined && !room.seats[1].playerId
             ? room.createdAt + inviteTtlMs(room.pace)
-            : (room.waitingSince ?? room.createdAt) + JOIN_TIMEOUT_MS,
+            : waitEndsAt(room),
         ];
   const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;

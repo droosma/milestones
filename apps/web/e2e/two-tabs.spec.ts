@@ -23,13 +23,8 @@ async function startGame(context: BrowserContext) {
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play a friend' }).click();
-  // Ana has friends once an earlier run made some: then the app asks whom.
-  const share = ana.getByRole('button', { name: 'Share a link' });
-  const waiting = ana.getByRole('heading', { name: 'Waiting for your friend' });
-  await expect(share.or(waiting)).toBeVisible();
-  if (await share.isVisible()) {
-    await share.click();
-  }
+  await ana.getByRole('button', { name: 'Play now' }).click();
+  await ana.getByRole('button', { name: 'Share a link' }).click();
   await expect(ana.getByRole('heading', { name: 'Waiting for your friend' })).toBeVisible();
   const link = await ana.getByText(/#\/game\//).innerText();
 
@@ -205,7 +200,10 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   const shots = async (page: Page, name: string) => {
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
-      await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        animations: 'disabled',
+      });
     }
     await page.setViewportSize({ width: 390, height: 844 });
   };
@@ -228,6 +226,71 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   await ben.getByRole('button', { name: 'Resign' }).click();
   await ben.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
   await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
+});
+
+test('a game over several days is played by link', async ({ context }, testInfo) => {
+  // New names each run: without friends, and below the limit of open games.
+  const run = Date.now() % 1_000_000;
+  const open = async (name: string) => {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.evaluate((player) => sessionStorage.setItem('milestones.dev', player), name);
+    await page.reload();
+    return page;
+  };
+  const shots = async (page: Page, name: string) => {
+    for (const [width, height] of [
+      [360, 640],
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByRole('button', { name: /^(Share a link|Home)$/ })).toBeInViewport();
+      await page.screenshot({
+        path: testInfo.outputPath(`${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+
+  const ana = await open(`Ada${run}`);
+  await ana.getByRole('button', { name: /^Express/ }).click();
+  await ana.getByRole('button', { name: 'Play a friend' }).click();
+  await ana.getByRole('button', { name: 'Over several days' }).click();
+  await expect(ana.getByText(/^No friends yet/)).toBeVisible();
+  await shots(ana, 'sheet-without-friends');
+  await ana.getByRole('button', { name: 'Share a link' }).click();
+  await expect(ana.getByText(/^Over several days\. The link works for 7 days/)).toBeVisible();
+  await shots(ana, 'link-waiting');
+  const link = await ana.getByText(/#\/game\//).innerText();
+  // The one who made the link leaves.
+  await ana.getByRole('button', { name: 'Home' }).click();
+
+  const ben = await open(`Bea${run}`);
+  await ben.goto(link);
+  await expect(ben.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+  await ana.goto(link);
+  await expect(ana.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+
+  // Some turns, each with only the player on turn at the table.
+  await expect
+    .poll(async () => (await drawPile(ana).isEnabled()) !== (await drawPile(ben).isEnabled()))
+    .toBe(true);
+  let [mover, other] = (await drawPile(ana).isEnabled()) ? [ana, ben] : [ben, ana];
+  for (let turn = 0; turn < 4; turn += 1) {
+    await drawPile(mover).click();
+    await expect(hand(mover)).toHaveCount(6);
+    // Not a block: discarding one could skip the turn that comes next.
+    const card = hand(mover).and(mover.locator(':not([aria-label^="block"])')).first();
+    const label = await cardName(card);
+    await card.click({ position: { x: 8, y: 20 } });
+    await mover.getByRole('button', { name: `Discard ${label}`, exact: true }).click();
+    await expect(drawPile(other)).toBeEnabled();
+    [mover, other] = [other, mover];
+  }
+
+  await resign(mover);
 });
 
 test('a friend is added by a link', async ({ context }, testInfo) => {

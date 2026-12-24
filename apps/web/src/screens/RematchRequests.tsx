@@ -38,7 +38,7 @@ function Request(props: {
   text: string;
   /** The mode of the game; a friend request has none. */
   mode?: ProfileId;
-  /** The pace of an invite. */
+  /** The pace of an invite, or of a rematch over several days. */
   pace?: Pace;
   busy?: boolean;
   /** The label of the button that says yes. */
@@ -245,6 +245,7 @@ export function RematchRequests({
           key={idOf(request)}
           text={`${request.opponent} wants a rematch`}
           mode={request.mode}
+          pace={request.pace}
           busy={busy}
           onPlay={() => {
             void accept(request);
@@ -259,6 +260,7 @@ export function RematchRequests({
           key={game.gameId}
           text={`${game.opponent} is ready for the rematch`}
           mode={game.mode}
+          pace={game.pace === 'relaxed' ? game.pace : undefined}
           onPlay={() => {
             navigate({ screen: 'game', gameId: game.gameId });
           }}

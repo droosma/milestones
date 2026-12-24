@@ -1,6 +1,7 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
 import { GameContext } from '../../data/game';
+import { PACE_TEXT } from '../../data/relaxed';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
@@ -58,7 +59,10 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
 /** The menu of the table header: "Resign" asks for a confirmation before it
  *  resigns the game. A game against the bot and a relaxed one can be left at
  *  any time, so there the menu says so and leads Home. */
-export function TableMenu(props: { leavable?: boolean | undefined }): JSX.Element {
+export function TableMenu(props: {
+  leavable?: boolean | undefined;
+  severalDays?: boolean | undefined;
+}): JSX.Element {
   const client = useContext(GameContext);
   const reactions = useContext(ReactionContext) !== null;
   const reactionsHidden = useReactionsHidden();
@@ -99,7 +103,9 @@ export function TableMenu(props: { leavable?: boolean | undefined }): JSX.Elemen
         <div className={styles.popover}>
           {props.leavable && (
             <>
-              <p className={styles.note}>You can leave, your game waits here.</p>
+              <p className={styles.note}>
+                {props.severalDays && `${PACE_TEXT.relaxed}. `}You can leave, your game waits here.
+              </p>
               <button
                 type="button"
                 className={styles.menuItem}

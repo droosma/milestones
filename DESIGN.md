@@ -266,6 +266,9 @@ Games against the bot (Decided):
 
 Async games between friends:
 
+- **Decided** (Chief of Staff, 2026-12-24): on screen an async game is "Over
+  several days" and a live one "Play now". **Play a friend** always offers both,
+  also to a player without friends, and the device remembers the last choice.
 - **Decided** (Chief of Staff, 2026-12-23): an async game is a room of the pace
   **relaxed**. A turn has 3 days. As in live games nothing happens by itself
   when they are over: no automatic move. The player can still play, and then
@@ -301,9 +304,13 @@ Both:
   link. The second seat is kept for that friend: nobody else can take it, also
   not with the link. Only friends can be invited, and two players have at most
   one open invite, whoever asked.
-- **Decided**: An invite is **live** or **relaxed** ("take your time"). A live
+- **Decided**: An invite is **live** or **relaxed** ("over several days"). A live
   invite lives 10 minutes, a relaxed one 7 days. The game of a relaxed invite is
   dealt when the friend accepts; nobody needs to be connected.
+- **Decided** (Chief of Staff, 2026-12-24): a game over several days can also
+  be started with a link, without a friendship. The link works for 7 days, the
+  game is dealt when the other player joins, and then nobody else can take the
+  seat. It counts as an open game of the player who made it while it waits.
 - **Decided**: An invite ends when the friend joins or
   declines, when the player who asked takes it back, when its time is over or
   when one of the two accounts goes. Unless the friend joined, the game then ends
