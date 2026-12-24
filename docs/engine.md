@@ -506,8 +506,10 @@ the final milestone. The `reason` of `handEnded` says why any hand ended:
 | `last-milestone` | race only: a player laid down the final milestone     |
 | `no-cards`       | the draw pile ran out, or neither pile could give one |
 
-The view of a race has `race: true`. Hard then ignores penalty points when it
-chooses a discard; otherwise the bot plays as in a normal game.
+The view of a race has `race: true`. The bot plays as in a normal game: once it
+is down it hits what fits and goes for going out. Hard holds no card back for
+points; its discards still let high cards go first among equal ones, which
+makes it stronger also in a race.
 
 ## Flip
 
@@ -638,7 +640,11 @@ and the seats swapped every other game (`winRate`, `bot/strength.ts`):
 
 In races:
 
-@@RACE@@
+| Mode     | Normal against Easy | Hard against Normal |
+| -------- | ------------------- | ------------------- |
+| Standard | 95.5%               | 71.3%               |
+| Express  | 89.8%               | 64.8%               |
+| Flip     | 81.5%               | 57.0%               |
 
 `npm test` plays a small version (`bot/strength.test.ts`). The full measurement:
 `BOT_GAMES=400 npx vitest run packages/engine/src/bot/strength.test.ts`.
