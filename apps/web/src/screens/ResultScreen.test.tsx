@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeGameClient } from '../data/game';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
@@ -14,6 +14,7 @@ import { ResultScreen, ResultView } from './ResultScreen';
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   history.replaceState(null, '', '/');
 });
 
@@ -74,10 +75,16 @@ describe('ResultScreen', () => {
     expect(within(kpis).getByText('Milestones')).toBeDefined();
   });
 
+  const START = 'The order of the cards was fixed before the first card was dealt.';
   const FIXED =
-    'The order of the cards was fixed before the first card was dealt. Milestones gave your ' +
-    'device a fingerprint of it at the start and the key to it at the end.';
+    `${START} Milestones gave your device a fingerprint of it at the start and the key to it ` +
+    'at the end.';
+  const NO_FINGERPRINT =
+    'Milestones gave your device the key to it at the end, but this device does not have the ' +
+    'fingerprint from the start.';
   const MATCHED = 'They match, so the order was not changed during the game.';
+  const DIFFERED = 'They do not match, so the order may have been changed during the game.';
+  const UNCOMPARED = 'They could not be compared, so the order was not checked.';
 
   /** The sample result with a key and a fingerprint of its own. */
   function renderShuffle(seed: string, seedHash: string | null) {
@@ -118,12 +125,20 @@ describe('ResultScreen', () => {
     await within(check).findByText('Fair shuffle: checked');
   });
 
-  it('says that the shuffle could not be checked', async () => {
+  it('says that a shuffle with no fingerprint could not be checked', async () => {
     const check = renderShuffle('abc123', null);
 
     expect(await within(check).findByText('The shuffle could not be checked')).toBeDefined();
     expect(within(check).queryByRole('alert')).toBeNull();
-    expect(explanation(check)).toBe(FIXED);
+    expect(explanation(check)).toBe(`${START} ${NO_FINGERPRINT} ${UNCOMPARED}`);
+  });
+
+  it('says that the two values could not be compared without Web Crypto', async () => {
+    vi.stubGlobal('crypto', {});
+    const check = renderShuffle(SAMPLE_SHUFFLE.seed, SAMPLE_SHUFFLE.seedHash);
+
+    expect(await within(check).findByText('The shuffle could not be checked')).toBeDefined();
+    expect(explanation(check)).toBe(`${FIXED} ${UNCOMPARED}`);
   });
 
   it('warns when the shuffle check fails', async () => {
@@ -133,7 +148,7 @@ describe('ResultScreen', () => {
     expect(warning.textContent).toBe(
       'The shuffle check failed. The cards may have been changed during the game.',
     );
-    expect(explanation(check)).toBe(FIXED);
+    expect(explanation(check)).toBe(`${FIXED} ${DIFFERED}`);
   });
 
   it.each([
