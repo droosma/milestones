@@ -1,4 +1,5 @@
-// The storage schema of one GameRoom: the KV keys `room` and `game` and the
+// The storage schema of one GameRoom: the KV keys `room`, `game` and
+// `reactionTimes:<seat>` (the times of the last reactions of a seat) and the
 // SQL table `events`. A change to it must keep the rooms that are already
 // written readable.
 

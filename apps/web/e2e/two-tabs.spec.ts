@@ -74,6 +74,12 @@ test('two tabs of one browser sign in, share a game, finish it and play a rematc
   await expect(drawPile(other)).toBeEnabled();
   await expect(drawPile(mover)).toBeDisabled();
 
+  // A reaction of one tab pops up in both.
+  await mover.getByRole('button', { name: 'Send a reaction' }).click();
+  await mover.getByRole('button', { name: 'clapping' }).click();
+  await expect(other.getByText(`${moverName}: clapping`)).toBeAttached();
+  await expect(mover.getByText('You: clapping')).toBeAttached();
+
   const benCards = await hand(ben).count();
   await ben.reload();
   await expect(ben.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();

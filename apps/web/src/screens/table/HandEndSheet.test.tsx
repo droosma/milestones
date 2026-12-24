@@ -223,6 +223,9 @@ describe('the sheet after a hand', () => {
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(button);
     await userEvent.tab();
+    const reactions = within(sheet()).getByRole('button', { name: 'Send a reaction' });
+    expect(document.activeElement).toBe(reactions);
+    await userEvent.tab();
     expect(document.activeElement).toBe(button);
     await userEvent.click(sheet());
     expect(screen.getByRole('dialog')).toBeDefined();

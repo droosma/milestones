@@ -688,3 +688,23 @@ describe('celebrations', () => {
     expect(client.result()?.resumed).toBe(true);
   });
 });
+
+describe('reactions', () => {
+  it('sends the id and tells whose reaction arrives, without a new view', () => {
+    const client = seated();
+    const heard = vi.fn();
+    client.onReaction(heard);
+    const before = client.view();
+
+    client.react('clap');
+    expect(socket().sent).toContainEqual({ type: 'react', reaction: 'clap' });
+    socket().receive({ type: 'reaction', from: 0, reaction: 'clap' });
+    socket().receive({ type: 'reaction', from: 1, reaction: 'wave' });
+
+    expect(heard.mock.calls).toEqual([
+      [{ from: 'you', reaction: 'clap' }],
+      [{ from: 'opponent', reaction: 'wave' }],
+    ]);
+    expect(client.view()).toBe(before);
+  });
+});

@@ -17,7 +17,12 @@ import {
   other,
   planMilestone,
 } from '@milestones/engine';
-import { type ClientMessage, type ServerMessage, parseServerMessage } from '@milestones/protocol';
+import {
+  type ClientMessage,
+  type ReactionId,
+  type ServerMessage,
+  parseServerMessage,
+} from '@milestones/protocol';
 
 import { wsUrl } from './api';
 import { formatTurnTime } from './format';
@@ -34,6 +39,7 @@ import {
   initials,
   milestoneProgress,
 } from './game';
+import type { Reaction } from './reactions';
 
 type StateMessage = Extract<ServerMessage, { type: 'state' }>;
 type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
@@ -62,7 +68,7 @@ const FATAL_ERRORS: readonly ErrorCode[] = [
 const OPEN = 1;
 
 /** No avatar colour is stored for a player: each side has a fixed one. */
-const YOUR_COLOR = '#1F4A47';
+export const YOUR_COLOR = '#1F4A47';
 const OPPONENT_COLOR = '#5B3A6E';
 
 /** What the result needs of this browser: the seed hash of the deal, kept in
@@ -237,6 +243,10 @@ export type ServerGameClient = GameClient & {
   againstBot(): boolean;
   /** The error that turned this client away for good, or null. */
   refusal(): ErrorCode | null;
+  /** Sends a quick reaction; while disconnected it is lost. */
+  react(reaction: ReactionId): void;
+  /** Tells of every reaction of either player that arrives. */
+  onReaction(listener: (reaction: Reaction) => void): () => void;
   close(): void;
 };
 
@@ -255,6 +265,7 @@ export function createServerGameClient(
   const progressKey = `milestones.progress.${gameId}`;
   const progress = JSON.parse(readStored(progressKey) ?? '{}') as Progress;
   const listeners = new Set<() => void>();
+  const reactionListeners = new Set<(reaction: Reaction) => void>();
 
   let socket: WebSocket;
   let joined = false; // the current socket holds a seat
@@ -496,6 +507,15 @@ export function createServerGameClient(
           stop();
         }
         break;
+      case 'reaction': {
+        if (latest !== null) {
+          const from = message.from === latest.view.you ? 'you' : 'opponent';
+          for (const listener of reactionListeners) {
+            listener({ from, reaction: message.reaction });
+          }
+        }
+        return; // the table itself does not change
+      }
       case 'gameOver': {
         closedHands.remove(); // also on a join of a game that ended meanwhile
         if (latest === null) {
@@ -720,6 +740,20 @@ export function createServerGameClient(
       if (result !== null) {
         send({ type: 'rematch' });
       }
+    },
+
+    // Not through `send`, which also clears the error line: it is no move.
+    react(reaction) {
+      if (joined && socket.readyState === OPEN) {
+        socket.send(JSON.stringify({ type: 'react', reaction } satisfies ClientMessage));
+      }
+    },
+
+    onReaction(listener) {
+      reactionListeners.add(listener);
+      return () => {
+        reactionListeners.delete(listener);
+      };
     },
 
     close: stop,

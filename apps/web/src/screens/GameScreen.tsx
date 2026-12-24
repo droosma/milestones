@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
 import { rememberBotGame } from '../data/friendGame';
-import { GameContext } from '../data/game';
+import { GameContext, firstName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
+import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { useMyGames, useStatsClient } from '../data/stats';
@@ -17,6 +18,7 @@ import { MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
+import { ReactionPopups } from './table/ReactionPopups';
 import { TableBody } from './table/TableScreen';
 import tableStyles from './table/Table.module.css';
 import { useCountdown } from '../ui/useCountdown';
@@ -124,30 +126,41 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
       />
     );
   }
-  if (result !== null) {
-    return (
+  const screen =
+    result !== null ? (
       <ResultView client={client} offline={view.connection.you !== 'connected'} gameId={gameId} />
-    );
-  }
-  return (
-    <GameContext.Provider value={client}>
-      <div ref={table} className={tableStyles.screen}>
-        <InviteLine />
-        <TableBody
-          key={view.handNumber}
-          onLayDown={() => {
-            setSheetOpen(true);
-          }}
-        />
-        {sheetOpen && canLayDown ? (
-          <LayDownSheet
-            onClose={() => {
-              setSheetOpen(false);
+    ) : (
+      <GameContext.Provider value={client}>
+        <div ref={table} className={tableStyles.screen}>
+          <InviteLine />
+          <TableBody
+            key={view.handNumber}
+            onLayDown={() => {
+              setSheetOpen(true);
             }}
           />
-        ) : null}
-      </div>
-    </GameContext.Provider>
+          {sheetOpen && canLayDown ? (
+            <LayDownSheet
+              onClose={() => {
+                setSheetOpen(false);
+              }}
+            />
+          ) : null}
+        </div>
+      </GameContext.Provider>
+    );
+  // Nobody sends the bot a reaction. Around the table and the result, so that a
+  // reaction stays when the game ends.
+  return (
+    <ReactionContext.Provider value={bot ? null : client.react}>
+      {screen}
+      {!bot && (
+        <ReactionPopups
+          subscribe={client.onReaction}
+          opponentName={firstName(view.opponent.name)}
+        />
+      )}
+    </ReactionContext.Provider>
   );
 }
 

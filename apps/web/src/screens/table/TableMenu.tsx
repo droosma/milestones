@@ -1,6 +1,7 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
 import { GameContext } from '../../data/game';
+import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
@@ -59,6 +60,8 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
  *  the menu says so and leads Home. */
 export function TableMenu(props: { bot?: boolean | undefined }): JSX.Element {
   const client = useContext(GameContext);
+  const reactions = useContext(ReactionContext) !== null;
+  const reactionsHidden = useReactionsHidden();
   const [open, setOpen] = useState<'menu' | 'confirm' | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -109,6 +112,18 @@ export function TableMenu(props: { bot?: boolean | undefined }): JSX.Element {
             </>
           )}
           <SoundSwitch className={`${styles.menuItem} ${styles.switch}`} track={styles.track!} />
+          {reactions && (
+            <button
+              type="button"
+              className={styles.menuItem}
+              onClick={() => {
+                setReactionsHidden(!reactionsHidden);
+                close();
+              }}
+            >
+              {reactionsHidden ? 'Show reactions' : 'Hide reactions'}
+            </button>
+          )}
           <button
             type="button"
             className={styles.menuItem}

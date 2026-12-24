@@ -556,6 +556,20 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 - **Proposed**: The turn timer is a ring around the center of the table; in an
   async game it shows the time left on the deadline. The milestone trail (one
   segment per milestone) shows progress for both players.
+- **Decided** (owner, 2026-12-23): the two players of a game can send each
+  other quick reactions. No text and no other emoji.
+- **Decided** (Chief of Staff, 2026-12-23): the six are 👏 😅 😮 🎉 🤔 👋, each
+  with a name for screen readers. A small button on the table opens them, in
+  both turns, during the end of a hand and on the result page until a player
+  leaves; it never covers cards, and the table does not scroll. A reaction pops
+  up large at the avatar of the sender for about 2 seconds, for both players,
+  and floats away; with reduced motion it only appears and goes. It covers no
+  card or button and takes no tap. The server passes on at most 1 a second and
+  10 a minute for each player and drops the rest without an error. A reaction
+  is not stored, logged or counted, changes no timer and is no move; who is
+  away misses it. "Hide reactions" in the table menu hides those of the
+  opponent on this device, and the opponent is not told. There are none against
+  the bot.
 - **Decided**: Motion is decoration, never needed to play. It follows the game
   and changes no rule, and no tap waits for it. A player who asked the system
   for less motion, or turned off "Motion and vibration" on Stats, sees none.
@@ -571,7 +585,9 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 
 - Async games against strangers (section 7).
 - A Play Store listing (section 10).
-- Chat or emotes between players.
+- Free chat between players. Quick reactions are decided (section 11); own
+  texts, reactions in the list of games and notifications of them are not part
+  of them.
 - Monetization (none at launch).
 - Email magic link sign-in.
 
