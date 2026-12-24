@@ -123,7 +123,7 @@ const lose = ({ id }: SignedIn) =>
   runInDurableObject(matchmaker(), async (instance, state) => {
     const [ws] = state.getWebSockets(id);
     ws!.close(4001);
-    await instance.webSocketClose!(ws!, 1006, '', false);
+    await instance.webSocketClose(ws!, 1006);
   });
 
 const stubOf = (gameId: string) => env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
