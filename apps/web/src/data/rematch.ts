@@ -92,6 +92,10 @@ export function rememberOpened(playerId: string, gameId: string): void {
   write(playerId, { asked, opened: [...others, gameId].slice(-OPENED_KEPT) });
 }
 
+/** Whether the player saw the deal of the game `gameId`. */
+export const hasOpened = (playerId: string, gameId: string): boolean =>
+  read(playerId).opened.includes(gameId);
+
 /** The open games that are a rematch the player asked for and has not seen: a
  *  game against the same opponent, in the same mode and race option, opened after the end of
  *  the finished game. Both times are of the server. */

@@ -34,28 +34,6 @@ describe('createFakeAccountClient', () => {
     expect(names).toEqual(['Mira K.', 'Jonas V.', 'Priya S.', 'Ruben D.']);
   });
 
-  it('opponentFor() never returns the player themself', () => {
-    for (const mode of ['standard', 'express', 'flip'] as const) {
-      expect(client.opponentFor(mode).id).not.toBe(client.me().id);
-    }
-  });
-
-  it('me(), the buddies and opponentFor() carry the pace and games of the design', () => {
-    // MatchFound.dc.html: You, pace Fast, 212 games.
-    const me = client.me();
-    expect(me.pace).toBe('Fast');
-    expect(me.games).toBe(212);
-    // MatchFound.dc.html: Mira, pace Fast, 167 games.
-    const mira = client.buddies().find((buddy) => buddy.name === 'Mira K.');
-    expect(mira).toMatchObject({ pace: 'Fast', games: 167 });
-    // Every fake opponent carries both fields for the Match found rows.
-    for (const mode of ['standard', 'express', 'flip'] as const) {
-      const opponent = client.opponentFor(mode);
-      expect(opponent.pace).not.toBe('');
-      expect(opponent.games).toBeGreaterThan(0);
-    }
-  });
-
   it('inviteCode() returns the sample code of Buddies.dc.html', () => {
     expect(client.inviteCode()).toBe('K7Q2MX');
   });

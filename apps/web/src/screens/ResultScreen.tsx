@@ -19,6 +19,7 @@ import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
+import { BlockButton } from './Block';
 import { GameName } from './GameName';
 import { modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
@@ -117,7 +118,7 @@ export function ResultScreen(props: { scene: string }): JSX.Element {
   return <ResultView client={client} gameId="finished-1" />;
 }
 
-/** Add friend for the opponent of the game. The list of finished games says
+/** Add friend and Block for the opponent of the game. The list of finished games says
  *  what they are; a game it does not list offers to ask. */
 function ResultFriend({
   games,
@@ -135,7 +136,12 @@ function ResultFriend({
       : undefined;
   // Their account is gone.
   if (game?.opponent === null) return null;
-  return <AddFriend gameId={gameId} status={game?.friend ?? 'none'} opponent={opponent} />;
+  return (
+    <div className={styles.opponent}>
+      <AddFriend gameId={gameId} status={game?.friend ?? 'none'} opponent={opponent} />
+      <BlockButton gameId={gameId} name={firstName(opponent)} />
+    </div>
+  );
 }
 
 /** Why no rematch started. A deleted player is not named. */

@@ -119,7 +119,7 @@ export function RematchRequests({
     if (endsAt <= Date.now()) {
       setMessage('This invite is over');
       setAnswered((ids) => [...ids, gameId]);
-    } else if ((data?.open.length ?? 0) >= MAX_OPEN_GAMES) {
+    } else if ((data?.open.length ?? 0) + (data?.searches.length ?? 0) >= MAX_OPEN_GAMES) {
       setMessage(TOO_MANY_GAMES);
     } else {
       navigate({ screen: 'game', gameId });

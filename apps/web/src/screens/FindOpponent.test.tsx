@@ -1,0 +1,334 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { MyGames, OpenGameItem, SearchItem } from '@milestones/protocol';
+
+import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { createFakeGameClient, GameContext } from '../data/game';
+import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
+import { raceSwitch } from '../data/race';
+import { BlockContext, SEARCH_TTL_MS, rememberSearch } from '../data/search';
+import { createFakeStatsClient, StatsProvider, type StatsClient } from '../data/stats';
+import { FriendsScreen } from './FriendsScreen';
+import { GamesScreen } from './GamesScreen';
+import { HomeScreen } from './HomeScreen';
+import { ResultScreen } from './ResultScreen';
+import { TableMenu } from './table/TableMenu';
+
+const WARNING = 'You will not meet Mia again, and Mia is not told.';
+
+const NONE: MyGames = {
+  open: [],
+  finished: [],
+  rematches: [],
+  friendRequests: [],
+  invites: [],
+  searches: [],
+};
+
+/** A server with one search at most, which the calls change. */
+function server(change: Partial<StatsClient> = {}, games: Partial<MyGames> = {}) {
+  const state: MyGames = { ...NONE, ...games };
+  const client = {
+    ...createFakeStatsClient(),
+    games: async () => ({ ...state }),
+    friends: async () => ({ friends: [], requests: [] }),
+    search: vi.fn<StatsClient['search']>(async (mode, race) => {
+      const endsAt = Date.now() + SEARCH_TTL_MS;
+      state.searches = [{ mode, ...(race && { race: true }), endsAt }];
+      return { ok: true, reply: { state: 'waiting', endsAt } };
+    }),
+    stopSearch: vi.fn<StatsClient['stopSearch']>(async () => {
+      state.searches = [];
+      return 'stopped';
+    }),
+    ...change,
+  } satisfies StatsClient;
+  return { client, state };
+}
+
+function SignedIn({ children }: { children: React.ReactNode }) {
+  const { state } = usePlayer();
+  return state.status === 'signed-in' ? (
+    <>
+      <p>ready {state.player.id}</p>
+      {children}
+    </>
+  ) : null;
+}
+
+/** Renders for the signed-in player and returns their id. */
+async function show(children: React.ReactNode, client: StatsClient): Promise<string> {
+  render(
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={client}>
+        <AccountProvider client={createFakeAccountClient()}>
+          <SignedIn>{children}</SignedIn>
+        </AccountProvider>
+      </StatsProvider>
+    </PlayerProvider>,
+  );
+  return (await screen.findByText(/^ready /)).textContent!.slice('ready '.length);
+}
+
+const playerId = async () => (await createFakePlayerClient().me())!.id;
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const click = (name: string | RegExp) => userEvent.click(button(name));
+const text = () => document.body.textContent;
+
+async function search(): Promise<void> {
+  await click('Find an opponent');
+  await click('Search');
+}
+
+const FOUND: OpenGameItem = {
+  gameId: 'g1',
+  mode: 'express',
+  openedAt: Date.now(),
+  opponent: 'Mia',
+  pace: 'relaxed',
+  yourTurn: true,
+  endsAt: null,
+};
+
+afterEach(() => {
+  cleanup();
+  raceSwitch.set(false);
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+  delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+  history.replaceState(null, '', '/');
+});
+
+describe('Find an opponent', () => {
+  it('says first what happens, and Cancel searches nothing', async () => {
+    const { client } = server();
+    await show(<HomeScreen />, client);
+    await click('Find an opponent');
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'We look for somebody who wants to play Express too. You each get up to 3 days per turn. ' +
+        'We tell you when it starts.',
+    );
+    await click('Cancel');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(client.search).not.toHaveBeenCalled();
+  });
+
+  it('shows the search that waits, and stops it', async () => {
+    const { client } = server();
+    await show(<HomeScreen />, client);
+    await search();
+    await waitFor(() => {
+      expect(text()).toContain('Looking for an opponent · Express · Anytime');
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await click('Stop');
+    await waitFor(() => {
+      expect(text()).not.toContain('Looking for an opponent');
+    });
+    expect(client.stopSearch).toHaveBeenCalledWith('express', undefined);
+  });
+
+  it('searches for a race with the switch Race', async () => {
+    const { client } = server();
+    await show(<HomeScreen />, client);
+    await userEvent.click(screen.getByRole('switch', { name: 'Race' }));
+    await search();
+    expect(client.search).toHaveBeenCalledWith('express', true);
+    await waitFor(() => {
+      expect(text()).toContain('Looking for an opponent · Express · Race · Anytime');
+    });
+  });
+
+  it('shows the search on Games too', async () => {
+    const searches: SearchItem[] = [{ mode: 'flip', endsAt: Date.now() + 1000 }];
+    await show(<GamesScreen />, server({}, { searches }).client);
+    await waitFor(() => {
+      expect(text()).toContain('Looking for an opponent · Flip · Anytime');
+    });
+    expect(button('Stop')).toBeDefined();
+  });
+
+  it('opens the game at once when somebody waits', async () => {
+    const { client } = server({
+      search: async () => ({ ok: true, reply: { state: 'matched', gameId: 'g1' } }),
+    });
+    await show(<HomeScreen />, client);
+    await search();
+    await waitFor(() => {
+      expect(location.hash).toBe('#/game/g1');
+    });
+  });
+
+  it.each([
+    ['too-many-games' as const, 'You already have 5 open games. Finish one first.'],
+    ['failed' as const, 'Could not search. Try again.'],
+  ])('says why a search did not start: %s', async (reason, message) => {
+    const { client } = server({ search: async () => ({ ok: false, reason }) });
+    await show(<HomeScreen />, client);
+    await search();
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    expect(screen.getByRole('dialog')).toBeDefined();
+  });
+
+  it('keeps the search when stopping failed', async () => {
+    const searches: SearchItem[] = [{ mode: 'express', endsAt: Date.now() + 1000 }];
+    const { client } = server({ stopSearch: async () => 'failed' }, { searches });
+    await show(<HomeScreen />, client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    expect(await screen.findByText('Could not stop the search. Try again.')).toBeDefined();
+    expect(button('Stop')).toBeDefined();
+  });
+
+  it('says that a game started while the player was away', async () => {
+    rememberSearch(await playerId(), { mode: 'express', endsAt: Date.now() + SEARCH_TTL_MS - 60 });
+    const { client } = server({}, { open: [{ ...FOUND, openedAt: Date.now() + 1 }] });
+    await show(<HomeScreen />, client);
+    expect(await screen.findByText('Your game against Mia has started')).toBeDefined();
+    // It has no second banner.
+    expect(screen.queryByRole('button', { name: /against Mia|with Mia/ })).toBeNull();
+    await click('Play');
+    expect(location.hash).toBe('#/game/g1');
+  });
+
+  it('asks to search again after a week without anybody', async () => {
+    rememberSearch(await playerId(), { mode: 'express', endsAt: Date.now() - 1 });
+    const { client } = server();
+    await show(<HomeScreen />, client);
+    expect(
+      await screen.findByText('Nobody wanted to play Express this week. Search again?'),
+    ).toBeDefined();
+    await click('Search again');
+    expect(client.search).toHaveBeenCalledWith('express', false);
+    await waitFor(() => {
+      expect(text()).toContain('Looking for an opponent · Express · Anytime');
+    });
+    expect(text()).not.toContain('Nobody wanted');
+  });
+
+  it('forgets a week without anybody on No thanks', async () => {
+    const id = await playerId();
+    rememberSearch(id, { mode: 'express', endsAt: Date.now() - 1 });
+    await show(<GamesScreen />, server().client);
+    await userEvent.click(await screen.findByRole('button', { name: 'No thanks' }));
+    expect(text()).not.toContain('Nobody wanted');
+    expect(localStorage.getItem(`milestones.search.${id}`)).toBeNull();
+  });
+
+  it('offers to turn notifications on, once per visit', async () => {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => ({
+          pushManager: { getSubscription: async () => null },
+          getNotifications: async () => [],
+        }),
+      },
+    });
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', { permission: 'default' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ publicKey: 'AAAA' })),
+    );
+    await show(<HomeScreen />, server().client);
+    await click('Find an opponent');
+    expect(await screen.findByRole('button', { name: 'Turn on notifications' })).toBeDefined();
+    await click('Cancel');
+    await click('Find an opponent');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('button', { name: 'Turn on notifications' })).toBeNull();
+  });
+});
+
+describe('Block', () => {
+  function table(client: StatsClient) {
+    const game = createFakeGameClient('standard-hand3');
+    const name = game.view().opponent.name.split(' ')[0]!;
+    return {
+      name,
+      shown: show(
+        <GameContext.Provider value={game}>
+          <BlockContext.Provider value="g1">
+            <TableMenu />
+          </BlockContext.Provider>
+        </GameContext.Provider>,
+        client,
+      ),
+    };
+  }
+
+  it('asks once in the menu of the table, then blocks', async () => {
+    const block = vi.fn<StatsClient['block']>(async () => 'blocked');
+    const { name, shown } = table(server({ block }).client);
+    await shown;
+    await click('Game menu');
+    await click(`Block ${name}`);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(
+      `You will not meet ${name} again, and ${name} is not told.`,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: `Block ${name}` }));
+    expect(block).toHaveBeenCalledWith('g1');
+    await click('Game menu');
+    expect(text()).toContain(`${name} is blocked`);
+  });
+
+  it.each([
+    ['failed' as const, 'Could not block'],
+    ['player-gone' as const, 'deleted the account'],
+    ['too-many-blocks' as const, 'You have blocked 200 players already'],
+  ])('says why the block did not work: %s', async (result, message) => {
+    const { name, shown } = table(server({ block: async () => result }).client);
+    await shown;
+    await click('Game menu');
+    await click(`Block ${name}`);
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: `Block ${name}` }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+  });
+
+  it('blocks from the result', async () => {
+    const block = vi.fn<StatsClient['block']>(async () => 'blocked');
+    await show(<ResultScreen scene="standard-win" />, server({ block }).client);
+    const open = await screen.findByRole('button', { name: /^Block / });
+    const name = open.textContent!.slice('Block '.length);
+    await userEvent.click(open);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(WARNING.replaceAll('Mia', name));
+    await userEvent.click(within(dialog).getByRole('button', { name: `Block ${name}` }));
+    expect(await screen.findByText(`${name} is blocked`)).toBeDefined();
+    expect(block).toHaveBeenCalledWith('finished-1');
+  });
+
+  const blocks = async () => ({ blocks: [{ id: 'b1', name: 'Mia', blockedAt: 1 }] });
+
+  it('lists the blocked players on Friends, and unblocks', async () => {
+    const unblock = vi.fn<StatsClient['unblock']>(async () => 'unblocked');
+    await show(<FriendsScreen />, server({ blocks, unblock }).client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Unblock Mia' }));
+    expect(unblock).toHaveBeenCalledWith('b1');
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Blocked' })).toBeNull();
+    });
+  });
+
+  it('keeps the player in the list when unblocking failed', async () => {
+    await show(<FriendsScreen />, server({ blocks, unblock: async () => 'failed' }).client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Unblock Mia' }));
+    expect(await screen.findByText('Could not unblock Mia. Try again.')).toBeDefined();
+    expect(button('Unblock Mia')).toBeDefined();
+  });
+
+  it('has no list without a block, and says when it did not load', async () => {
+    await show(<FriendsScreen />, server().client);
+    expect(screen.queryByRole('heading', { name: 'Blocked' })).toBeNull();
+    cleanup();
+    await show(<FriendsScreen />, server({ blocks: () => Promise.reject(new Error()) }).client);
+    expect(await screen.findByText('Your blocked players did not load.')).toBeDefined();
+  });
+});

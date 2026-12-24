@@ -157,7 +157,7 @@ export async function closeTurnNotification(gameId: string): Promise<void> {
     const worker = await registration();
     if (!worker) return;
     for (const shown of await worker.getNotifications()) {
-      if (shown.tag === `turn:${gameId}`) shown.close();
+      if (shown.tag === `turn:${gameId}` || shown.tag === `match:${gameId}`) shown.close();
     }
   } catch (error) {
     console.warn('Could not close the notification', error);
@@ -174,6 +174,8 @@ export async function closeOverNotifications(games: MyGames): Promise<void> {
       ...games.rematches.map(({ gameId }) => `rematch:${gameId}`),
       ...games.friendRequests.map(({ id }) => `friend:${id}`),
       ...games.open.filter(({ yourTurn }) => yourTurn).map(({ gameId }) => `turn:${gameId}`),
+      // A found opponent stays news until the game is opened.
+      ...games.open.map(({ gameId }) => `match:${gameId}`),
     ]);
     for (const shown of await worker.getNotifications()) {
       // News of a new friend waits for nothing, so it stays.

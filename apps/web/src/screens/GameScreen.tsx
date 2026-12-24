@@ -11,6 +11,7 @@ import { usePlayer } from '../data/player';
 import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
+import { BlockContext } from '../data/search';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
@@ -173,7 +174,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   // reaction stays when the game ends.
   return (
     <ReactionContext.Provider value={bot ? null : client.react}>
-      {screen}
+      <BlockContext.Provider value={bot ? null : gameId}>{screen}</BlockContext.Provider>
       {!bot && (
         <ReactionPopups
           subscribe={client.onReaction}

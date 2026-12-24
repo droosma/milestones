@@ -178,30 +178,19 @@ describe('HomeScreen', () => {
     expect(screen.queryByText(/async games/)).toBeNull();
   });
 
-  it('selects Express by default and offers to find an Express opponent', async () => {
+  it('selects Express by default', async () => {
     await renderHome();
     expect(screen.getByRole('button', { name: /^Express/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Find Express opponent' })).toBeDefined();
   });
 
-  it('marks Standard selected on click and updates the find button', async () => {
+  it('asks about the selected mode on Find an opponent', async () => {
     const user = userEvent.setup();
     await renderHome();
     await user.click(screen.getByRole('button', { name: /^Standard/ }));
-    expect(screen.getByRole('button', { name: /^Standard/ }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Find Standard opponent' })).toBeDefined();
-  });
-
-  it('opens Searching for the selected mode on the find button', async () => {
-    const user = userEvent.setup();
-    await renderHome();
-    await user.click(screen.getByRole('button', { name: /^Standard/ }));
-    await user.click(screen.getByRole('button', { name: 'Find Standard opponent' }));
-    expect(window.location.hash).toBe('#/searching?mode=standard');
+    await user.click(screen.getByRole('button', { name: 'Find an opponent' }));
+    expect(screen.getByRole('dialog').textContent).toContain('wants to play Standard too');
   });
 
   it('opens the buddies screen from the challenge button', async () => {

@@ -4,7 +4,14 @@
 import type { ProfileId } from '@milestones/engine';
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MyFriendLinks, MyFriends, MyGames, type Pace, PlayerStats } from '@milestones/protocol';
+import {
+  type MyBlocks,
+  MyFriendLinks,
+  MyFriends,
+  MyGames,
+  type Pace,
+  PlayerStats,
+} from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 import {
@@ -34,6 +41,17 @@ import { usePlayer } from './player';
 import { closeOverNotifications } from './push';
 import { splitOpenGames } from './relaxed';
 import { type AcceptResult, type DeclineResult, acceptRematch, declineRematch } from './rematch';
+import {
+  type BlockResult,
+  type SearchResult,
+  type StopSearchResult,
+  type UnblockResult,
+  blockPlayer,
+  loadBlocks,
+  searchOpponent,
+  stopSearch,
+  unblockPlayer,
+} from './search';
 
 export interface StatsClient {
   stats(): Promise<PlayerStats | null>; // null: signed out; throws: failed
@@ -49,6 +67,13 @@ export interface StatsClient {
   /** Declines an invite to a game, or takes it back. */
   endInvite(gameId: string): Promise<EndInviteResult>;
   friends(): Promise<MyFriends | null>; // as `games()`
+  /** Searches for a stranger to play an Anytime game. */
+  search(mode: ProfileId, race?: boolean): Promise<SearchResult>;
+  stopSearch(mode: ProfileId, race?: boolean): Promise<StopSearchResult>;
+  /** Blocks the other player of a game. */
+  block(gameId: string): Promise<BlockResult>;
+  blocks(): Promise<MyBlocks | null>; // as `games()`
+  unblock(id: string): Promise<UnblockResult>;
   askFriend(gameId: string): Promise<AskResult>;
   acceptFriend(id: string): Promise<AcceptFriendResult>;
   /** Also declines a request. */
@@ -98,6 +123,11 @@ export function createStatsClient(): StatsClient {
     sendInvite,
     endInvite,
     friends: () => load('/api/me/friends', MyFriends),
+    search: searchOpponent,
+    stopSearch,
+    block: blockPlayer,
+    blocks: loadBlocks,
+    unblock: unblockPlayer,
     askFriend,
     acceptFriend,
     removeFriend,
@@ -238,6 +268,14 @@ export function createFakeStatsClient(): StatsClient {
     sendInvite: async () => ({ ok: true, gameId: 'open-1' }),
     endInvite: async () => 'ended',
     friends: async () => ({ friends: SAMPLE_FRIENDS, requests: SAMPLE_REQUESTS }),
+    search: async () => ({
+      ok: true,
+      reply: { state: 'waiting', endsAt: Date.now() + 7 * 24 * HOUR_MS },
+    }),
+    stopSearch: async () => 'stopped',
+    block: async () => 'blocked',
+    blocks: async () => ({ blocks: [] }),
+    unblock: async () => 'unblocked',
     askFriend: async () => ({ ok: true, friend: 'asked' }),
     acceptFriend: async () => ({ ok: true }),
     removeFriend: async () => 'removed',

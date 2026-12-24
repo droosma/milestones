@@ -15,11 +15,9 @@ import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { InvitedScreen } from './screens/InvitedScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
-import { MatchFoundScreen } from './screens/MatchFoundScreen';
 import { NameSheet } from './screens/NameSheet';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
-import { SearchingScreen } from './screens/SearchingScreen';
 import { SignInScreen } from './screens/SignInScreen';
 import { TableScreen } from './screens/table/TableScreen';
 import { UnreachableScreen } from './screens/UnreachableScreen';
@@ -32,16 +30,12 @@ function screenFor(route: Route, player: SignedInPlayer): JSX.Element {
   switch (route.screen) {
     case 'home':
       return <HomeScreen />;
-    case 'searching':
-      return <SearchingScreen mode={route.mode} hold={route.hold} />;
     case 'table':
       return <TableScreen scene={route.scene} sheet={route.sheet} />;
     case 'result':
       return <ResultScreen scene={route.scene} />;
     case 'cards':
       return <CardsScreen />;
-    case 'match':
-      return <MatchFoundScreen mode={route.mode} />;
     case 'profile':
       return <ProfileScreen />;
     case 'buddies':
@@ -103,7 +97,7 @@ export function App(): JSX.Element {
   }, [playerId]);
   // A new player chooses a name before the first screen.
   const naming = state.status === 'signed-in' && !state.player.nameChosen;
-  // Fake data for what has no server yet: buddies, invites and matchmaking.
+  // Fake data for what has no server yet: buddies and invites.
   const account = useMemo(() => createFakeAccountClient(), []);
   // Marks the route the screen committed on the root element. The screenshot
   // script waits for this signal, so a route that never renders fails the run
