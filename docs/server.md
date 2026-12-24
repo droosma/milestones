@@ -105,13 +105,14 @@ A new migration must also become `NEWEST_MIGRATION` in `health.ts`;
 
 Creates a game room with the caller in seat 0. The request body is JSON:
 
-| Field          | Type           | Rule                                                       |
-| -------------- | -------------- | ---------------------------------------------------------- |
-| `mode`         | string         | `standard`, `express` or `flip`                            |
-| `friendshipId` | string, absent | the [friend](#friends) to [invite](#game-invites), by id   |
-| `opponent`     | string, absent | `bot`: a game against the [bot](#the-bot)                  |
-| `level`        | string, absent | `easy`, `normal` (default) or `hard`, with `opponent` only |
-| `pace`         | string, absent | `live` (default) or `relaxed`, not with `opponent`         |
+| Field          | Type            | Rule                                                       |
+| -------------- | --------------- | ---------------------------------------------------------- |
+| `mode`         | string          | `standard`, `express` or `flip`                            |
+| `friendshipId` | string, absent  | the [friend](#friends) to [invite](#game-invites), by id   |
+| `opponent`     | string, absent  | `bot`: a game against the [bot](#the-bot)                  |
+| `level`        | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only |
+| `pace`         | string, absent  | `live` (default) or `relaxed`, not with `opponent`         |
+| `race`         | boolean, absent | `true`: a [race](#race), in any mode and with any opponent |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -265,6 +266,8 @@ The games of the signed-in player. Answers:
 
 - `200` with `{ "open": [...], "finished": [...], "rematches": [...],
 "friendRequests": [...], "invites": [...] }` and `Cache-Control: no-store`.
+  - A [race](#race) has `"race": true` in `open`, `finished`, `rematches` and
+    `invites`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
 "endsAt" }` for each [open game](#open-games), newest first. `opponent` is
     null while nobody else has a seat. `pace` is `live` or `relaxed`. `yourTurn`
@@ -545,19 +548,19 @@ expired one, so a session whose cookie never comes back does not stay.
 Players, sessions, friendships, game invites, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table                | Columns                                                                                                                                    | Holds                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`                                                                        | one row per player                                                                |
-| `identities`         | `provider`, `subject`, `player_id`                                                                                                         | who signs in as a player; `provider` is `google` or `dev`                         |
-| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                         | one row per [session](#sessions)                                                  |
-| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`                                      | one row per seated player of an [open game](#open-games)                          |
-| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
-| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                               | one row per seat of a finished game; `player_id` is NULL when the account is gone |
-| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
-| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`                                                                           | one row per open [invite](#game-invites)                                          |
-| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                          | one row per pair of [friends or request](#friends)                                |
-| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                      | one row per [friend link](#friend-link)                                           |
-| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                             | the wrong codes of a player in the hour                                           |
+| Table                | Columns                                                                                                                                            | Holds                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`                                                                                | one row per player                                                                |
+| `identities`         | `provider`, `subject`, `player_id`                                                                                                                 | who signs in as a player; `provider` is `google` or `dev`                         |
+| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                                 | one row per [session](#sessions)                                                  |
+| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`                                      | one row per seated player of an [open game](#open-games)                          |
+| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level`, `race` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
+| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                                       | one row per seat of a finished game; `player_id` is NULL when the account is gone |
+| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `race`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
+| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`, `race`                                                                           | one row per open [invite](#game-invites)                                          |
+| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                                  | one row per pair of [friends or request](#friends)                                |
+| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                              | one row per [friend link](#friend-link)                                           |
+| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                                     | the wrong codes of a player in the hour                                           |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore
@@ -597,6 +600,7 @@ A row of `games`:
 | `bot`        | `1` for a game against the [bot](#the-bot), whose `game_players` row has no player |
 | `relaxed`    | `1` for a [relaxed game](#relaxed-games), and for one against the bot              |
 | `level`      | the level of the bot; NULL against a person, and Normal in an older bot game       |
+| `race`       | `1` for a [race](#race)                                                            |
 
 A row of `game_players`, one for each seat:
 
@@ -670,6 +674,9 @@ end:
 | `hitsPerGame`                         | the sum of `hits` divided by games                                 |
 | `winRateStarting`, `winRateSecond`    | the win rate of the games the player started, or did not start     |
 
+A race counts as a game of its mode, with wins and streaks. `penaltyPerHand`
+leaves races out, which have no penalty points.
+
 Rates are fractions from 0 to 1.
 
 ## Open games
@@ -741,6 +748,14 @@ deletion of an account.
 - When D1 fails at that moment, the room stays. A `DELETE` gets `503`, and an
   overdue invite is tried again after 5 seconds. The friend gets no seat
   meanwhile.
+
+## Race
+
+`POST /api/games` with `"race": true` creates a race: the first through all
+milestones wins, without penalty points (see [the rules](rules.md#race)). The
+room keeps it, deals the game with it and hands it on to a rematch. `joined`,
+the `view`, `gameOver`, the list of games and the saved game say so. Turn time,
+relaxed games, the bot, resigning and strikes work as in other games.
 
 ## Relaxed games
 
@@ -828,6 +843,7 @@ Written when the game is created.
 | `waitingSince`   | number, absent | when the second player took the seat                                  |
 | `seats`          | two `Seat`s    | seat 0 is the creator                                                 |
 | `invitedId`      | string, absent | the friend the second seat is kept for                                |
+| `race`           | `true`, absent | a [race](#race)                                                       |
 | `rematchOf`      | string or null | null for a new game                                                   |
 | `rematchVotes`   | two booleans   | `[false, false]` for a new game                                       |
 | `rematchGameId`  | string or null | null for a new game                                                   |
@@ -900,7 +916,7 @@ The log entries:
 
 | `type`    | Fields                     | Written when                                                                                 |
 | --------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| `deal`    | `starter`                  | the first hand is dealt; the first entry of every log                                        |
+| `deal`    | `starter`, `race`?         | the first hand is dealt; the first entry of every log                                        |
 | `move`    | `seat`, `intent`, `events` | an intent is accepted, `resign` too                                                          |
 | `forfeit` | `seat`, `events`           | the other player [ends the game](#turn-timer); `seat` did not respond                        |
 | `timeout` | `seat`, `events`           | only in old logs: the timeout move was played for the seat                                   |
@@ -1084,6 +1100,7 @@ Sent once after a join.
 | `opponentName` | string or null |
 | `opponentBot`? | `true`         |
 | `relaxed`?     | `true`         |
+| `race`?        | `true`         |
 
 `opponentName` is the name of the other seat, and null while that seat is empty.
 `relaxed` marks a [relaxed game](#relaxed-games) between two players.
@@ -1140,6 +1157,7 @@ The fields of `PlayerView`:
 | `status`            | `playing` or `finished`                                      |
 | `winner`            | player index, or null                                        |
 | `endReason`         | `completed`, `resign`, `timeout-forfeit`, `abandon`, or null |
+| `race`              | `true` in a [race](#race), else absent                       |
 | `takeBack`          | absent, or `{ groups, added }`: card ids, see below          |
 
 - A **card** is `{ id: number, face }`.
@@ -1166,24 +1184,25 @@ The events of the last change, filtered for the receiving player.
 
 Each game event has its own `type`:
 
-| Event `type`  | Fields                                                            |
-| ------------- | ----------------------------------------------------------------- |
-| `drew`        | `player`, `source` (`pile` or `discard`), `cardId`                |
-| `reshuffled`  | `drawCount`                                                       |
-| `laidDown`    | `player`, `milestone`                                             |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId`?         |
-| `discarded`   | `player`, `cardId`                                                |
-| `flipped`     | `player`, `side`                                                  |
-| `blocked`     | `player`                                                          |
-| `turnSkipped` | `player`                                                          |
-| `wentOut`     | `player`                                                          |
-| `handEnded`   | `handNumber`, `wentOut` (player or null), `penalties`, `advanced` |
-| `handStarted` | `handNumber`, `starter`                                           |
-| `timedOut`    | `player`, `count`                                                 |
-| `gameEnded`   | `winner`                                                          |
+| Event `type`  | Fields                                                                      |
+| ------------- | --------------------------------------------------------------------------- |
+| `drew`        | `player`, `source` (`pile` or `discard`), `cardId`                          |
+| `reshuffled`  | `drawCount`                                                                 |
+| `laidDown`    | `player`, `milestone`                                                       |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId`?                   |
+| `discarded`   | `player`, `cardId`                                                          |
+| `flipped`     | `player`, `side`                                                            |
+| `blocked`     | `player`                                                                    |
+| `turnSkipped` | `player`                                                                    |
+| `wentOut`     | `player`                                                                    |
+| `handEnded`   | `handNumber`, `wentOut` (player or null), `reason`, `penalties`, `advanced` |
+| `handStarted` | `handNumber`, `starter`                                                     |
+| `timedOut`    | `player`, `count`                                                           |
+| `gameEnded`   | `winner`                                                                    |
 
 `penalties` is a pair of numbers and `advanced` a pair of booleans, by player
-index.
+index. `reason` is `went-out`, `both-laid-down`, `last-milestone` or
+`no-cards`; the middle two happen in a [race](#race) only.
 
 #### `error`
 
@@ -1225,6 +1244,7 @@ The end of the game.
 | `startedAt`      | the time of the deal, epoch milliseconds                  |
 | `endedAt`        | the time of the change that ended the game, epoch ms      |
 | `handPenalties`  | per scored hand, in play order, the penalties by seat     |
+| `race`?          | `true`                                                    |
 
 `summary` never holds the numbers of the opponent. `startedAt`, `endedAt` and
 `handPenalties` are the same for both seats: `recordOf` in
@@ -1356,7 +1376,7 @@ gets `joined`, the final `state` and `gameOver`.
 `rematch` is a vote, and it counts once per seat. A first single vote sends both
 seats `gameOver` again, with `rematchVotes`. When both seats have voted, the room creates a new game room:
 
-- the same mode, and the same players and names in the same seats,
+- the same mode, also a [race](#race) again, and the same players and names in the same seats,
 - `rematchOf` set to the id of the finished game.
 
 Both connected seats then get `gameOver` again, now with `rematchGameId`. Each

@@ -70,6 +70,7 @@ export type PlayerView = {
   status: GameState['status'];
   winner: PlayerIndex | null;
   endReason: GameState['endReason'];
+  race?: true; // no penalty points, the first through all milestones wins
   takeBack?: ViewTakeBack; // only for the player on turn, while it is possible
 };
 
@@ -171,6 +172,7 @@ export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
 
   return {
     ...(takeBack && { takeBack }),
+    ...(state.race && { race: true as const }),
     profileId: state.profileId,
     you: player,
     side: state.side,

@@ -327,6 +327,7 @@ describe('the table of a relaxed game', () => {
           type: 'handEnded',
           handNumber: 1,
           wentOut: 0,
+          reason: 'went-out',
           penalties: [0, 30],
           advanced: [true, false],
         },

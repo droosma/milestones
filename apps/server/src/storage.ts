@@ -30,6 +30,8 @@ export type Room = {
   // The level of the bot. Absent in a game against a person, and in a bot game
   // from before the levels, which is Normal.
   level?: BotLevel;
+  // Absent in a normal game.
+  race?: true;
   createdAt: number;
   // When the second player took the seat; the wait for the deal counts from
   // then. Absent before that, in rematch rooms and in rooms written before this

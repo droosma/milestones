@@ -71,6 +71,7 @@ export const PlayerView = z.object({
   status: z.enum(['playing', 'finished']),
   winner: PlayerIndex.nullable(),
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']).nullable(),
+  race: z.literal(true).optional(),
   takeBack: TakeBack.optional(),
 });
 
@@ -103,6 +104,7 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     type: z.literal('handEnded'),
     handNumber: z.number(),
     wentOut: PlayerIndex.nullable(),
+    reason: z.enum(['went-out', 'both-laid-down', 'last-milestone', 'no-cards']),
     penalties: z.tuple([z.number(), z.number()]),
     advanced: z.tuple([z.boolean(), z.boolean()]),
   }),
@@ -185,6 +187,8 @@ export const Joined = z.object({
   /** A relaxed game between two players: turns of days, and nobody has to be
    *  there. */
   relaxed: z.literal(true).optional(),
+  /** A race: the first through all milestones wins, without penalty points. */
+  race: z.literal(true).optional(),
 });
 
 /** The game as the viewer sees it now. `deadline` is when the time of the
@@ -243,6 +247,7 @@ export const GameOver = z.object({
   startedAt: z.number().int(),
   endedAt: z.number().int(),
   handPenalties: z.array(z.tuple([z.number(), z.number()])),
+  race: z.literal(true).optional(),
 });
 
 /** A quick reaction of the player of seat `from`, sent to both seats. */

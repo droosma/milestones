@@ -3,7 +3,7 @@
 // the final milestone. All functions are pure: they return a new state and
 // never mutate their input.
 
-import { type GameEvent } from './actions.js';
+import { type GameEvent, type HandEndReason } from './actions.js';
 import { faceOf, penaltyPoints } from './cards.js';
 import { getProfile } from './profiles.js';
 import { type GameState, type PlayerIndex, type PlayerState, dealHand, other } from './state.js';
@@ -15,7 +15,7 @@ import { type GameState, type PlayerIndex, type PlayerState, dealHand, other } f
  *     their penalty total.
  *  2. A player who laid down this hand advances to the next milestone.
  *  3. A `handEnded` event reports the hand number, who went out (or null),
- *     the points each player scores this hand and who advances.
+ *     why the hand ended, the points each player scores this hand and who advances.
  *  4. The game ends when a player completes the final milestone (DESIGN.md
  *     section 4 "Winning"):
  *     - One player completed the final milestone: that player wins.
@@ -25,6 +25,8 @@ import { type GameState, type PlayerIndex, type PlayerState, dealHand, other } f
  *       hand is dealt.
  *     - In a sudden-death hand the player who went out wins; when nobody went
  *       out, another sudden-death hand is dealt.
+ *     A race scores no points, and its lay downs end the hand, so only one
+ *     player can have completed the final milestone: there is no tie.
  *     A win sets `status` to `'finished'`, `winner`, `endReason` to
  *     `'completed'` and `step` to `'hand-over'`, emits a `gameEnded` event
  *     and deals no hand.
@@ -37,9 +39,15 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
   const { milestones, scoring } = getProfile(state.profileId);
   const last = milestones.length; // one past the index of the final milestone
 
-  /** The points of the cards left in `player`'s hand, on the side in play. */
+  /** The points of the cards left in `player`'s hand, on the side in play.
+   *  A race counts none. */
   const handPoints = (player: PlayerState): number =>
-    player.hand.reduce((sum, card) => sum + penaltyPoints(faceOf(card, state.side), scoring), 0);
+    state.race
+      ? 0
+      : player.hand.reduce(
+          (sum, card) => sum + penaltyPoints(faceOf(card, state.side), scoring),
+          0,
+        );
 
   const first = state.players[0]!;
   const second = state.players[1]!;
@@ -69,6 +77,7 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     type: 'handEnded',
     handNumber: state.handNumber,
     wentOut: state.wentOut,
+    reason: handEndReason(state, last),
     penalties,
     advanced,
   };
@@ -136,4 +145,21 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
 
   // Nobody completed the final milestone: deal the next hand.
   return dealNextHand(scored, false);
+}
+
+/** Why the hand of `state` ended. In a race a lay down can end it, and `last`
+ *  is the number of milestones. */
+function handEndReason(state: GameState, last: number): HandEndReason {
+  if (state.wentOut !== null) {
+    return 'went-out';
+  }
+  if (state.race) {
+    if (state.players.some((player) => player.laidDown && player.milestone === last - 1)) {
+      return 'last-milestone';
+    }
+    if (state.players.every((player) => player.laidDown)) {
+      return 'both-laid-down';
+    }
+  }
+  return 'no-cards';
 }

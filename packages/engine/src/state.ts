@@ -45,10 +45,16 @@ export type GameState = {
   wentOut: PlayerIndex | null; // who went out this hand
   reshufflesThisHand: number;
   suddenDeath: boolean;
+  // First through all milestones wins, without penalty points (DESIGN.md 4).
+  // Absent in a normal game, so also in games stored before this field.
+  race?: true;
   status: 'playing' | 'finished';
   winner: PlayerIndex | null;
   endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon' | null;
 };
+
+/** How a game is played besides the rules of its mode. */
+export type GameOptions = { race?: boolean | undefined };
 
 /** The other player. */
 export function other(player: PlayerIndex): PlayerIndex {
@@ -135,7 +141,12 @@ function freshPlayer(): PlayerState {
 
 /** Builds a new game: seeds the rng with `seed` and deals the first hand.
  *  The server calls this with a secret seed and the coin-toss result. */
-export function newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState {
+export function newGame(
+  profileId: ProfileId,
+  seed: string,
+  starter: PlayerIndex,
+  { race = false }: GameOptions = {},
+): GameState {
   const base: GameState = {
     profileId,
     rng: seedRng(seed),
@@ -154,6 +165,7 @@ export function newGame(profileId: ProfileId, seed: string, starter: PlayerIndex
     status: 'playing',
     winner: null,
     endReason: null,
+    ...(race && { race }),
   };
   return dealHand(base, starter);
 }

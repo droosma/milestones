@@ -8,13 +8,21 @@ import { type Action, applyAction } from './actions.js';
 import { createDeck } from './cards.js';
 import { type ProfileId, getProfile } from './profiles.js';
 import { nextInt, seedRng } from './rng.js';
-import { type GameState, type PlayerIndex, allCardIds, newGame, other } from './state.js';
+import {
+  type GameOptions,
+  type GameState,
+  type PlayerIndex,
+  allCardIds,
+  newGame,
+  other,
+} from './state.js';
 import { viewFor } from './view.js';
 
 export type SimulationResult = {
   winner: PlayerIndex;
   hands: number;
   actions: number;
+  turns: number;
   flips: number;
   final: GameState;
 };
@@ -34,15 +42,17 @@ export function simulateGame(
   seed: string,
   levels: readonly [BotLevel, BotLevel] = ['normal', 'normal'],
   maxActions = 20000,
+  options: GameOptions = {},
 ): SimulationResult {
   // The deck ids the game must always hold exactly one of each of.
   const expected = new Map<number, number>();
   for (const card of createDeck(getProfile(profileId).deck)) {
     expected.set(card.id, (expected.get(card.id) ?? 0) + 1);
   }
-  let state = newGame(profileId, seed, starterFor(seed));
+  let state = newGame(profileId, seed, starterFor(seed), options);
   let actions = 0;
   let flips = 0;
+  let turns = 0;
   // By seat: the cards that player took from the discard pile and still holds.
   const picked: [number[], number[]] = [[], []];
 
@@ -71,6 +81,9 @@ export function simulateGame(
       picked[seat] = notePickups(picked[seat], result.value.events, seat);
     }
     for (const event of result.value.events) {
+      if (event.type === 'drew') {
+        turns += 1;
+      }
       if (event.type === 'flipped') {
         flips += 1;
       }
@@ -84,7 +97,7 @@ export function simulateGame(
     throw new Error('the game finished without a winner');
   }
 
-  return { winner, hands: state.handNumber, actions, flips, final: state };
+  return { winner, hands: state.handNumber, actions, turns, flips, final: state };
 }
 
 /** Checks that every card of the deck is in the game exactly once: no card

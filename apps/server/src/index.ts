@@ -42,6 +42,8 @@ const CreateGame = z.object({
   level: z.enum(BOT_LEVELS).optional(),
   /** `relaxed`, for a game with a person: turns of days. */
   pace: z.enum(['live', 'relaxed']).optional(),
+  /** The first through all milestones wins, without penalty points. */
+  race: z.boolean().optional(),
 });
 
 const unavailable = () => Response.json({ error: 'unavailable' }, { status: 503 });
@@ -81,6 +83,7 @@ async function createGame(
   const level = bot && (body.data.level ?? 'normal');
   const relaxed = body.data.pace === 'relaxed';
   const pace = relaxed ? ('relaxed' as const) : undefined;
+  const race = body.data.race ? (true as const) : undefined;
   let invitedId: string | null = null;
   if (friendshipId !== undefined) {
     invitedId = await friendById(env.DB, friendshipId, player.id);
@@ -94,7 +97,8 @@ async function createGame(
     // A game that waits for a friend, or for whoever opens a relaxed link.
     const waits = invitedId !== null || relaxed;
     const endsAt = waits ? openedAt + inviteTtlMs(pace) : undefined;
-    const row = { gameId, playerId: player.id, mode, openedAt, bot, level, relaxed, endsAt };
+    const host = { gameId, playerId: player.id, mode, openedAt };
+    const row = { ...host, bot, level, relaxed, race, endsAt };
     if (!(await claimOpenGame(env.DB, row))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
@@ -104,7 +108,8 @@ async function createGame(
   }
   if (invitedId !== null) {
     const askedAt = openedAt;
-    const invite = { gameId, askerId: player.id, askedId: invitedId, mode, askedAt, relaxed };
+    const asked = { gameId, askerId: player.id, askedId: invitedId, mode, askedAt };
+    const invite = { ...asked, relaxed, race };
     let openInvite: string | null;
     try {
       openInvite = await addGameInvite(env.DB, invite);
@@ -127,6 +132,7 @@ async function createGame(
     ...(bot && { bot, level }),
     ...(invitedId !== null && { invitedId, createdAt: openedAt }),
     ...(pace && { pace }),
+    ...(race && { race }),
   };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {

@@ -84,8 +84,13 @@ export function summarize(
       startTurn(at);
       continue;
     }
+    // In a race a lay down can end the hand, and with it the turn.
     const ended = entry.events.some(
-      (event) => event.type === 'discarded' || event.type === 'wentOut',
+      (event) =>
+        event.type === 'discarded' ||
+        event.type === 'wentOut' ||
+        (event.type === 'handEnded' &&
+          (event.reason === 'both-laid-down' || event.reason === 'last-milestone')),
     );
     if (ended && !dropped.has(entry.seat)) {
       seats[entry.seat].turnMs.push(at - turnStart);

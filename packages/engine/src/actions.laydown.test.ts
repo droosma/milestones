@@ -152,6 +152,7 @@ describe('applyAction layDown', () => {
         type: 'handEnded',
         handNumber: 1,
         wentOut: 0,
+        reason: 'went-out',
         penalties: [0, expect.any(Number)],
         advanced: [true, false],
       },

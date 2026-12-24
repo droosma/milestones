@@ -32,6 +32,7 @@ describe('endHand scoring', () => {
         type: 'handEnded',
         handNumber: 1,
         wentOut: 0,
+        reason: 'went-out',
         penalties: [0, 55],
         advanced: [false, false],
       },
@@ -119,7 +120,12 @@ describe('endHand scoring', () => {
     };
 
     const { state: next, events } = endHand(onWildSide);
-    expect(events[0]).toMatchObject({ type: 'handEnded', wentOut: 0, penalties: [0, 20] });
+    expect(events[0]).toMatchObject({
+      type: 'handEnded',
+      wentOut: 0,
+      reason: 'went-out',
+      penalties: [0, 20],
+    });
     expect(next.players[1]!.penalty).toBe(20);
 
     // The color side of the same hand scores the color-side face instead.
@@ -210,6 +216,7 @@ describe('endHand the next hand', () => {
         type: 'handEnded',
         handNumber: 1,
         wentOut: null,
+        reason: 'no-cards',
         penalties: [expect.any(Number), expect.any(Number)],
         advanced: [false, false],
       },

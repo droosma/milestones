@@ -182,6 +182,11 @@ describe('computeStats', () => {
   field('penaltyPerHand', [
     ['divides the totals', [game({ hands: 1, penalty: 50 }), game({ hands: 4, penalty: 25 })], 15],
     ['is null without a finished hand', [loss, win], null],
+    [
+      'leaves races out',
+      [game({ hands: 1, penalty: 50 }), { ...game({ hands: 9 }), race: true }],
+      50,
+    ],
   ]);
 
   field('hitsPerGame', [

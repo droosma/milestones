@@ -59,7 +59,7 @@ const handEnd = (
   penalties: [number, number],
   advanced: [boolean, boolean],
 ): GameEvent[] => [
-  { type: 'handEnded', handNumber, wentOut: null, penalties, advanced },
+  { type: 'handEnded', handNumber, wentOut: null, reason: 'no-cards', penalties, advanced },
   { type: 'handStarted', handNumber: handNumber + 1, starter: 0 },
 ];
 
@@ -106,6 +106,31 @@ describe('recordOf', () => {
 });
 
 describe('summarize', () => {
+  it.each(['both-laid-down', 'last-milestone'] as const)(
+    'times a turn that a lay down ended: %s',
+    (reason) => {
+      const ended: GameEvent = {
+        type: 'handEnded',
+        handNumber: 1,
+        wentOut: null,
+        reason,
+        penalties: [0, 0],
+        advanced: [true, true],
+      };
+
+      const [first] = summarize([
+        deal(1000),
+        draw(2000, 0),
+        move(3000, 0, { type: 'layDown', groups: [] }, [
+          { type: 'laidDown', player: 0, milestone: 0 },
+          ended,
+        ]),
+      ]);
+
+      expect(first.turnMs).toEqual([2000]);
+    },
+  );
+
   it('counts no card that was added after a lay down that was taken back', () => {
     const takeBack = (at: number, seat: PlayerIndex) =>
       move(at, seat, { type: 'takeBack' }, [{ type: 'tookBack', player: seat }]);
