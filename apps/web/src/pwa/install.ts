@@ -1,4 +1,4 @@
-// Installing Milestones on a phone (docs/web.md, "Install on a phone").
+// Installing Milestones on a phone (docs/web/install.md, "Install on a phone").
 
 import { useSyncExternalStore } from 'react';
 

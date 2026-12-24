@@ -1,0 +1,230 @@
+# Milestones web app: data clients
+
+## Stats client
+
+`src/data/stats.ts` is the seam to the numbers and the games of the signed-in
+player. `stats()` and `games()` of a `StatsClient` answer null when signed out
+(HTTP 401) and throw on any other failure, and so does `friends()`.
+`acceptRematch(gameId)` and `declineRematch(gameId)` answer a
+[rematch request](friends.md#rematch-requests); `askFriend(gameId)`, `acceptFriend(id)`
+and `removeFriend(id)` of `src/data/friends.ts` are for [friends](friends.md#friends);
+`sendInvite(mode, friendshipId)` and `endInvite(gameId)` of `src/data/invite.ts`
+are for [invites](friends.md#invites). `search`, `stopSearch`, `block`, `blocks` and
+`unblock`, of `src/data/search.ts`, are for [finding an
+opponent](finding.md#find-an-opponent) and [blocking](finding.md#block):
+
+| Method      | What it returns                                               |
+| ----------- | ------------------------------------------------------------- |
+| `stats()`   | `PlayerStats` of `GET /api/me/stats`                          |
+| `games()`   | `MyGames` of `GET /api/me/games`: open, finished and requests |
+| `friends()` | `MyFriends` of `GET /api/me/friends`                          |
+
+Both types and their zod schemas are in `@milestones/protocol`;
+`createStatsClient()` parses each reply with them (see [server.md](../server.md)).
+`createFakeStatsClient()` serves sample numbers and games, for `dev:fake` and the
+screenshots. `src/main.tsx` picks one and puts it in `StatsProvider`.
+
+`useStats()`, `useFriends()` and `useMyGames()` give a `Loaded` value: `loading`, `failed` or
+`ready` with `data`. They load on every mount, so opening a screen shows fresh
+data. A null answer calls `expire()`, which shows the sign-in screen.
+
+`useMyGames()` also loads again every 10 seconds (`GAMES_REFRESH_MS`) while the
+page is visible, every 30 seconds (`HIDDEN_REFRESH_MS`) while it is hidden, and
+at once when it becomes visible again. Home, Games, Stats and Friends load them,
+and so does a game on the server: its waiting page, its table and its result.
+Loading again keeps what is shown, also when it fails.
+
+Each answer sets the title of the browser tab: "(1) Milestones" while a turn of
+a [relaxed game](friends.md#relaxed-games), an invite or a rematch request waits, with
+their number, else "Milestones". The **Games** tab shows the number of relaxed
+games that wait for you (`useWaitingCount()`, from the last answer).
+
+### Formats
+
+`src/data/format.ts` turns the numbers into text. A null value shows as `–`.
+
+| Function           | Shows                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `formatRate`       | a fraction as a whole percentage, `58%`                                                           |
+| `formatStreak`     | `W3` or `L2`                                                                                      |
+| `formatTurnTime`   | milliseconds as seconds with one decimal, `6.4 s`                                                 |
+| `formatPerHand`    | a count with two decimals, `0.62`                                                                 |
+| `formatPenalty`    | whole points, `18 pts`                                                                            |
+| `formatReconnects` | `4 of 4`: reconnects of drops                                                                     |
+| `formatEndedAt`    | `today`, `yesterday`, `N days ago`, or from 7 days the date, `3 Mar 2026`, in local calendar days |
+
+## Account data
+
+`src/data/account.ts` is the seam to the account data that is still made up: the
+screens read it through one client, never through fetches of their own. The
+numbers and games of the player come from the _Stats client_.
+
+- `AccountClient` — the interface of the client: one method per piece of
+  account data, listed below.
+- `AccountContext` — the React context that carries the client.
+  `AccountProvider` puts a client in the tree; `useAccount()` reads it and
+  throws outside a provider. `App` creates the client once and wraps the app
+  in `AccountProvider`.
+- `createFakeAccountClient()` — the fake client. It serves the sample data
+  of the account screens in `docs/design/`: one signed-in player, fictional
+  buddies. Buddies have no server yet
+  (DESIGN.md section 13).
+
+### AccountClient
+
+| Method            | What it returns                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `me()`            | the signed-in player as `Me`: name, initials and avatar color, rating, reliability, pace, games, win rate, streak, games played, region |
+| `buddies()`       | the buddy list as `Buddy[]`: presence, status and the record against you                                                                |
+| `buddyRequests()` | the incoming buddy requests as `BuddyRequest[]`, one player each                                                                        |
+| `inviteCode()`    | the invite code the player shares, a string                                                                                             |
+
+The screens read `me()` on Home and Profile (the avatar color only) and
+`buddies()`, `buddyRequests()` and `inviteCode()` on Buddies and `buddies()` on
+the Challenge sheet.
+
+## Game data
+
+`src/data/game.ts` is the seam between the table screens and the game: every
+table screen reads one `GameClient`. It has two implementations: the fake
+client, driven by the scripted scenes of `src/data/scenes.ts`, behind
+`#/table` and `#/result`, and the server client of `src/data/serverGame.ts`,
+behind `#/game/<id>`.
+
+### GameClient
+
+The one interface every table screen reads:
+
+| Method                                               | What it does                                                                                                                                                                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view()`                                             | the current `TableView`, the same object until the next change                                                                                                                                                                        |
+| `subscribe(listener)`                                | registers a listener for the next change and returns the removal                                                                                                                                                                      |
+| `draw(source)`                                       | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                                                     |
+| `discard(cardId)`                                    | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                                                        |
+| `layDown(groups)`                                    | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                                                             |
+| `takeBack()`                                         | takes back the lay down of this turn, with the cards added since. Ignored unless `you.takeBack` is there in the play step.                                                                                                            |
+| `changeLayDown(groups)`                              | `takeBack` and `layDown` in one step, checked like `layDown`.                                                                                                                                                                         |
+| `hit(cardId, owner, meldIndex, end?, secondCardId?)` | adds a hand card, or with `secondCardId` a pair, to a laid-down meld, yours (`owner` 0) or the opponent's (1), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
+| `resign()`                                           | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                                                  |
+| `arrangement()`                                      | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                                                               |
+| `result()`                                           | the `GameResult` end state of the game, or null while the game runs                                                                                                                                                                   |
+| `closeHandSummary()`                                 | drops `handSummary` from the view, on this device only                                                                                                                                                                                |
+
+`createFakeGameClient(sceneId)` builds the fake client for a scene; an
+unknown scene id throws.
+
+### createServerGameClient
+
+`createServerGameClient(gameId, playerId, name, checkSession, socketFactory?)` builds the client of one
+game on the server. It opens a WebSocket to `/api/games/<gameId>` and speaks
+the messages of `@milestones/protocol` (see [server.md](../server.md)). A test
+passes a fake socket as `socketFactory`. The server is authoritative:
+
+- `draw`, `discard`, `layDown`, `hit` and `resign` send a message. The view
+  changes when the server sends the new state.
+- `layDown` and `hit` first check the move with the engine and return the error
+  without sending. When the message cannot be sent, they answer `wrong-step`.
+- `arrangement()` comes from the engine's hand planner (`planMilestone`), not
+  from a script.
+- `lastEvent` describes the last event, or holds the text of the last error.
+- `handSummary` is set when the events of a change hold `handEnded` and
+  `handStarted`, once the state of the next hand is here (see [Hand-end
+  sheet](table.md#hand-end-sheet)). The points and who advances come from the event, the totals and
+  milestones from that state; the app counts nothing. A `state` with
+  `lastHandEnd`, sent on a join, sets it too, so it comes back after a reload
+  or a reconnect. `closeHandSummary` keeps the number of the closed hand in
+  `localStorage` under `milestones.closedHand.<playerId>.<gameId>`, and that
+  hand does not show again, also in a new tab. The entry is removed once the
+  client gets `gameOver` or `expired`, so it stays until the player opens an
+  ended game. With blocked storage the game goes on, and a reload can show a
+  closed sheet again.
+- `result()` is set by `gameOver`. It has no rating. Its four KPI tiles come
+  from the `summary` of the message: **Avg turn** (the mean of `turnMs`, shown
+  by `formatTurnTime`), **Milestones**, **Hits** and **Blocks played**.
+
+`ServerGameClient` adds what only a real game has: `dealt()`, true once the
+first state arrived, `rematch()` and `close()`, which closes the socket for
+good.
+
+The rules of the seam, for both clients:
+
+- Never mutate a view: every change produces a new `TableView` object and
+  notifies the subscribers.
+- Calls in the wrong step are ignored; they never throw. `layDown` is the one
+  method that answers a refusal: it returns an `err` with a `LayDownError`
+  that names the failed group — the index of the group, or `-1` when the
+  whole call was refused before any group was checked — and its `MeldError`
+  or refusal code (`wrong-step`, `already-laid-down`, `unknown-card`,
+  `unknown-milestone`, `wrong-group-count`, `too-many-groups`). `hit` answers a
+  refusal too, with the engine's `HitError`, `wrong-step`,
+  `must-lay-down-first` or `unknown-card`.
+
+### TableView, GameContext and useGameView
+
+`TableView` is everything one table screen renders: the mode and hand
+number, the turn `step` (`'draw'`, `'play'` or `'done'`), the timer
+(`secondsLeft` of `secondsTotal`), the `side` in play for Flip, the local
+player as `YouView` (name, penalty points, milestone, hand, melds, laid
+Down, and the `progress` of the milestone), the opponent as `OpponentView`
+(the same plus the rating, the avatar colour, the hidden hand only as
+`handCount`, and Flip's `otherSide`), the draw count, Flip's
+`drawTopOtherSide` — the other side of the draw pile's top card, as a face
+only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
+— the discard top and count, the card drawn this turn (`drawnCardId`) and the
+`lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
+null), `paused` and `connection`: whether you and the opponent are connected.
+`handSummary` is the hand that just ended, or null.
+The fake client reports both connected. The server has no pause, so the server
+client reports `paused: false`.
+
+`YouView.progress` is a `MilestoneProgress`: the milestone number and the
+number of milestones the profile holds, the milestone label, one group per
+requirement (the `MeldRequirement` and the `have` cards of the hand the plan
+places in it) and the `away` cards still missing. The client works it out on
+every view with the engine's hand planner (`planMilestone`), which assigns
+the hand's cards across the requirements so no card counts toward more than
+one group. The screens never apply the fitting rules themselves: the planner
+is the one place that knows which cards satisfy which requirement, so the
+progress follows the hand on every draw and discard and cannot drift from the
+engine.
+
+`GameContext` carries the client of the game being played, null outside a
+game. `TableScreen` puts the scene's client in a provider. `useGameView()`
+reads the current view through `useSyncExternalStore` and re-renders on
+every change; it throws outside a provider with a client.
+
+### Scenes
+
+`SCENES` in `src/data/scenes.ts` maps every scene id to a factory that
+returns a `SceneData`: everything the fake client needs to start a table.
+Seven scenes exist:
+
+- `standard-hand3` — the standard table of `docs/design/Main.dc.html`:
+  Standard, hand 3, step draw, with a scripted draw order whose first card
+  completes the set of 4, and the scripted arrangement the lay-down sheet
+  opens with.
+- `flip-wild` — the Flip table of `docs/design/Flip.dc.html`: the wild side
+  in play, your wild-side hand, the other side of the opponent's hand and
+  the other side of the draw pile's top card (`drawTopOtherSide`, a teal 9).
+- `standard-win` — the end state of the result screen: a finished Standard
+  game with its `GameResult`.
+- `standard-late` and `standard-waiting` — the waiting state of
+  `standard-hand3` (see [Waiting](table.md#waiting)): your time is over, or that of the
+  opponent. In `standard-waiting`, **End game** ends the fake game.
+- `standard-hand-won` and `standard-hand-lost` — `standard-hand3` with the
+  [Hand-end sheet](table.md#hand-end-sheet) open: you went out, or the opponent did. The table behind
+  it is that of `standard-hand3`.
+
+Scenes are built from real engine cards (`createDeck`, `faceOf`,
+`formMeld`), so a scene whose cards do not form the melds it claims fails to
+load instead of drawing a wrong table.
+
+To add a scene, write a factory that returns a `SceneData` — mode, hand
+number, step, timer, side, the `you` and `opponent` views, `drawCount`,
+`drawTopOtherSide` (or null), the `scriptedDraws` order, the `discardPile`,
+the `arrangement` (or null) and the `result` (or null) — and register its id
+in `SCENES`. Open it with
+`#/table?scene=<id>`. The `arrangement` is the scripted placement of hand
+cards into the milestone's requirement groups, one list of card ids per
+requirement in order; ids of cards not in the hand, a scripted draw for
+example, are skipped when the sheet applies it.

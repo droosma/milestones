@@ -1,0 +1,240 @@
+# Milestones web app: the table
+
+## Table
+
+The two screens of a running game: the table and the result. On `#/table` and
+`#/result`, `TableScreen` and `ResultScreen` build one fake client per scene;
+on `#/game/<id>`, `GameScreen` uses the server client. Either way the client
+sits in a `GameContext.Provider` for the table, and every part reads the view
+with `useGameView()`. Both table routes draw `AppFrame` without the tab bar.
+
+### TableScreen
+
+`src/screens/table/TableScreen.tsx`: the `Board` at the top and the hand
+slot at the bottom, both drawn by `TableBody`, which the game route uses too.
+The hand slot holds the milestone panel, the meld area,
+the hand and the action bar, and owns the selection the hand and the action
+bar share; the `key` of the scene resets it when the scene changes, and a
+selection that left the hand, by a discard or a lay down, is gone. The meld
+area shows the laid-down melds as small cards, or the hint "Lay down your
+milestone to play cards here" before the lay down. The `sheet` parameter
+`laydown` opens the lay-down sheet over the dimmed table. Once the client
+reports a `result()`, after a resign for example, the screen shows that
+game's result (see [Result](result.md#result)) in place of the table. The address stays
+`#/table`.
+
+The milestone panel (`MilestonePanel.tsx`) shows the milestone in progress
+and how many cards are away (`Ready to lay down`, `1 card away`, `N cards
+away`, `Laid down`); the ready words are green — the #6FE0B0 token of
+docs/design/Flip.dc.html — the other away states keep the gold of
+Main.dc.html. It draws the progress the client reports on the view
+(`view.you.progress`), worked out by the engine's hand planner from the hand,
+so it holds no rule of its own and updates live when the player draws or
+discards. One have/need chip per group — the requirement in words, from
+`requirementLabel`, and `have` of its size — the milestone label and the
+trail complete the panel — except on the Flip table, where
+docs/design/Flip.dc.html draws the panel without the chips and the trail
+(`showProgress={false}`). On the wild side a note under the requirement:
+"Wild side: pick the color when you lay the cards down."
+
+### Board
+
+`Board.tsx`, the middle of the table of `docs/design/Main.dc.html`:
+
+- The header: the mode name and hand number, the points line ("You 20 pts ·
+  Mira 35 pts"), the `FlipStatus` banner (see _Flip_) and the game menu (see
+  _Resign_).
+- Under the header, the connection banner (see _Connection banner_).
+- The opponent strip: the avatar with the initials, in the avatar colour of
+  the view, the name and rating (no rating in a server game) — or the card count in Flip, as
+  docs/design/Flip.dc.html draws it — the
+  milestone with its label and "laid down", and the hidden hand as card
+  backs — or, in Flip, the other side of the opponent's hand as real cards,
+  drawn on the side not in play. Below, the laid-down melds and the
+  milestone trail.
+- The piles around the turn timer: the draw pile and the discard pile as
+  buttons, enabled only in the draw step, calling `draw('pile')` and
+  `draw('discard')`. The discard pile is also disabled when it is empty or the
+  engine says its top card cannot be taken (`canTakeDiscard`). A pile that can
+  be tapped has a gold edge. In the play step with a card selected, the discard
+  pile instead takes that card: it has a coral edge, and a tap discards, like
+  **Discard**. The second tap of a double tap is ignored there, so a double tap
+  that drew from the pile discards nothing. The draw pile names the cards left; in Flip it draws
+  the other side of its top card (`drawTopOtherSide`) face up instead of the
+  card back, with the "other side shown" label under it (DESIGN.md 5).
+  The discard pile draws its top card and names it with `cardLabel`. The
+  `TimerRing` shows the time left as a gold ring, labelled "Your turn", or
+  with the opponent's first name ("Mira's turn") when the view's `step` is
+  `'done'`. `TurnTimer` feeds it: it
+  counts down to the view's `deadline`, holds while `paused`, and without a
+  deadline, as in a scene, shows `secondsLeft` as it is. Against the bot it
+  shows a calm mark of the same size in place of the ring: "Your turn" or "Milo
+  is playing". Under the piles, the `lastEvent` text.
+
+### Waiting
+
+A live turn has 60 seconds (DESIGN.md 6). When the view's `deadline` passes,
+nothing happens by itself and the table shows that the game waits:
+
+- The turn ring is full, in a calm colour, and says "Waiting". On your own turn
+  the ring stands out in its last 15 seconds.
+- On your turn the step line adds "Take your time, but <opponent> may now end
+  the game" ("Your time is up: <opponent> may now end the game" in a
+  [relaxed game](friends.md#relaxed-games)). Everything still works.
+- On the opponent's turn the step line says "<opponent> has not played for a
+  while" and `ClaimTimeout.tsx`, below it, offers **End game**. It asks once,
+  "End the game? You win, and <opponent> gets a strike for not responding.",
+  with **End game** and **Keep waiting**, and then calls `claimTimeout`. The
+  server decides; a refused claim leaves the game open. The offer and the
+  question are gone as soon as the opponent moves, and while your own
+  connection is lost.
+
+The app only compares the time of the state with its clock; the server decides
+whether the game can be ended. The fake client shows both sides:
+`#/table?scene=standard-late` and `#/table?scene=standard-waiting`.
+
+### Step line
+
+`StepLine.tsx`, below the piles, says what to do now (`role="status"`, so a
+screen reader reads each new text). It derives the text from the view and the
+engine's answers:
+
+| When                                     | Text                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Draw step                                | Draw a card: tap the draw pile or the discard pile                                                 |
+| Draw step, discard pile cannot be taken  | Draw a card: tap the draw pile                                                                     |
+| Play step                                | Tap a card, then Discard to end your turn                                                          |
+| Draw step, milestone ready               | Draw a card first, then you can lay down your milestone                                            |
+| Play step, milestone ready               | Your milestone is ready: tap Lay down                                                              |
+| Play step, laid down, a card fits a meld | Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn |
+| Play step, laid down, no card fits       | Your milestone is down. Tap a card, then Discard to end your turn                                  |
+| Last card, it fits a meld                | Last card: add it to a highlighted meld or Discard it. Either one ends the hand                    |
+| Last card, no card fits                  | Last card: tap it, then Discard to end the hand                                                    |
+| Not your turn                            | <opponent> is playing                                                                              |
+
+While the lay down of this turn can be changed, and the hand has more than the
+last card or pair, the line reads "Your milestone is down. You can still change
+it until you discard."
+
+Once the time of the turn is over, the line says more; see _Waiting_.
+
+A tap on a hand card in the draw step selects it and frames the line in gold,
+with a short flash. Outside your turn the hand cards are disabled and none
+shows as selected.
+
+### Actions
+
+`ActionBar.tsx`, the bottom of the hand slot: after the lay down of this turn,
+while `you.takeBack` is there, **Lay down** reads **Change** and opens the same
+sheet. **Lay down** opens the
+lay-down sheet (the table route with `sheet=laydown`), enabled in the play
+step before the milestone is laid down, with the ring of the sheet's button
+while the hand can complete the milestone; **Discard <card>** discards the
+selected card, enabled in the play step with a selection, and only then does
+the label name the card with `cardLabel`. A disabled button has no fill and a
+dashed edge in every mode. In every mode **Lay down** is the gold primary
+button while the hand can complete the milestone in the play step
+(`you.progress.away` is 0); otherwise **Discard** is the gold one and **Lay
+down** stays available, but quiet.
+
+### Hit
+
+After your lay down, in the play step, select a hand card: every meld it can
+join, yours or the opponent's, becomes a button ("Hit your meld 1", "Hit Mira's
+meld 2"). Where the two ends of a run give different runs, **Low** and **High**
+buttons pick the end, and name the number the Wild takes there ("Low · 5",
+"High · 8"). A Wild in a laid-down run shows its number, small and in gold, and
+is named "wild as 8"; `runNumbers.ts` reads it from the meld: from the start in a
+run, and from the cards around the Wild in a run of pairs, where a number can be
+there more than twice. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
+melds take the card, and a tap calls `client.hit`. A refused hit shows its
+reason above the hand until you select a card. A hit that empties your hand
+goes out, with no discard.
+
+A run of pairs also gets a target at the end where a pair of the next number
+joins, when the selected card has a partner for it in the hand. Its text says
+what a tap adds: "Both 11s", or "11 + Wild" when only a wild can be the partner.
+The engine's `pairHits` picks the partner. Cards of such a pair are marked as
+usable. With two cards left that form such a pair, the step line says that
+adding both ends the hand.
+
+### Resign
+
+`TableMenu.tsx`, the **Game menu** button of the header, has the switch
+**Sound** (see [Sounds](motion.md#sounds)) and the entry **Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
+playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
+calls `client.resign()`; the result follows. Against the bot the menu also has
+a line that the game can be left and waits, and **Home**. Against a person it
+has **Block <name>** (see [Block](finding.md#block)).
+
+### Quick reactions
+
+In a game on the server against a person, `GameScreen` provides
+`ReactionContext` (`src/data/reactions.ts`, with the six emoji and their names);
+without it, as against the bot and on `#/table` and `#/result`, nothing of this
+shows.
+
+- `ReactionButton.tsx`, **Send a reaction**, opens the six; a tap sends one and
+  closes them. On the table it takes the room left of the titles in the header
+  and shows your avatar, so it covers no card and adds no height. The
+  _Hand-end sheet_ has one too. The result screen has one in its top left
+  corner while both players are connected.
+- `ReactionPopups.tsx` shows a reaction large for 2 seconds beside the avatar
+  of its sender (`data-reaction-anchor`), one per player, and a screen reader
+  reads "Ben: clapping". It takes no tap. Without motion (reduced motion, or
+  the switch on Stats) it only appears and goes.
+- **Hide reactions** in the game menu hides those of the opponent; **Show
+  reactions** brings them back. The choice stays on this device
+  (`milestones.hideReactions` in `localStorage`).
+
+The server client has `react(id)` and `onReaction(listener)`; a reaction makes
+no new view of the table.
+
+### Connection banner
+
+`ConnectionBanner.tsx` shows under the header while a player is not connected,
+and nothing otherwise:
+
+- "Reconnecting…" while your own client is not connected. It stays after the
+  client gave up.
+- "<opponent> disconnected" while the opponent is away for more than a second
+  (at once on the result), so that a page that changes its socket, as at the start
+  of a game, shows nothing. A disconnect ends
+  nothing, so there is no countdown.
+
+### Hand-end sheet
+
+`HandEndSheet.tsx`, a bottom sheet over the table while the view has a
+`handSummary`, that is after each hand but the last. After the last hand the
+result screen comes instead.
+
+A player who was away when the hand ended sees the sheet when they come back.
+After a reload or a reconnect it comes back until this player closes it. When
+two hands ended while away, only the last one shows.
+
+- The title says how the hand ended: "You went out", "<opponent> went out" or
+  "The draw pile ran out". A line explains it; after a lay down or a hit it
+  says that no discard is needed.
+- One row per player: the penalty points of the hand, the total, and
+  "Milestone N next" or "Milestone N again". In a sudden-death hand both read
+  "again".
+- Who starts the next hand, and "It is your turn." once it is.
+- **Next hand**, Escape and a tap beside the sheet close it, on this device
+  only. It never closes by itself, and the other player can play while it is
+  open.
+
+Focus moves into the sheet and stays there, as in the [Lay-down sheet](hand.md#lay-down-sheet); both
+use `src/ui/useSheetFocus.ts`. The fake client shows it with
+`#/table?scene=standard-hand-won` and `#/table?scene=standard-hand-lost`.
+
+### Flip
+
+`FlipStatus.tsx`: only the Flip profile ever reaches the wild side, so the
+banner draws there and nowhere else — a gold "WILD SIDE" pill with the flip
+mark in the header. The `lastEvent` of the hand ("Mira flipped it") rides in
+the banner's accessible name, and the event itself lies on the discard pile
+as text under it. With the wild side in play, the opponent strip shows the
+other side of the opponent's hand (`otherSide`) and the card count beside
+the name, the draw pile shows the other side of its top card
+(`drawTopOtherSide`) face up, and the milestone panel carries the wild-side
+note without the group chips and the trail.
