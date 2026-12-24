@@ -1,0 +1,1106 @@
+{
+  "room": {
+    "gameId": "b6115b92ef39be8ecc61c2398a8b2a31b3972158a798d0794e48d764cac256b3",
+    "mode": "express",
+    "createdAt": 1900000000000,
+    "seats": [
+      {
+        "playerId": "c59c900c-3627-47ec-af48-53f4ad4a16c8",
+        "name": "Ana",
+        "connected": true,
+        "version": "ed284c72-6863-44ee-9105-a51f8dcca33c"
+      },
+      {
+        "playerId": "d6c965d6-14d8-4d82-9bb8-c4babcacffd3",
+        "name": "Bo",
+        "connected": true,
+        "version": "ed284c72-6863-44ee-9105-a51f8dcca33c"
+      }
+    ],
+    "rematchOf": null,
+    "rematchVotes": [false, false],
+    "rematchGameId": null,
+    "waitingSince": 1900000000000
+  },
+  "game": {
+    "state": {
+      "profileId": "express",
+      "rng": {
+        "a": 2774164258,
+        "b": 3016602041,
+        "c": 3511892523,
+        "d": 2304188400
+      },
+      "players": [
+        {
+          "hand": [
+            {
+              "id": 17,
+              "front": {
+                "kind": "number",
+                "value": 6,
+                "color": "teal",
+                "flip": false
+              },
+              "back": null
+            },
+            {
+              "id": 15,
+              "front": {
+                "kind": "number",
+                "value": 4,
+                "color": "teal",
+                "flip": false
+              },
+              "back": null
+            },
+            {
+              "id": 39,
+              "front": {
+                "kind": "number",
+                "value": 4,
+                "color": "coral",
+                "flip": false
+              },
+              "back": null
+            },
+            {
+              "id": 32,
+              "front": {
+                "kind": "number",
+                "value": 9,
+                "color": "violet",
+                "flip": false
+              },
+              "back": null
+            },
+            {
+              "id": 41,
+              "front": {
+                "kind": "number",
+                "value": 6,
+                "color": "coral",
+                "flip": false
+              },
+              "back": null
+            }
+          ],
+          "milestone": 2,
+          "laidDown": false,
+          "melds": [],
+          "penalty": 5,
+          "timeoutsInARow": 0
+        },
+        {
+          "hand": [
+            {
+              "id": 50,
+              "front": {
+                "kind": "wild",
+                "color": null,
+                "flip": false
+              },
+              "back": null
+            },
+            {
+              "id": 12,
+              "front": {
+                "kind": "number",
+                "value": 1,
+                "color": "teal",
+                "flip": false
+              },
+              "back": null
+            }
+          ],
+          "milestone": 2,
+          "laidDown": true,
+          "melds": [
+            {
+              "kind": "even",
+              "cards": [
+                {
+                  "id": 23,
+                  "front": {
+                    "kind": "number",
+                    "value": 12,
+                    "color": "teal",
+                    "flip": false
+                  },
+                  "back": null
+                },
+                {
+                  "id": 47,
+                  "front": {
+                    "kind": "number",
+                    "value": 12,
+                    "color": "coral",
+                    "flip": false
+                  },
+                  "back": null
+                },
+                {
+                  "id": 11,
+                  "front": {
+                    "kind": "number",
+                    "value": 12,
+                    "color": "amber",
+                    "flip": false
+                  },
+                  "back": null
+                },
+                {
+                  "id": 25,
+                  "front": {
+                    "kind": "number",
+                    "value": 2,
+                    "color": "violet",
+                    "flip": false
+                  },
+                  "back": null
+                }
+              ],
+              "faces": [
+                {
+                  "kind": "number",
+                  "value": 12,
+                  "color": "teal",
+                  "flip": false
+                },
+                {
+                  "kind": "number",
+                  "value": 12,
+                  "color": "coral",
+                  "flip": false
+                },
+                {
+                  "kind": "number",
+                  "value": 12,
+                  "color": "amber",
+                  "flip": false
+                },
+                {
+                  "kind": "number",
+                  "value": 2,
+                  "color": "violet",
+                  "flip": false
+                }
+              ],
+              "value": null,
+              "color": null,
+              "start": null,
+              "end": null
+            }
+          ],
+          "penalty": 5,
+          "timeoutsInARow": 0
+        }
+      ],
+      "drawPile": [
+        {
+          "id": 53,
+          "front": {
+            "kind": "block"
+          },
+          "back": null
+        },
+        {
+          "id": 35,
+          "front": {
+            "kind": "number",
+            "value": 12,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 40,
+          "front": {
+            "kind": "number",
+            "value": 5,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 46,
+          "front": {
+            "kind": "number",
+            "value": 11,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 36,
+          "front": {
+            "kind": "number",
+            "value": 1,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 27,
+          "front": {
+            "kind": "number",
+            "value": 4,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 22,
+          "front": {
+            "kind": "number",
+            "value": 11,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 1,
+          "front": {
+            "kind": "number",
+            "value": 2,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 5,
+          "front": {
+            "kind": "number",
+            "value": 6,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 26,
+          "front": {
+            "kind": "number",
+            "value": 3,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 33,
+          "front": {
+            "kind": "number",
+            "value": 10,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 13,
+          "front": {
+            "kind": "number",
+            "value": 2,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 42,
+          "front": {
+            "kind": "number",
+            "value": 7,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 51,
+          "front": {
+            "kind": "block"
+          },
+          "back": null
+        },
+        {
+          "id": 31,
+          "front": {
+            "kind": "number",
+            "value": 8,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 24,
+          "front": {
+            "kind": "number",
+            "value": 1,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 0,
+          "front": {
+            "kind": "number",
+            "value": 1,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 29,
+          "front": {
+            "kind": "number",
+            "value": 6,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 21,
+          "front": {
+            "kind": "number",
+            "value": 10,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 2,
+          "front": {
+            "kind": "number",
+            "value": 3,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 48,
+          "front": {
+            "kind": "wild",
+            "color": null,
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 6,
+          "front": {
+            "kind": "number",
+            "value": 7,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 44,
+          "front": {
+            "kind": "number",
+            "value": 9,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 28,
+          "front": {
+            "kind": "number",
+            "value": 5,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 19,
+          "front": {
+            "kind": "number",
+            "value": 8,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 8,
+          "front": {
+            "kind": "number",
+            "value": 9,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 34,
+          "front": {
+            "kind": "number",
+            "value": 11,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 20,
+          "front": {
+            "kind": "number",
+            "value": 9,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 49,
+          "front": {
+            "kind": "wild",
+            "color": null,
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 43,
+          "front": {
+            "kind": "number",
+            "value": 8,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 16,
+          "front": {
+            "kind": "number",
+            "value": 5,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 10,
+          "front": {
+            "kind": "number",
+            "value": 11,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 4,
+          "front": {
+            "kind": "number",
+            "value": 5,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 52,
+          "front": {
+            "kind": "block"
+          },
+          "back": null
+        },
+        {
+          "id": 18,
+          "front": {
+            "kind": "number",
+            "value": 7,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 7,
+          "front": {
+            "kind": "number",
+            "value": 8,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 38,
+          "front": {
+            "kind": "number",
+            "value": 3,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 30,
+          "front": {
+            "kind": "number",
+            "value": 7,
+            "color": "violet",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 45,
+          "front": {
+            "kind": "number",
+            "value": 10,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 3,
+          "front": {
+            "kind": "number",
+            "value": 4,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 37,
+          "front": {
+            "kind": "number",
+            "value": 2,
+            "color": "coral",
+            "flip": false
+          },
+          "back": null
+        },
+        {
+          "id": 9,
+          "front": {
+            "kind": "number",
+            "value": 10,
+            "color": "amber",
+            "flip": false
+          },
+          "back": null
+        }
+      ],
+      "discardPile": [
+        {
+          "id": 14,
+          "front": {
+            "kind": "number",
+            "value": 3,
+            "color": "teal",
+            "flip": false
+          },
+          "back": null
+        }
+      ],
+      "side": "color",
+      "current": 1,
+      "step": "play",
+      "drawnCardId": 25,
+      "handNumber": 3,
+      "handStarter": 1,
+      "wentOut": null,
+      "reshufflesThisHand": 0,
+      "suddenDeath": false,
+      "status": "playing",
+      "winner": null,
+      "endReason": null,
+      "beforeLayDown": {
+        "hand": [
+          {
+            "id": 50,
+            "front": {
+              "kind": "wild",
+              "color": null,
+              "flip": false
+            },
+            "back": null
+          },
+          {
+            "id": 23,
+            "front": {
+              "kind": "number",
+              "value": 12,
+              "color": "teal",
+              "flip": false
+            },
+            "back": null
+          },
+          {
+            "id": 47,
+            "front": {
+              "kind": "number",
+              "value": 12,
+              "color": "coral",
+              "flip": false
+            },
+            "back": null
+          },
+          {
+            "id": 11,
+            "front": {
+              "kind": "number",
+              "value": 12,
+              "color": "amber",
+              "flip": false
+            },
+            "back": null
+          },
+          {
+            "id": 12,
+            "front": {
+              "kind": "number",
+              "value": 1,
+              "color": "teal",
+              "flip": false
+            },
+            "back": null
+          },
+          {
+            "id": 25,
+            "front": {
+              "kind": "number",
+              "value": 2,
+              "color": "violet",
+              "flip": false
+            },
+            "back": null
+          }
+        ],
+        "melds": [[], []],
+        "groups": [[23, 47, 11, 25]]
+      }
+    },
+    "seed": "0707070707070707070707070707070707070707070707070707070707070707",
+    "seedHash": "1967c0fdaed0b8f2618d3b1f4a9f8541ed315505acc26f5a41f382da8bdd9954",
+    "deadline": 1900000060000,
+    "movedAt": 1900000000000
+  },
+  "log": [
+    {
+      "type": "deal",
+      "starter": 1
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "draw",
+        "source": "discard"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 1,
+          "source": "discard",
+          "cardId": 0
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "discard",
+        "cardId": 3
+      },
+      "events": [
+        {
+          "type": "discarded",
+          "player": 1,
+          "cardId": 3
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "draw",
+        "source": "pile"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 0,
+          "source": "pile",
+          "cardId": 2
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "layDown",
+        "groups": [
+          {
+            "cardIds": [44, 18, 20, 2]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "laidDown",
+          "player": 0,
+          "milestone": 0
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "discard",
+        "cardId": 43
+      },
+      "events": [
+        {
+          "type": "discarded",
+          "player": 0,
+          "cardId": 43
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "draw",
+        "source": "pile"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 1,
+          "source": "pile",
+          "cardId": 6
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "layDown",
+        "groups": [
+          {
+            "cardIds": [22, 38, 0, 6]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "laidDown",
+          "player": 1,
+          "milestone": 0
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "discard",
+        "cardId": 15
+      },
+      "events": [
+        {
+          "type": "discarded",
+          "player": 1,
+          "cardId": 15
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "draw",
+        "source": "pile"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 0,
+          "source": "pile",
+          "cardId": 36
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "hit",
+        "cardId": 36,
+        "owner": 0,
+        "meldIndex": 0
+      },
+      "events": [
+        {
+          "type": "hit",
+          "player": 0,
+          "owner": 0,
+          "meldIndex": 0,
+          "cardId": 36
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "discard",
+        "cardId": 25
+      },
+      "events": [
+        {
+          "type": "discarded",
+          "player": 0,
+          "cardId": 25
+        },
+        {
+          "type": "wentOut",
+          "player": 0
+        },
+        {
+          "type": "handEnded",
+          "handNumber": 1,
+          "wentOut": 0,
+          "reason": "went-out",
+          "penalties": [0, 5],
+          "advanced": [true, true],
+          "parts": [
+            [],
+            [
+              {
+                "kind": "low",
+                "count": 1,
+                "value": 5
+              }
+            ]
+          ]
+        },
+        {
+          "type": "handStarted",
+          "handNumber": 2,
+          "starter": 0
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "draw",
+        "source": "pile"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 0,
+          "source": "pile",
+          "cardId": 23
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "layDown",
+        "groups": [
+          {
+            "cardIds": [30, 42]
+          },
+          {
+            "cardIds": [35, 23]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "laidDown",
+          "player": 0,
+          "milestone": 1
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 0,
+      "intent": {
+        "type": "discard",
+        "cardId": 0
+      },
+      "events": [
+        {
+          "type": "discarded",
+          "player": 0,
+          "cardId": 0
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "draw",
+        "source": "discard"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 1,
+          "source": "discard",
+          "cardId": 0
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "layDown",
+        "groups": [
+          {
+            "cardIds": [36, 0]
+          },
+          {
+            "cardIds": [26, 2]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "laidDown",
+          "player": 1,
+          "milestone": 1
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "hit",
+        "cardId": 11,
+        "owner": 0,
+        "meldIndex": 1
+      },
+      "events": [
+        {
+          "type": "hit",
+          "player": 1,
+          "owner": 0,
+          "meldIndex": 1,
+          "cardId": 11
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "discard",
+        "cardId": 43
+      },
+      "events": [
+        {
+          "type": "discarded",
+          "player": 1,
+          "cardId": 43
+        },
+        {
+          "type": "wentOut",
+          "player": 1
+        },
+        {
+          "type": "handEnded",
+          "handNumber": 2,
+          "wentOut": 1,
+          "reason": "went-out",
+          "penalties": [5, 0],
+          "advanced": [true, true],
+          "parts": [
+            [
+              {
+                "kind": "low",
+                "count": 1,
+                "value": 5
+              }
+            ],
+            []
+          ]
+        },
+        {
+          "type": "handStarted",
+          "handNumber": 3,
+          "starter": 1
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "draw",
+        "source": "pile"
+      },
+      "events": [
+        {
+          "type": "drew",
+          "player": 1,
+          "source": "pile",
+          "cardId": 25
+        }
+      ]
+    },
+    {
+      "type": "move",
+      "seat": 1,
+      "intent": {
+        "type": "layDown",
+        "groups": [
+          {
+            "cardIds": [23, 47, 11, 25]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "laidDown",
+          "player": 1,
+          "milestone": 2
+        }
+      ]
+    }
+  ]
+}
