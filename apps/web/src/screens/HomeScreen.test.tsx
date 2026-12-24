@@ -162,7 +162,8 @@ describe('HomeScreen', () => {
   ])('tags the banner of %s only when it is Anytime', async (_, bot, content) => {
     const games = async (): Promise<MyGames> => {
       const mine = await openGames(null)();
-      return { ...mine, open: mine.open.map((game) => ({ ...game, pace: 'relaxed', bot })) };
+      const change = { pace: 'relaxed' as const, ...(bot && { bot: true as const }) };
+      return { ...mine, open: mine.open.map((game) => ({ ...game, ...change })) };
     };
     await renderHome(statsClient({ games }));
     const banner = await screen.findByRole('button', { name: /^Back to your game/ });
