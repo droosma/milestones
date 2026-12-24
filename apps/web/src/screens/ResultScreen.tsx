@@ -32,14 +32,14 @@ function formatRatingChange(change: number): string {
 
 /** What the fair shuffle line says: only what the browser compared. */
 const SHUFFLE_TEXT: Record<ShuffleCheck | 'checking', string> = {
-  checking: 'Checking the revealed seed…',
-  match: 'The revealed seed matches the hash from the deal',
-  mismatch: 'Warning: the revealed seed does not match the hash from the deal',
-  unchecked: 'The revealed seed was not checked against a hash from the deal',
+  checking: 'Checking the shuffle…',
+  match: 'Fair shuffle: checked',
+  mismatch: 'The shuffle check failed. The cards may have been changed during the game.',
+  unchecked: 'The shuffle could not be checked',
 };
 
-/** The fair shuffle line with the outcome of the check, and Details with the
- *  two values that were compared. */
+/** The fair shuffle line with the outcome of the check, and "What is this?" with
+ *  the check in plain words and the two values that were compared. */
 function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
   const [checked, setChecked] = useState<{ key: string; outcome: ShuffleCheck } | null>(null);
   const key = `${seed} ${seedHash}`;
@@ -82,12 +82,17 @@ function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
         {SHUFFLE_TEXT[outcome]}
       </span>
       <details className={styles.fairDetails}>
-        <summary>Details</summary>
+        <summary>What is this?</summary>
+        <p className={styles.fairExplanation}>
+          The order of the cards was fixed before the first card was dealt. Milestones gave your
+          device a fingerprint of it at the start and the key to it at the end.
+          {outcome === 'match' && ' They match, so the order was not changed during the game.'}
+        </p>
         <dl className={styles.fairValues}>
-          <dt>Revealed seed</dt>
-          <dd>{seed}</dd>
-          <dt>SHA-256 hash from the deal</dt>
+          <dt>Fingerprint at the start</dt>
           <dd>{seedHash ?? 'None'}</dd>
+          <dt>Key at the end</dt>
+          <dd>{seed}</dd>
         </dl>
       </details>
     </section>

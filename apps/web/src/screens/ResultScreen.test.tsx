@@ -74,36 +74,66 @@ describe('ResultScreen', () => {
     expect(within(kpis).getByText('Milestones')).toBeDefined();
   });
 
-  it('checks the seed against the hash of the deal and shows both in Details', async () => {
+  const FIXED =
+    'The order of the cards was fixed before the first card was dealt. Milestones gave your ' +
+    'device a fingerprint of it at the start and the key to it at the end.';
+  const MATCHED = 'They match, so the order was not changed during the game.';
+
+  /** The sample result with a key and a fingerprint of its own. */
+  function renderShuffle(seed: string, seedHash: string | null) {
+    const fake = createFakeGameClient('standard-win');
+    const result = { ...fake.result()!, fairShuffle: { seed, seedHash } };
+    render(<ResultView client={{ ...fake, result: () => result }} />);
+    return screen.getByRole('region', { name: 'Shuffle check' });
+  }
+
+  /** The text of the explanation in "What is this?". */
+  function explanation(check: HTMLElement): string | null | undefined {
+    return check.querySelector('details p')?.textContent;
+  }
+
+  it('says that the shuffle is checked and explains it under "What is this?"', async () => {
     const user = userEvent.setup();
     renderSample();
 
     const check = screen.getByRole('region', { name: 'Shuffle check' });
-    expect(
-      await within(check).findByText('The revealed seed matches the hash from the deal'),
-    ).toBeDefined();
+    expect(await within(check).findByText('Fair shuffle: checked')).toBeDefined();
     expect(within(check).queryByRole('alert')).toBeNull();
 
-    await user.click(within(check).getByText('Details'));
+    await user.click(within(check).getByText('What is this?'));
     expect(check.querySelector('details')?.open).toBe(true);
-    expect(within(check).getByText(SAMPLE_SHUFFLE.seed)).toBeDefined();
-    expect(within(check).getByText(SAMPLE_SHUFFLE.seedHash)).toBeDefined();
+    expect(explanation(check)).toBe(`${FIXED} ${MATCHED}`);
+    const names = [...check.querySelectorAll('dt')].map((name) => name.textContent);
+    expect(names).toEqual(['Fingerprint at the start', 'Key at the end']);
+    const values = [...check.querySelectorAll('dd')].map((value) => value.textContent);
+    expect(values).toEqual([SAMPLE_SHUFFLE.seedHash, SAMPLE_SHUFFLE.seed]);
   });
 
-  it.each([
-    [null, 'The revealed seed was not checked against a hash from the deal'],
-    ['0'.repeat(64), 'Warning: the revealed seed does not match the hash from the deal'],
-  ])('with the hash %s says "%s"', async (seedHash, text) => {
-    const fake = createFakeGameClient('standard-win');
-    const result = fake.result()!;
-    const client = {
-      ...fake,
-      result: () => ({ ...result, fairShuffle: { seed: 'abc123', seedHash } }),
-    };
-    render(<ResultView client={client} />);
+  it('says that the shuffle is being checked, with no claim of a match', async () => {
+    const check = renderShuffle(SAMPLE_SHUFFLE.seed, SAMPLE_SHUFFLE.seedHash);
 
-    expect(await screen.findByText(text)).toBeDefined();
-    expect(screen.queryByRole('alert') !== null).toBe(seedHash !== null);
+    expect(within(check).getByText('Checking the shuffle…')).toBeDefined();
+    expect(explanation(check)).toBe(FIXED);
+    // The check ends inside the test.
+    await within(check).findByText('Fair shuffle: checked');
+  });
+
+  it('says that the shuffle could not be checked', async () => {
+    const check = renderShuffle('abc123', null);
+
+    expect(await within(check).findByText('The shuffle could not be checked')).toBeDefined();
+    expect(within(check).queryByRole('alert')).toBeNull();
+    expect(explanation(check)).toBe(FIXED);
+  });
+
+  it('warns when the shuffle check fails', async () => {
+    const check = renderShuffle('abc123', '0'.repeat(64));
+
+    const warning = await within(check).findByRole('alert');
+    expect(warning.textContent).toBe(
+      'The shuffle check failed. The cards may have been changed during the game.',
+    );
+    expect(explanation(check)).toBe(FIXED);
   });
 
   it.each([
