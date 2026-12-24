@@ -102,6 +102,8 @@ export type FriendStatus = z.infer<typeof FriendStatus>;
 export const FinishedGameItem = z.object({
   gameId: z.string(),
   mode: Mode,
+  /** When the cards were dealt. */
+  startedAt: z.number().optional(),
   endedAt: z.number(),
   won: z.boolean(),
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']),

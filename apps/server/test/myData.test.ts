@@ -117,6 +117,7 @@ describe('GET /api/me/stats and /api/me/games', () => {
         {
           gameId: room.gameId,
           mode: 'express',
+          startedAt: START,
           endedAt: START,
           won,
           endReason: 'resign',

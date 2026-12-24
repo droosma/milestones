@@ -117,6 +117,24 @@ describe('Find an opponent', () => {
     expect(client.search).not.toHaveBeenCalled();
   });
 
+  it('cannot be called off while the search is on its way', async () => {
+    let reply!: (result: Awaited<ReturnType<StatsClient['search']>>) => void;
+    const search = () =>
+      new Promise<Awaited<ReturnType<StatsClient['search']>>>((resolve) => {
+        reply = resolve;
+      });
+    await show(<HomeScreen />, server({ search }).client);
+    await click('Find an opponent');
+    await click('Search');
+    expect(button('Cancel').hasAttribute('disabled')).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeDefined();
+    reply({ ok: true, reply: { state: 'waiting', endsAt: Date.now() + SEARCH_TTL_MS } });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   it('shows the search that waits, and stops it', async () => {
     const { client } = server();
     await show(<HomeScreen />, client);
@@ -164,7 +182,10 @@ describe('Find an opponent', () => {
   });
 
   it.each([
-    ['too-many-games' as const, 'You already have 5 open games. Finish one first.'],
+    [
+      'too-many-games' as const,
+      'You are at the limit of 5 open games and searches. Finish a game or stop a search first.',
+    ],
     ['failed' as const, 'Could not search. Try again.'],
   ])('says why a search did not start: %s', async (reason, message) => {
     const { client } = server({ search: async () => ({ ok: false, reason }) });
@@ -207,6 +228,13 @@ describe('Find an opponent', () => {
       expect(text()).toContain('Looking for an opponent · Express · Anytime');
     });
     expect(text()).not.toContain('Nobody wanted');
+  });
+
+  it('names a found opponent who deleted the account', async () => {
+    rememberSearch(await playerId(), { mode: 'express', endsAt: Date.now() + SEARCH_TTL_MS - 60 });
+    const open = [{ ...FOUND, opponent: null, openedAt: Date.now() + 1 }];
+    await show(<HomeScreen />, server({}, { open }).client);
+    expect(await screen.findByText('Your game against Deleted player has started')).toBeDefined();
   });
 
   it('forgets a week without anybody on No thanks', async () => {
@@ -303,6 +331,20 @@ describe('Block', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: `Block ${name}` }));
     expect(await screen.findByText(`${name} is blocked`)).toBeDefined();
     expect(block).toHaveBeenCalledWith('finished-1');
+  });
+
+  it('keeps saying that the player is blocked when the place opens again', async () => {
+    const { client } = server({ block: async () => 'blocked' });
+    await show(<ResultScreen scene="standard-win" />, client);
+    const open = await screen.findByRole('button', { name: /^Block / });
+    const name = open.textContent!.slice('Block '.length);
+    await userEvent.click(open);
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: `Block ${name}` }),
+    );
+    cleanup();
+    await show(<ResultScreen scene="standard-win" />, client);
+    expect(await screen.findByText(`${name} is blocked`)).toBeDefined();
   });
 
   const blocks = async () => ({ blocks: [{ id: 'b1', name: 'Mia', blockedAt: 1 }] });

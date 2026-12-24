@@ -6,8 +6,9 @@
   gap: var(--space-2);
 }
 
+/* Out of the flow, so it adds no gap, but still there for screen readers. */
 .searches:empty {
-  display: none;
+  position: absolute;
 }
 
 .row {

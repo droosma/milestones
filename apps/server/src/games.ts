@@ -128,7 +128,8 @@ export async function listFinishedGames(
 ): Promise<FinishedGameItem[]> {
   const { results } = await db
     .prepare(
-      `SELECT games.id AS gameId, games.mode, mine.ended_at AS endedAt, mine.won,
+      `SELECT games.id AS gameId, games.mode, games.started_at AS startedAt,
+         mine.ended_at AS endedAt, mine.won,
          games.end_reason AS endReason, games.bot, games.level, games.relaxed, games.race,
          CASE games.bot WHEN 1 THEN ?3 ELSE players.name END AS opponent,
          CASE

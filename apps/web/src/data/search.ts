@@ -7,6 +7,7 @@ import { createContext } from 'react';
 import type { ProfileId } from '@milestones/engine';
 import {
   BlockRequest,
+  type FinishedGameItem,
   MyBlocks,
   type MyGames,
   type OpenGameItem,
@@ -101,6 +102,39 @@ export async function unblockPlayer(id: string): Promise<UnblockResult> {
   }
 }
 
+// The games whose opponent was blocked in this tab, so that the menu of the
+// table and the result agree, also after a reload. A game id names one pair of
+// players, so it needs no player in the key.
+const BLOCKED_KEY = 'milestones.blocked';
+
+function blockedGames(): string[] {
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(BLOCKED_KEY) ?? '[]');
+    return Array.isArray(stored) ? (stored as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export const wasBlocked = (gameId: string): boolean => blockedGames().includes(gameId);
+
+export function rememberBlocked(gameId: string): void {
+  try {
+    sessionStorage.setItem(BLOCKED_KEY, JSON.stringify([...blockedGames(), gameId]));
+  } catch {
+    // Without storage, only the place that blocked says so.
+  }
+}
+
+/** After an unblock: a block does not say which game it came from. */
+export function forgetBlocked(): void {
+  try {
+    sessionStorage.removeItem(BLOCKED_KEY);
+  } catch {
+    // Nothing was remembered.
+  }
+}
+
 // The prefix lets the deletion of the account and a sign-out clear it.
 const key = (playerId: string): string => `milestones.search.${playerId}`;
 
@@ -156,14 +190,15 @@ export function followSearches(playerId: string, games: MyGames, now: number): F
     if (games.searches.some((waiting) => sameSearch(waiting, search))) continue;
     // Both times are of the server.
     const askedAt = search.endsAt - SEARCH_TTL_MS;
+    // Whether a game, open or finished, can be the one this search found.
+    const fits = (game: OpenGameItem | FinishedGameItem, startedAt: number): boolean =>
+      game.pace === 'relaxed' &&
+      !game.bot &&
+      startedAt >= askedAt &&
+      sameSearch(search, game) &&
+      sentInvite(playerId, game.gameId) === null;
     const matches = games.open.filter(
-      (game) =>
-        game.pace === 'relaxed' &&
-        !game.bot &&
-        game.waits === undefined &&
-        game.openedAt >= askedAt &&
-        sameSearch(search, game) &&
-        sentInvite(playerId, game.gameId) === null,
+      (game) => game.waits === undefined && fits(game, game.openedAt),
     );
     const unseen = matches.find((game) => !hasOpened(playerId, game.gameId));
     if (unseen) {
@@ -171,9 +206,7 @@ export function followSearches(playerId: string, games: MyGames, now: number): F
       followed.kept.push(search);
     } else if (
       matches.length === 0 &&
-      !games.finished.some(
-        (game) => game.pace === 'relaxed' && game.endedAt >= askedAt && sameSearch(search, game),
-      ) &&
+      !games.finished.some((game) => fits(game, game.startedAt ?? 0)) &&
       now >= search.endsAt
     ) {
       followed.missed.push(search);

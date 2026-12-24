@@ -374,7 +374,9 @@ describe('too many games', () => {
     socket().drop();
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(1);
-    expect(client.view().lastEvent).toBe('You already have 5 open games. Finish one first.');
+    expect(client.view().lastEvent).toBe(
+      'You are at the limit of 5 open games and searches. Finish a game or stop a search first.',
+    );
   });
 });
 

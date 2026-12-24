@@ -854,7 +854,8 @@ the name of the account; a player without a seat joins as the second player.
 A search for a stranger to play an Anytime game (DESIGN.md section 8), of the
 selected mode and with the switch **Race**. The sheet of
 `src/screens/FindOpponent.tsx` says first what happens, with **Search** and
-**Cancel**. While notifications of this device are `off`, it also offers **Turn
+**Cancel**. While the request is on its way, **Cancel** and Escape do nothing.
+While notifications of this device are `off`, it also offers **Turn
 on notifications**, once per visit of the tab.
 
 **Search** sends `POST /api/search`. When somebody was waiting, the game opens at
@@ -873,7 +874,8 @@ which counts waiting searches too, or "Could not search. Try again."
 The server lists only the searches that wait. So this browser remembers them
 (`milestones.search.<playerId>`, `src/data/search.ts`). `followSearches` reads
 what became of one that is gone: a new Anytime game of its mode that the player
-has not seen is the found one; after 7 days without one, nobody came; else it was
+has not seen is the found one; a finished one that was dealt after the search was
+asked for means that it was found too; after 7 days without one, nobody came; else it was
 stopped elsewhere and is forgotten.
 
 Games against a stranger look like other Anytime games.
@@ -883,7 +885,8 @@ Games against a stranger look like other Anytime games.
 A game against a person has **Block <name>** in the menu of the table and on the
 result. It asks once: "You will not meet <name> again, and <name> is not told."
 The Friends screen lists **Blocked**, only when there is one, each with
-**Unblock**.
+**Unblock**. The menu and the result remember a block for the tab
+(`milestones.blocked`); an unblock forgets them all.
 
 ## Game data
 

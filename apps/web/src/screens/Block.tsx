@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { usePlayer } from '../data/player';
+import { rememberBlocked, wasBlocked } from '../data/search';
 import { useStatsClient } from '../data/stats';
 import dialog from '../ui/Dialog.module.css';
 import { useSheetFocus } from '../ui/useSheetFocus';
@@ -78,10 +79,23 @@ export function BlockSheet(props: {
   );
 }
 
+/** Whether the opponent of the game is blocked, and how to say that they are. */
+export function useBlocked(gameId: string | null): [boolean, () => void] {
+  const [marked, setMarked] = useState<string | null>(null);
+  if (gameId === null) return [false, () => undefined];
+  return [
+    marked === gameId || wasBlocked(gameId),
+    () => {
+      rememberBlocked(gameId);
+      setMarked(gameId);
+    },
+  ];
+}
+
 /** "Block Mia" on the result of a game against a person. */
 export function BlockButton(props: { gameId: string; name: string }): JSX.Element {
   const [asking, setAsking] = useState(false);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, markBlocked] = useBlocked(props.gameId);
   return (
     <div className={styles.result} aria-live="polite">
       {blocked ? (
@@ -102,7 +116,7 @@ export function BlockButton(props: { gameId: string; name: string }): JSX.Elemen
           gameId={props.gameId}
           name={props.name}
           onBlocked={() => {
-            setBlocked(true);
+            markBlocked();
             setAsking(false);
           }}
           onClose={() => {

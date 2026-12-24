@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import type { BlockItem } from '@milestones/protocol';
 
 import { usePlayer } from '../data/player';
+import { forgetBlocked } from '../data/search';
 import { useStatsClient } from '../data/stats';
 import styles from './FriendsScreen.module.css';
 
@@ -40,7 +41,10 @@ export function Blocked(): JSX.Element | null {
     setBusy(null);
     if (result === 'signed-out') expire();
     else if (result === 'failed') setFailed(name);
-    else setBlocks((list) => (list === 'failed' ? list : list.filter((item) => item.id !== id)));
+    else {
+      forgetBlocked();
+      setBlocks((list) => (list === 'failed' ? list : list.filter((item) => item.id !== id)));
+    }
   }
 
   if (blocks === 'failed') {

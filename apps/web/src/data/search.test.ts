@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { MyGames, OpenGameItem, SearchItem } from '@milestones/protocol';
+import type { FinishedGameItem, MyGames, OpenGameItem, SearchItem } from '@milestones/protocol';
 
+import { rememberInvite } from './invite';
 import { rememberOpened } from './rematch';
 import {
   SEARCH_TTL_MS,
@@ -85,21 +86,43 @@ describe('followSearches', () => {
     expect(follow(games(), SEARCH.endsAt).missed).toEqual([SEARCH]);
   });
 
+  const FINISHED: FinishedGameItem = {
+    gameId: 'g1',
+    mode: 'express',
+    startedAt: ASKED + 500,
+    endedAt: ASKED + 600,
+    won: true,
+    endReason: 'resign',
+    opponent: 'Mia',
+    friend: 'none',
+    pace: 'relaxed',
+  };
+
   it('does not say so when the game is over already', () => {
     rememberSearch('me', SEARCH);
-    const finished = [
-      {
-        gameId: 'g1',
-        mode: 'express' as const,
-        endedAt: ASKED + 600,
-        won: true,
-        endReason: 'resign' as const,
-        opponent: 'Mia',
-        friend: 'none' as const,
-        pace: 'relaxed' as const,
-      },
-    ];
-    expect(follow(games({ finished }), SEARCH.endsAt).missed).toEqual([]);
+    expect(follow(games({ finished: [FINISHED] }), SEARCH.endsAt).missed).toEqual([]);
+  });
+
+  it.each<[string, Partial<FinishedGameItem>]>([
+    ['that started before the search', { startedAt: ASKED - 1 }],
+    ['against the bot', { bot: true }],
+  ])('still says so after a finished game %s', (_, change) => {
+    rememberSearch('me', SEARCH);
+    const finished = [{ ...FINISHED, ...change }];
+    expect(follow(games({ finished }), SEARCH.endsAt).missed).toEqual([SEARCH]);
+  });
+
+  it('still says so after a finished game from a sent invite', () => {
+    rememberSearch('me', SEARCH);
+    rememberInvite('me', {
+      gameId: 'g1',
+      friendshipId: 'f1',
+      name: 'Mia',
+      mode: 'express',
+      pace: 'relaxed',
+      endsAt: ASKED,
+    });
+    expect(follow(games({ finished: [FINISHED] }), SEARCH.endsAt).missed).toEqual([SEARCH]);
   });
 });
 

@@ -144,7 +144,10 @@ describe('Play a friend', () => {
 
   it.each([
     [201, null],
-    [409, 'You already have 5 open games. Finish one first.'],
+    [
+      409,
+      'You are at the limit of 5 open games and searches. Finish a game or stop a search first.',
+    ],
     [500, 'Could not create the game. Try again.'],
     ['a network error', 'Could not create the game. Try again.'],
   ])('posts only the mode and handles %s', async (status, text) => {
