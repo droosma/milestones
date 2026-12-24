@@ -499,6 +499,8 @@ export function createServerGameClient(
           events.some(
             (event) =>
               event.type === 'discarded' ||
+              // Going out on the melds ends a turn without a discard.
+              event.type === 'handEnded' ||
               ('player' in event && event.player !== latest?.view.you),
           )
         ) {

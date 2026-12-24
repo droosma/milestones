@@ -477,7 +477,8 @@ game on the server: "<name> invites
 you", the mode, **Play** and **No thanks**. **Play** opens the game, whose page
 takes the seat. With 5 open games it says so and keeps the invite. On the table
 of a running game an invite is one line above the header, "<name> invites you ·
-<mode>", without buttons.
+<mode> · <pace>" (for example "Ana invites you · Flip · Play now"), without
+buttons.
 
 ### Relaxed games
 

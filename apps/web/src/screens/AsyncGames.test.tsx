@@ -246,6 +246,16 @@ describe('the games that wait for you', () => {
     expect(rows('Waiting')).toEqual([expect.stringMatching(/Dee.*5 hours left/)]);
     expect(screen.queryByRole('region', { name: 'Open' })).toBeNull();
   });
+
+  it('name an opponent without a name on Games by whose turn it is', async () => {
+    await open('#/games', {
+      games: games([relaxed('gone', null, true, DAY), relaxed('open', null, false, DAY)]),
+    });
+
+    const region = (name: string) => screen.getByRole('region', { name });
+    expect(within(region('Your turn')).getByText('Deleted player')).toBeDefined();
+    expect(within(region('Waiting')).getByText('Waiting for a friend')).toBeDefined();
+  });
 });
 
 describe('the table of a relaxed game', () => {
@@ -286,6 +296,63 @@ describe('the table of a relaxed game', () => {
     expect(screen.getByText('Ben drew from the pile.')).toBeDefined();
     await receive({ type: 'events', events: [{ type: 'discarded', player: 0, cardId: 1 }] });
     expect(screen.queryByText('Ben drew from the pile.')).toBeNull();
+  });
+
+  it('drops the last moves when your turn ends the hand without a discard', async () => {
+    await open('#/game/g1', { games: games([]) });
+    await table(true, Date.now() + DAY, {
+      lastMoves: [{ type: 'drew', player: 1, source: 'pile' }],
+    });
+
+    await receive({
+      type: 'events',
+      events: [
+        { type: 'hit', player: 0, owner: 0, meldIndex: 0, cardId: 1 },
+        { type: 'wentOut', player: 0 },
+        {
+          type: 'handEnded',
+          handNumber: 1,
+          wentOut: 0,
+          penalties: [0, 30],
+          advanced: [true, false],
+        },
+        { type: 'handStarted', handNumber: 2, starter: 1 },
+      ],
+    });
+
+    expect(screen.queryByText('Ben drew from the pile.')).toBeNull();
+  });
+
+  it('shows no times on the result', async () => {
+    await open('#/game/g1', { games: games([]) });
+    await table(true, Date.now() + DAY);
+    await receive({
+      type: 'gameOver',
+      winner: 0,
+      endReason: 'resign',
+      seed: 'abc123',
+      rematchVotes: [false, false],
+      rematchGameId: null,
+      summary: {
+        hands: 1,
+        milestones: 0,
+        penalty: 0,
+        hits: 0,
+        blocksPlayed: 0,
+        blocksReceived: 0,
+        timeouts: 0,
+        drops: 0,
+        reconnects: 0,
+        turnMs: [2 * DAY],
+      },
+      startedAt: Date.now() - 4 * DAY,
+      endedAt: Date.now(),
+      handPenalties: [[5, 40]],
+    });
+
+    expect(screen.getByText('Blocks played')).toBeDefined();
+    expect(screen.queryByText('Avg turn')).toBeNull();
+    expect(screen.queryByText(/\bmin\b/)).toBeNull();
   });
 
   it('lets you end a game once the 3 days are over, after a question', async () => {
