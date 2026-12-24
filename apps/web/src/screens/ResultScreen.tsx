@@ -180,7 +180,7 @@ export function ResultView({
   return (
     <div className={styles.screen}>
       <section className={styles.headline}>
-        <div className={styles.trophy}>
+        <div className={styles.trophy} data-anchor="cup">
           <svg
             width="38"
             height="38"

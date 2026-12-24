@@ -541,6 +541,9 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 - **Proposed**: The turn timer is a ring around the center of the table; in an
   async game it shows the time left on the deadline. The milestone trail (one
   segment per milestone) shows progress for both players.
+- **Decided**: Motion is decoration, never needed to play. It follows the game
+  and changes no rule, and no tap waits for it. A player who asked the system
+  for less motion, or turned off "Motion and vibration" on Stats, sees none.
 
 ## 12. Open questions
 

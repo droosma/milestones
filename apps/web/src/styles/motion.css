@@ -1,0 +1,47 @@
+/* The motion of every screen (docs/web.md). It is decoration: the page is
+   complete without it. It needs tokens.css. */
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: scale 0.12s ease-out;
+  }
+
+  button:active:not(:disabled) {
+    scale: 0.97;
+  }
+
+  /* Opacity only: a transform would move what a screen fixes to the window. */
+  main > * {
+    animation: screenIn 0.28s ease-out;
+  }
+
+  [role='dialog'],
+  [role='alertdialog'] {
+    animation: rise 0.32s cubic-bezier(0.2, 1.1, 0.3, 1);
+  }
+
+  @keyframes screenIn {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 60px;
+    }
+  }
+}
+
+/* The switch "Motion and vibration" on Stats, off on this device. */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-motion='off'] button:active {
+  scale: none;
+}

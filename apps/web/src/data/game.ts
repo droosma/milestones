@@ -163,6 +163,8 @@ export type GameResult = {
   rating: { before: number; after: number; change: number } | null;
   /** The KPI tiles the result shows, from the numbers of your seat. */
   kpis: KpiTile[];
+  /** True when the game was over before this client saw it in play. */
+  replay?: boolean;
   /** The revealed seed and the hash of the deal. */
   fairShuffle: FairShuffle;
 };
@@ -239,6 +241,9 @@ export type TableView = {
   lastEvent: string | null; // e.g. "Mira flipped it"
   /** The hand that just ended, until `closeHandSummary`; else null. */
   handSummary: HandSummary | null;
+  /** The last block that this client saw happen: who lost a turn to it, and how
+   *  many blocks came before, so two in a row differ. Absent until the first. */
+  block?: { at: 'you' | 'opponent'; count: number };
 };
 
 /** One scripted scene: everything the fake client needs to start a table.
@@ -374,6 +379,7 @@ type FakeState = {
   result: GameResult | null;
   arrangement: CardId[][] | null;
   handSummary: HandSummary | null;
+  block?: TableView['block'];
 };
 
 function fakeClient(scene: SceneData): GameClient {
@@ -465,6 +471,9 @@ function fakeClient(scene: SceneData): GameClient {
       state.discardPile = [...state.discardPile, card];
       state.step = 'done';
       state.drawnCardId = null;
+      if (faceOf(card, state.side).kind === 'block') {
+        state.block = { at: 'opponent', count: (state.block?.count ?? 0) + 1 };
+      }
       notify();
     },
 
@@ -768,6 +777,7 @@ function render(state: FakeState): TableView {
     drawnCardId: state.drawnCardId,
     lastEvent: state.lastEvent,
     handSummary: state.handSummary,
+    ...(state.block !== undefined && { block: state.block }),
   };
 }
 

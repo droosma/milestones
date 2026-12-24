@@ -157,6 +157,7 @@ out** and **Delete account** (see _Profile_ and _Deleting the account_). A name 
 | `milestones.progress.<gameId>`              | `sessionStorage` | the seed hash of the deal, for the result        |
 | `milestones.closedHand.<playerId>.<gameId>` | `localStorage`   | the hand whose end sheet the player closed       |
 | `milestones.handOrder`                      | `localStorage`   | the order of the hand, `number` or `color`       |
+| `milestones.motion`                         | `localStorage`   | `off` once the player turned motion off          |
 
 Deleting the account removes every `milestones.` key of both storages of this
 tab. The app keeps no name. The sign-in cookie names the player,
@@ -308,7 +309,8 @@ The modules of the app shell:
   _Table_.
 - `src/screens/ResultScreen.tsx` — the result screen of `#/result`. See
   _Table_.
-- `src/motion/` — the cards that travel on the table. See _Card motion_.
+- `src/motion/` — the cards that travel on the table and the celebrations. See
+  _Card motion_ and _Celebrations_.
 - `src/ui/useCountdown.ts` — the hook that counts the seconds to a deadline.
 - `src/styles/tokens.css` — the design tokens: the palette, fonts, radii and
   spacing of `DESIGN.md` section 11, and the card, sheet and marker colours of
@@ -1090,12 +1092,48 @@ The rules of all motion:
 - A card that was dragged to a target travels from where it was let go
   (`holdCard`). A card that comes back glides to its place in 260 ms.
 - A change that moves a card drops what still runs; nothing is queued.
-- A first load, a hidden browser tab and `prefers-reduced-motion` show the table
-  without motion.
+- A first load, a hidden browser tab, `prefers-reduced-motion` and the switch
+  _Motion and vibration_ show the table without motion.
 - No inline `<style>` and no `style` attribute in the markup: the
   Content-Security-Policy stays as it is.
 
 Selecting a card lifts it smoothly (`Card.module.css`).
+
+### Celebrations
+
+The big moments of a game are felt. `useCardMotion` asks `momentsBetween`
+(`src/motion/moments.ts`) what a change of the view brought, and
+`celebrate.ts` shows it.
+
+| Moment                 | What shows                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| You lay down           | a burst of the four card shapes and "Milestone 4!" above your cards; the segment of your trail fills                                   |
+| The opponent lays down | "Laid down" at their milestone trail; its segment fills                                                                                |
+| A block                | "Blocked!" at the opponent, or "You are blocked" at your hand, with a short shake                                                      |
+| Your turn comes        | the timer ring pulses once and a phone vibrates for 35 ms, only when the browser allows it                                             |
+| A hand ends            | the points of the _Hand-end sheet_ count up in 850 ms (`CountUp.tsx`); screen readers get the exact number only                        |
+| You win                | three bursts from the trophy of the result. A loss, or a game that was over when this device opened it (`GameResult.replay`), has none |
+
+- A label lasts 1.2 s and is smaller on a phone. `freeSpot` puts it at the free
+  place nearest to its anchor, so it covers no card and no button; with no free
+  place or with a dialog open it is left out. It also keeps out of the room
+  that a card of the hand lifts into when it is selected or under a mouse. It
+  goes when the hand ends, when the screen changes, when the window resizes or
+  scrolls, and when a card or a button comes to lie under it. A resize or
+  scroll stops nothing else: a moment that still waits shows.
+- A moment shows once. The first view of a table, after a load or a reload, is
+  no moment. A block is one because `TableView.block` counts the blocks that
+  this client saw happen.
+- While the opponent plays, their panel has a soft gold edge. That is no motion
+  and stays.
+
+Every screen has a soft light in the middle and a very faint print of the four
+shapes (`tokens.css`, `public/shapes.svg`). Screens fade in, sheets and dialogs
+rise in and buttons give way when pressed (`styles/motion.css`).
+
+The switch **Motion and vibration** on _Profile_ turns all motion and vibration
+off on this device (`src/motion/preference.ts`). With it off, or with
+`prefers-reduced-motion`, nothing moves or vibrates.
 
 ### Result
 

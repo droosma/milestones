@@ -3,6 +3,8 @@
 :root {
   /* Palette */
   --color-table: #0f1b2a;
+  --color-table-light: #1a2f47; /* the light in the middle of the table */
+  --color-table-edge: #0a131e;
   --color-tab-bar: #0c1724;
   --color-paper: #fbf8f1;
   --color-gold: #f2b544;
@@ -21,6 +23,7 @@
   --color-card-teal: #3cc6bd;
   --color-card-violet: #a887f2;
   --color-card-coral: #f2806e;
+  --color-on-coral: #2a0d08; /* the text of a block label */
 
   /* Card faces: the dark ink per color and the dark faces, from
      docs/design/Card.dc.html */
@@ -88,9 +91,27 @@
   --space-6: 32px;
 }
 
+/* The table: a soft light in the middle and a very faint print of the four
+   card shapes. */
 body {
   margin: 0;
-  background: var(--color-table);
+  background: radial-gradient(
+      ellipse 90% 70% at 50% 42%,
+      var(--color-table-light) 0%,
+      var(--color-table) 62%,
+      var(--color-table-edge) 100%
+    )
+    fixed;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.022;
+  background: url('/shapes.svg') 0 0 / 260px;
 }
 
 h1,

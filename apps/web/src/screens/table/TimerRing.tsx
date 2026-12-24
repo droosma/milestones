@@ -43,6 +43,7 @@ export function TimerRing(props: {
       className={`${styles.timer} ${state}`}
       style={{ width: timer, height: timer }}
       role="progressbar"
+      data-anchor="turn"
       aria-label={
         waiting
           ? 'Turn timer: time is up, the game waits'

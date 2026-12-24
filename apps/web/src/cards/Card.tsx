@@ -95,7 +95,7 @@ function kindOf(face: Face | null, side: Side): CardKind {
 }
 
 /** How far a raised card and its pointer stand above the others, in px. */
-const LIFT = 14;
+export const LIFT = 14;
 
 /** The small gold pointer above a card that can be used now: a shape of its
  *  own, apart from the gold edge of a selected card. The parent is positioned

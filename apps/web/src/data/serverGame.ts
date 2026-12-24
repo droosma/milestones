@@ -264,6 +264,8 @@ export function createServerGameClient(
   let closedHand = closedHands.read();
   let errorText: string | null = null;
   let drawnCardId: CardId | null = null;
+  let block: TableView['block'];
+  let sawPlay = false; // some state showed the game in play
   let secondsLeft = 0;
   let result: GameResult | null = null;
   let connection: ConnectionState['you'] = 'connected';
@@ -384,6 +386,7 @@ export function createServerGameClient(
       // The table has no other line for text, so an error takes this one.
       lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, opponentName)),
       handSummary: endedHand?.event.handNumber === closedHand ? null : summaryOf(endedHand, game),
+      ...(block !== undefined && { block }),
     };
   }
 
@@ -428,6 +431,7 @@ export function createServerGameClient(
           secondsLeft = turnSeconds;
         }
         latest = message;
+        sawPlay ||= message.view.status === 'playing';
         errorText = null;
         progress.seedHash ??= message.seedHash;
         writeStored(progressKey, JSON.stringify(progress));
@@ -446,6 +450,12 @@ export function createServerGameClient(
           const me = latest.view.you;
           if (event.type === 'drew' && event.player === me) {
             drawnCardId = event.cardId ?? null;
+          }
+          if (event.type === 'blocked') {
+            block = {
+              at: event.player === me ? 'you' : 'opponent',
+              count: (block?.count ?? 0) + 1,
+            };
           }
         }
         break;
@@ -496,6 +506,7 @@ export function createServerGameClient(
           players: [row(game.you, YOUR_COLOR), row(other(game.you), OPPONENT_COLOR)],
           rating: null, // ratings come with matchmaking
           kpis: kpisOf(message.summary),
+          replay: !sawPlay,
           fairShuffle: { seed: message.seed, seedHash: progress.seedHash ?? null },
         };
         break;

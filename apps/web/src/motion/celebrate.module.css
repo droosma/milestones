@@ -1,0 +1,74 @@
+/* Bursts and labels. Decoration only: it never takes a tap. Above the table and
+   below the sheets. */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bit {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+}
+
+.circle {
+  background: var(--color-card-amber);
+  border-radius: 50%;
+}
+
+.triangle {
+  background: var(--color-card-teal);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.diamond {
+  background: var(--color-card-violet);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.square {
+  background: var(--color-card-coral);
+  border-radius: 2px;
+}
+
+.label {
+  position: absolute;
+  padding: 7px 15px;
+  border-radius: 11px;
+  font: 700 19px var(--font-heading);
+  white-space: nowrap;
+  box-shadow: 0 12px 40px var(--color-card-shadow);
+}
+
+.gold {
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.coral {
+  background: var(--color-card-coral);
+  color: var(--color-on-coral);
+}
+
+/* Read by screen readers only (CountUp.tsx). */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .label {
+    padding: 10px 22px;
+    border-radius: 14px;
+    font-size: 28px;
+  }
+}

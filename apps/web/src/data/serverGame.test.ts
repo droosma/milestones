@@ -650,3 +650,26 @@ describe('the move that ended a hand', () => {
     expect(client.view().handSummary).toMatchObject({ wentOut: 'you', meldOwner: 'opponent' });
   });
 });
+
+describe('celebrations', () => {
+  it('counts each block the client saw happen, and none of a join', () => {
+    const client = seated();
+    expect(client.view().block).toBeUndefined();
+    socket().receive({ type: 'events', events: [{ type: 'blocked', player: 0 }] });
+    expect(client.view().block).toEqual({ at: 'you', count: 1 });
+    socket().receive({ type: 'events', events: [{ type: 'blocked', player: 1 }] });
+    expect(client.view().block).toEqual({ at: 'opponent', count: 2 });
+  });
+
+  it('marks the result of a game that was over before it was seen in play', () => {
+    const over = { ...dealt(), status: 'finished', endReason: 'completed', winner: 0 } as const;
+    const late = seated(state(over));
+    socket().receive(gameOver);
+    expect(late.result()?.replay).toBe(true);
+
+    const live = seated();
+    socket().receive(state(over));
+    socket().receive(gameOver);
+    expect(live.result()?.replay).toBe(false);
+  });
+});

@@ -14,6 +14,7 @@ import {
 } from '../data/format';
 import { initials } from '../data/game';
 import { usePlayer } from '../data/player';
+import { setMotionSwitch, useMotionSwitch } from '../motion/preference';
 import { InstallOffer } from '../pwa/InstallOffer';
 import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
@@ -98,6 +99,25 @@ function StatList({ stats }: { stats: PlayerStats }): JSX.Element {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The switch that turns motion and vibration off on this device. */
+function MotionSwitch(): JSX.Element {
+  const on = useMotionSwitch();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      className={styles.motion}
+      onClick={() => {
+        setMotionSwitch(!on);
+      }}
+    >
+      Motion and vibration
+      <span className={styles.motionTrack} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -203,6 +223,8 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
             ))}
 
           {!wide && statList}
+
+          <MotionSwitch />
 
           <InstallOffer />
 

@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 
 import { type ProfileId, getProfile } from '@milestones/engine';
 
+import { motionSwitch } from '../motion/preference';
 import { type PlayerCard, useAccount } from '../data/account';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
@@ -20,12 +21,13 @@ export function fakeCoinToss(mode: ProfileId): 'you' | 'opponent' {
   return mode === 'express' ? 'opponent' : 'you';
 }
 
-/** True when the user asked the system to reduce motion. jsdom has no
- *  matchMedia, so check that it exists first. */
+/** True when the user asked the system or the switch on Stats for less motion.
+ *  jsdom has no matchMedia, so check that it exists first. */
 function prefersReducedMotion(): boolean {
   return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    !motionSwitch() ||
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   );
 }
 

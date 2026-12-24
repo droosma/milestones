@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 
 import { createFakeAccountClient } from './account';
 import { apiUrl, forgetTestPlayer, isSignedOut } from './api';
+import { refreshMotionSwitch } from '../motion/preference';
 
 export type SignedInPlayer = { id: string; name: string; nameChosen: boolean; createdAt: number };
 
@@ -202,6 +203,7 @@ export function PlayerProvider({
         const outcome = await client.deleteAccount();
         if (outcome === 'deleted') {
           clearStoredKeys();
+          refreshMotionSwitch();
         }
         if (outcome !== 'open-games') {
           setState({ status: 'signed-out' });
