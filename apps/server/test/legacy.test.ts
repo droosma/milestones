@@ -97,6 +97,8 @@ describe('a room in its second hand from before hand ends were sent on a join', 
 
     const back = await rejoin(gameId, onTurn.player);
 
+    // The server adds why the hand ended, which the old log does not say.
+    Object.assign(events[1]!, { reason: 'went-out' });
     expect(back.state.lastHandEnd).toEqual(events);
   });
 });

@@ -5,16 +5,16 @@
 import type { InviteItem } from '@milestones/protocol';
 
 import { INVITE_TTL_MS, RELAXED_INVITE_TTL_MS } from './clock.js';
-import type { RematchInvite } from './rematchInvites.js';
+import { type RematchInvite, withRace } from './rematchInvites.js';
 
-export type GameInvite = RematchInvite & { relaxed?: boolean };
+export type GameInvite = RematchInvite & { relaxed?: boolean | undefined };
 
 /** Adds the invite, unless the two players have an open one, whoever asked.
  *  Returns null when it was added, else the game of the open one. Removes every
  *  invite that is over. Throws when D1 fails. */
 export async function addGameInvite(
   db: D1Database,
-  { gameId, askerId, askedId, mode, askedAt, relaxed = false }: GameInvite,
+  { gameId, askerId, askedId, mode, askedAt, relaxed = false, race }: GameInvite,
 ): Promise<string | null> {
   const [, added, open] = await db.batch<{ gameId: string }>([
     db
@@ -22,10 +22,10 @@ export async function addGameInvite(
       .bind(askedAt - RELAXED_INVITE_TTL_MS, askedAt - INVITE_TTL_MS),
     db
       .prepare(
-        `INSERT INTO game_invites (game_id, asker_id, asked_id, mode, asked_at, relaxed)
-         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        `INSERT INTO game_invites (game_id, asker_id, asked_id, mode, asked_at, relaxed, race)
+         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
       )
-      .bind(gameId, askerId, askedId, mode, askedAt, relaxed ? 1 : 0),
+      .bind(gameId, askerId, askedId, mode, askedAt, relaxed ? 1 : 0, race ? 1 : 0),
     db
       .prepare(
         `SELECT game_id AS gameId FROM game_invites
@@ -57,7 +57,7 @@ export async function listInviteItems(
 ): Promise<InviteItem[]> {
   const { results } = await db
     .prepare(
-      `SELECT invite.game_id AS gameId, invite.mode, players.name AS opponent,
+      `SELECT invite.game_id AS gameId, invite.mode, invite.race, players.name AS opponent,
          invite.asked_at + CASE invite.relaxed WHEN 1 THEN ?2 ELSE ?1 END AS endsAt,
          CASE invite.relaxed WHEN 1 THEN 'relaxed' ELSE 'live' END AS pace
        FROM game_invites invite JOIN players ON players.id = invite.asker_id
@@ -65,6 +65,6 @@ export async function listInviteItems(
        ORDER BY invite.asked_at DESC, invite.game_id`,
     )
     .bind(INVITE_TTL_MS, RELAXED_INVITE_TTL_MS, playerId, now)
-    .all<InviteItem>();
-  return results;
+    .all<Omit<InviteItem, 'race'> & { race: number }>();
+  return results.map(withRace);
 }

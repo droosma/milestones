@@ -4,7 +4,7 @@ import type { GameEvent, PlayerIndex } from '@milestones/engine';
 import type { Intent } from '@milestones/protocol';
 
 export type LogEntry =
-  | { type: 'deal'; starter: PlayerIndex }
+  | { type: 'deal'; starter: PlayerIndex; race?: true }
   | { type: 'move'; seat: PlayerIndex; intent: Intent; events: GameEvent[] }
   // The other player ended the game: `seat` did not respond in time.
   | { type: 'forfeit'; seat: PlayerIndex; events: GameEvent[] }

@@ -94,6 +94,7 @@ export type InitBody = {
   // For a relaxed rematch: the players who are there to see its deal.
   present?: string[];
   level?: BotLevel;
+  race?: true;
 };
 
 /** The body of the internal `POST /end-invite`, by which the Worker declines an
@@ -201,6 +202,13 @@ const HAND_END_EVENTS: readonly GameEvent['type'][] = [
   'handStarted',
 ];
 
+/** A logged `handEnded` from before it said why: without a race, a hand ends by
+ *  going out or for lack of cards. */
+const withReason = (event: GameEvent): GameEvent =>
+  event.type === 'handEnded'
+    ? { ...event, reason: event.reason ?? (event.wentOut === null ? 'no-cards' : 'went-out') }
+    : event;
+
 /** How the last hand of a running game ended, from the event log; undefined in
  *  the first hand and once the game ended. */
 function lastHandEnd(storage: DurableObjectStorage, { state }: StoredGame) {
@@ -209,7 +217,7 @@ function lastHandEnd(storage: DurableObjectStorage, { state }: StoredGame) {
   }
   for (const { entry } of listEvents(storage).reverse()) {
     if ('events' in entry && entry.events.some((event) => event.type === 'handEnded')) {
-      return entry.events.filter((event) => HAND_END_EVENTS.includes(event.type));
+      return entry.events.filter((event) => HAND_END_EVENTS.includes(event.type)).map(withReason);
     }
   }
   return undefined;
@@ -225,7 +233,8 @@ function whatStayed(events: GameEvent[]): GameEvent[] {
     if (event.type !== 'tookBack') {
       return [...stayed, event];
     }
-    const turn = stayed.findLastIndex(({ type }) => type === 'discarded' || type === 'wentOut') + 1;
+    // Every turn opens with a draw. In a race a turn can end with a lay down.
+    const turn = stayed.findLastIndex(({ type }) => type === 'drew') + 1;
     return [
       ...stayed.slice(0, turn),
       ...stayed.slice(turn).filter(({ type }) => type !== 'laidDown' && type !== 'hit'),
@@ -348,6 +357,7 @@ function finishedGame(
     bot: second.bot === true,
     ...(second.bot && { level: botLevel(room) }),
     relaxed: room.pace === 'relaxed',
+    race: room.race === true,
     log,
   };
 }
@@ -439,6 +449,7 @@ export class GameRoom extends DurableObject<Env> {
       bot,
       present,
       level,
+      race,
     } = await request.json<InitBody>();
     const [first, second] = seats.map((seat): Seat => ({ ...emptySeat(), ...seat }));
     const botSeat: Seat = { playerId: null, name: BOT_NAME, connected: true, bot: true };
@@ -449,6 +460,7 @@ export class GameRoom extends DurableObject<Env> {
       seats: [first!, bot ? botSeat : (second ?? emptySeat())],
       ...((bot || pace) && { pace: 'relaxed' as const }),
       ...(bot && { level: level ?? 'normal' }),
+      ...(race && { race }),
       rematchOf,
       rematchVotes: [false, false],
       rematchGameId: null,
@@ -486,7 +498,8 @@ export class GameRoom extends DurableObject<Env> {
     }
     try {
       const row = { gameId: room.gameId, playerId, mode: room.mode, openedAt: Date.now() };
-      if (!(await claimOpenGame(this.env.DB, { ...row, relaxed: true }))) {
+      const { race } = room;
+      if (!(await claimOpenGame(this.env.DB, { ...row, relaxed: true, race }))) {
         return Response.json({ error: 'too-many-games' }, { status: 409 });
       }
     } catch (error) {
@@ -897,6 +910,7 @@ export class GameRoom extends DurableObject<Env> {
       opponentName,
       ...(room.seats[other(seat)].bot && { opponentBot: true as const }),
       ...(isAsync(room) && { relaxed: true as const }),
+      ...(room.race && { race: room.race }),
     });
 
     const handEnd = game && lastHandEnd(this.ctx.storage, game);
@@ -931,8 +945,9 @@ export class GameRoom extends DurableObject<Env> {
     { id }: Attachment['player'],
   ): Promise<boolean> {
     try {
-      const { gameId, mode } = room;
-      const row = { gameId, playerId: id, mode, openedAt: Date.now(), relaxed: isAsync(room) };
+      const { gameId, mode, race } = room;
+      const game = { gameId, playerId: id, mode, openedAt: Date.now() };
+      const row = { ...game, relaxed: isAsync(room), race };
       if (await claimOpenGame(this.env.DB, row)) {
         return true;
       }
@@ -1084,8 +1099,8 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     try {
-      const { gameId, mode, rematchAskedAt } = room;
-      const row = { gameId, askerId, askedId, mode, askedAt: rematchAskedAt! };
+      const { gameId, mode, race, rematchAskedAt } = room;
+      const row = { gameId, askerId, askedId, mode, race, askedAt: rematchAskedAt! };
       await putRematchInvite(this.env.DB, row);
       // A player who is still in this room sees the request already.
       if (this.joinedSockets().some((joined) => joined.seat === other(seat))) {
@@ -1145,6 +1160,7 @@ export class GameRoom extends DurableObject<Env> {
         bot,
         ...(bot && { level: botLevel(room) }),
         relaxed: isAsync(room),
+        race: room.race,
       };
       if (!(await claimOpenGame(this.env.DB, row, gameId))) {
         return { reason: 'too-many-games', seat };
@@ -1171,6 +1187,7 @@ export class GameRoom extends DurableObject<Env> {
     const init: InitBody = {
       mode: room.mode,
       rematchOf: room.gameId,
+      ...(room.race && { race: room.race }),
       ...(second.bot
         ? { seats: [seatInit(first)], bot: true, level: botLevel(room) }
         : { seats: [seatInit(first), seatInit(second)] }),
@@ -1242,6 +1259,7 @@ export class GameRoom extends DurableObject<Env> {
       rematchGameId: room.rematchGameId,
       summary: room.summaries[seat],
       ...room.record,
+      ...(room.race && { race: room.race }),
     };
   }
 
@@ -1631,7 +1649,7 @@ export class GameRoom extends DurableObject<Env> {
     const now = Date.now();
     const deadline = room.seats[1].bot ? null : turnEnd(room);
     const dealt: StoredGame = {
-      state: newGame(room.mode, seed, starter),
+      state: newGame(room.mode, seed, starter, { race: room.race }),
       seed,
       seedHash,
       deadline,
@@ -1645,7 +1663,11 @@ export class GameRoom extends DurableObject<Env> {
     // the game is created, and sees the bot start.
     const game = withBotTime(room, dealt, BOT_DELAY_MS);
     // No await between the writes: they are stored together or not at all.
-    appendEvent(this.ctx.storage, Date.now(), { type: 'deal', starter });
+    appendEvent(this.ctx.storage, Date.now(), {
+      type: 'deal',
+      starter,
+      ...(room.race && { race: room.race }),
+    });
     await Promise.all([
       putRoom(this.ctx.storage, room),
       putGame(this.ctx.storage, game),

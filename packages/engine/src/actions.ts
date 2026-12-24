@@ -37,6 +37,10 @@ export type Action =
   | { type: 'discard'; cardId: CardId }
   | { type: 'resign' };
 
+/** Why a hand ended. `both-laid-down` and `last-milestone` happen in a race
+ *  only: the second lay down, and the lay down that wins the game. */
+export type HandEndReason = 'went-out' | 'both-laid-down' | 'last-milestone' | 'no-cards';
+
 export type GameEvent =
   | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'discard'; cardId: CardId }
   | { type: 'reshuffled'; drawCount: number }
@@ -59,6 +63,7 @@ export type GameEvent =
       type: 'handEnded';
       handNumber: number;
       wentOut: PlayerIndex | null;
+      reason: HandEndReason;
       penalties: [number, number]; // points each player scores this hand
       advanced: [boolean, boolean]; // who laid down and advances
     }
@@ -397,13 +402,17 @@ function applyLayDown(
     laidDown: true,
   });
 
+  const laidDown: GameEvent = { type: 'laidDown', player, milestone: playerState.milestone };
   if (wentOut) {
     return ok(
       finishHand({ ...state, players: laid, step: 'hand-over', wentOut: player }, [
-        { type: 'laidDown', player, milestone: playerState.milestone },
+        laidDown,
         { type: 'wentOut', player },
       ]),
     );
+  }
+  if (endsRace(state, player)) {
+    return ok(finishHand({ ...state, players: laid, step: 'hand-over' }, [laidDown]));
   }
 
   const beforeLayDown: BeforeLayDown = {
@@ -413,8 +422,18 @@ function applyLayDown(
   };
   return ok({
     state: { ...state, players: laid, beforeLayDown },
-    events: [{ type: 'laidDown', player, milestone: playerState.milestone }],
+    events: [laidDown],
   });
+}
+
+/** True when the lay down of `player` ends the hand of a race: it is the
+ *  second one, or it completes the last milestone. */
+function endsRace(state: GameState, player: PlayerIndex): boolean {
+  const last = getProfile(state.profileId).milestones.length - 1;
+  return (
+    state.race === true &&
+    (state.players[other(player)]!.laidDown || state.players[player]!.milestone === last)
+  );
 }
 
 /** Puts the table back to just before the lay down of this turn: the hand of

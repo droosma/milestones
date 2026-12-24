@@ -40,6 +40,7 @@ export type OpenGame = {
   level?: BotLevel | undefined;
   /** A relaxed game between two players. */
   relaxed?: boolean | undefined;
+  race?: boolean | undefined;
   /** When the invite to the game ends, for a game that waits for a friend. */
   endsAt?: number | undefined;
 };
@@ -50,14 +51,14 @@ export type OpenGame = {
  *  row. `replaces` is a finished game whose row no longer counts. */
 export async function claimOpenGame(
   db: D1Database,
-  { gameId, playerId, mode, openedAt, bot = false, level, relaxed = false, endsAt }: OpenGame,
+  { gameId, playerId, mode, openedAt, bot = false, level, relaxed = false, race, endsAt }: OpenGame,
   replaces: string | null = null,
 ): Promise<boolean> {
   const { meta } = await db
     .prepare(
       `INSERT OR IGNORE INTO open_games
-         (game_id, player_id, mode, opened_at, bot, relaxed, ends_at, level)
-       SELECT ?1, ?2, ?3, ?4, ?7, ?8, ?9, ?13
+         (game_id, player_id, mode, opened_at, bot, relaxed, ends_at, level, race)
+       SELECT ?1, ?2, ?3, ?4, ?7, ?8, ?9, ?13, ?14
        WHERE (SELECT COUNT(*) FROM open_games
               WHERE player_id = ?2 AND ${counts('open_games', '?10', '?11', '?12')}
                 AND game_id IS NOT ?5) < ?6`,
@@ -74,6 +75,7 @@ export async function claimOpenGame(
       endsAt ?? null,
       ...oldest(openedAt),
       level ?? null,
+      race ? 1 : 0,
     )
     .run();
   if (meta.changes > 0) {
@@ -134,7 +136,7 @@ export async function listOpenGameItems(
     .prepare(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
          CASE mine.bot WHEN 1 THEN ?5 ELSE players.name END AS opponent, mine.bot, mine.level,
-         mine.relaxed, mine.turn, mine.ends_at AS endsAt
+         mine.relaxed, mine.race, mine.turn, mine.ends_at AS endsAt
        FROM open_games mine
        LEFT JOIN open_games theirs
          ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
@@ -144,15 +146,17 @@ export async function listOpenGameItems(
     )
     .bind(playerId, ...oldest(now), BOT_NAME)
     .all<
-      Omit<OpenGameItem, 'bot' | 'level' | 'pace' | 'yourTurn'> & {
+      Omit<OpenGameItem, 'bot' | 'level' | 'race' | 'pace' | 'yourTurn'> & {
         level: BotLevel | null;
         bot: number;
         relaxed: number;
+        race: number;
         turn: number | null;
       }
     >();
-  return results.map(({ bot, level, relaxed, turn, ...item }) => ({
+  return results.map(({ bot, level, relaxed, race, turn, ...item }) => ({
     ...item,
+    ...(race === 1 && { race: true as const }),
     pace: bot === 1 || relaxed === 1 ? 'relaxed' : 'live',
     // The bot plays its turn at once, so its rows do not follow the turns.
     yourTurn: bot === 1 || turn === 1,

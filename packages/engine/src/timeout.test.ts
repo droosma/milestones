@@ -229,6 +229,7 @@ describe('going out and the timeout streak', () => {
       type: 'handEnded',
       handNumber: 1,
       wentOut: 0,
+      reason: 'went-out',
       penalties: [0, 5],
       advanced: [false, false],
     });

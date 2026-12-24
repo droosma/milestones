@@ -22,6 +22,7 @@ export type StatsRow = {
   bot: boolean;
   level?: BotLevel;
   relaxed?: boolean;
+  race?: boolean;
 };
 
 const PACE_GAMES = 20;
@@ -65,6 +66,8 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
   const sum = (of: (summary: SeatSummary) => number) =>
     rows.reduce((total, row) => total + of(row.summary), 0);
   const hands = sum((summary) => summary.hands);
+  // A race counts no penalty points, so its hands stay out of their average.
+  const scored = rows.filter((row) => !row.race);
   const strikes = rows.filter(
     (row) => !row.won && (row.endReason === 'timeout-forfeit' || row.endReason === 'abandon'),
   ).length;
@@ -97,8 +100,8 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
       hands,
     ),
     penaltyPerHand: ratio(
-      sum((summary) => summary.penalty),
-      hands,
+      scored.reduce((total, row) => total + row.summary.penalty, 0),
+      scored.reduce((total, row) => total + row.summary.hands, 0),
     ),
     hitsPerGame: ratio(
       sum((summary) => summary.hits),

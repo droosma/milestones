@@ -13,22 +13,29 @@ export type RematchInvite = {
   askedId: string;
   mode: ProfileId;
   askedAt: number;
+  race?: boolean | undefined;
 };
+
+/** A listed request or invite with the column `race` as its mark. */
+export const withRace = <T extends { race: number }>({ race, ...item }: T) => ({
+  ...item,
+  ...(race === 1 && { race: true as const }),
+});
 
 /** Stores the request of a finished game in place of an earlier one, and
  *  removes every request that is over. */
 export async function putRematchInvite(
   db: D1Database,
-  { gameId, askerId, askedId, mode, askedAt }: RematchInvite,
+  { gameId, askerId, askedId, mode, askedAt, race }: RematchInvite,
 ): Promise<void> {
   await db.batch([
     db.prepare('DELETE FROM rematch_invites WHERE asked_at <= ?').bind(askedAt - REMATCH_TTL_MS),
     db
       .prepare(
-        `INSERT OR REPLACE INTO rematch_invites (game_id, asker_id, asked_id, mode, asked_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO rematch_invites (game_id, asker_id, asked_id, mode, asked_at, race)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .bind(gameId, askerId, askedId, mode, askedAt),
+      .bind(gameId, askerId, askedId, mode, askedAt, race ? 1 : 0),
   ]);
 }
 
@@ -44,7 +51,7 @@ export async function listRematchItems(
 ): Promise<RematchItem[]> {
   const { results } = await db
     .prepare(
-      `SELECT invite.game_id AS gameId, invite.mode, players.name AS opponent,
+      `SELECT invite.game_id AS gameId, invite.mode, invite.race, players.name AS opponent,
          invite.asked_at + ?1 AS endsAt, games.relaxed
        FROM rematch_invites invite JOIN players ON players.id = invite.asker_id
        LEFT JOIN games ON games.id = invite.game_id
@@ -52,9 +59,9 @@ export async function listRematchItems(
        ORDER BY invite.asked_at DESC, invite.game_id`,
     )
     .bind(REMATCH_TTL_MS, playerId, now)
-    .all<Omit<RematchItem, 'pace'> & { relaxed: number | null }>();
+    .all<Omit<RematchItem, 'pace' | 'race'> & { relaxed: number | null; race: number }>();
   return results.map(({ relaxed, ...item }) => ({
-    ...item,
+    ...withRace(item),
     ...(relaxed === 1 && { pace: 'relaxed' as const }),
   }));
 }

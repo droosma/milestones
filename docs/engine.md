@@ -239,12 +239,12 @@ are pure: they return a new state and never mutate their input. The state is
 plain data that survives JSON serialization, so a game can be stored and
 replayed.
 
-| Function                                                                       | What it does                                                                               |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `newGame(profileId: ProfileId, seed: string, starter: PlayerIndex): GameState` | Builds a new game: seeds the rng with `seed` and deals the first hand.                     |
-| `dealHand(state: GameState, starter: PlayerIndex): GameState`                  | Deals a hand into `state`: used by `newGame` and by `endHand` when the next hand is dealt. |
-| `other(player: PlayerIndex): PlayerIndex`                                      | The other player.                                                                          |
-| `allCardIds(state: GameState): CardId[]`                                       | All card ids in the game, for conservation checks in tests.                                |
+| Function                                                              | What it does                                                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `newGame(profileId, seed, starter, { race = false } = {}): GameState` | Builds a new game: seeds the rng with `seed` and deals the first hand. `race` makes it a [race](#race). |
+| `dealHand(state: GameState, starter: PlayerIndex): GameState`         | Deals a hand into `state`: used by `newGame` and by `endHand` when the next hand is dealt.              |
+| `other(player: PlayerIndex): PlayerIndex`                             | The other player.                                                                                       |
+| `allCardIds(state: GameState): CardId[]`                              | All card ids in the game, for conservation checks in tests.                                             |
 
 `dealHand` shuffles the profile's deck with the state's rng, deals `handSize`
 cards to each player one at a time, alternating, the starter first, from the
@@ -272,6 +272,7 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 | `wentOut`                       | Who went out this hand; `null` while nobody has.                                                                                                      |
 | `reshufflesThisHand`            | Reshuffles so far this hand; at most one per hand — a second run-out of the draw pile ends the hand.                                                  |
 | `suddenDeath`                   | `true` once both players completed the final milestone with equal penalty totals; the game then plays sudden-death hands (see _Winning_).             |
+| `race`                          | `true` in a [race](#race); absent in a normal game, and so in games stored before races.                                                              |
 | `status`, `winner`, `endReason` | The end of the game: `endHand` sets them on a win; resign, a timeout forfeit and an abandon set them too (see _Winning_ and _Timeout and resigning_). |
 
 `PlayerState` holds:
@@ -371,22 +372,22 @@ unions are listed in _Melds_ and _Hits_.
 
 Every `GameEvent`:
 
-| Event         | Fields                                                    | When it is emitted                                                                                                       |
-| ------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `drew`        | `player`, `source`, `cardId`                              | A card was drawn from the pile or the discard pile.                                                                      |
-| `reshuffled`  | `drawCount`                                               | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.             |
-| `laidDown`    | `player`, `milestone`                                     | The player laid down the milestone; `milestone` is the player's milestone index.                                         |
-| `tookBack`    | `player`                                                  | The player took back the lay down of this turn.                                                                          |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId?` | A card, or a pair, joined a meld on the table.                                                                           |
-| `discarded`   | `player`, `cardId`                                        | A card went to the discard pile.                                                                                         |
-| `flipped`     | `player`, `side`                                          | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                         |
-| `blocked`     | `player`                                                  | The player loses the next turn: the opponent of the one who discarded the Block.                                         |
-| `turnSkipped` | `player`                                                  | The player's turn was skipped.                                                                                           |
-| `wentOut`     | `player`                                                  | The player has no cards left; the hand is over.                                                                          |
-| `handEnded`   | `handNumber`, `wentOut`, `penalties`, `advanced`          | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances.     |
-| `handStarted` | `handNumber`, `starter`                                   | The next hand was dealt: the new hand number and its starter.                                                            |
-| `timedOut`    | `player`, `count`                                         | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).                  |
-| `gameEnded`   | `winner`                                                  | The game ended and `winner` won: a completed final milestone, a resign, a timeout forfeit or an abandon (see _Winning_). |
+| Event         | Fields                                                     | When it is emitted                                                                                                       |
+| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `drew`        | `player`, `source`, `cardId`                               | A card was drawn from the pile or the discard pile.                                                                      |
+| `reshuffled`  | `drawCount`                                                | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.             |
+| `laidDown`    | `player`, `milestone`                                      | The player laid down the milestone; `milestone` is the player's milestone index.                                         |
+| `tookBack`    | `player`                                                   | The player took back the lay down of this turn.                                                                          |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId?`  | A card, or a pair, joined a meld on the table.                                                                           |
+| `discarded`   | `player`, `cardId`                                         | A card went to the discard pile.                                                                                         |
+| `flipped`     | `player`, `side`                                           | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                         |
+| `blocked`     | `player`                                                   | The player loses the next turn: the opponent of the one who discarded the Block.                                         |
+| `turnSkipped` | `player`                                                   | The player's turn was skipped.                                                                                           |
+| `wentOut`     | `player`                                                   | The player has no cards left; the hand is over.                                                                          |
+| `handEnded`   | `handNumber`, `wentOut`, `reason`, `penalties`, `advanced` | The hand ended: the hand number, who went out (or `null`), the points each player scores this hand and who advances.     |
+| `handStarted` | `handNumber`, `starter`                                    | The next hand was dealt: the new hand number and its starter.                                                            |
+| `timedOut`    | `player`, `count`                                          | The player ran out of time; `count` is their streak of timeouts in a row (see _Timeout and resigning_).                  |
+| `gameEnded`   | `winner`                                                   | The game ended and `winner` won: a completed final milestone, a resign, a timeout forfeit or an abandon (see _Winning_). |
 
 ### An example of a turn
 
@@ -490,6 +491,23 @@ player who went out in a sudden-death hand wins even with a higher penalty
 total: the sudden-death result is decided by going out, not by scoring.
 
 A finished game refuses every action with `game-over`, for either player.
+
+## Race
+
+A game started with `race: true`. `actions.ts` ends its hand in `applyLayDown`,
+with the second lay down or the lay down of the final milestone; `endHand`
+scores no points when the state is a race, so only one player can ever complete
+the final milestone. The `reason` of `handEnded` says why any hand ended:
+
+| `reason`         | The hand ended because                                |
+| ---------------- | ----------------------------------------------------- |
+| `went-out`       | a player had no cards left                            |
+| `both-laid-down` | race only: the second player laid down                |
+| `last-milestone` | race only: a player laid down the final milestone     |
+| `no-cards`       | the draw pile ran out, or neither pile could give one |
+
+The view of a race has `race: true`. Hard then ignores penalty points when it
+chooses a discard; otherwise the bot plays as in a normal game.
 
 ## Flip
 
@@ -618,6 +636,10 @@ and the seats swapped every other game (`winRate`, `bot/strength.ts`):
 | Express  | 90.5%               | 64.0%               |
 | Flip     | 95.3%               | 56.5%               |
 
+In races:
+
+@@RACE@@
+
 `npm test` plays a small version (`bot/strength.test.ts`). The full measurement:
 `BOT_GAMES=400 npx vitest run packages/engine/src/bot/strength.test.ts`.
 
@@ -678,12 +700,13 @@ lost cards that unit tests miss. Pure: no I/O, and deterministic for a given
 seed — the coin toss that picks the starter comes from the seed, so the same
 seed always gives the same game.
 
-| Function                                                                                                                | What it does                                                                                                                                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `simulateGame(profileId: ProfileId, seed: string, levels = ['normal', 'normal'], maxActions = 20000): SimulationResult` | Plays a full game with the bot for both players, each at the level of its seat; throws on an illegal action, a lost card, a hand that ends while the game plays, or a game that passes `maxActions` without finishing. |
+| Function                                                                                                                              | What it does                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulateGame(profileId: ProfileId, seed: string, levels = ['normal', 'normal'], maxActions = 20000, options = {}): SimulationResult` | Plays a full game with the bot for both players, each at the level of its seat; throws on an illegal action, a lost card, a hand that ends while the game plays, or a game that passes `maxActions` without finishing. |
 
 `SimulationResult` holds `winner` (the `PlayerIndex` who won), `hands` (the
 hand number the game ended on), `actions` (the number of actions played),
+`turns` (the number of draws),
 `flips` (how many times the side in play switched) and `final` (the finished
 `GameState`). After every action the simulation checks the conservation of the
 deck: every card of the deck is in the game exactly once, and none is lost or

@@ -175,7 +175,9 @@ function discardFor(view: PlayerView, memory: BotMemory): Action {
   const laidDown = view.players[view.you]!.laidDown;
   const outlook = laidDown ? null : outlookOf(view);
   const danger = dangerOf(view, memory);
-  const scoring = getProfile(view.profileId).scoring;
+  const { scoring } = getProfile(view.profileId);
+  // A race counts no points, so no card is worth more to lose than another.
+  const points = (face: Face) => (view.race ? 0 : penaltyPoints(face, scoring));
 
   const without = (card: VisibleCard) => hand.filter((held) => held.id !== card.id);
   // Lower is better, compared place by place. The ways forward are counted
@@ -187,11 +189,11 @@ function discardFor(view: PlayerView, memory: BotMemory): Action {
   const least = rated.reduce((best, next) => (isLower(next.score, best.score) ? next : best));
   const level = rated
     .filter((next) => !isLower(least.score, next.score))
-    .sort((a, b) => penaltyPoints(b.card.face, scoring) - penaltyPoints(a.card.face, scoring))
+    .sort((a, b) => points(b.card.face) - points(a.card.face))
     .slice(0, LOOK_AHEAD)
     .map(({ card }) => ({
       card,
-      score: [-(outlook?.outsOf(without(card)) ?? 0), -penaltyPoints(card.face, scoring)],
+      score: [-(outlook?.outsOf(without(card)) ?? 0), -points(card.face)],
     }));
   const best = level.reduce((best, next) => (isLower(next.score, best.score) ? next : best));
   return { type: 'discard', cardId: best.card.id };

@@ -75,6 +75,7 @@ const ended = (wentOut: 0 | 1 | null): ViewerEvent => ({
   type: 'handEnded',
   handNumber: 1,
   wentOut,
+  reason: wentOut === null ? 'no-cards' : 'went-out',
   penalties: [45, 0],
   advanced: [false, true],
 });

@@ -142,6 +142,23 @@ color side in play.
   tie, they play a sudden-death hand on the final milestone, and the first player
   to go out wins.
 
+### Race
+
+**Decided** (owner, 2026-12-24): a game of any mode can be a **race**: whoever
+gets through all milestones first wins, and the cards are not counted. It is an
+option of a game next to the rules above, which hold except:
+
+- There are no penalty points: they stay 0 for both and decide nothing.
+- A hand ends as soon as both players have laid down, right with the second lay
+  down; no more turns or discards. It also ends when a player has no cards left
+  or the draw pile runs out for the second time. Who laid down in that hand goes
+  on to the next milestone, the other one tries the same again.
+- The first player who lays down the last milestone wins the game at once. So
+  there is no tie and no sudden death.
+- A lay down that ends the hand or the game cannot be changed.
+
+Turn time, async games, resign, strikes and leaving work as in other games.
+
 **Proposed**: The server is authoritative. A client sends intents (draw, lay
 down, hit, discard), and the server validates them and sends each player their
 own view. A client never receives the opponent's hand or the order of the draw pile.
@@ -155,6 +172,10 @@ the game ends. Players can then verify that the deck was not changed mid-game.
 A profile holds the deck, the hand size, the milestone list, the scoring table
 and the turn timer. The engine reads profiles. Adding a mode means adding a
 profile, plus code only for a new special rule.
+
+**Decided** (owner, 2026-12-24): every mode can be played as a
+[race](#race). A race uses the profile of its mode; its scoring table is not
+used.
 
 ### Standard
 

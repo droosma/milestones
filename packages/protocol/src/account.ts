@@ -73,6 +73,8 @@ export const OpenGameItem = z.object({
   bot: z.literal(true).optional(),
   /** The level of the bot, when the opponent is the bot. */
   level: BotLevel.optional(),
+  /** A race: the first through all milestones wins, without penalty points. */
+  race: z.literal(true).optional(),
   pace: Pace,
   /** False while the game is not dealt. */
   yourTurn: z.boolean(),
@@ -101,6 +103,7 @@ export const FinishedGameItem = z.object({
   bot: z.literal(true).optional(),
   /** The level of the bot, when the opponent is the bot. */
   level: BotLevel.optional(),
+  race: z.literal(true).optional(),
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 
@@ -114,6 +117,7 @@ export const RematchItem = z.object({
   endsAt: z.number(),
   /** Set when the rematch is played over several days, as its game was. */
   pace: Pace.optional(),
+  race: z.literal(true).optional(),
 });
 export type RematchItem = z.infer<typeof RematchItem>;
 

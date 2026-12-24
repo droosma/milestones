@@ -266,6 +266,19 @@ The game ends when a player completes the final milestone:
 A win ends the game at once: no further hand is dealt and no further action is
 accepted, for either player.
 
+## Race
+
+A game of any mode can be a **race**: the first through all milestones wins, and
+the cards are not counted. All rules above hold, except:
+
+- Nobody scores penalty points; both stay at 0.
+- A hand ends as soon as both players have laid down, with the second lay down.
+  There is no discard after it. It also ends when a player goes out or the draw
+  pile runs out, as in other games. A player who laid down advances.
+- The player who lays down the final milestone wins at once. There is no tie and
+  no sudden-death hand.
+- A lay down that ends the hand or the game cannot be changed or taken back.
+
 ## Flip
 
 The Flip deck is double-sided, so a Flip game tracks the **side in play** —
