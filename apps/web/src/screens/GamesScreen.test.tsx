@@ -124,7 +124,7 @@ describe('GamesScreen', () => {
   };
 
   it('offers Stop only for a game that waits by link', async () => {
-    const { link: _, ...invited } = { ...byLink, gameId: 'invite' };
+    const invited = { ...byLink, gameId: 'invite', link: undefined };
     renderGames(listing({ open: [byLink, invited] }));
 
     await screen.findByRole('region', { name: 'Waiting' });
