@@ -23,7 +23,6 @@ import { BOT_NAME, BOT_SEAT, playBot } from './bot.js';
 import {
   BOT_DELAY_MS,
   INVITE_RETRY_MS,
-  JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
   REMIND_BEFORE_MS,
   deadlineAfterMove,
@@ -33,6 +32,7 @@ import {
   saveDelay,
   turnLengthMs,
   voteEndsAt,
+  waitEndsAt,
 } from './clock.js';
 import type { Env } from './env.js';
 import { removeGameInvite } from './gameInvites.js';
@@ -288,6 +288,14 @@ function lostToDeploy(seat: Seat, currentVersion: string): boolean {
 const invitePending = (room: Room) => room.invitedId !== undefined && !room.seats[1].playerId;
 
 const inviteOver = (room: Room) => room.createdAt + inviteTtlMs(room.pace) <= Date.now();
+
+/** Whether the room is that of a relaxed link that nobody took in time. */
+const linkOver = (room: Room) =>
+  room.pace === 'relaxed' &&
+  room.invitedId === undefined &&
+  !room.seats[1].playerId &&
+  !room.seats[1].bot &&
+  waitEndsAt(room) <= Date.now();
 
 /** A relaxed game between two players: they need not be connected, so a closed
  *  socket is no drop. */
@@ -707,6 +715,11 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const game = await this.readGame(room);
+    // The alarm can be late: a relaxed link does not work after its time.
+    if (!game && linkOver(room)) {
+      await this.expire(room.gameId);
+      return;
+    }
     if (!game || game.state.status === 'finished') {
       return;
     }
@@ -1654,7 +1667,9 @@ export class GameRoom extends DurableObject<Env> {
       }
       return;
     }
-    if (room.waitingSince !== undefined && room.waitingSince + JOIN_TIMEOUT_MS > Date.now()) {
+    // A relaxed link waits from its creation, a room that someone joined from then.
+    const waits = room.waitingSince !== undefined || room.pace === 'relaxed';
+    if (waits && waitEndsAt(room) > Date.now()) {
       await this.schedule(room, null);
       return;
     }

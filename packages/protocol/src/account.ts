@@ -112,6 +112,8 @@ export const RematchItem = z.object({
   /** The name of the player who asks. */
   opponent: z.string(),
   endsAt: z.number(),
+  /** Set when the rematch is played over several days, as its game was. */
+  pace: Pace.optional(),
 });
 export type RematchItem = z.infer<typeof RematchItem>;
 

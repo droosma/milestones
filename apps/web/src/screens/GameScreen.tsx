@@ -136,6 +136,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         gameId={gameId}
         playerId={playerId ?? ''}
         waitingFor={client.waitingFor()}
+        severalDays={client.severalDays()}
         error={view.lastEvent}
         refusal={client.refusal()}
       />
@@ -245,6 +246,7 @@ function Waiting(props: {
   gameId: string;
   playerId: string;
   waitingFor: string | null;
+  severalDays: boolean;
   error: string | null;
   refusal: string | null;
 }): JSX.Element {
@@ -311,6 +313,11 @@ function Waiting(props: {
         <>
           <h1 className={styles.title}>Waiting for your friend</h1>
           <p className={styles.hint}>Send them this link to start the game.</p>
+          {props.severalDays && (
+            <p className={styles.hint}>
+              {PACE_TEXT.relaxed}. The link works for 7 days. You can leave, your game waits here.
+            </p>
+          )}
           <p className={styles.link}>{link}</p>
           <button
             type="button"

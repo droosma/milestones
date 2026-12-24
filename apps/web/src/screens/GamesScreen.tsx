@@ -8,7 +8,7 @@ import { formatEndedAt, strikeText } from '../data/format';
 import { firstName, initials } from '../data/game';
 import { sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
-import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
+import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { type Loaded, useMyGames } from '../data/stats';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
@@ -123,7 +123,7 @@ function RelaxedGames({
                     />
                   }
                   title={name ?? (yourTurn ? 'Deleted player' : 'Waiting for a friend')}
-                  subtitle={MODES[game.mode].name}
+                  subtitle={`${MODES[game.mode].name} · ${PACE_TEXT.relaxed}`}
                   trailing={
                     game.endsAt !== null && (
                       <span className={styles.waitTime}>{formatTimeLeft(game.endsAt, now)}</span>

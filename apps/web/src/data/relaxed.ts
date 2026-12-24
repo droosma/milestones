@@ -7,10 +7,16 @@ import type { OpenGameItem, Pace, ViewerEvent } from '@milestones/protocol';
 
 import { cardLabel } from '../cards/Card';
 
-/** How an invite and its choice name each pace. */
+/** The name of each pace, the same on every screen. */
 export const PACE_TEXT: Record<Pace, string> = {
   live: 'Play now',
-  relaxed: 'Take your time: up to 3 days per turn',
+  relaxed: 'Over several days',
+};
+
+/** What the choice of a pace says below its name. */
+export const PACE_LINE: Record<Pace, string> = {
+  live: 'You are both here. 60 seconds per turn.',
+  relaxed: 'Up to 3 days per turn. Play when it suits you.',
 };
 
 /** A relaxed game with a person; the game against the bot has no turn time. */

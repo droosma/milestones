@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
 import type { ListedFriend, Pace } from '@milestones/protocol';
 
+import { usePace } from '../data/pace';
 import { useFriends } from '../data/stats';
 import { useInvite } from '../data/useInvite';
+import { navigate } from '../router';
 import dialog from '../ui/Dialog.module.css';
 import { PresenceMark } from '../ui/PresenceMark';
 import { useSheetFocus } from '../ui/useSheetFocus';
@@ -15,8 +17,9 @@ import { PaceChoice } from './PaceChoice';
 
 const TITLE_ID = 'friend-choice-title';
 
-/** The sheet behind Play a friend: the friends, who is online first and then by
- *  name, each with Invite to a game of `mode`, and the link for everybody else. */
+/** The sheet behind Play a friend: the choice between now and over several
+ *  days, the friends, who is online first and then by name, each with Invite to
+ *  a game of `mode`, and the link for everybody else. */
 export function FriendChoice(props: {
   mode: ProfileId;
   friends: ListedFriend[] | 'failed';
@@ -24,12 +27,12 @@ export function FriendChoice(props: {
   busy: boolean;
   /** Why no game for the link was created. */
   error: string | null;
-  onShareLink: () => void;
+  onShareLink: (pace: Pace) => void;
   onClose: () => void;
 }): JSX.Element {
   const { invite, busy: inviting, message, clearMessage } = useInvite();
   const busy = props.busy || inviting;
-  const [pace, setPace] = useState<Pace>('live');
+  const [pace, setPace] = usePace();
   // A request on its way cannot be taken back, so the sheet stays until it is
   // answered. A ref: Escape calls the function of the first render.
   const pending = useRef(busy);
@@ -58,31 +61,45 @@ export function FriendChoice(props: {
         <h2 id={TITLE_ID} className={styles.title}>
           Play {MODES[props.mode].name} with a friend
         </h2>
+        <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
         {friends === 'failed' ? (
           <p className={styles.note}>Your friends did not load.</p>
-        ) : (
+        ) : friends.length === 0 ? (
           <>
-            <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
-            <ul className={styles.list}>
-              {friends.map((friend) => (
-                <li key={friend.id} className={styles.friend}>
-                  <span className={styles.name}>{friend.name}</span>
-                  {friend.presence && <PresenceMark presence={friend.presence} />}
-                  <button
-                    type="button"
-                    className={styles.invite}
-                    aria-label={`Invite ${friend.name}`}
-                    disabled={busy}
-                    onClick={() => {
-                      void invite(friend, props.mode, pace);
-                    }}
-                  >
-                    Invite
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <p className={styles.note}>
+              No friends yet. Share a link, or invite a friend on the Friends page
+            </p>
+            <button
+              type="button"
+              className={styles.link}
+              disabled={busy}
+              onClick={() => {
+                navigate({ screen: 'friends' });
+              }}
+            >
+              Friends page
+            </button>
           </>
+        ) : (
+          <ul className={styles.list}>
+            {friends.map((friend) => (
+              <li key={friend.id} className={styles.friend}>
+                <span className={styles.name}>{friend.name}</span>
+                {friend.presence && <PresenceMark presence={friend.presence} />}
+                <button
+                  type="button"
+                  className={styles.invite}
+                  aria-label={`Invite ${friend.name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    void invite(friend, props.mode, pace);
+                  }}
+                >
+                  Invite
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         {error !== null && (
           <p className={styles.note} role="alert">
@@ -90,20 +107,17 @@ export function FriendChoice(props: {
           </p>
         )}
         <div className={`${styles.footer} ${dialog.footer}`}>
-          {/* A game with the link is always played now. */}
-          {pace === 'live' && (
-            <button
-              type="button"
-              className={styles.link}
-              disabled={busy}
-              onClick={() => {
-                clearMessage();
-                props.onShareLink();
-              }}
-            >
-              Share a link
-            </button>
-          )}
+          <button
+            type="button"
+            className={styles.link}
+            disabled={busy}
+            onClick={() => {
+              clearMessage();
+              props.onShareLink(pace);
+            }}
+          >
+            Share a link
+          </button>
           <button type="button" className={styles.link} disabled={busy} onClick={props.onClose}>
             Cancel
           </button>

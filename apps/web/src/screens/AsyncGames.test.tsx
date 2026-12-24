@@ -166,7 +166,7 @@ describe('the line with the last moves', () => {
 
 describe.each([
   ['live', 'Play now', 10 * 60 * 1000],
-  ['relaxed', 'Take your time: up to 3 days per turn', 7 * DAY],
+  ['relaxed', 'Over several days', 7 * DAY],
 ] as const)('a %s invite from Home', (pace, label, ttl) => {
   it('goes out with its pace, which the waiting page keeps', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
@@ -178,7 +178,7 @@ describe.each([
     await press('Play a friend');
 
     await press(label);
-    expect(screen.queryByRole('button', { name: 'Share a link' }) !== null).toBe(pace === 'live');
+    expect(screen.getByRole('button', { name: 'Share a link' })).toBeDefined();
     const sentAt = Date.now();
     await press('Invite Ben');
 
@@ -200,7 +200,7 @@ describe('an invite that waits', () => {
       }),
     });
 
-    expect(screen.getByText('Take your time: up to 3 days per turn')).toBeDefined();
+    expect(screen.getByText('Over several days')).toBeDefined();
   });
 });
 

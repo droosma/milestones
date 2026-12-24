@@ -111,7 +111,7 @@ Creates a game room with the caller in seat 0. The request body is JSON:
 | `friendshipId` | string, absent | the [friend](#friends) to [invite](#game-invites), by id   |
 | `opponent`     | string, absent | `bot`: a game against the [bot](#the-bot)                  |
 | `level`        | string, absent | `easy`, `normal` (default) or `hard`, with `opponent` only |
-| `pace`         | string, absent | `live` (default) or `relaxed`, with `friendshipId` only    |
+| `pace`         | string, absent | `live` (default) or `relaxed`, not with `opponent`         |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -122,7 +122,7 @@ Answers:
 
 - `201` with `{ "gameId": string }`, the id of the `GameRoom` Durable Object.
 - `400` when the body is not JSON or breaks a rule above, holds both
-  `friendshipId` and `opponent`, holds `level` without `opponent`, or asks for `relaxed` without `friendshipId`.
+  `friendshipId` and `opponent`, holds `level` without `opponent`, or asks for `relaxed` with `opponent`.
 - `401` when nobody is signed in.
 - `403` when a signed-in caller breaks the [origin rule](#origin-rule).
 - `404` with `{ "error": "not-a-friend" }` when `friendshipId` is not a
@@ -269,16 +269,18 @@ The games of the signed-in player. Answers:
     null while nobody else has a seat. `pace` is `live` or `relaxed`. `yourTurn`
     is false before the deal, and always true against the [bot](#the-bot), which
     plays at once. `endsAt` is when the time of the turn is over, which can be
-    past; before the deal of an invite it is when the invite ends; else null.
+    past; before the deal of an invite or of a [relaxed link](#relaxed-games) it
+    is when that ends; else null.
   - `finished`:
     `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
     for the last 50 finished games, newest first. `friend` says what the
     opponent is: `friend`, `asked` (by this player, also when they declined) or
     `none`.
-  - `rematches`: `{ "gameId", "mode", "opponent", "endsAt" }` for each
+  - `rematches`: `{ "gameId", "mode", "opponent", "endsAt", "pace"? }` for each
     [rematch request](#rematch-requests) that waits for this player, newest
     first. `gameId` is the finished game, `opponent` the player who asks and
-    `endsAt` the time the request is over.
+    `endsAt` the time the request is over. `pace` is `relaxed` for the rematch of
+    a relaxed game, and absent otherwise.
   - `invites`: `{ "gameId", "mode", "opponent", "endsAt", "pace" }` for each
     [invite](#game-invites) that waits for this player, newest first. `gameId`
     is the game to join, `opponent` the player who asks and `endsAt` the time
@@ -744,7 +746,12 @@ deletion of an account.
 `POST /api/games` with `friendshipId` and `"pace": "relaxed"` invites a friend
 to a game at their own pace. It is the same `GameRoom` with `pace: "relaxed"`.
 
-- **Deal.** The room deals when the friend accepts, by
+- **By link.** Without `friendshipId` the second seat is for whoever opens the
+  link first and joins. The link works for 7 days from the creation of the game,
+  also after the creator came and went. Then the room deletes itself, and a
+  `join` gets `expired`. Once the other player joined, anybody else gets
+  `room-full`. While it waits it counts as an open game of its creator.
+- **Deal.** For an invite, the room deals when the friend accepts, by
   [`POST /api/games/:id/invite`](#post-apigamesidinvite) or by a `join`. Neither
   player needs to be connected. A rematch keeps the pace and is dealt at once.
 - **Turn.** A turn has 3 days. The [turn rules](#turn-timer) of a live game hold
@@ -992,7 +999,8 @@ A Durable Object has one alarm. The room sets it to the earliest time that is
 due, and sets it again after a change to these times:
 
 - **Before the deal:** 10 minutes after the room was created, and again 10
-  minutes after the second player took the seat (`waitingSince`). When it fires
+  minutes after the second player took the seat (`waitingSince`). A
+  [relaxed link](#relaxed-games) waits 7 days instead. When it fires
   and the game is not dealt, the room deletes all of its storage and its
   [open games](#open-games), also when both seats are taken. A player who is
   connected to a deleted room gets `expired`, and the socket is closed with code

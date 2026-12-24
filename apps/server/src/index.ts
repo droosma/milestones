@@ -40,7 +40,7 @@ const CreateGame = z.object({
   opponent: z.literal('bot').optional(),
   /** The level of the bot; Normal without one. */
   level: z.enum(BOT_LEVELS).optional(),
-  /** `relaxed`, for an invite to a friend only: turns of days. */
+  /** `relaxed`, for a game with a person: turns of days. */
   pace: z.enum(['live', 'relaxed']).optional(),
 });
 
@@ -70,7 +70,7 @@ async function createGame(
     !body.success ||
     (body.data.opponent && body.data.friendshipId !== undefined) ||
     (body.data.level && !body.data.opponent) ||
-    (body.data.pace === 'relaxed' && body.data.friendshipId === undefined)
+    (body.data.pace === 'relaxed' && body.data.opponent)
   ) {
     return new Response('Bad request', { status: 400 });
   }
@@ -91,7 +91,9 @@ async function createGame(
   // The place is taken before the room exists: no row, no room.
   const openedAt = Date.now();
   try {
-    const endsAt = invitedId === null ? undefined : openedAt + inviteTtlMs(pace);
+    // A game that waits for a friend, or for whoever opens a relaxed link.
+    const waits = invitedId !== null || relaxed;
+    const endsAt = waits ? openedAt + inviteTtlMs(pace) : undefined;
     const row = { gameId, playerId: player.id, mode, openedAt, bot, level, relaxed, endsAt };
     if (!(await claimOpenGame(env.DB, row))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });

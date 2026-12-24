@@ -65,7 +65,8 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
     <p className={styles.stepLine} role="status">
       {timeIsUp && view.step !== 'done' && (
         <span className={styles.stepLate}>
-          Take your time, but {firstName(view.opponent.name)} may now end the game
+          {view.relaxed ? 'Your time is up:' : 'Take your time, but'}{' '}
+          {firstName(view.opponent.name)} may now end the game
         </span>
       )}
       <span key={nudge} className={nudge > 0 ? styles.stepNudge : undefined}>

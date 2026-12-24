@@ -2,7 +2,7 @@
 // creates a game on the server.
 
 import { BOT_LEVELS, type BotLevel, type ProfileId } from '@milestones/engine';
-import { PlayerName } from '@milestones/protocol';
+import { type Pace, PlayerName } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 
@@ -62,14 +62,19 @@ export function rememberBotLevel(level: BotLevel): void {
 }
 
 /** Creates a game with the signed-in player in the first seat. With a `level`
- *  the opponent is the bot of that level, and the server deals at once. */
-export async function createGame(mode: ProfileId, level?: BotLevel): Promise<CreateResult> {
+ *  the opponent is the bot of that level, and the server deals at once. Without
+ *  one the second seat is for whoever opens the link, at `pace`. */
+export async function createGame(
+  mode: ProfileId,
+  level?: BotLevel,
+  pace?: Pace,
+): Promise<CreateResult> {
   const opponent = level && 'bot';
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, opponent, level }),
+      body: JSON.stringify({ mode, opponent, level, ...(pace === 'relaxed' && { pace }) }),
     });
     if (isSignedOut(response)) {
       return { ok: false, reason: 'signed-out' };
