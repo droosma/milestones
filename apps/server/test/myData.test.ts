@@ -69,6 +69,7 @@ describe('GET /api/me/stats and /api/me/games', () => {
       rematches: [],
       friendRequests: [],
       invites: [],
+      searches: [],
     });
     expect(await stats(ana)).toMatchObject({
       total: { games: 0, wins: 0, losses: 0 },
@@ -111,6 +112,7 @@ describe('GET /api/me/stats and /api/me/games', () => {
       rematches: [],
       friendRequests: [],
       invites: [],
+      searches: [],
       finished: [
         {
           gameId: room.gameId,

@@ -36,6 +36,7 @@ describe('the account replies', () => {
         rematches: [],
         friendRequests: [],
         invites: [],
+        searches: [],
       }).success,
     ).toBe(true);
   });

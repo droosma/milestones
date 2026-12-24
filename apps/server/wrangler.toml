@@ -23,9 +23,18 @@ binding = "CF_VERSION"
 name = "GAME_ROOM"
 class_name = "GameRoom"
 
+# Matches the searches that wait, by its alarm.
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "Matchmaker"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["GameRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Matchmaker"]
 
 # No database_id: local runs and tests do not need it, the deploy fills it in.
 [[d1_databases]]

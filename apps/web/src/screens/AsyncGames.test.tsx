@@ -17,7 +17,14 @@ const PLAYER = createFakeAccountClient().me().id;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-const NONE: MyGames = { open: [], finished: [], rematches: [], friendRequests: [], invites: [] };
+const NONE: MyGames = {
+  open: [],
+  finished: [],
+  rematches: [],
+  friendRequests: [],
+  invites: [],
+  searches: [],
+};
 
 const relaxed = (
   gameId: string,

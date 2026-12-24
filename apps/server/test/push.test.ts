@@ -472,6 +472,31 @@ describe('the subscriptions', () => {
   });
 });
 
+describe('of a found opponent', () => {
+  it('go to the player who waited, not to the one who searches', async () => {
+    const [ana, bo] = [await signIn('Ana'), await signIn('Bo')];
+    const device = await subscribed(ana);
+    await subscribed(bo);
+    await env.DB.prepare('DELETE FROM searches').run();
+    const sent = pushService();
+
+    await call('POST', '/api/search', ana, { mode: 'express' });
+    const reply = await call('POST', '/api/search', bo, { mode: 'express' });
+    const { gameId } = await reply.json<{ gameId: string }>();
+
+    const found = async () =>
+      Promise.all(
+        sent.filter((one) => one.url === device.endpoint).map((one) => decrypt(device, one.body)),
+      );
+    await vi.waitFor(async () =>
+      expect(await found()).toContainEqual({
+        body: 'Opponent found: a game of Express against Bo',
+        tag: `match:${gameId}`,
+      }),
+    );
+  });
+});
+
 describe('without keys', () => {
   const config = async () =>
     PushConfig.parse(await (await SELF.fetch(`${ORIGIN}/api/push`)).json());

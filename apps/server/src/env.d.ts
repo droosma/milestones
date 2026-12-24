@@ -1,3 +1,4 @@
+import type { Matchmaker } from './matchmaker.js';
 import type { GameRoom } from './room.js';
 
 declare global {
@@ -5,6 +6,7 @@ declare global {
   namespace Cloudflare {
     interface Env {
       GAME_ROOM: DurableObjectNamespace<GameRoom>;
+      MATCHMAKER: DurableObjectNamespace<Matchmaker>;
       DB: D1Database;
       CF_VERSION: WorkerVersionMetadata;
       /** The address of the app, when it is not the address of the API. */

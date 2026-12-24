@@ -16,7 +16,14 @@ const FAKE = createFakeStatsClient();
 function statsClient(client: Partial<StatsClient> = {}): StatsClient {
   return {
     ...FAKE,
-    games: async () => ({ open: [], finished: [], rematches: [], friendRequests: [], invites: [] }),
+    games: async () => ({
+      open: [],
+      finished: [],
+      rematches: [],
+      friendRequests: [],
+      invites: [],
+      searches: [],
+    }),
     friends: async () => ({ friends: [], requests: [] }),
     ...client,
   };
@@ -58,6 +65,7 @@ function openGames(...opponents: (string | null)[]): () => Promise<MyGames> {
     rematches: [],
     friendRequests: [],
     invites: [],
+    searches: [],
   });
 }
 

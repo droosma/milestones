@@ -5,7 +5,7 @@ import type { BotLevel, ProfileId } from '@milestones/engine';
 import type { OpenGameItem } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
-import { BOT_IDLE_GAME_MS, IDLE_GAME_MS, RELAXED_IDLE_GAME_MS } from './clock.js';
+import { BOT_IDLE_GAME_MS, IDLE_GAME_MS, RELAXED_IDLE_GAME_MS, SEARCH_TTL_MS } from './clock.js';
 
 export const MAX_OPEN_GAMES = 5;
 
@@ -45,6 +45,18 @@ export type OpenGame = {
   endsAt?: number | undefined;
 };
 
+/** SQL for how many of the 5 open games the player in parameter `player` uses:
+ *  their open games and their waiting searches. The other parameters take
+ *  `openGameCount.times(now)`. */
+export const openGameCount = Object.assign(
+  (player: string, live: string, relaxed: string, bot: string, search: string, replaces = 'NULL') =>
+    `((SELECT COUNT(*) FROM open_games
+       WHERE player_id = ${player} AND ${counts('open_games', live, relaxed, bot)}
+         AND game_id IS NOT ${replaces})
+      + (SELECT COUNT(*) FROM searches WHERE player_id = ${player} AND asked_at > ${search}))`,
+  { times: (now: number) => [...oldest(now), now - SEARCH_TTL_MS] as const },
+);
+
 /** Adds the row unless the player is at the limit. One statement counts and
  *  inserts, so requests at the same moment cannot pass the limit together.
  *  True when the row was added or is there already; a repeat keeps the first
@@ -59,9 +71,7 @@ export async function claimOpenGame(
       `INSERT OR IGNORE INTO open_games
          (game_id, player_id, mode, opened_at, bot, relaxed, ends_at, level, race)
        SELECT ?1, ?2, ?3, ?4, ?7, ?8, ?9, ?13, ?14
-       WHERE (SELECT COUNT(*) FROM open_games
-              WHERE player_id = ?2 AND ${counts('open_games', '?10', '?11', '?12')}
-                AND game_id IS NOT ?5) < ?6`,
+       WHERE ${openGameCount('?2', '?10', '?11', '?12', '?15', '?5')} < ?6`,
     )
     .bind(
       gameId,
@@ -76,6 +86,7 @@ export async function claimOpenGame(
       ...oldest(openedAt),
       level ?? null,
       race ? 1 : 0,
+      openedAt - SEARCH_TTL_MS,
     )
     .run();
   if (meta.changes > 0) {

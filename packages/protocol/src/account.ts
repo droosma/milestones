@@ -213,6 +213,32 @@ export const FriendLinkView = z.discriminatedUnion('state', [
 ]);
 export type FriendLinkView = z.infer<typeof FriendLinkView>;
 
+/** The body of `POST` and `DELETE /api/search`: a search for an Anytime game
+ *  against a stranger. */
+export const SearchRequest = z.object({ mode: Mode, race: z.boolean().optional() });
+export type SearchRequest = z.infer<typeof SearchRequest>;
+
+/** The reply of `POST /api/search`: the game that started, or the end of the
+ *  search that waits. */
+export const SearchReply = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('matched'), gameId: z.string() }),
+  z.object({ state: z.literal('waiting'), endsAt: z.number() }),
+]);
+export type SearchReply = z.infer<typeof SearchReply>;
+
+/** A search that waits, as `GET /api/me/games` lists it. */
+export const SearchItem = z.object({
+  mode: Mode,
+  race: z.literal(true).optional(),
+  endsAt: z.number(),
+});
+export type SearchItem = z.infer<typeof SearchItem>;
+
+/** The body of `POST` and `DELETE /api/me/blocks`: a game with the player to
+ *  block or to unblock. */
+export const BlockRequest = z.object({ gameId: z.string().min(1).max(100) });
+export type BlockRequest = z.infer<typeof BlockRequest>;
+
 /** The body of `GET /api/me/games`. */
 export const MyGames = z.object({
   open: z.array(OpenGameItem),
@@ -220,5 +246,6 @@ export const MyGames = z.object({
   rematches: z.array(RematchItem),
   friendRequests: z.array(FriendItem),
   invites: z.array(InviteItem),
+  searches: z.array(SearchItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

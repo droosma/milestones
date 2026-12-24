@@ -219,6 +219,7 @@ function sampleGames(now: number): MyGames {
     ],
     friendRequests: SAMPLE_REQUESTS,
     invites: [],
+    searches: [],
   };
 }
 

@@ -17,7 +17,14 @@ import { ResultScreen } from './ResultScreen';
 
 const PLAYER = createFakeAccountClient().me().id;
 
-const NONE: MyGames = { open: [], finished: [], rematches: [], friendRequests: [], invites: [] };
+const NONE: MyGames = {
+  open: [],
+  finished: [],
+  rematches: [],
+  friendRequests: [],
+  invites: [],
+  searches: [],
+};
 
 const invite = (): MyGames['invites'][number] => ({
   gameId: 'inv',

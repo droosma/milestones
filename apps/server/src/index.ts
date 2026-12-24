@@ -27,8 +27,10 @@ import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import { notify } from './push.js';
 import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
+import { changeBlock, deleteSearch, postSearch } from './searchRoutes.js';
 import type { AnswerBody, InitBody } from './room.js';
 
+export { Matchmaker } from './matchmaker.js';
 export { GameRoom } from './room.js';
 
 /** The body of `POST /api/games`. */
@@ -250,6 +252,23 @@ export default {
       // The player first: a caller without one gets 401 from any origin.
       return forPlayer(request, env, (player) =>
         sameOrigin(request, env) ? createGame(request, env, player, ctx) : forbidden(),
+      );
+    }
+    if (pathname === '/api/search' && (request.method === 'POST' || request.method === 'DELETE')) {
+      return forPlayer(request, env, (player) => {
+        if (!sameOrigin(request, env)) return forbidden();
+        return request.method === 'POST'
+          ? postSearch(request, env, player, ctx)
+          : deleteSearch(request, env, player);
+      });
+    }
+    if (
+      pathname === '/api/me/blocks' &&
+      (request.method === 'POST' || request.method === 'DELETE')
+    ) {
+      const block = request.method === 'POST';
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? changeBlock(request, env, player, block) : forbidden(),
       );
     }
     if (request.method === 'GET' && pathname === '/api/me') {

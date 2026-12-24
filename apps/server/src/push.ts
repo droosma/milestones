@@ -6,7 +6,7 @@
 import type { ProfileId } from '@milestones/engine';
 import type { PushMessage, PushSubscriptionBody } from '@milestones/protocol';
 
-import { REMATCH_TTL_MS, inviteTtlMs } from './clock.js';
+import { RELAXED_TURN_MS, REMATCH_TTL_MS, inviteTtlMs } from './clock.js';
 import type { Env } from './env.js';
 import { type VapidKeys, encryptMessage, fromBase64url, vapidAuthorization } from './webPush.js';
 
@@ -15,6 +15,8 @@ export const MAX_SUBSCRIPTIONS = 10;
 export const PUSH_TIMEOUT_MS = 10_000;
 /** How long the push service keeps a friend request for a device that is off. */
 const FRIEND_TTL_S = 28 * 24 * 60 * 60;
+/** And the news of a found opponent: as long as a turn lasts. */
+const MATCH_TTL_S = RELAXED_TURN_MS / 1000;
 
 /** The keys of this server, or null: then it offers and sends nothing. */
 export function vapidKeys(env: Env): VapidKeys | null {
@@ -102,6 +104,7 @@ export type Request =
   | { kind: 'turn'; from: string; gameId: string; endsAt: number; reminder?: boolean }
   | { kind: 'invite'; from: string; mode: ProfileId; gameId: string; pace?: 'relaxed' }
   | { kind: 'rematch'; from: string; mode: ProfileId; gameId: string }
+  | { kind: 'match'; from: string; mode: ProfileId; gameId: string }
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
@@ -124,6 +127,10 @@ function messageOf(request: Request, now: number): { message: PushMessage; ttl: 
   const { kind, from, gameId } = request;
   // The names on screen are the ids with a capital letter.
   const mode = request.mode[0]!.toUpperCase() + request.mode.slice(1);
+  if (kind === 'match') {
+    const body = `Opponent found: a game of ${mode} against ${from}`;
+    return { message: { body, tag: `match:${gameId}` }, ttl: MATCH_TTL_S };
+  }
   const length = request.kind === 'invite' ? inviteTtlMs(request.pace) : REMATCH_TTL_MS;
   const body =
     kind === 'invite'

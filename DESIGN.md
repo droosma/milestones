@@ -363,7 +363,11 @@ Both:
   length than 7 days, no limit on the people per link and no record of who
   joined through which link.
 - **Proposed**: A 6-character friend code.
-- **Proposed**: A player can block another.
+- **Decided** (Chief of Staff, 2026-12-24): a player can block the opponent of
+  a game, and take that back; at most 200. A blocked player is not matched with
+  them (section 8), cannot invite them or ask to be friends, is no longer their
+  friend and is not told: their request reads as asked, as after a No. A friend
+  link does not work between the two. Games that run go on.
 - **Decided** (owner, 2026-12-24): a player sees which friends are online.
 - **Decided** (Chief of Staff, 2026-12-24): a friend is "Online" (Milestones is
   open and visible on one of their devices) or "In a game" (online, and
@@ -376,7 +380,7 @@ Both:
   gets a notification (Web Push) of a request, and of a friend who accepted their
   friend link.
 - **Decided** (Chief of Staff, 2026-12-23): of a game invite, a rematch request,
-  a friend request and the player's turn (below), nothing else, and never of what
+  a friend request, a found opponent (section 8) and the player's turn (below), nothing else, and never of what
   the player did themselves. A tap opens Milestones where the request shows. An invite that is
   over does not stay as a notification where the browser allows to replace or
   close it. The browser asks for permission only after a tap on "Turn on
@@ -401,9 +405,33 @@ Both:
   player's turn first. They count toward the limit on open games (section 2).
 - **Decided**: Live and async games use the same engine and the same `GameRoom`.
   Only the timer policy differs (section 6).
-- **Open**: async games against strangers through matchmaking.
+- **Decided** (owner, 2026-12-24): a game over several days can also be against
+  a stranger (section 8).
 
 ## 8. Matchmaking
+
+### Anytime games against strangers
+
+**Decided** (owner, 2026-12-24): a player can search for an opponent for a game
+over several days. Live matchmaking stays for later.
+
+**Decided** (Chief of Staff, 2026-12-24):
+
+- A search has a mode, and is for a race or not. Somebody who waits for the same
+  gets the game at once, with the coin toss of any game. Nobody has to be
+  online: whoever waited is told that a game was found, and of their turn.
+- First come, first served. Never against yourself, and not against somebody
+  either of the two blocked. Not against the last stranger you played while
+  anybody else waits. There is no rating yet.
+- A search ends after 7 days, when the player stops it, or with a game. There is
+  one per mode and race, and each counts as one of the 5 open games.
+- The rules of an Anytime game hold (section 6). A player with 3 strikes or more
+  in their last 20 games is matched with others like that first, and with
+  everybody after 24 hours of waiting.
+- A stranger sees your name and nothing else: no online mark and no stats.
+  Reactions work and can be hidden.
+
+### Live matchmaking
 
 Matchmaking is for live games against strangers.
 
@@ -531,7 +559,7 @@ the shuffle seed and the event log.
 | ------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------- |
 | PWA static files                                             | Workers static assets                                                      | Free                                                    |
 | API: auth, profile, stats, buddies                           | Workers                                                                    | 100,000 requests a day                                  |
-| Matchmaking queue, one per mode                              | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
+| Matchmaking: the searches that wait; live queues later       | Durable Object `Matchmaker`                                                | 100,000 requests a day, shared with all Durable Objects |
 | A game, live or async, one per game                          | Durable Object `GameRoom`, SQLite storage, alarms for timers and deadlines | Same as above                                           |
 | A signed-in player's connection: invites, notifications      | Durable Object `PlayerHub`, one per player                                 | Same as above                                           |
 | Accounts, buddies, invites, push subscriptions, stats, games | D1 (SQLite)                                                                | 500 MB a database, 5 GB an account; 100,000 rows a day  |
@@ -543,6 +571,9 @@ the shuffle seed and the event log.
   incoming messages are billed at 20 messages per request. A Standard game of
   about 250 messages costs roughly 15 requests, so the free plan fits thousands
   of games a day.
+- A search for an opponent of an async game is a row in D1, and one
+  transaction matches two of them. The one `Matchmaker` only has an alarm, which
+  matches what waits when a player with strikes is open to everybody.
 - An async game is the same `GameRoom`, idle between turns. Its state lives in
   the Durable Object's SQLite storage; an alarm fires at the deadline.
 - Push notifications use the Web Push standard with VAPID: the private key is a
@@ -688,7 +719,7 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
 
 ## 12. Open questions
 
-- Async games against strangers (section 7).
+- Live games against strangers, with ratings (section 8).
 - A Play Store listing (section 10).
 - Free chat between players. Quick reactions are decided (section 11); own
   texts, reactions in the list of games and notifications of them are not part

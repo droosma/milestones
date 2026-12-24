@@ -19,6 +19,7 @@ import {
   parseClientMessage,
 } from '@milestones/protocol';
 
+import { hasBlocked } from './blocks.js';
 import { BOT_NAME, BOT_SEAT, playBot } from './bot.js';
 import {
   BOT_DELAY_MS,
@@ -1099,6 +1100,10 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     try {
+      // A blocked player cannot invite, and is not told.
+      if (await hasBlocked(this.env.DB, askedId, askerId)) {
+        return;
+      }
       const { gameId, mode, race, rematchAskedAt } = room;
       const row = { gameId, askerId, askedId, mode, race, askedAt: rematchAskedAt! };
       await putRematchInvite(this.env.DB, row);
