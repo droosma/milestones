@@ -27,7 +27,7 @@ import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import { notify } from './push.js';
 import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
-import { changeBlock, deleteSearch, postSearch } from './searchRoutes.js';
+import { changeBlock, deleteBlock, deleteSearch, getMyBlocks, postSearch } from './searchRoutes.js';
 import type { AnswerBody, InitBody } from './room.js';
 
 export { Matchmaker } from './matchmaker.js';
@@ -269,6 +269,15 @@ export default {
       const block = request.method === 'POST';
       return forPlayer(request, env, (player) =>
         sameOrigin(request, env) ? changeBlock(request, env, player, block) : forbidden(),
+      );
+    }
+    if (request.method === 'GET' && pathname === '/api/me/blocks') {
+      return forPlayer(request, env, (player) => getMyBlocks(env, player));
+    }
+    const blockId = /^\/api\/me\/blocks\/([^/]+)$/.exec(pathname)?.[1];
+    if (blockId !== undefined && request.method === 'DELETE') {
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? deleteBlock(env, blockId, player) : forbidden(),
       );
     }
     if (request.method === 'GET' && pathname === '/api/me') {

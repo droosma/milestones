@@ -2,9 +2,9 @@
 // holds the id of a player.
 
 import { PROFILES, type ProfileId } from '@milestones/engine';
-import { BlockRequest, SearchRequest, type SearchReply } from '@milestones/protocol';
+import { BlockRequest, type MyBlocks, SearchRequest, type SearchReply } from '@milestones/protocol';
 
-import { addBlock, removeBlock } from './blocks.js';
+import { addBlock, listBlocks, removeBlock, removeBlockById } from './blocks.js';
 import { SEARCH_TTL_MS } from './clock.js';
 import type { Env } from './env.js';
 import { opponentOf } from './friendRoutes.js';
@@ -115,5 +115,21 @@ export async function changeBlock(
   for (const { gameId } of results) {
     if ((await endInvite(env, gameId, player)).status === 503) return unavailable();
   }
+  return done();
+}
+
+/** `GET /api/me/blocks`. */
+export async function getMyBlocks(env: Env, player: Player): Promise<Response> {
+  const blocks = await listBlocks(env.DB, player.id);
+  return Response.json({ blocks } satisfies MyBlocks, {
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
+
+/** `DELETE /api/me/blocks/:id`. */
+export async function deleteBlock(env: Env, id: string, player: Player): Promise<Response> {
+  if (!(await removeBlockById(env.DB, player.id, id))) return notFound();
+  // The two may both be waiting.
+  await wakeMatchmaker(env, Date.now());
   return done();
 }
