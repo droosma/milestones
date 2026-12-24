@@ -44,6 +44,9 @@ function stepText(view: TableView, timeIsUp: boolean): string {
   if (lastPair(view)) {
     return 'Two cards left: add both to a highlighted meld to end the hand';
   }
+  if (view.you.takeBack !== undefined) {
+    return 'Your milestone is down. You can still change it until you discard.';
+  }
   return canAdd
     ? 'Your milestone is down: tap a card to add it to a highlighted meld, or Discard it to end your turn'
     : 'Your milestone is down. Tap a card, then Discard to end your turn';

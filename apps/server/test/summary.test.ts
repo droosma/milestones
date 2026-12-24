@@ -106,6 +106,32 @@ describe('recordOf', () => {
 });
 
 describe('summarize', () => {
+  it('counts no card that was added after a lay down that was taken back', () => {
+    const takeBack = (at: number, seat: PlayerIndex) =>
+      move(at, seat, { type: 'takeBack' }, [{ type: 'tookBack', player: seat }]);
+
+    const [first] = summarize([
+      deal(1000),
+      draw(2000, 0),
+      layDown(3000, 0),
+      hit(4000, 0, 0),
+      discard(5000, 0),
+      draw(6000, 0),
+      hit(7000, 0, 0),
+      discard(8000, 0),
+      draw(9000, 0),
+      layDown(10000, 0),
+      hit(11000, 0, 0),
+      hit(12000, 0, 1),
+      takeBack(13000, 0),
+      layDown(14000, 0),
+      hit(15000, 0, 0),
+      discard(16000, 0),
+    ]);
+
+    expect(first.hits).toBe(3);
+  });
+
   it('computes every number of both seats', () => {
     const log = [
       deal(1000),

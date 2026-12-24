@@ -14,6 +14,7 @@ import {
   hitPair,
   ok,
   err,
+  faceOf,
   other,
   planMilestone,
 } from '@milestones/engine';
@@ -37,6 +38,7 @@ import {
   type Step,
   type TableView,
   checkLayDown,
+  handBeforeLayDown,
   initials,
   milestoneProgress,
 } from './game';
@@ -75,7 +77,11 @@ const OPPONENT_COLOR = '#5B3A6E';
 /** What the result needs of this browser: the seed hash of the deal, kept in
  *  `sessionStorage` so it survives a reload. The first one received stays: a
  *  later, different one must not replace what the reveal is checked against. */
-type Progress = { seedHash?: string | null };
+type Progress = {
+  seedHash?: string | null;
+  /** By seat, the last hand in which the player took a lay down back. */
+  tookBack?: Partial<Record<PlayerIndex, number>>;
+};
 
 /** The tiles of the result, from the numbers of your seat. */
 function kpisOf(
@@ -112,6 +118,8 @@ function describeEvent(event: GameEvent, me: PlayerIndex, opponent: string): str
       return 'The discard pile was reshuffled';
     case 'laidDown':
       return `${who(event.player)} laid down`;
+    case 'tookBack':
+      return `${who(event.player)} changed the cards on the table`;
     case 'hit':
       return `${who(event.player)} hit a meld`;
     case 'discarded':
@@ -375,7 +383,11 @@ export function createServerGameClient(
       game.status === 'playing' && game.current === me && game.step !== 'hand-over'
         ? game.step
         : 'done';
-    const last = events[events.length - 1];
+    let last = events[events.length - 1];
+    // A change is a take back and a lay down: it reads as one.
+    if (last?.type === 'laidDown') {
+      last = events.find((event) => event.type === 'tookBack') ?? last;
+    }
     // In a relaxed game nobody has to be there.
     if (!seats[them].connected && !relaxed) {
       shared.connection.opponent = result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
@@ -400,6 +412,8 @@ export function createServerGameClient(
         hand,
         melds: you.melds.map(meldOf),
         laidDown: you.laidDown,
+        ...(game.takeBack && { takeBack: game.takeBack }),
+        ...(progress.tookBack?.[me] === game.handNumber && { tookBack: true as const }),
         progress: milestoneProgress(game.profileId, milestone, hand, game.side),
       },
       opponent: {
@@ -413,6 +427,7 @@ export function createServerGameClient(
         handCount: opponent.handCount,
         melds: opponent.melds.map(meldOf),
         laidDown: opponent.laidDown,
+        ...(progress.tookBack?.[them] === game.handNumber && { tookBack: true as const }),
         // These faces have no ids: negative ones keep them apart from cards.
         otherSide: (game.opponentOtherSide ?? []).map((face, index) => cardOf(-1 - index, face)),
       },
@@ -524,6 +539,13 @@ export function createServerGameClient(
             break;
           }
           const me = latest.view.you;
+          if (event.type === 'tookBack') {
+            progress.tookBack = {
+              ...progress.tookBack,
+              [event.player]: latest.view.handNumber,
+            };
+            writeStored(progressKey, JSON.stringify(progress));
+          }
           if (event.type === 'drew' && event.player === me) {
             drawnCardId = event.cardId ?? null;
           }
@@ -699,6 +721,37 @@ export function createServerGameClient(
       return sent ? ok(undefined) : err({ group: -1, error: 'wrong-step' });
     },
 
+    takeBack() {
+      if (view.step === 'play' && view.you.takeBack !== undefined) {
+        send({ type: 'takeBack' });
+      }
+    },
+
+    changeLayDown(groups) {
+      if (view.you.takeBack === undefined) {
+        return err({ group: -1, error: 'wrong-step' });
+      }
+      const checked = checkLayDown(
+        {
+          mode: view.mode,
+          step: view.step,
+          laidDown: false,
+          milestone: view.you.milestone,
+          hand: handBeforeLayDown(view),
+          side: view.side,
+        },
+        groups,
+      );
+      if (!checked.ok) {
+        return checked;
+      }
+      const sent = send({
+        type: 'changeLayDown',
+        groups: groups.map((group) => ({ ...group, cardIds: [...group.cardIds] })),
+      });
+      return sent ? ok(undefined) : err({ group: -1, error: 'wrong-step' });
+    },
+
     hit(cardId, owner, meldIndex, end, secondCardId) {
       if (latest === null || view.step !== 'play') {
         return err('wrong-step');
@@ -762,7 +815,11 @@ export function createServerGameClient(
       if (latest === null || milestone === undefined) {
         return null;
       }
-      const plan = planMilestone(latest.view.hand, milestone);
+      const hand = handBeforeLayDown(view).map((card) => ({
+        id: card.id,
+        face: faceOf(card, view.side),
+      }));
+      const plan = planMilestone(hand, milestone);
       return plan.groups?.map((group) => [...group.cardIds]) ?? null;
     },
 

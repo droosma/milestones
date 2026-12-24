@@ -75,6 +75,9 @@ export type StoredGame = {
   // earlier version lacks it until the room next reads it; such a game can
   // also hold `pausedRemaining` and `graceDeadline`, which the room drops.
   movedAt: number;
+  // True once the player on turn took back a lay down: the deadline stays
+  // until the turn ends.
+  tookBack?: true;
   // When the bot makes its next move; absent when it is not the turn of a bot.
   botAt?: number;
   // In a game against the bot: the cards the player took from the discard pile

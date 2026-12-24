@@ -46,6 +46,11 @@ const PublicPlayer = z.object({
   penalty: z.number(),
 });
 
+const TakeBack = z.object({
+  groups: z.array(z.array(z.number())),
+  added: z.array(z.number()),
+});
+
 /** The engine `PlayerView`: everything one player may see of the game. */
 export const PlayerView = z.object({
   profileId: z.enum(['standard', 'express', 'flip']),
@@ -66,6 +71,7 @@ export const PlayerView = z.object({
   status: z.enum(['playing', 'finished']),
   winner: PlayerIndex.nullable(),
   endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']).nullable(),
+  takeBack: TakeBack.optional(),
 });
 
 /** The engine `GameEvent` as one viewer receives it: `cardId` is absent on the
@@ -79,6 +85,7 @@ export const ViewerEvent = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('reshuffled'), drawCount: z.number() }),
   z.object({ type: z.literal('laidDown'), player: PlayerIndex, milestone: z.number() }),
+  z.object({ type: z.literal('tookBack'), player: PlayerIndex }),
   z.object({
     type: z.literal('hit'),
     player: PlayerIndex,
@@ -122,6 +129,7 @@ export const ErrorCode = z.enum([
   'duplicate-card',
   'must-lay-down-first',
   'no-such-meld',
+  'nothing-to-take-back',
   // MeldError
   'too-few-cards',
   'contains-block',

@@ -15,7 +15,7 @@ import {
 } from '@milestones/engine';
 
 import { Card, UsablePointer } from '../../cards/Card';
-import { GameContext, useGameView } from '../../data/game';
+import { GameContext, handBeforeLayDown, milestoneProgress, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
 import { useSheetFocus } from '../../ui/useSheetFocus';
 import { useSizes } from '../../ui/useSizes';
@@ -159,16 +159,23 @@ export function LayDownSheet(props: {
   const route = useRoute();
   const milestone = getProfile(view.mode).milestones[view.you.milestone - 1];
   const requirements = milestone?.requirements ?? [];
+  // After the lay down of this turn the sheet changes it: it opens with the
+  // groups as they were laid, and every card it took is back in the hand.
+  const change = view.you.takeBack;
+  const myHand = handBeforeLayDown(view);
+  const progress = change
+    ? milestoneProgress(view.mode, view.you.milestone, myHand, view.side)
+    : view.you.progress;
 
   // The groups open with the scene's arrangement applied, so the sheet shows
   // the cards that can go into the milestone as soon as it opens.
   const [groups, setGroups] = useState<CardId[][]>(() =>
-    applyArrangement(client?.arrangement() ?? null, requirements, view.you.hand),
+    applyArrangement(change?.groups ?? client?.arrangement() ?? null, requirements, myHand),
   );
   // The first group that is not complete takes the first tap.
   const [highlighted, setHighlighted] = useState(() => {
     const open = requirements.findIndex((req, index) => {
-      const cards = view.you.hand.filter((card) => groups[index]?.includes(card.id));
+      const cards = myHand.filter((card) => groups[index]?.includes(card.id));
       return !formMeld(req, cards, view.side).ok;
     });
     return Math.max(0, open);
@@ -193,9 +200,9 @@ export function LayDownSheet(props: {
   const sizes = useSizes();
   const [order] = useHandOrder();
 
-  const cardById = new Map(view.you.hand.map((card) => [card.id, card]));
+  const cardById = new Map(myHand.map((card) => [card.id, card]));
   const placed = new Set(groups.flat());
-  const hand = sortHand(view.you.hand, view.side, order).filter((card) => !placed.has(card.id));
+  const hand = sortHand(myHand, view.side, order).filter((card) => !placed.has(card.id));
   const cardsOf = (group: CardId[] | undefined): EngineCard[] =>
     (group ?? []).flatMap((id) => {
       const card = cardById.get(id);
@@ -228,9 +235,9 @@ export function LayDownSheet(props: {
     ? extras.size > 0
       ? 'Your milestone is complete. You can add the marked cards too, or press Lay down.'
       : 'Your milestone is complete. Press Lay down.'
-    : view.you.progress.away === 0
+    : progress.away === 0
       ? 'Your cards can complete this milestone. Fill every group, then press Lay down.'
-      : `Not complete yet: you still need cards for ${missingLabel(view.you.progress)}. Close this sheet to go back to the table.`;
+      : `Not complete yet: you still need cards for ${missingLabel(progress)}. Close this sheet to go back to the table.`;
 
   // A group that becomes complete passes the highlight to the next open one.
   // Only the change that completes it does: a group the player picked while it
@@ -271,7 +278,7 @@ export function LayDownSheet(props: {
   };
 
   const autoArrange = (): void => {
-    const next = applyArrangement(client?.arrangement() ?? null, requirements, view.you.hand);
+    const next = applyArrangement(client?.arrangement() ?? null, requirements, myHand);
     const complete = next.every((ids, index) => isComplete(index, ids));
     // Without a complete arrangement, no placed card leaves its group.
     if (complete || onlyAdds(groups, next)) {
@@ -282,7 +289,8 @@ export function LayDownSheet(props: {
   };
 
   const layDown = (): void => {
-    const result = client?.layDown(groups.map((cardIds) => ({ cardIds })));
+    const laid = groups.map((cardIds) => ({ cardIds }));
+    const result = change ? client?.changeLayDown(laid) : client?.layDown(laid);
     if (result?.ok === true) {
       backToTable();
     }
@@ -329,6 +337,9 @@ export function LayDownSheet(props: {
         <p className={allOk ? styles.summaryReady : styles.summary} role="status">
           {summary}
         </p>
+        {change !== undefined && change.added.length > 0 && (
+          <p className={styles.summary}>The cards you added this turn come back to your hand.</p>
+        )}
 
         {/* On a phone only this part scrolls, between the title and the buttons. */}
         <div className={styles.body}>
@@ -424,6 +435,18 @@ export function LayDownSheet(props: {
             <button type="button" className={styles.autoArrangeButton} onClick={autoArrange}>
               Auto-arrange
             </button>
+            {change !== undefined && (
+              <button
+                type="button"
+                className={styles.autoArrangeButton}
+                onClick={() => {
+                  client?.takeBack();
+                  backToTable();
+                }}
+              >
+                Take back
+              </button>
+            )}
             <button
               type="button"
               className={`${styles.layDownButton} ${allOk ? styles.layDownReady : ''}`}

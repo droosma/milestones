@@ -8,8 +8,9 @@ import { navigate, useRoute } from '../../router';
 import styles from './Hand.module.css';
 import sheetStyles from './LayDownSheet.module.css';
 
-/** The action bar at the bottom of docs/design/Main.dc.html: "Lay down"
- *  opens the lay-down sheet of the current scene, "Discard <card>" discards
+/** The action bar at the bottom of docs/design/Main.dc.html: "Lay down", or
+ *  "Change" after the lay down of this turn, opens the lay-down sheet of the
+ *  current scene, "Discard <card>" discards
  *  the selected card. Discard needs a selection in the play step; Lay down
  *  needs the play step before the milestone is laid down. In every mode "Lay
  *  down" is the gold button while the hand can complete the milestone, and
@@ -27,10 +28,12 @@ export function ActionBar(props: {
       ? null
       : (view.you.hand.find((card) => card.id === props.selectedId) ?? null);
   const canDiscard = view.step === 'play' && selected !== null;
-  const canLayDown = view.step === 'play' && !view.you.laidDown;
+  // A lay down of this turn can still be changed, with the same sheet.
+  const change = view.you.takeBack !== undefined;
+  const canLayDown = view.step === 'play' && (!view.you.laidDown || change);
   // The label names the card only when a tap would discard it.
   const discardLabel = canDiscard ? `Discard ${cardLabel(faceOf(selected, view.side))}` : 'Discard';
-  const ready = canLayDown && view.you.progress.away === 0;
+  const ready = canLayDown && !change && view.you.progress.away === 0;
 
   return (
     <div className={styles.actionBar}>
@@ -50,7 +53,7 @@ export function ActionBar(props: {
           });
         }}
       >
-        Lay down
+        {change && view.step === 'play' ? 'Change' : 'Lay down'}
       </button>
       <button
         type="button"

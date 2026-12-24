@@ -187,6 +187,13 @@ your turn. You must hold every card of it:
 - If the lay down leaves you no cards, you go out (see _Going out_).
 - Once your milestone is down, you may hit (see _Adding to melds_).
 
+Until you discard, you may change what you laid down in this turn, or take it
+all back. The cards you added to any meld since the lay down come back to your
+hand, also from your opponent's melds. A change lays the new groups down at
+once, and may go out. After a discard, also of a Block that gives you another
+turn, and after the hand ended, nothing can be changed. Changing or taking back
+adds no time to your turn.
+
 ## Block card
 
 The Classic and Express decks carry Blocks; the Flip deck has none. A Block is

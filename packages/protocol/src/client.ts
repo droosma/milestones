@@ -33,6 +33,15 @@ export const LayDown = z.object({
   groups: z.array(MeldGroup),
 });
 
+/** Takes back the lay down of this turn, with the cards added since. */
+export const TakeBack = z.object({ type: z.literal('takeBack') });
+
+/** `takeBack` and `layDown` in one step. */
+export const ChangeLayDown = z.object({
+  type: z.literal('changeLayDown'),
+  groups: z.array(MeldGroup),
+});
+
 /** Plays a card of the hand on one of the laid melds; `end` only applies
  *  to a run hit at its low or high end. `secondCardId` adds a pair. */
 export const Hit = z.object({
@@ -88,6 +97,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Join,
   Draw,
   LayDown,
+  TakeBack,
+  ChangeLayDown,
   Hit,
   Discard,
   Resign,

@@ -28,7 +28,10 @@ export function summarize(
   const dropped = new Set<PlayerIndex>();
   // The seats with a drop in the log and no return from it yet.
   const unreturned = new Set<PlayerIndex>();
+  // The cards added to melds in the running turn, which a take back undoes.
+  let turnHits = 0;
   const startTurn = (at: number) => {
+    turnHits = 0;
     turnStart = at;
     dropped.clear();
   };
@@ -60,6 +63,10 @@ export function summarize(
     for (const event of entry.events) {
       if (event.type === 'hit') {
         seats[event.player].hits += 1;
+        turnHits += 1;
+      } else if (event.type === 'tookBack') {
+        seats[event.player].hits -= turnHits;
+        turnHits = 0;
       } else if (event.type === 'blocked') {
         seats[event.player].blocksReceived += 1;
         seats[other(event.player)].blocksPlayed += 1;

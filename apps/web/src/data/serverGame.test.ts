@@ -742,3 +742,37 @@ describe('reactions', () => {
     expect(client.view()).toBe(before);
   });
 });
+
+describe('a lay down of this turn', () => {
+  const view = (): PlayerView => ({ ...dealt(), step: 'play' });
+
+  it('is taken back over the socket only while it can be', () => {
+    const client = seated(state(view()));
+    client.takeBack();
+    expect(socket().sent).toEqual([{ type: 'join' }]);
+
+    socket().receive(state({ ...view(), takeBack: { groups: [], added: [] } }));
+    client.takeBack();
+    expect(socket().sent.at(-1)).toEqual({ type: 'takeBack' });
+  });
+
+  it('reads as one change, and is remembered for the rest of the hand', () => {
+    const client = seated();
+
+    socket().receive({
+      type: 'events',
+      events: [
+        { type: 'tookBack', player: 1 },
+        { type: 'laidDown', player: 1, milestone: 0 },
+      ],
+    });
+    socket().receive(state());
+
+    expect(client.view().lastEvent).toBe('Ben changed the cards on the table');
+    expect(client.view().opponent.tookBack).toBe(true);
+    expect(client.view().you).not.toHaveProperty('tookBack');
+
+    socket().receive(state({ ...dealt(), handNumber: 2 }));
+    expect(client.view().opponent).not.toHaveProperty('tookBack');
+  });
+});

@@ -30,6 +30,7 @@ import {
   hitPair,
   ok,
   planMilestone,
+  type ViewTakeBack,
 } from '@milestones/engine';
 import { createContext, type Context, useCallback, useContext, useSyncExternalStore } from 'react';
 
@@ -75,6 +76,10 @@ export type YouSeat = {
   hand: Card[];
   melds: LaidMeld[];
   laidDown: boolean; // laid down this hand
+  /** The lay down of this turn, while it can still be changed. */
+  takeBack?: ViewTakeBack;
+  /** Took a lay down back in this hand: no second celebration. */
+  tookBack?: true;
 };
 
 /** The local player, as the screens see it: the seat plus the milestone
@@ -103,6 +108,8 @@ export type OpponentView = {
   handCount: number;
   melds: LaidMeld[];
   laidDown: boolean;
+  /** Took a lay down back in this hand: no second celebration. */
+  tookBack?: true;
   /** Flip: the other side of the opponent's hand (DESIGN.md 5, Proposed).
    *  Empty in every other mode. */
   otherSide: Card[];
@@ -328,6 +335,12 @@ export type GameClient = {
   /** Lays down the milestone: one group per requirement, each checked with
    *  formMeld. Only in step 'play' and before laidDown; refused otherwise. */
   layDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
+  /** Takes the lay down of this turn back, with the cards added since.
+   *  Ignored unless `you.takeBack` is there in step 'play'. */
+  takeBack(): void;
+  /** `takeBack` and `layDown` in one step; refused like `layDown`, and then
+   *  nothing changes. */
+  changeLayDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
   /** Adds a card from your hand onto a laid-down meld (DESIGN.md 4): the
    *  engine's `hit` checks the fit and reports its error when the card does
    *  not fit. `owner` picks whose meld the card joins: 0 is your seat, 1 the
@@ -423,6 +436,9 @@ function fakeClient(scene: SceneData): GameClient {
     handSummary: scene.handSummary ?? null,
   };
 
+  // The table just before the lay down of this turn, as the engine keeps it.
+  let before: { hand: Card[]; melds: LaidMeld[]; theirs: LaidMeld[] } | null = null;
+
   let view = render(state);
   const listeners = new Set<() => void>();
 
@@ -484,6 +500,7 @@ function fakeClient(scene: SceneData): GameClient {
       };
       state.discardPile = [...state.discardPile, card];
       state.step = 'done';
+      delete state.you.takeBack;
       state.drawnCardId = null;
       if (faceOf(card, state.side).kind === 'block') {
         state.block = { at: 'opponent', count: (state.block?.count ?? 0) + 1 };
@@ -506,16 +523,60 @@ function fakeClient(scene: SceneData): GameClient {
       if (!checked.ok) {
         return checked;
       }
-      const laid = checked.value;
       const removedIds = new Set(groups.flatMap((group) => group.cardIds));
+      const hand = state.you.hand.filter((card) => !removedIds.has(card.id));
+      before = { hand: state.you.hand, melds: state.you.melds, theirs: state.opponent.melds };
       state.you = {
         ...state.you,
-        hand: state.you.hand.filter((card) => !removedIds.has(card.id)),
-        melds: laid,
+        hand,
+        melds: checked.value,
         laidDown: true,
+        // Going out ends the hand: nothing to take back.
+        ...(hand.length > 0 && {
+          takeBack: { groups: groups.map((group) => [...group.cardIds]), added: [] },
+        }),
       };
       notify();
       return ok(undefined);
+    },
+
+    takeBack() {
+      if (before === null || state.step !== 'play' || state.you.takeBack === undefined) {
+        return;
+      }
+      delete state.you.takeBack;
+      state.you = {
+        ...state.you,
+        hand: before.hand,
+        melds: before.melds,
+        laidDown: false,
+        tookBack: true,
+      };
+      state.opponent = { ...state.opponent, melds: before.theirs };
+      notify();
+    },
+
+    changeLayDown(groups) {
+      const { takeBack } = state.you;
+      if (takeBack === undefined) {
+        return err({ group: -1, error: 'wrong-step' });
+      }
+      const checked = checkLayDown(
+        {
+          mode: state.mode,
+          step: state.step,
+          laidDown: false,
+          milestone: state.you.milestone,
+          hand: handBeforeLayDown(state),
+          side: state.side,
+        },
+        groups,
+      );
+      if (!checked.ok) {
+        return checked;
+      }
+      this.takeBack();
+      return this.layDown(groups);
     },
 
     hit(cardId, owner, meldIndex, end, secondCardId) {
@@ -555,8 +616,16 @@ function fakeClient(scene: SceneData): GameClient {
         state.you = { ...state.you, hand };
         state.opponent = { ...state.opponent, melds: newMelds };
       }
+      if (state.you.takeBack !== undefined) {
+        const added = secondCardId === undefined ? [cardId] : [cardId, secondCardId];
+        state.you = {
+          ...state.you,
+          takeBack: { ...state.you.takeBack, added: [...state.you.takeBack.added, ...added] },
+        };
+      }
       if (hand.length === 0) {
         // Going out by a hit ends the hand (DESIGN.md 4).
+        delete state.you.takeBack;
         state.step = 'done';
         state.drawnCardId = null;
       }
@@ -604,6 +673,22 @@ function fakeClient(scene: SceneData): GameClient {
 
     result: () => state.result,
   };
+}
+
+/** The hand as it was before the lay down of this turn, which is what a change
+ *  lays down from: your hand, the cards of the lay down and those added to
+ *  groups since. Your hand when there is nothing to change. */
+export function handBeforeLayDown(table: {
+  you: Pick<YouSeat, 'hand' | 'melds' | 'takeBack'>;
+  opponent: Pick<OpponentView, 'melds'>;
+}): Card[] {
+  const { hand, melds, takeBack } = table.you;
+  if (takeBack === undefined) {
+    return hand;
+  }
+  const back = new Set([...takeBack.groups.flat(), ...takeBack.added]);
+  const laid = [...melds, ...table.opponent.melds].flatMap((meld) => meld.cards);
+  return [...hand, ...laid.filter((card) => back.has(card.id))];
 }
 
 /** The local check of a lay down, shared by the fake and the server client:

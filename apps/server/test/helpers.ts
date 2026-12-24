@@ -2,12 +2,12 @@ import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, vi } from 'vitest';
 
-import { type PlayerIndex, other } from '@milestones/engine';
+import { type GameState, type PlayerIndex, other } from '@milestones/engine';
 import { type ServerMessage, parseServerMessage } from '@milestones/protocol';
 
 import { findOrCreatePlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
-import { getGame, getRoom, listEvents } from '../src/storage.js';
+import { getGame, getRoom, listEvents, putGame } from '../src/storage.js';
 
 /** The length of an express turn, the mode of these rooms. */
 export const TURN_MS = 60_000;
@@ -115,6 +115,35 @@ export const readLog = (stub: Awaited<ReturnType<typeof createRoom>>['stub']) =>
   runInDurableObject(stub, async (_room, state) =>
     listEvents(state.storage).map((row) => row.entry),
   );
+
+/** A 4 odd of express milestone 1 (amber 1, teal 3, violet 5, coral 7), a fifth
+ *  odd card (amber 5) and a card that stays (amber 2). */
+export const ODDS = [0, 14, 28, 42];
+export const FIFTH_ODD = 4;
+export const KEPT = 1;
+
+/** Gives the player on turn of a dealt express game, in the play step, the
+ *  cards of `ODDS`, `FIFTH_ODD` and `KEPT`. */
+export const giveOdds = (stub: Awaited<ReturnType<typeof createRoom>>['stub']) =>
+  runInDurableObject(stub, async (_room, { storage }) => {
+    const game = (await getGame(storage))!;
+    const { state } = game;
+    const seat = state.current;
+    const hand = [...ODDS, FIFTH_ODD, KEPT];
+    const all = [...state.players[0].hand, ...state.players[1].hand].concat(
+      state.drawPile,
+      state.discardPile,
+    );
+    const rest = all.filter((card) => !hand.includes(card.id));
+    const players: GameState['players'] = [...state.players];
+    players[seat] = { ...players[seat], hand: hand.map((id) => all.find((c) => c.id === id)!) };
+    players[other(seat)] = { ...players[other(seat)], hand: rest.splice(0, 5) };
+    const discardPile = rest.splice(0, 1);
+    await putGame(storage, {
+      ...game,
+      state: { ...state, players, discardPile, drawPile: rest, step: 'play' },
+    });
+  });
 
 /** A room with both seats filled and both first states read. */
 export async function dealtRoom() {
