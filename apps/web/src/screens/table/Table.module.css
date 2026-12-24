@@ -592,7 +592,8 @@
 }
 
 [data-phone] .flipBanner,
-[data-phone] .otherSideCaption {
+[data-phone] .otherSideCaption,
+[data-phone] .turnLeft {
   font-size: 12px;
 }
 
@@ -661,6 +662,11 @@
 
 [data-compact] .timerLabel {
   line-height: 1.1;
+}
+
+[data-compact] .recap {
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 [data-compact] .stepLine {
