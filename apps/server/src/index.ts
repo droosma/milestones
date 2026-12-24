@@ -144,7 +144,7 @@ async function createGame(
     if (response.ok) {
       if (invitedId !== null) {
         const from = player.name;
-        ctx.waitUntil(notify(env, invitedId, { kind: 'invite', from, mode, gameId, pace }));
+        ctx.waitUntil(notify(env, invitedId, { kind: 'invite', from, mode, race, gameId, pace }));
       }
       return Response.json({ gameId }, { status: 201 });
     }

@@ -199,7 +199,7 @@ describe('the lists', () => {
     await screen.findByText('Ben wants a rematch');
     const text = document.body.textContent;
     expect(text).toContain('Express · Race');
-    expect(text).toContain('Flip · Race · Over several days');
+    expect(text).toContain('Flip · Race · Anytime');
     expect(text).toContain('Dee · Standard · Race');
     // The invite, the request and the open game.
     expect(screen.getAllByText('Express · Race')).toHaveLength(2);
