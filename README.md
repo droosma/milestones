@@ -30,16 +30,17 @@ architecture.
 ## Run it locally
 
 `npm run dev` starts the server (`wrangler dev`, port 8787) and the web app
-(Vite, port 5173). Vite proxies `/api` to the server. Ctrl-C stops both.
+(Vite, port 5173). Vite proxies `/api` to the server. Ctrl-C stops both. The
+variables `SERVER_PORT` and `WEB_PORT` set other ports.
 
 The local server needs no Google account: an API request with `?dev=<name>` acts
 as the test player of that name, for example
 `curl 'http://localhost:8787/api/me?dev=Ana'`. In the app, the sign-in screen offers
 **Play as Ana** and **Play as Ben**.
 
-`npm run e2e` plays a two-tab game in Chromium against these servers, which it
-starts itself, so ports 5173 and 8787 must be free. Install the browser once with
-`npx playwright install chromium`. It is not part of `npm test` or CI.
+`npm run e2e` plays a two-tab game in Chromium against servers of its own, on
+free ports, so several worktrees can run it at the same time. Install the browser
+once with `npx playwright install chromium`. It is not part of `npm test` or CI.
 
 `npm run deploy:check` builds the web app, writes the deploy configuration
 (`apps/server/wrangler.deploy.toml`, git-ignored) and runs a dry-run deploy. It

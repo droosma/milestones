@@ -1674,6 +1674,9 @@ rematch, Ben presses **Play**, and both are in the new game. Run it from the rep
 npm run e2e
 ```
 
-`playwright.config.ts` starts `npm run dev` itself, so ports 5173 and 8787 must
-be free. Install the browser once with `npx playwright install chromium`. The
+`playwright.config.ts` starts the server and the web app itself, on free ports,
+so several worktrees can run the test at the same time. `WEB_PORT` and
+`SERVER_PORT` set the ports instead; a run stops when one of them is in use, and
+never takes a server that already runs. `scripts/dev-ports.mjs` reads both
+variables for `npm run dev` too, where the defaults are 5173 and 8787. Install the browser once with `npx playwright install chromium`. The
 test is not part of `npm test` or CI.
