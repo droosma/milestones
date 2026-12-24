@@ -113,6 +113,7 @@ async function openTable(starter: PlayerIndex = 0, stats: Partial<StatsClient> =
   await vi.waitFor(() => expect(sockets.length).toBe(1));
   join();
   server(state(starter));
+  await screen.findByRole('button', { name: 'Game menu' });
 }
 
 beforeEach(() => {
