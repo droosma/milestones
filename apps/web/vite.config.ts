@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -5,9 +7,13 @@ import react from '@vitejs/plugin-react';
 import { devPorts } from '../../scripts/dev-ports.mjs';
 
 const ports = devPorts();
+const stateDir = process.env['E2E_STATE_DIR'];
 
 export default defineConfig({
   plugins: [react()],
+  // A test run has its own cache. It also holds the lock that lets only one dev
+  // server of a project run.
+  ...(stateDir ? { cacheDir: join(stateDir, 'vite') } : {}),
   // The CSP (public/_headers) allows no `data:` URIs, so no asset is inlined.
   build: { assetsInlineLimit: 0 },
   server: {

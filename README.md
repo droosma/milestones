@@ -39,8 +39,9 @@ as the test player of that name, for example
 **Play as Ana** and **Play as Ben**.
 
 `npm run e2e` plays a two-tab game in Chromium against servers of its own, on
-free ports, so several worktrees can run it at the same time. Install the browser
-once with `npx playwright install chromium`. It is not part of `npm test` or CI.
+free ports and with their own local data, so runs can go at the same time.
+Install the browser once with `npx playwright install chromium`. It is not part
+of `npm test` or CI.
 
 `npm run deploy:check` builds the web app, writes the deploy configuration
 (`apps/server/wrangler.deploy.toml`, git-ignored) and runs a dry-run deploy. It

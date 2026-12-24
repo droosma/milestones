@@ -1674,9 +1674,13 @@ rematch, Ben presses **Play**, and both are in the new game. Run it from the rep
 npm run e2e
 ```
 
-`playwright.config.ts` starts the server and the web app itself, on free ports,
-so several worktrees can run the test at the same time. `WEB_PORT` and
+`playwright.config.ts` starts the server and the web app itself, on free ports.
+Each run has its own local D1 state and Vite cache, in a temporary directory
+that it removes at the end, and its own output directory under
+`apps/web/test-results/`. So two runs do not touch each other, in one checkout or
+in several, and a run does not touch the data of `npm run dev`. `WEB_PORT` and
 `SERVER_PORT` set the ports instead; a run stops when one of them is in use, and
 never takes a server that already runs. `scripts/dev-ports.mjs` reads both
-variables for `npm run dev` too, where the defaults are 5173 and 8787. Install the browser once with `npx playwright install chromium`. The
-test is not part of `npm test` or CI.
+variables for `npm run dev` too, where the defaults are 5173 and 8787. Install
+the browser once with `npx playwright install chromium`. The test is not part of
+`npm test` or CI.
