@@ -14,6 +14,7 @@ export type StatsRow = {
   startedFirst: boolean;
   summary: SeatSummary;
   bot: boolean;
+  relaxed?: boolean;
 };
 
 const PACE_GAMES = 20;
@@ -71,7 +72,13 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
     strikes,
     drops: sum((summary) => summary.drops),
     reconnects: sum((summary) => summary.reconnects),
-    medianTurnMs: median(rows.slice(-PACE_GAMES).flatMap((row) => row.summary.turnMs)),
+    // Live games only: a turn of a relaxed game can take days.
+    medianTurnMs: median(
+      rows
+        .filter((row) => !row.relaxed)
+        .slice(-PACE_GAMES)
+        .flatMap((row) => row.summary.turnMs),
+    ),
     milestonesPerHand: ratio(
       sum((summary) => summary.milestones),
       hands,

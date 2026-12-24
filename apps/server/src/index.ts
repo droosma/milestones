@@ -9,7 +9,8 @@ import { addGameInvite, removeGameInvite } from './gameInvites.js';
 import { friendById } from './friends.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
-import { endInvite } from './inviteRoutes.js';
+import { inviteTtlMs } from './clock.js';
+import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
@@ -24,6 +25,8 @@ const CreateGame = z.object({
   friendshipId: z.string().optional(),
   /** The bot takes the second seat. The web app starts using it in #480. */
   opponent: z.literal('bot').optional(),
+  /** `relaxed`, for an invite to a friend only: turns of days. */
+  pace: z.enum(['live', 'relaxed']).optional(),
 });
 
 const unavailable = () => Response.json({ error: 'unavailable' }, { status: 503 });
@@ -43,13 +46,19 @@ async function forgetNewGame(env: Env, gameId: string): Promise<void> {
  *  bot as opponent the game starts at once. */
 async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
   const body = CreateGame.safeParse(await request.json().catch(() => undefined));
-  if (!body.success || (body.data.opponent && body.data.friendshipId !== undefined)) {
+  if (
+    !body.success ||
+    (body.data.opponent && body.data.friendshipId !== undefined) ||
+    (body.data.pace === 'relaxed' && body.data.friendshipId === undefined)
+  ) {
     return new Response('Bad request', { status: 400 });
   }
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();
   const { mode, friendshipId, opponent } = body.data;
   const bot = opponent === 'bot' ? (true as const) : undefined;
+  const relaxed = body.data.pace === 'relaxed';
+  const pace = relaxed ? ('relaxed' as const) : undefined;
   let invitedId: string | null = null;
   if (friendshipId !== undefined) {
     invitedId = await friendById(env.DB, friendshipId, player.id);
@@ -60,7 +69,8 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
   // The place is taken before the room exists: no row, no room.
   const openedAt = Date.now();
   try {
-    const row = { gameId, playerId: player.id, mode, openedAt, bot };
+    const endsAt = invitedId === null ? undefined : openedAt + inviteTtlMs(pace);
+    const row = { gameId, playerId: player.id, mode, openedAt, bot, relaxed, endsAt };
     if (!(await claimOpenGame(env.DB, row))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
@@ -69,7 +79,8 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
     return unavailable();
   }
   if (invitedId !== null) {
-    const invite = { gameId, askerId: player.id, askedId: invitedId, mode, askedAt: openedAt };
+    const askedAt = openedAt;
+    const invite = { gameId, askerId: player.id, askedId: invitedId, mode, askedAt, relaxed };
     let openInvite: string | null;
     try {
       openInvite = await addGameInvite(env.DB, invite);
@@ -91,6 +102,7 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
     rematchOf: null,
     ...(bot && { bot }),
     ...(invitedId !== null && { invitedId, createdAt: openedAt }),
+    ...(pace && { pace }),
   };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
@@ -237,9 +249,10 @@ export default {
       );
     }
     const inviteOf = /^\/api\/games\/([^/]+)\/invite$/.exec(pathname)?.[1];
-    if (inviteOf !== undefined && request.method === 'DELETE') {
+    if (inviteOf !== undefined && (request.method === 'POST' || request.method === 'DELETE')) {
+      const answer = request.method === 'POST' ? acceptInvite : endInvite;
       return forPlayer(request, env, (player) =>
-        sameOrigin(request, env) ? endInvite(env, inviteOf, player.id) : forbidden(),
+        sameOrigin(request, env) ? answer(env, inviteOf, player) : forbidden(),
       );
     }
     const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];

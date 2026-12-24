@@ -175,8 +175,8 @@ export const Joined = z.object({
 
 /** The game as the viewer sees it now. `deadline` is when the time of the
  *  current turn is over, in epoch milliseconds, and lies in the past after
- *  that; null before the deal, after the end and in a relaxed game, which has
- *  no turn timer. `seedHash` is the hex SHA-256 of
+ *  that; null before the deal, after the end and in a game against the bot,
+ *  which has no turn timer. `seedHash` is the hex SHA-256 of
  *  the shuffle seed, null before the deal. `lastHandEnd` comes only with the
  *  first state of a socket that joins a running game after its first hand: the
  *  events of the change that ended the last hand that say how it ended, as the

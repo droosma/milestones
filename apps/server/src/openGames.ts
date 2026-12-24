@@ -1,28 +1,35 @@
 // The open games of each player on D1 (migrations/0002_open_games.sql), which
-// the limit of DESIGN.md section 2 counts.
+// the limit of DESIGN.md section 2 counts and the list of games shows.
 
 import type { ProfileId } from '@milestones/engine';
 import type { OpenGameItem } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
-import { IDLE_GAME_MS, RELAXED_IDLE_GAME_MS } from './clock.js';
+import { BOT_IDLE_GAME_MS, IDLE_GAME_MS, RELAXED_IDLE_GAME_MS } from './clock.js';
 
 export const MAX_OPEN_GAMES = 5;
 
 /** A room renews the rows of its game with a move when this long has passed. */
 export const RENEW_AFTER_MS = 60 * 60 * 1000;
 
-/** A room ends 24 hours after its last move, one with the bot after 30 days,
- *  and a row is at most `RENEW_AFTER_MS` older than that move, so an older row
+/** A room ends 24 hours after its last move, a relaxed one after 14 days, one
+ *  with the bot after 30 days, and a row is at most `RENEW_AFTER_MS` older than that move, so an older row
  *  is a missed removal. */
 const MAX_AGE_MS = IDLE_GAME_MS + RENEW_AFTER_MS;
-const MAX_BOT_AGE_MS = RELAXED_IDLE_GAME_MS + RENEW_AFTER_MS;
+const MAX_RELAXED_AGE_MS = RELAXED_IDLE_GAME_MS + RENEW_AFTER_MS;
+const MAX_BOT_AGE_MS = BOT_IDLE_GAME_MS + RENEW_AFTER_MS;
 
 /** Whether the row of `table` still counts, with the oldest times that do for a
- *  live game and for one against the bot in the two parameters. */
-const counts = (table: string, live: string, bot: string) =>
+ *  live game, a relaxed one and one against the bot in the three parameters. */
+const counts = (table: string, live: string, relaxed: string, bot: string) =>
   `COALESCE(${table}.moved_at, ${table}.opened_at) >=
-     CASE ${table}.bot WHEN 1 THEN ${bot} ELSE ${live} END`;
+     CASE WHEN ${table}.bot = 1 THEN ${bot}
+          WHEN ${table}.relaxed = 1 THEN ${relaxed}
+          ELSE ${live} END`;
+
+/** The parameters of `counts` at `now`. */
+const oldest = (now: number) =>
+  [now - MAX_AGE_MS, now - MAX_RELAXED_AGE_MS, now - MAX_BOT_AGE_MS] as const;
 
 export type OpenGame = {
   gameId: string;
@@ -30,6 +37,10 @@ export type OpenGame = {
   mode: ProfileId;
   openedAt: number;
   bot?: boolean | undefined;
+  /** A relaxed game between two players. */
+  relaxed?: boolean | undefined;
+  /** When the invite to the game ends, for a game that waits for a friend. */
+  endsAt?: number | undefined;
 };
 
 /** Adds the row unless the player is at the limit. One statement counts and
@@ -38,27 +49,29 @@ export type OpenGame = {
  *  row. `replaces` is a finished game whose row no longer counts. */
 export async function claimOpenGame(
   db: D1Database,
-  { gameId, playerId, mode, openedAt, bot = false }: OpenGame,
+  { gameId, playerId, mode, openedAt, bot = false, relaxed = false, endsAt }: OpenGame,
   replaces: string | null = null,
 ): Promise<boolean> {
   const { meta } = await db
     .prepare(
-      `INSERT OR IGNORE INTO open_games (game_id, player_id, mode, opened_at, bot)
-       SELECT ?1, ?2, ?3, ?4, ?8
+      `INSERT OR IGNORE INTO open_games
+         (game_id, player_id, mode, opened_at, bot, relaxed, ends_at)
+       SELECT ?1, ?2, ?3, ?4, ?7, ?8, ?9
        WHERE (SELECT COUNT(*) FROM open_games
-              WHERE player_id = ?2 AND ${counts('open_games', '?5', '?9')}
-                AND game_id IS NOT ?6) < ?7`,
+              WHERE player_id = ?2 AND ${counts('open_games', '?10', '?11', '?12')}
+                AND game_id IS NOT ?5) < ?6`,
     )
     .bind(
       gameId,
       playerId,
       mode,
       openedAt,
-      openedAt - MAX_AGE_MS,
       replaces,
       MAX_OPEN_GAMES,
       bot ? 1 : 0,
-      openedAt - MAX_BOT_AGE_MS,
+      relaxed ? 1 : 0,
+      endsAt ?? null,
+      ...oldest(openedAt),
     )
     .run();
   if (meta.changes > 0) {
@@ -71,15 +84,20 @@ export async function claimOpenGame(
   return there !== null;
 }
 
-/** Keeps the rows of a game with a move at `movedAt` from getting too old. */
-export async function renewOpenGame(
+/** Brings the rows of a game up to its move at `movedAt`: whose turn it is and
+ *  until when. It also keeps them from getting too old. A write that comes after
+ *  that of a later move changes nothing. */
+export async function followOpenGame(
   db: D1Database,
   gameId: string,
-  movedAt: number,
+  { movedAt, turnOf, endsAt }: { movedAt: number; turnOf: string | null; endsAt: number | null },
 ): Promise<void> {
   await db
-    .prepare('UPDATE open_games SET moved_at = ? WHERE game_id = ?')
-    .bind(movedAt, gameId)
+    .prepare(
+      `UPDATE open_games SET moved_at = ?2, turn = (player_id = ?3), ends_at = ?4
+       WHERE game_id = ?1 AND (moved_at IS NULL OR moved_at <= ?2)`,
+    )
+    .bind(gameId, movedAt, turnOf, endsAt)
     .run();
 }
 
@@ -97,9 +115,9 @@ export async function listOpenGames(
   const { results } = await db
     .prepare(
       `SELECT game_id AS gameId, player_id AS playerId, mode, opened_at AS openedAt
-       FROM open_games WHERE player_id = ?1 AND ${counts('open_games', '?2', '?3')}`,
+       FROM open_games WHERE player_id = ?1 AND ${counts('open_games', '?2', '?3', '?4')}`,
     )
-    .bind(playerId, now - MAX_AGE_MS, now - MAX_BOT_AGE_MS)
+    .bind(playerId, ...oldest(now))
     .all<OpenGame>();
   return results;
 }
@@ -113,15 +131,28 @@ export async function listOpenGameItems(
   const { results } = await db
     .prepare(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
-         CASE mine.bot WHEN 1 THEN ?4 ELSE players.name END AS opponent, mine.bot
+         CASE mine.bot WHEN 1 THEN ?5 ELSE players.name END AS opponent, mine.bot,
+         mine.relaxed, mine.turn, mine.ends_at AS endsAt
        FROM open_games mine
        LEFT JOIN open_games theirs
          ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
        LEFT JOIN players ON players.id = theirs.player_id
-       WHERE mine.player_id = ?1 AND ${counts('mine', '?2', '?3')}
+       WHERE mine.player_id = ?1 AND ${counts('mine', '?2', '?3', '?4')}
        ORDER BY mine.opened_at DESC, mine.game_id`,
     )
-    .bind(playerId, now - MAX_AGE_MS, now - MAX_BOT_AGE_MS, BOT_NAME)
-    .all<Omit<OpenGameItem, 'bot'> & { bot: number }>();
-  return results.map(({ bot, ...item }) => ({ ...item, ...(bot === 1 && { bot: true as const }) }));
+    .bind(playerId, ...oldest(now), BOT_NAME)
+    .all<
+      Omit<OpenGameItem, 'bot' | 'pace' | 'yourTurn'> & {
+        bot: number;
+        relaxed: number;
+        turn: number | null;
+      }
+    >();
+  return results.map(({ bot, relaxed, turn, ...item }) => ({
+    ...item,
+    pace: bot === 1 || relaxed === 1 ? 'relaxed' : 'live',
+    // The bot plays its turn at once, so its rows do not follow the turns.
+    yourTurn: bot === 1 || turn === 1,
+    ...(bot === 1 && { bot: true as const }),
+  }));
 }

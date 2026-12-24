@@ -262,7 +262,17 @@ describe('an accepted rematch', () => {
     rematches: [],
     friendRequests: [],
     invites: [],
-    open: [{ gameId: 'next', mode: 'flip', openedAt: 2000, opponent: 'Ben' }],
+    open: [
+      {
+        gameId: 'next',
+        mode: 'flip',
+        openedAt: 2000,
+        pace: 'live',
+        yourTurn: false,
+        endsAt: null,
+        opponent: 'Ben',
+      },
+    ],
     finished: [
       {
         gameId: 'done',

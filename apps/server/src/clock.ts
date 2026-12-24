@@ -1,4 +1,4 @@
-// The times of a GameRoom: how long a live turn lasts and when the one alarm of
+// The times of a GameRoom: how long a turn lasts and when the one alarm of
 // a Durable Object must fire next.
 
 import { type ProfileId, getProfile } from '@milestones/engine';
@@ -13,6 +13,12 @@ export const JOIN_TIMEOUT_MS = 10 * 60 * 1000;
  *  deal of its room, from the time the game was created. */
 export const INVITE_TTL_MS = JOIN_TIMEOUT_MS;
 
+/** How long a relaxed invite waits for the friend (DESIGN.md section 7). */
+export const RELAXED_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const inviteTtlMs = (pace: Room['pace']) =>
+  pace === 'relaxed' ? RELAXED_INVITE_TTL_MS : INVITE_TTL_MS;
+
 /** How long a room waits to try again after D1 did not take the end of an
  *  invite. */
 export const INVITE_RETRY_MS = 5000;
@@ -20,16 +26,27 @@ export const INVITE_RETRY_MS = 5000;
 /** How long a running live game is kept without a move. */
 export const IDLE_GAME_MS = 24 * 60 * 60 * 1000;
 
-/** How long a running relaxed game is kept without a move. */
-export const RELAXED_IDLE_GAME_MS = 30 * IDLE_GAME_MS;
+/** How long a running relaxed game between two players is kept without a
+ *  move. */
+export const RELAXED_IDLE_GAME_MS = 14 * IDLE_GAME_MS;
+
+/** How long a running game against the bot is kept without a move. */
+export const BOT_IDLE_GAME_MS = 30 * IDLE_GAME_MS;
+
+/** The time of a turn in a relaxed game between two players. */
+export const RELAXED_TURN_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** The time before a move of the bot while a player watches, so that the moves
  *  can be followed. */
 export const BOT_DELAY_MS = 1000;
 
 /** How long the running game of the room is kept without a move. */
-export const idleMs = ({ pace }: Room) =>
-  pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
+export const idleMs = ({ pace, seats }: Room) => {
+  if (seats[1].bot) {
+    return BOT_IDLE_GAME_MS;
+  }
+  return pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
+};
 
 /** The least time between a move and a claim of the other player, so that a
  *  claim cannot overtake a player who moves just before. */
@@ -57,13 +74,15 @@ export function turnSeconds(mode: ProfileId): number {
   return getProfile(mode).turnSeconds;
 }
 
+/** The time of a turn of the room, in milliseconds. */
+export const turnLengthMs = ({ mode, pace }: Room) =>
+  pace === 'relaxed' ? RELAXED_TURN_MS : turnSeconds(mode) * 1000;
+
 /** When the turn is over after a move that did not end it. The turn keeps its
  *  time, but a move made after it gives the full time again, and the other
  *  player cannot claim right after a move. */
-export function deadlineAfterMove(mode: ProfileId, deadline: number, now: number): number {
-  return now >= deadline
-    ? now + turnSeconds(mode) * 1000
-    : Math.max(deadline, now + CLAIM_QUIET_MS);
+export function deadlineAfterMove(length: number, deadline: number, now: number): number {
+  return now >= deadline ? now + length : Math.max(deadline, now + CLAIM_QUIET_MS);
 }
 
 const SAVE_RETRY_MS = 5000;
@@ -76,7 +95,8 @@ export function saveDelay(attempts: number): number {
 }
 
 /** When the alarm of the room must fire: the expiry before the deal,
- *  then the next move of the bot and the end of a running game without a move
+ *  then the next move of the bot, the next try to write the rows of the open
+ *  games and the end of a running game without a move
  *  (the end of a turn does nothing by itself), and after the end the
  *  earliest of the save, the rematch retry, the end of an unanswered rematch
  *  vote and, once saved, the deletion.
@@ -91,8 +111,12 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
         ending.saved ? ending.endedAt + KEEP_FINISHED_MS : null,
       ]
     : game
-      ? [game.movedAt + idleMs(room), game.botAt ?? null]
-      : [(room.waitingSince ?? room.createdAt) + JOIN_TIMEOUT_MS];
+      ? [game.movedAt + idleMs(room), game.botAt ?? null, game.rowDue?.at ?? null]
+      : [
+          room.invitedId !== undefined && !room.seats[1].playerId
+            ? room.createdAt + inviteTtlMs(room.pace)
+            : (room.waitingSince ?? room.createdAt) + JOIN_TIMEOUT_MS,
+        ];
   const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;
 }

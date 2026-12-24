@@ -52,6 +52,10 @@ export const PlayerStats = z.object({
 });
 export type PlayerStats = z.infer<typeof PlayerStats>;
 
+/** `relaxed` has turns of days, or no turn timer against the bot. */
+export const Pace = z.enum(['live', 'relaxed']);
+export type Pace = z.infer<typeof Pace>;
+
 /** An open game as `GET /api/me/games` lists it. */
 export const OpenGameItem = z.object({
   gameId: z.string(),
@@ -61,6 +65,12 @@ export const OpenGameItem = z.object({
   opponent: z.string().nullable(),
   /** The opponent is the bot, not a person. */
   bot: z.literal(true).optional(),
+  pace: Pace,
+  /** False while the game is not dealt. */
+  yourTurn: z.boolean(),
+  /** When the time of the turn is over, which can be past, or before the deal
+   *  when the invite ends; null without either. */
+  endsAt: z.number().nullable(),
 });
 export type OpenGameItem = z.infer<typeof OpenGameItem>;
 
@@ -96,8 +106,9 @@ export const RematchItem = z.object({
 export type RematchItem = z.infer<typeof RematchItem>;
 
 /** An invite to a game that waits for this player, as `GET /api/me/games`
- *  lists it: the shape of a rematch request, with the waiting game. */
-export const InviteItem = RematchItem;
+ *  lists it: the shape of a rematch request, with the waiting game and its
+ *  pace. */
+export const InviteItem = RematchItem.extend({ pace: Pace });
 export type InviteItem = z.infer<typeof InviteItem>;
 
 /** The reply with status 409 of `POST /api/games` when the two players have an

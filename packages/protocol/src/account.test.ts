@@ -20,7 +20,15 @@ describe('the account replies', () => {
   });
 
   it('allow an opponent who is gone', () => {
-    const game = { gameId: 'g', mode: 'flip', openedAt: 1, opponent: null };
+    const game = {
+      gameId: 'g',
+      mode: 'flip',
+      openedAt: 1,
+      opponent: null,
+      pace: 'live',
+      yourTurn: false,
+      endsAt: null,
+    };
     expect(
       MyGames.safeParse({
         open: [game],

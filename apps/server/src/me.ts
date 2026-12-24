@@ -65,7 +65,7 @@ export async function deleteMe(request: Request, env: Env, player: Player): Prom
   }
   // The games that wait for this player end first, so that none stays behind.
   for (const gameId of await listInvitedGameIds(env.DB, player.id)) {
-    if ((await endInvite(env, gameId, player.id)).status === 503) {
+    if ((await endInvite(env, gameId, player)).status === 503) {
       return Response.json({ error: 'unavailable' }, { status: 503 });
     }
   }

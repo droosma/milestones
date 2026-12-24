@@ -92,7 +92,15 @@ const SAMPLE_FRIENDS = [
 function sampleGames(now: number): MyGames {
   return {
     open: [
-      { gameId: 'open-1', mode: 'standard', openedAt: now - 2 * HOUR_MS, opponent: 'Jonas V.' },
+      {
+        gameId: 'open-1',
+        mode: 'standard',
+        openedAt: now - 2 * HOUR_MS,
+        opponent: 'Jonas V.',
+        pace: 'live',
+        yourTurn: true,
+        endsAt: null,
+      },
     ],
     finished: [
       {

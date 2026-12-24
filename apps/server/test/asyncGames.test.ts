@@ -1,0 +1,365 @@
+// Relaxed games between two friends (DESIGN.md sections 6 and 7).
+import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type PlayerIndex, faceOf, other } from '@milestones/engine';
+import { MyGames } from '@milestones/protocol';
+
+import { RELAXED_IDLE_GAME_MS, RELAXED_INVITE_TTL_MS, RELAXED_TURN_MS } from '../src/clock.js';
+import { askFriend } from '../src/friends.js';
+import { listStatsRows } from '../src/games.js';
+import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
+import {
+  ORIGIN,
+  START,
+  type SignedIn,
+  connectAs,
+  nextOf,
+  readLog,
+  readStorage,
+  setClock,
+  signIn,
+} from './helpers.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const version = env.CF_VERSION.id;
+let now = START;
+const advance = (ms: number) => setClock((now += ms));
+
+beforeEach(async () => {
+  setClock((now = START));
+  await env.DB.prepare('DELETE FROM game_invites').run();
+});
+
+afterEach(() => {
+  env.CF_VERSION.id = version;
+  vi.restoreAllMocks();
+});
+
+const call = (method: string, path: string, { cookie }: SignedIn, body?: object) =>
+  SELF.fetch(`${ORIGIN}${path}`, {
+    method,
+    headers: { cookie, origin: ORIGIN },
+    ...(body && { body: JSON.stringify(body) }),
+  });
+
+const gamesOf = async (player: SignedIn) =>
+  MyGames.parse(await (await call('GET', '/api/me/games', player)).json());
+
+const openIds = async ({ id }: SignedIn) =>
+  (await listOpenGames(env.DB, id, now)).map((game) => game.gameId);
+
+const stubOf = (gameId: string) => env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+
+async function friends() {
+  const [ana, bo] = [await signIn('Ana'), await signIn('Bo')];
+  await askFriend(env.DB, ana.id, bo.id, 0);
+  await askFriend(env.DB, bo.id, ana.id, 0);
+  const { id: friendshipId } = (await env.DB.prepare(
+    'SELECT id FROM friendships WHERE asker_id = ?',
+  )
+    .bind(ana.id)
+    .first<{ id: string }>())!;
+  return { ana, bo, friendshipId };
+}
+
+/** Ana invited Bo to a relaxed game; nobody is connected. */
+async function invited() {
+  const two = await friends();
+  const response = await call('POST', '/api/games', two.ana, {
+    mode: 'express',
+    friendshipId: two.friendshipId,
+    pace: 'relaxed',
+  });
+  expect(response.status).toBe(201);
+  const { gameId } = await response.json<{ gameId: string }>();
+  return { ...two, gameId, stub: stubOf(gameId) };
+}
+
+const accept = (gameId: string, player: SignedIn) =>
+  call('POST', `/api/games/${gameId}/invite`, player);
+
+async function dealt() {
+  const game = await invited();
+  expect((await accept(game.gameId, game.bo)).status).toBe(200);
+  return game;
+}
+
+type Game = Awaited<ReturnType<typeof dealt>>;
+
+const seatOf = (game: Game, seat: PlayerIndex) => [game.ana, game.bo][seat]!;
+const onTurn = async (game: Game) => (await readStorage(game.stub)).game!.state.current;
+
+/** Connects, reads `joined` and the state. */
+async function sit(game: Game, player: SignedIn) {
+  const client = await connectAs(game.gameId, player);
+  client.join();
+  await nextOf(client, 'joined');
+  const state = await nextOf(client, 'state');
+  return { ...client, state };
+}
+type Client = Awaited<ReturnType<typeof sit>>;
+
+async function send(client: Client, intent: object) {
+  client.send(JSON.stringify(intent));
+  await nextOf(client, 'events');
+  return nextOf(client, 'state');
+}
+
+/** The player on turn comes alone, draws, discards and leaves. */
+async function turn(game: Game) {
+  const seat = await onTurn(game);
+  const client = await sit(game, seatOf(game, seat));
+  await send(client, { type: 'draw', source: 'pile' });
+  const { hand } = (await readStorage(game.stub)).game!.state.players[seat];
+  const card = hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
+  await send(client, { type: 'discard', cardId: card.id });
+  client.close();
+  return seat;
+}
+
+/** What the list of each player says about the game. */
+async function listed(game: Game) {
+  const lists = [await gamesOf(game.ana), await gamesOf(game.bo)];
+  return lists.map(({ open }) => open.find(({ gameId }) => gameId === game.gameId));
+}
+
+/** Waits until both lists say whose turn it is, until the time of the room. */
+async function expectListed(game: Game) {
+  const stored = (await readStorage(game.stub)).game!;
+  await vi.waitFor(async () => {
+    const [ana, bo] = await listed(game);
+    for (const [seat, item] of [ana, bo].entries()) {
+      expect(item).toMatchObject({
+        pace: 'relaxed',
+        yourTurn: seat === stored.state.current,
+        endsAt: stored.deadline,
+      });
+    }
+  });
+}
+
+describe('a relaxed invite', () => {
+  it('shows for 7 days, and counts for the one who asked', async () => {
+    const game = await invited();
+    const { ana, bo, gameId } = game;
+    const endsAt = START + RELAXED_INVITE_TTL_MS;
+    advance(RELAXED_INVITE_TTL_MS - 1);
+
+    expect((await gamesOf(bo)).invites).toEqual([
+      { gameId, mode: 'express', opponent: 'Ana', endsAt, pace: 'relaxed' },
+    ]);
+    expect((await gamesOf(ana)).open).toMatchObject([
+      { gameId, pace: 'relaxed', yourTurn: false, endsAt },
+    ]);
+    expect(await openIds(bo)).toEqual([]);
+    expect((await readStorage(game.stub)).alarm).toBe(endsAt);
+  });
+
+  it('deals when the friend accepts after days, with nobody connected', async () => {
+    const game = await invited();
+    advance(6 * DAY);
+
+    const response = await accept(game.gameId, game.bo);
+
+    expect(await response.json()).toEqual({ gameId: game.gameId });
+    const { room, game: stored } = await readStorage(game.stub);
+    expect(room.seats.map((seat) => seat.connected)).toEqual([false, false]);
+    expect(stored!.deadline).toBe(now + RELAXED_TURN_MS);
+    expect((await gamesOf(game.bo)).invites).toEqual([]);
+    await expectListed(game);
+    // A repeat changes nothing.
+    expect((await accept(game.gameId, game.bo)).status).toBe(200);
+    expect((await readStorage(game.stub)).game!.seed).toBe(stored!.seed);
+  });
+
+  it('deals also when the friend joins with a socket', async () => {
+    const game = await invited();
+
+    const client = await sit(game, game.bo);
+
+    expect(client.state.deadline).toBe(START + RELAXED_TURN_MS);
+    await expectListed(game);
+  });
+
+  it('is over after 7 days', async () => {
+    const game = await invited();
+    advance(RELAXED_INVITE_TTL_MS);
+
+    expect((await accept(game.gameId, game.bo)).status).toBe(404);
+    expect(await openIds(game.ana)).toEqual([]);
+  });
+
+  it('is accepted by the invited friend only, and not at the limit of 5', async () => {
+    const game = await invited();
+    expect((await accept(game.gameId, game.ana)).status).toBe(404);
+    expect((await accept('not-an-id', game.bo)).status).toBe(404);
+    for (let place = 0; place < MAX_OPEN_GAMES; place += 1) {
+      const row = { gameId: crypto.randomUUID(), playerId: game.bo.id, mode: 'flip' } as const;
+      await claimOpenGame(env.DB, { ...row, openedAt: now });
+    }
+
+    const response = await accept(game.gameId, game.bo);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'too-many-games' });
+    expect((await readStorage(game.stub)).game).toBeUndefined();
+  });
+
+  it('needs a friend, and a live invite cannot be accepted this way', async () => {
+    const { ana, bo, friendshipId } = await friends();
+    const link = await call('POST', '/api/games', ana, { mode: 'express', pace: 'relaxed' });
+    expect(link.status).toBe(400);
+
+    const live = await call('POST', '/api/games', ana, { mode: 'express', friendshipId });
+    const { gameId } = await live.json<{ gameId: string }>();
+
+    expect((await accept(gameId, bo)).status).toBe(404);
+  });
+});
+
+describe('a relaxed game', () => {
+  it('is played without the two ever being online together, and lists each turn', async () => {
+    const game = await dealt();
+
+    for (let count = 0; count < 4; count += 1) {
+      advance(2 * DAY);
+      await turn(game);
+      await expectListed(game);
+    }
+    // Closing the app is no drop.
+    expect((await readLog(game.stub)).map(({ type }) => type)).not.toContain('drop');
+    expect((await readLog(game.stub)).map(({ type }) => type)).not.toContain('rejoin');
+  });
+
+  it('shows the moves to both when they are connected', async () => {
+    const game = await dealt();
+    const seat = await onTurn(game);
+    const mover = await sit(game, seatOf(game, seat));
+    const watcher = await sit(game, seatOf(game, other(seat)));
+    // The other one sees that the mover is there, and the mover the watcher.
+    await nextOf(mover, 'state');
+
+    await send(mover, { type: 'draw', source: 'pile' });
+
+    await nextOf(watcher, 'events');
+    expect((await nextOf(watcher, 'state')).view.current).toBe(seat);
+  });
+
+  it('makes no move after 3 days, and takes a late one', async () => {
+    const game = await dealt();
+    const { game: before } = await readStorage(game.stub);
+    advance(RELAXED_TURN_MS + DAY);
+    await runDurableObjectAlarm(game.stub);
+    expect((await readStorage(game.stub)).game!.state).toEqual(before!.state);
+
+    const seat = await onTurn(game);
+    const client = await sit(game, seatOf(game, seat));
+    const state = await send(client, { type: 'draw', source: 'pile' });
+
+    expect(state.view).toMatchObject({ status: 'playing', current: seat });
+    expect(state.deadline).toBe(now + RELAXED_TURN_MS);
+    await expectListed(game);
+  });
+
+  it('lets the other player claim it after 3 days, not before', async () => {
+    const game = await dealt();
+    const seat = await onTurn(game);
+    advance(RELAXED_TURN_MS - 1);
+    const client = await sit(game, seatOf(game, other(seat)));
+    client.send(JSON.stringify({ type: 'claimTimeout' }));
+    expect(await nextOf(client, 'error')).toMatchObject({ code: 'claim-too-early' });
+
+    advance(1);
+    client.send(JSON.stringify({ type: 'claimTimeout' }));
+
+    await nextOf(client, 'events');
+    await nextOf(client, 'state');
+    expect(await nextOf(client, 'gameOver')).toMatchObject({ endReason: 'timeout-forfeit' });
+    await vi.waitFor(async () => expect(await openIds(game.ana)).toEqual([]));
+    const [row] = await listStatsRows(env.DB, seatOf(game, seat).id);
+    expect(row).toMatchObject({ won: false, relaxed: true, bot: false });
+  });
+
+  it('ends without a result after 14 days without a move', async () => {
+    const game = await dealt();
+    advance(RELAXED_IDLE_GAME_MS - 1);
+    expect(await openIds(game.bo)).toEqual([game.gameId]);
+    await runDurableObjectAlarm(game.stub);
+    expect((await readStorage(game.stub)).game).toBeDefined();
+
+    advance(1);
+    await runDurableObjectAlarm(game.stub);
+
+    await vi.waitFor(async () => expect(await openIds(game.ana)).toEqual([]));
+    expect(await openIds(game.bo)).toEqual([]);
+    expect(await listStatsRows(env.DB, game.ana.id)).toEqual([]);
+  });
+
+  it('goes on after a deploy between turns, with the same time', async () => {
+    const game = await dealt();
+    await turn(game);
+    const { game: before } = await readStorage(game.stub);
+    env.CF_VERSION.id = 'next-version';
+    advance(DAY);
+
+    await turn(game);
+
+    expect((await readStorage(game.stub)).game!.state.current).not.toBe(before!.state.current);
+    await expectListed(game);
+  });
+
+  it('writes the list again after a failed write', async () => {
+    const game = await dealt();
+    await expectListed(game);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await env.DB.prepare('ALTER TABLE open_games RENAME TO open_games_away').run();
+    const seat = await onTurn(game);
+    const client = await sit(game, seatOf(game, seat)).catch(() => undefined);
+    await send(client!, { type: 'draw', source: 'pile' });
+    const { hand } = (await readStorage(game.stub)).game!.state.players[seat];
+    const card = hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
+    await send(client!, { type: 'discard', cardId: card.id });
+    await vi.waitFor(async () => {
+      expect(logged).toHaveBeenCalled();
+      expect((await readStorage(game.stub)).game!.rowDue?.attempts).toBe(1);
+    });
+    await env.DB.prepare('ALTER TABLE open_games_away RENAME TO open_games').run();
+
+    advance(60_000);
+    await runDurableObjectAlarm(game.stub);
+
+    await expectListed(game);
+    expect((await readStorage(game.stub)).game!.rowDue).toBeUndefined();
+  });
+
+  it('resigns as a live game does, and a rematch stays relaxed and deals at once', async () => {
+    const game = await dealt();
+    const client = await sit(game, game.ana);
+    await send(client, { type: 'resign' });
+    expect(await nextOf(client, 'gameOver')).toMatchObject({ endReason: 'resign', winner: 1 });
+    client.send(JSON.stringify({ type: 'rematch' }));
+    await nextOf(client, 'gameOver');
+    client.close();
+
+    const response = await call('POST', `/api/games/${game.gameId}/rematch`, game.bo);
+
+    expect(response.status).toBe(200);
+    const { gameId } = await response.json<{ gameId: string }>();
+    const next = { ...game, gameId, stub: stubOf(gameId) };
+    const { room, game: stored } = await readStorage(next.stub);
+    expect(room.pace).toBe('relaxed');
+    expect(stored!.deadline).toBe(now + RELAXED_TURN_MS);
+    await expectListed(next);
+  });
+
+  it('counts toward the limit of 5 of both', async () => {
+    const game = await dealt();
+    advance(10 * DAY);
+
+    expect(await openIds(game.ana)).toEqual([game.gameId]);
+    expect(await openIds(game.bo)).toEqual([game.gameId]);
+  });
+});

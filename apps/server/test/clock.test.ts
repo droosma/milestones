@@ -7,6 +7,7 @@ import {
   IDLE_GAME_MS,
   JOIN_TIMEOUT_MS,
   KEEP_FINISHED_MS,
+  RELAXED_INVITE_TTL_MS,
   REMATCH_TTL_MS,
   deadlineAfterMove,
   nextAlarm,
@@ -16,7 +17,7 @@ import {
 } from '../src/clock.js';
 import type { Room, StoredGame } from '../src/storage.js';
 
-const room = { createdAt: 1_000 } as Room;
+const room = { createdAt: 1_000, seats: [{}, {}] } as unknown as Room;
 const game = (movedAt: number) => ({ movedAt }) as StoredGame;
 
 describe('turnSeconds', () => {
@@ -44,13 +45,33 @@ describe('nextAlarm', () => {
   });
 });
 
+describe('the times of a relaxed room', () => {
+  const relaxed = { ...room, pace: 'relaxed', invitedId: 'bo' } as Room;
+  const bot = { ...relaxed, seats: [{}, { bot: true }] } as unknown as Room;
+  const dealt = { ...relaxed, seats: [{}, { playerId: 'bo' }] } as unknown as Room;
+
+  it('waits 7 days for the friend', () => {
+    expect(nextAlarm(relaxed, null, 2_000)).toBe(1_000 + RELAXED_INVITE_TTL_MS);
+  });
+
+  it('keeps a game between two players 14 days, one against the bot 30', () => {
+    expect(nextAlarm(dealt, game(1_500), 2_000)).toBe(1_500 + 14 * IDLE_GAME_MS);
+    expect(nextAlarm(bot, game(1_500), 2_000)).toBe(1_500 + 30 * IDLE_GAME_MS);
+  });
+
+  it('fires for the next write of the open games', () => {
+    const due = { ...game(1_500), rowDue: { at: 7_000, attempts: 1 } };
+    expect(nextAlarm(dealt, due, 2_000)).toBe(7_000);
+  });
+});
+
 describe('deadlineAfterMove', () => {
   it.each([
     ['keeps the time of the turn', 10_000, 60_000],
     ['leaves a claim some seconds after a move at the end', 55_000, 55_000 + CLAIM_QUIET_MS],
     ['gives the full time again after it is over', 60_000, 120_000],
   ])('%s', (_case, now, expected) => {
-    expect(deadlineAfterMove('express', 60_000, now)).toBe(expected);
+    expect(deadlineAfterMove(60_000, 60_000, now)).toBe(expected);
   });
 });
 
