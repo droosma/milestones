@@ -217,13 +217,6 @@
 /* Says that the opponent asked for a rematch. It stays in the page while
    empty, so a screen reader announces the text when it appears. */
 
-.rematchPace {
-  margin: 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
 .rematchNotice {
   margin: 0;
   font-weight: 600;
@@ -233,6 +226,13 @@
 
 .rematchNotice:empty {
   margin-top: calc(-1 * var(--space-4));
+}
+
+.rematchPace {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 /* At the bottom of the window also when the page is higher than it. */

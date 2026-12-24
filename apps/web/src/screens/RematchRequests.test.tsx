@@ -97,6 +97,20 @@ describe('RematchRequests', () => {
     expect(games).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['names the pace of a rematch over several days', 'relaxed' as const],
+    ['names no pace for a live rematch', undefined],
+  ])('%s', async (_, pace) => {
+    const games = async (): Promise<MyGames> => ({
+      ...NONE,
+      rematches: [{ ...request('g0', 'Ana'), ...(pace && { pace }) }],
+    });
+    await renderScreen(client({ games }));
+
+    expect(screen.getByText('Ana wants a rematch')).toBeDefined();
+    expect(screen.queryByText('Over several days') !== null).toBe(pace === 'relaxed');
+  });
+
   it('accepts on Play and opens the new game', async () => {
     const acceptRematch = vi.fn(async () => ({ ok: true as const, gameId: 'next' }));
     await renderScreen(client({ acceptRematch }));
@@ -296,6 +310,15 @@ describe('an accepted rematch', () => {
     expect(screen.queryByText('Back to your game with Ben')).toBeNull();
     await press('Play');
     expect(window.location.hash).toBe('#/game/next');
+  });
+
+  it.each(['live', 'relaxed'] as const)('names the pace of a ready %s rematch', async (pace) => {
+    rememberAsked(PLAYER, 'done');
+    const open = accepted.open.map((game) => ({ ...game, pace }));
+    await renderScreen(client({ games: async () => ({ ...accepted, open }) }));
+
+    const ready = screen.getByText('Ben is ready for the rematch').closest('[role="status"]');
+    expect(ready?.textContent?.includes('Over several days')).toBe(pace === 'relaxed');
   });
 
   it.each([

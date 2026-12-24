@@ -54,6 +54,11 @@ describe('the times of a relaxed room', () => {
     expect(nextAlarm(relaxed, null, 2_000)).toBe(1_000 + RELAXED_INVITE_TTL_MS);
   });
 
+  it('waits 10 minutes for the deal of a bot room, not 7 days', () => {
+    const undealt = { ...bot, invitedId: undefined };
+    expect(nextAlarm(undealt, null, 2_000)).toBe(1_000 + JOIN_TIMEOUT_MS);
+  });
+
   it('keeps a game between two players 14 days, one against the bot 30', () => {
     expect(nextAlarm(dealt, game(1_500), 2_000)).toBe(1_500 + 14 * IDLE_GAME_MS);
     expect(nextAlarm(bot, game(1_500), 2_000)).toBe(1_500 + 30 * IDLE_GAME_MS);

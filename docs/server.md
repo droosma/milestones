@@ -191,13 +191,14 @@ connected. Answers:
 ### `DELETE /api/games/:id/invite`
 
 Ends the [invite](#game-invites) to the game `:id`: the friend declines it, or
-the player who asked takes it back. It takes no body and follows the
-[origin rule](#origin-rule). Answers:
+the player who asked takes it back. The creator of a waiting
+[relaxed link](#relaxed-games) ends it the same way. It takes no body and
+follows the [origin rule](#origin-rule). Answers:
 
 - `204`. The game is over without a result.
 - `401` or `403` as `POST /api/games` does.
-- `404` when the game has no open invite of or for the caller, also once the
-  friend joined.
+- `404` when the game has no open invite of or for the caller and no waiting
+  relaxed link of theirs, also once the other player joined.
 - `503` with `{ "error": "unavailable" }` when D1 fails. The caller can send the
   request again.
 
@@ -744,7 +745,8 @@ to a game at their own pace. It is the same `GameRoom` with `pace: "relaxed"`.
   link first and joins. The link works for 7 days from the creation of the game,
   also after the creator came and went. Then the room deletes itself, and a
   `join` gets `expired`. Once the other player joined, anybody else gets
-  `room-full`. While it waits it counts as an open game of its creator.
+  `room-full`. While it waits it counts as an open game of its creator, who can
+  end it by [`DELETE /api/games/:id/invite`](#delete-apigamesidinvite).
 - **Deal.** For an invite, the room deals when the friend accepts, by
   [`POST /api/games/:id/invite`](#post-apigamesidinvite) or by a `join`. Neither
   player needs to be connected. A rematch keeps the pace and is dealt at once.

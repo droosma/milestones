@@ -501,7 +501,8 @@ against the bot. `src/data/relaxed.ts` splits and sorts them, formats the time
 left and writes the line of last moves.
 
 - **By link.** The waiting page of a link says "Over several days. The link
-  works for 7 days. You can leave, your game waits here." and has **Home**.
+  works for 7 days. You can leave, your game waits here." and has **Cancel**,
+  which ends the link and frees its place, and **Home**.
 
 - **Home** has a banner "Your turn against <name>" for each one that waits for
   you, first the one with the least time left, which waits longest.
