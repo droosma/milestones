@@ -285,6 +285,20 @@ describe('the table of a relaxed game', () => {
     expect(window.location.hash).toBe('#/game/next');
   });
 
+  it('marks the turn of the opponent without their name, however long', async () => {
+    const name = 'Maximiliaan Vreeland'; // 20 characters
+    await open('#/game/g1', { games: games([]) });
+    await table(false, Date.now() + 2 * DAY + HOUR, {
+      seats: [
+        { name, connected: false },
+        { name: 'Alex', connected: true },
+      ],
+    });
+
+    const mark = screen.getByRole('group', { name: `${name}'s turn` });
+    expect(mark.textContent).toBe('Their turn2 days left');
+  });
+
   it('shows the last moves of the opponent on coming back, until you end your turn', async () => {
     await open('#/game/g1', { games: games([]) });
     await table(true, Date.now() + DAY, {
