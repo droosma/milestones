@@ -27,6 +27,7 @@ const NO_GAMES: MyGames = {
   rematches: [],
   friendRequests: [],
   invites: [],
+  searches: [],
 };
 const BEN = { id: 'f1', name: 'Ben' };
 
@@ -192,6 +193,7 @@ describe('the lists', () => {
         rematches: [{ ...request, gameId: 'd', mode: 'express' }],
         invites: [{ ...request, gameId: 'e', mode: 'flip', pace: 'live' }],
         friendRequests: [],
+        searches: [],
       }),
     });
     await screen.findByText('Ben wants a rematch');
@@ -289,9 +291,9 @@ describe('the waiting page', () => {
   });
 
   it.each([
-    [true, 'Join my Milestones race: '],
-    [false, ''],
-  ])('copies a link that tells the friend of a race, race %s', async (race, lead) => {
+    [true, 'Join my Milestones race: ', '?pace=live&race=1'],
+    [false, '', ''],
+  ])('copies a link that tells the friend of a race, race %s', async (race, lead, words) => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
     game();
@@ -304,7 +306,7 @@ describe('the waiting page', () => {
       ...(race && { race: true }),
     });
     await user.click(screen.getByRole('button', { name: 'Copy' }));
-    expect(writeText).toHaveBeenCalledWith(`${lead}${location.origin}/#/game/g1`);
+    expect(writeText).toHaveBeenCalledWith(`${lead}${location.origin}/#/game/g1${words}`);
   });
 });
 
@@ -346,6 +348,32 @@ describe('the table of a race', () => {
     });
     expect(screen.getByText(/Discard/, { selector: 'p span' })).toBeDefined();
     expect(screen.queryByText(/You are done/)).toBeNull();
+  });
+
+  it('says in a race over several days that you can leave', async () => {
+    const view = viewOf(true);
+    game();
+    await waitFor(() => expect(socket).toBeDefined());
+    server(
+      {
+        type: 'joined',
+        seat: 0,
+        gameId: 'g1',
+        opponentName: 'Ben Berg',
+        relaxed: true,
+        race: true,
+      },
+      stateOf({
+        ...view,
+        current: 1,
+        players: [{ ...view.players[0]!, laidDown: true }, view.players[1]!],
+      }),
+    );
+    expect(
+      screen.getByText(
+        'You are done. The hand ends when Ben lays down too, or when one of you has no cards left. You can leave, your game waits here.',
+      ),
+    ).toBeDefined();
   });
 });
 
@@ -478,6 +506,19 @@ describe('the celebration in a race', () => {
     expect(momentsBetween({ ...was, step: 'done' }, next)).toEqual([
       { type: 'hand-end' },
       { type: 'laid-down', who: 'you', milestone: was.you.progress.milestone, endsHand: true },
+    ]);
+  });
+
+  it('shows the lay down of the opponent that ends the hand', () => {
+    const youFirst: TableView = {
+      ...was,
+      you: { ...base.you, laidDown: true },
+      opponent: { ...base.opponent, laidDown: false },
+    };
+    const after = { ...next, you: { ...base.you, laidDown: false } };
+    expect(momentsBetween(youFirst, after)).toEqual([
+      { type: 'hand-end' },
+      { type: 'laid-down', who: 'opponent', endsHand: true },
     ]);
   });
 

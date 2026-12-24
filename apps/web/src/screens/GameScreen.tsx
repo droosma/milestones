@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from 'react';
 
 import type { MyGames } from '@milestones/protocol';
 
-import { rememberBotGame } from '../data/friendGame';
+import { madeLinkWords, rememberBotGame } from '../data/friendGame';
 import { GameContext, firstName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
@@ -274,14 +274,11 @@ function Waiting(props: {
     />
   );
   const [sent] = useState(() => sentInvite(props.playerId, props.gameId));
-  const link =
-    location.origin + location.pathname + formatRoute({ screen: 'game', gameId: props.gameId });
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
 
   const copy = async (): Promise<void> => {
     try {
       // The clipboard is missing on a page that is not secure.
-      // Whoever opens a link is dealt in at once: the message must say it.
       await navigator.clipboard.writeText(race ? `Join my Milestones race: ${link}` : link);
       setCopied('copied');
     } catch {
@@ -294,8 +291,26 @@ function Waiting(props: {
     games.status === 'ready'
       ? games.data.open.find(({ gameId }) => gameId === props.gameId)
       : undefined;
-  const mode = listed?.mode ?? sent?.mode;
-  const race = props.race || listed?.race === true || sent?.race === true;
+  const made = madeLinkWords(props.gameId);
+  const mode = listed?.mode ?? sent?.mode ?? made?.mode;
+  const race = props.race || listed?.race === true || sent?.race === true || made?.race === true;
+  const relaxed = props.severalDays || [listed?.pace, sent?.pace, made?.pace].includes('relaxed');
+  // Who opens the link reads first what the game is. While this page knows
+  // neither the mode nor a race, the link is bare and joins at once.
+  const link =
+    location.origin +
+    location.pathname +
+    formatRoute({
+      screen: 'game',
+      gameId: props.gameId,
+      ...((mode !== undefined || race) && {
+        words: {
+          ...(mode && { mode }),
+          pace: relaxed ? 'relaxed' : 'live',
+          ...(race && { race: true as const }),
+        },
+      }),
+    });
   // A game that is not a race does not name its mode here.
   const raceLine = race && (
     <p className={styles.hint}>{mode === undefined ? 'Race' : modeName(mode, true)}</p>

@@ -85,6 +85,18 @@ afterEach(() => {
 });
 
 describe('HomeScreen', () => {
+  // The layout itself is checked in a browser by the two-tab test.
+  it.each([
+    [360, 640, true],
+    [390, 844, false],
+  ])('packs closer in a window of %s x %s: %s', async (width, height, short) => {
+    resize(width, height);
+    await renderHome();
+    const home = document.querySelector('[data-short]');
+    expect(home !== null).toBe(short);
+    expect(screen.getByRole('switch', { name: 'Race' })).toBeDefined();
+  });
+
   it('shows the name, games played, win rate and streak of the player', async () => {
     await renderHome();
     await waitFor(() => {
