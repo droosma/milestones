@@ -29,9 +29,11 @@ export function TimerRing(props: {
   secondsLeft: number;
   turnSeconds: number;
   label: string;
+  /** The name of the player on turn, for the accessible name of the timer. */
+  owner?: string;
   urgent?: boolean;
 }): JSX.Element {
-  const { secondsLeft, turnSeconds, label, urgent = false } = props;
+  const { secondsLeft, turnSeconds, label, owner, urgent = false } = props;
   const { timer } = useSizes();
   const waiting = secondsLeft <= 0;
   const fraction = turnSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / turnSeconds)) : 0;
@@ -45,9 +47,10 @@ export function TimerRing(props: {
       role="progressbar"
       data-anchor="turn"
       aria-label={
-        waiting
+        (waiting
           ? 'Turn timer: time is up, the game waits'
-          : `Turn timer: ${left.long} of ${formatDuration(turnSeconds).long} left`
+          : `Turn timer: ${left.long} of ${formatDuration(turnSeconds).long} left`) +
+        (owner === undefined ? '' : `, ${owner}'s turn`)
       }
       aria-valuemin={0}
       aria-valuemax={turnSeconds}

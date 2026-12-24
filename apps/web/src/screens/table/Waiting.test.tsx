@@ -46,13 +46,13 @@ afterEach(() => {
 });
 
 /** The state for seat 0 of a fresh deal in which `starter` is on turn. */
-function state(starter: 0 | 1, deadline: number, connected = true): ServerMessage {
+function state(starter: 0 | 1, deadline: number, connected = true, name = 'Ben'): ServerMessage {
   return {
     type: 'state',
     view: viewFor(newGame('standard', 'seed', starter), 0),
     seats: [
       { name: 'Ana', connected: true },
-      { name: 'Ben', connected },
+      { name, connected },
     ],
     deadline,
     seedHash: null,
@@ -68,7 +68,7 @@ function Table(): JSX.Element {
   );
 }
 
-function renderTable(starter: 0 | 1, seconds: number, connected = true): void {
+function renderTable(starter: 0 | 1, seconds: number, connected = true, name = 'Ben'): void {
   client = createServerGameClient(
     'g1',
     'p1',
@@ -76,8 +76,8 @@ function renderTable(starter: 0 | 1, seconds: number, connected = true): void {
     async () => true,
     () => (socket = new FakeSocket()) as unknown as WebSocket,
   );
-  socket.receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Ben' });
-  socket.receive(state(starter, NOW + seconds * 1000, connected));
+  socket.receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: name });
+  socket.receive(state(starter, NOW + seconds * 1000, connected, name));
   render(<Table />);
 }
 
@@ -122,6 +122,29 @@ describe('on your own turn', () => {
     expect(button('End game')).toBeNull();
     await user().click(screen.getByRole('button', { name: /^Draw pile/ }));
     expect(socket.sent).toContainEqual({ type: 'draw', source: 'pile' });
+  });
+});
+
+describe('a name of 20 characters', () => {
+  const NAME = 'Maximiliaan Vreeland'; // 20 characters
+
+  it('stays out of the ring in your turn', () => {
+    renderTable(0, 60, true, NAME);
+    expect(ring().textContent).toBe('60sYour turn');
+    expect(ring().getAttribute('aria-label')).toBe('Turn timer: 60 seconds of 60 seconds left');
+  });
+
+  it("is only in the timer's accessible name in the opponent's turn", () => {
+    renderTable(1, 60, true, NAME);
+    expect(ring().textContent).toBe('60sTheir turn');
+    expect(ring().getAttribute('aria-label')).toBe(
+      `Turn timer: 60 seconds of 60 seconds left, ${NAME}'s turn`,
+    );
+    expect(screen.getByRole('status').textContent).toBe('Maximiliaan is playing');
+    pass(60);
+    expect(ring().getAttribute('aria-label')).toBe(
+      `Turn timer: time is up, the game waits, ${NAME}'s turn`,
+    );
   });
 });
 

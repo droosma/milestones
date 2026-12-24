@@ -280,7 +280,7 @@ describe('Turn ring', () => {
     // Discarding a selected card ends the turn.
     await userEvent.click(screen.getByRole('button', { name: /^amber 7\b/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Discard amber 7' }));
-    expect(screen.getByText("Mira's turn")).toBeDefined();
+    expect(screen.getByText('Their turn')).toBeDefined();
     expect(screen.queryByText('Your turn')).toBeNull();
   });
 });

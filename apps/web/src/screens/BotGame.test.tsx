@@ -221,13 +221,15 @@ describe('Play the bot', () => {
 
   it.each([
     [0, 'Your turn'],
-    [1, 'Milo is playing'],
+    [1, 'Their turn'],
   ] as const)('shows no clock when seat %s starts, but "%s"', async (starter, mark) => {
     await openTable(starter);
 
     const piles = screen.getByRole('region', { name: 'Draw and discard piles' });
     // The mark pulses when your turn comes, as the ring does.
     expect(within(piles).getByText(mark).getAttribute('data-anchor')).toBe('turn');
+    const name = starter === 0 ? 'Your turn' : 'Milo is playing';
+    expect(within(piles).getByRole('group', { name }).textContent).toBe(mark);
     expect(screen.queryByRole('progressbar', { name: /Turn timer/ })).toBeNull();
     expect(screen.queryByText(/second|take your time|not played|end the game/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'End game' })).toBeNull();

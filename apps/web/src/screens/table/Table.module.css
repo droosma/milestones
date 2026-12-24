@@ -660,7 +660,10 @@
   font-size: 14px;
 }
 
+/* The smaller ring of a low phone: the label stays inside the stroke. */
 [data-compact] .timerLabel {
+  margin-top: 0;
+  font-size: 11px;
   line-height: 1.1;
 }
 

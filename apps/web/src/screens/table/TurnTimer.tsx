@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 
-import { firstName, useGameView } from '../../data/game';
+import { useGameView } from '../../data/game';
 import { formatTimeLeft } from '../../data/relaxed';
 import { useCountdown } from '../../ui/useCountdown';
 import { useSizes } from '../../ui/useSizes';
@@ -25,15 +25,17 @@ function TurnMark(): JSX.Element {
   const yourTurn = view.step !== 'done';
   // Ticks, so that the time left of a relaxed game stays right.
   useCountdown(view.deadline, view.paused);
-  const opponent = firstName(view.opponent.name);
-  const whose = view.relaxed ? `${opponent}'s turn` : `${opponent} is playing`;
+  // The mark is too small for a name: only its accessible name carries it.
+  const whose = view.relaxed ? `${view.opponent.name}'s turn` : `${view.opponent.name} is playing`;
   return (
     <div
       className={yourTurn ? `${styles.turnMark} ${styles.turnMarkYours}` : styles.turnMark}
       style={{ width: timer, height: timer }}
       data-anchor="turn"
+      role="group"
+      aria-label={yourTurn ? 'Your turn' : whose}
     >
-      {yourTurn ? 'Your turn' : whose}
+      {yourTurn ? 'Your turn' : 'Their turn'}
       {view.relaxed && view.deadline !== null && (
         <span className={styles.turnLeft}>{formatTimeLeft(view.deadline, Date.now())}</span>
       )}
@@ -43,7 +45,8 @@ function TurnMark(): JSX.Element {
 
 /** The turn ring of the table: it counts down to the server's deadline when
  *  the view carries one, and shows the view's `secondsLeft` otherwise. Its
- *  label names whose turn it is: the step is 'done' outside your turn. */
+ *  label says whose turn it is: the step is 'done' outside your turn. It holds
+ *  no name, so it fits the ring; the accessible name of the timer does. */
 function CountdownRing(): JSX.Element {
   const view = useGameView();
   const countdown = useCountdown(view.deadline, view.paused);
@@ -54,7 +57,8 @@ function CountdownRing(): JSX.Element {
     <TimerRing
       secondsLeft={secondsLeft}
       turnSeconds={view.secondsTotal}
-      label={yourTurn ? 'Your turn' : `${firstName(view.opponent.name)}'s turn`}
+      label={yourTurn ? 'Your turn' : 'Their turn'}
+      owner={yourTurn ? undefined : view.opponent.name}
       urgent={yourTurn && secondsLeft <= URGENT_SECONDS}
     />
   );
