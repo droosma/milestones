@@ -25,6 +25,7 @@ function TurnMark(): JSX.Element {
     <div
       className={yourTurn ? `${styles.turnMark} ${styles.turnMarkYours}` : styles.turnMark}
       style={{ width: timer, height: timer }}
+      data-anchor="turn"
     >
       {yourTurn ? 'Your turn' : `${firstName(view.opponent.name)} is playing`}
     </div>
