@@ -421,7 +421,9 @@ the selected mode: the friends by name, each with **Invite**, and **Share a
 link** for everybody else. Without friends it goes on to the link at once. On
 Friends, **Invite** asks for the mode. `src/data/useInvite.ts` sends the invite
 and opens the waiting page. When none goes out, the screen says why: 5 open
-games, a friendship that ended, or an open invite of that friend.
+games, a friendship that ended, or an open invite of that friend. While the
+invite or the game for the link is on its way, the sheet cannot be closed. An
+invite that goes out after the player left the screen is remembered too.
 
 **Waiting.** The waiting page says "Waiting for <name>.", "<name> sees your
 invite in Milestones.", the time left and **Cancel**, and shows no link. A No
@@ -433,7 +435,8 @@ link, which nobody but the friend can use.
 
 **Receiving.** An invite shows first in the region of the
 [rematch requests](#rematch-requests) on Home, Games and Stats, alone in that
-region on Friends and on the result of a game on the server: "<name> invites
+region on Friends, on the waiting page of another game and on the result of a
+game on the server: "<name> invites
 you", the mode, **Play** and **No thanks**. **Play** opens the game, whose page
 takes the seat. With 5 open games it says so and keeps the invite. On the table
 of a running game an invite is one line above the header, "<name> invites you ·

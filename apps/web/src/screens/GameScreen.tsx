@@ -13,6 +13,7 @@ import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
 import styles from './GameScreen.module.css';
 import { MODES } from './modes';
+import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
 import { TableBody } from './table/TableScreen';
@@ -170,8 +171,24 @@ function Waiting(props: {
   error: string | null;
   refusal: string | null;
 }): JSX.Element {
-  // For the title of the browser tab.
-  useMyGames();
+  const games = useMyGames();
+  // The invite to this game is being taken up by this page.
+  const invites = (
+    <RematchRequests
+      games={
+        games.status === 'ready'
+          ? {
+              ...games,
+              data: {
+                ...games.data,
+                invites: games.data.invites.filter(({ gameId }) => gameId !== props.gameId),
+              },
+            }
+          : games
+      }
+      invitesOnly
+    />
+  );
   const [sent] = useState(() => sentInvite(props.playerId, props.gameId));
   const link =
     location.origin + location.pathname + formatRoute({ screen: 'game', gameId: props.gameId });
@@ -194,18 +211,16 @@ function Waiting(props: {
       props.refusal === 'invite-expired' ||
       props.refusal === 'expired'
     ) {
-      const declined =
-        props.refusal === 'invite-declined' ||
-        (props.refusal === 'expired' && Date.now() < sent.endsAt);
-      return <InviteOver sent={sent} declined={declined} />;
+      return <InviteOver sent={sent} refusal={props.refusal} invites={invites} />;
     }
     if (props.error === null) {
-      return <InviteWaiting playerId={props.playerId} sent={sent} />;
+      return <InviteWaiting playerId={props.playerId} sent={sent} invites={invites} />;
     }
   }
 
   return (
     <div className={styles.screen}>
+      {invites}
       {props.error !== null ? (
         <h1 className={styles.title} role="alert">
           {props.error}
@@ -255,7 +270,15 @@ function HomeButton(): JSX.Element {
 }
 
 /** The wait for an invited friend, with the time left and Cancel. */
-function InviteWaiting({ playerId, sent }: { playerId: string; sent: SentInvite }): JSX.Element {
+function InviteWaiting({
+  playerId,
+  sent,
+  invites,
+}: {
+  playerId: string;
+  sent: SentInvite;
+  invites: JSX.Element;
+}): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
   const left = useCountdown(sent.endsAt, false) ?? 0;
@@ -280,6 +303,7 @@ function InviteWaiting({ playerId, sent }: { playerId: string; sent: SentInvite 
 
   return (
     <div className={styles.screen}>
+      {invites}
       <h1 className={styles.title}>Waiting for {sent.name}.</h1>
       <p className={styles.hint}>{sent.name} sees your invite in Milestones.</p>
       <p className={styles.timeLeft}>
@@ -305,10 +329,23 @@ function InviteWaiting({ playerId, sent }: { playerId: string; sent: SentInvite 
 }
 
 /** An invite that did not lead to a game. */
-function InviteOver({ sent, declined }: { sent: SentInvite; declined: boolean }): JSX.Element {
+function InviteOver({
+  sent,
+  refusal,
+  invites,
+}: {
+  sent: SentInvite;
+  refusal: string;
+  invites: JSX.Element;
+}): JSX.Element {
   const { invite, busy, message } = useInvite();
+  // Decided once, when the refusal arrives: the time goes on after it.
+  const [declined] = useState(
+    () => refusal === 'invite-declined' || (refusal === 'expired' && Date.now() < sent.endsAt),
+  );
   return (
     <div className={styles.screen}>
+      {invites}
       <h1 className={styles.title} role="alert">
         {sent.name} {declined ? 'cannot play now' : 'did not answer'}
       </h1>
