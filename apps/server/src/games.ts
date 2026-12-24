@@ -23,6 +23,7 @@ export type FinishedGame = {
   playerIds: [string | null, string | null]; // by seat
   log: LoggedEntry[];
   bot: boolean; // seat 1 was the bot
+  relaxed?: boolean; // a game without a live turn timer
 };
 
 const gzip = (text: string): Promise<ArrayBuffer> =>
@@ -40,8 +41,8 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
   const insertGame = db
     .prepare(
       `INSERT INTO games (id, mode, started_at, ended_at, starter, winner, end_reason, hands,
-         seed, rematch_of, log, bot)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         seed, rematch_of, log, bot, relaxed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
     )
     .bind(
@@ -57,6 +58,7 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
       game.rematchOf,
       log,
       game.bot ? 1 : 0,
+      game.relaxed ? 1 : 0,
     );
   const insertPlayer = db.prepare(
     `INSERT INTO game_players (game_id, seat, player_id, ended_at, won, summary)
@@ -84,7 +86,7 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
   const { results } = await db
     .prepare(
       `SELECT games.mode, mine.won, games.end_reason AS endReason,
-         mine.seat = games.starter AS startedFirst, mine.summary, games.bot
+         mine.seat = games.starter AS startedFirst, mine.summary, games.bot, games.relaxed
        FROM game_players mine JOIN games ON games.id = mine.game_id
        WHERE mine.player_id = ? ORDER BY mine.ended_at, mine.game_id`,
     )
@@ -96,9 +98,11 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
       startedFirst: number;
       summary: string;
       bot: number;
+      relaxed: number;
     }>();
   return results.map((row) => ({
     ...row,
+    relaxed: row.relaxed === 1,
     won: row.won === 1,
     startedFirst: row.startedFirst === 1,
     bot: row.bot === 1,

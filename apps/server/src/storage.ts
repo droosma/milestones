@@ -23,7 +23,8 @@ export type Seat = {
 export type Room = {
   gameId: string;
   mode: ProfileId;
-  // A relaxed room has no turn timer. Absent in a live room.
+  // A relaxed room has turns of days, or none against the bot. Absent in a
+  // live room.
   pace?: 'relaxed';
   createdAt: number;
   // When the second player took the seat; the wait for the deal counts from
@@ -64,7 +65,7 @@ export type StoredGame = {
   seed: string;
   seedHash: string;
   // When the time of the turn is over; null once the game ended, and always in
-  // a relaxed game.
+  // a game against the bot.
   deadline: number | null;
   // The time of the deal or of the last move. A running game written by an
   // earlier version lacks it until the room next reads it; such a game can
@@ -74,6 +75,9 @@ export type StoredGame = {
   botAt?: number;
   // When a move last renewed the rows of the open games; absent until one did.
   openRenewedAt?: number;
+  // The rows of the open games may be behind: when to write them again, and
+  // how often that failed.
+  rowDue?: { at: number; attempts: number };
 };
 
 export type LoggedEntry = {

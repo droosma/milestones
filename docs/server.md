@@ -104,6 +104,7 @@ Creates a game room with the caller in seat 0. The request body is JSON:
 | `mode`         | string         | `standard`, `express` or `flip`                          |
 | `friendshipId` | string, absent | the [friend](#friends) to [invite](#game-invites), by id |
 | `opponent`     | string, absent | `bot`: a game against the [bot](#the-bot)                |
+| `pace`         | string, absent | `live` (default) or `relaxed`, with `friendshipId` only  |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -113,8 +114,8 @@ name; other fields of the body are ignored. The request must follow the
 Answers:
 
 - `201` with `{ "gameId": string }`, the id of the `GameRoom` Durable Object.
-- `400` when the body is not JSON or breaks a rule above, or holds both
-  `friendshipId` and `opponent`.
+- `400` when the body is not JSON or breaks a rule above, holds both
+  `friendshipId` and `opponent`, or asks for `relaxed` without `friendshipId`.
 - `401` when nobody is signed in.
 - `403` when a signed-in caller breaks the [origin rule](#origin-rule).
 - `404` with `{ "error": "not-a-friend" }` when `friendshipId` is not a
@@ -168,6 +169,21 @@ and follows the [origin rule](#origin-rule). Answers:
 - `409` with `{ "error": "player-gone" }` when the other account is gone.
 - `409` with `{ "error": "too-many-friends" | "too-many-requests", "player": "you" | "opponent" }`
   at a [limit](#friends).
+
+### `POST /api/games/:id/invite`
+
+Accepts the [relaxed invite](#relaxed-games) to the game `:id`, which deals it.
+It takes no body and follows the [origin rule](#origin-rule). Nobody needs to be
+connected. Answers:
+
+- `200` with `{ "gameId": string }`. A repeat answers the same.
+- `401` or `403` as `POST /api/games` does.
+- `404` when the game has no relaxed invite for the caller. A live invite is
+  accepted by a `join` only.
+- `409` with `{ "error": "too-many-games" }` at the
+  [limit of open games](#open-games). The invite stays.
+- `503` with `{ "error": "unavailable" }` when D1 fails. The caller can send the
+  request again.
 
 ### `DELETE /api/games/:id/invite`
 
@@ -239,9 +255,12 @@ The games of the signed-in player. Answers:
 
 - `200` with `{ "open": [...], "finished": [...], "rematches": [...],
 "friendRequests": [...], "invites": [...] }` and `Cache-Control: no-store`.
-  - `open`: `{ "gameId", "mode", "openedAt", "opponent" }` for each
-    [open game](#open-games), newest first. `opponent` is null while nobody
-    else has a seat.
+  - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
+"endsAt" }` for each [open game](#open-games), newest first. `opponent` is
+    null while nobody else has a seat. `pace` is `live` or `relaxed`. `yourTurn`
+    is false before the deal, and always true against the [bot](#the-bot), which
+    plays at once. `endsAt` is when the time of the turn is over, which can be
+    past; before the deal of an invite it is when the invite ends; else null.
   - `finished`:
     `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
     for the last 50 finished games, newest first. `friend` says what the
@@ -251,7 +270,7 @@ The games of the signed-in player. Answers:
     [rematch request](#rematch-requests) that waits for this player, newest
     first. `gameId` is the finished game, `opponent` the player who asks and
     `endsAt` the time the request is over.
-  - `invites`: `{ "gameId", "mode", "opponent", "endsAt" }` for each
+  - `invites`: `{ "gameId", "mode", "opponent", "endsAt", "pace" }` for each
     [invite](#game-invites) that waits for this player, newest first. `gameId`
     is the game to join, `opponent` the player who asks and `endsAt` the time
     the invite is over.
@@ -325,7 +344,8 @@ request otherwise. `npm run dev` sets it to the address of Vite,
 `http://localhost:5173`.
 
 `PATCH /api/me`, `DELETE /api/me`, `POST /api/auth/signout`, `POST /api/games`,
-`POST` and `DELETE /api/games/:id/rematch`, `DELETE /api/games/:id/invite`,
+`POST` and `DELETE /api/games/:id/rematch`,
+`POST` and `DELETE /api/games/:id/invite`,
 `POST /api/games/:id/friend` and
 `POST` and `DELETE /api/me/friends/:id`
 change something for the player, so their `Origin` header must equal the origin
@@ -391,17 +411,17 @@ expired one, so a session whose cookie never comes back does not stay.
 Players, sessions, friendships, game invites, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table             | Columns                                                                                                                | Holds                                                                             |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `players`         | `id`, `name`, `name_chosen`, `created_at`                                                                              | one row per player                                                                |
-| `identities`      | `provider`, `subject`, `player_id`                                                                                     | who signs in as a player; `provider` is `google` or `dev`                         |
-| `sessions`        | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                     | one row per [session](#sessions)                                                  |
-| `open_games`      | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`                                                         | one row per seated player of an [open game](#open-games)                          |
-| `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
-| `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                           | one row per seat of a finished game; `player_id` is NULL when the account is gone |
-| `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                  | one row per open [rematch request](#rematch-requests)                             |
-| `game_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                  | one row per open [invite](#game-invites)                                          |
-| `friendships`     | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                      | one row per pair of [friends or request](#friends)                                |
+| Table             | Columns                                                                                                                           | Holds                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `players`         | `id`, `name`, `name_chosen`, `created_at`                                                                                         | one row per player                                                                |
+| `identities`      | `provider`, `subject`, `player_id`                                                                                                | who signs in as a player; `provider` is `google` or `dev`                         |
+| `sessions`        | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                | one row per [session](#sessions)                                                  |
+| `open_games`      | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`                                      | one row per seated player of an [open game](#open-games)                          |
+| `games`           | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed` | one row per finished game; `log` is the event log as gzip-compressed JSON         |
+| `game_players`    | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                      | one row per seat of a finished game; `player_id` is NULL when the account is gone |
+| `rematch_invites` | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                             | one row per open [rematch request](#rematch-requests)                             |
+| `game_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`                                                                  | one row per open [invite](#game-invites)                                          |
+| `friendships`     | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                 | one row per pair of [friends or request](#friends)                                |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore
@@ -439,6 +459,7 @@ A row of `games`:
 | `rematch_of` | the id of the game this is a rematch of, or NULL                                   |
 | `log`        | the [event log](#sql-table-events): a gzip-compressed JSON list of `{ at, entry }` |
 | `bot`        | `1` for a game against the [bot](#the-bot), whose `game_players` row has no player |
+| `relaxed`    | `1` for a [relaxed game](#relaxed-games), and for one against the bot              |
 
 A row of `game_players`, one for each seat:
 
@@ -504,7 +525,7 @@ end:
 | `strikes`                             | games lost with the end reason `timeout-forfeit` or `abandon`      |
 | `drops`, `reconnects`                 | the sums over all games                                            |
 | `blocksPlayed`, `blocksReceived`      | the sums over all games                                            |
-| `medianTurnMs`                        | the median of all `turnMs` of the last 20 games                    |
+| `medianTurnMs`                        | the median of all `turnMs` of the last 20 live games               |
 | `milestonesPerHand`, `penaltyPerHand` | the sum of `milestones` or `penalty` divided by the sum of `hands` |
 | `hitsPerGame`                         | the sum of `hits` divided by games                                 |
 | `winRateStarting`, `winRateSecond`    | the win rate of the games the player started, or did not start     |
@@ -529,11 +550,18 @@ its only reader and writer. [`GET /api/me/games`](#get-apimegames) lists them.
   [saves the finished game](#saving-and-deleting-a-finished-game) and when the
   room is deleted.
 - A move that comes an hour or more after the room last did so (or after the
-  room was created) sets `moved_at` on the rows of the game. A row whose
+  room was created) sets `moved_at` on the rows of the game, and so does each
+  write of the turn. A row whose
   `moved_at`, or else `opened_at`, is older than 25 hours does not count, so a
   missed removal cannot lock a player out. A [room](#turn-timer) ends 24 hours
   after its last move, so a row counts as long as its room lives. A row of a
-  game against the [bot](#the-bot) (`bot` = 1) counts for 30 days and 1 hour.
+  game against the [bot](#the-bot) (`bot` = 1) counts for 30 days and 1 hour,
+  one of a [relaxed game](#relaxed-games) for 14 days and 1 hour.
+- At the deal and at each change of turn of a game between two players, the room
+  writes `turn` (1 for the player on turn) and `ends_at` (the deadline). A write
+  that fails is tried again by [alarm](#alarms) after 5 seconds, then twice as
+  long each time, up to one hour, and with the next move. A relaxed game notes
+  the pending write (`rowDue`) before it asks D1, so a restart repairs it too.
 - When D1 fails, no game is created and no seat is given. A failed removal is
   logged and never stops a game.
 
@@ -559,8 +587,10 @@ deletion of an account.
 - Two players have at most one open invite, whoever asked; a unique index holds
   this also for requests at the same moment.
 - A friendship that ends later does not end an open invite.
-- An invite lives 10 minutes from the creation of the game. The friend joins it
-  as any game, with a [`join`](#joining) on its socket, which removes the invite.
+- A live invite lives 10 minutes from the creation of the game, a relaxed one 7
+  days. The friend joins it as any game, with a [`join`](#joining) on its socket,
+  which removes the invite. A relaxed invite can also be
+  [accepted over HTTP](#post-apigamesidinvite).
 - Until then the invite ends by
   [`DELETE /api/games/:id/invite`](#delete-apigamesidinvite), by the deletion of
   the friend's account, or when its time is over. The room then removes the
@@ -571,6 +601,23 @@ deletion of an account.
 - When D1 fails at that moment, the room stays. A `DELETE` gets `503`, and an
   overdue invite is tried again after 5 seconds. The friend gets no seat
   meanwhile.
+
+## Relaxed games
+
+`POST /api/games` with `friendshipId` and `"pace": "relaxed"` invites a friend
+to a game at their own pace. It is the same `GameRoom` with `pace: "relaxed"`.
+
+- **Deal.** The room deals when the friend accepts, by
+  [`POST /api/games/:id/invite`](#post-apigamesidinvite) or by a `join`. Neither
+  player needs to be connected. A rematch keeps the pace and is dealt at once.
+- **Turn.** A turn has 3 days. The [turn rules](#turn-timer) of a live game hold
+  with that time: no automatic move, a late move is allowed and gives 3 new
+  days, and after the time the other player can send `claimTimeout`.
+- **End.** A game without a move for 14 days ends without a result.
+- **Connections.** A closed socket is no drop: no `drop` or `rejoin` is logged,
+  and a deploy changes no time.
+- **Stats.** It counts as a game against a person, except for the median turn
+  time.
 
 ## The bot
 
@@ -659,8 +706,8 @@ A `Seat`:
 | `lostToDeploy` | true, absent   | a deploy caused the last drop      |
 | `bot`          | true, absent   | the seat of the [bot](#the-bot)    |
 
-A relaxed room has `pace: "relaxed"` in the key `room`; a live one has no
-`pace`. In the key `game`, `botAt` is when the next move of the bot is due, and
+A relaxed room, and one against the bot, has `pace: "relaxed"` in the key
+`room`; a live one has no `pace`. In the key `game`, `botAt` is when the next move of the bot is due, and
 is absent when it is not the bot's turn.
 
 ### KV key `game`
@@ -672,9 +719,10 @@ Absent before the deal. The deal writes it, and each accepted move updates it.
 | `state`         | engine `GameState` | the whole game                                                     |
 | `seed`          | string             | the shuffle seed                                                   |
 | `seedHash`      | string             | the hash of the seed                                               |
-| `deadline`      | number or null     | when the time of the turn is over; null once ended, and if relaxed |
+| `deadline`      | number or null     | when the time of the turn is over; null once ended, or with a bot  |
 | `movedAt`       | number             | the time of the deal or of the last move                           |
 | `openRenewedAt` | number, absent     | when a move last renewed the rows of the [open games](#open-games) |
+| `rowDue`        | object, absent     | `{ at, attempts }`: the next write of the turn to those rows       |
 
 A running game that an earlier version wrote has no `movedAt`, and may have
 `pausedRemaining` and `graceDeadline`. The room replaces them when it next reads
@@ -799,8 +847,9 @@ due, and sets it again after a change to these times:
   `1008`. An open [invite](#game-invites) ends the same way, with
   `invite-expired`.
 - **In a running game:** 24 hours after the last move, when the room is deleted
-  (see [Turn timer](#turn-timer)), or 30 days in a game against the
-  [bot](#the-bot). The end of a turn sets no alarm. On the turn of the bot, the
+  (see [Turn timer](#turn-timer)), 14 days in a [relaxed game](#relaxed-games),
+  or 30 days in a game against the [bot](#the-bot). A pending write of the
+  [open games](#open-games) sets an earlier alarm. The end of a turn sets no alarm. On the turn of the bot, the
   alarm is for its next move.
 - **After the end:** the earliest of these. A time that has passed fires at
   once, and when nothing is due the alarm is cleared.
@@ -872,7 +921,7 @@ The game as the receiving player sees it now.
 | ------------- | ------------------------------ | ----------------------------------------------------- |
 | `view`        | `PlayerView`                   | see below                                             |
 | `seats`       | two seat infos                 | `{ name, connected, bot? }` each                      |
-| `deadline`    | integer or null                | end of the turn, epoch ms; always null if relaxed     |
+| `deadline`    | integer or null                | end of the turn, epoch ms; always null with the bot   |
 | `seedHash`    | string or null                 | hex SHA-256 of the shuffle seed; null before the deal |
 | `lastHandEnd` | list of game events, or absent | how the last hand ended, see below                    |
 

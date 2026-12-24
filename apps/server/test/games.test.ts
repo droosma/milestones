@@ -78,6 +78,7 @@ describe('the finished games', () => {
         winner: game.winner,
         end_reason: 'completed',
         bot: 0,
+        relaxed: 0,
         hands: game.hands,
         seed: game.seed,
         rematch_of: game.rematchOf,

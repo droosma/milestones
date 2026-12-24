@@ -183,8 +183,24 @@ describe('GamesScreen', () => {
     renderGames(
       listing({
         open: [
-          { gameId: 'a', mode: 'flip', openedAt: 1, opponent: 'Jonas V.' },
-          { gameId: 'b', mode: 'express', openedAt: 2, opponent: null },
+          {
+            gameId: 'a',
+            mode: 'flip',
+            openedAt: 1,
+            pace: 'live',
+            yourTurn: false,
+            endsAt: null,
+            opponent: 'Jonas V.',
+          },
+          {
+            gameId: 'b',
+            mode: 'express',
+            openedAt: 2,
+            pace: 'live',
+            yourTurn: false,
+            endsAt: null,
+            opponent: null,
+          },
         ],
       }),
     );
@@ -202,7 +218,19 @@ describe('GamesScreen', () => {
   it('goes to the game on a tap on an open game', async () => {
     const user = userEvent.setup();
     renderGames(
-      listing({ open: [{ gameId: 'abc', mode: 'standard', openedAt: 1, opponent: null }] }),
+      listing({
+        open: [
+          {
+            gameId: 'abc',
+            mode: 'standard',
+            openedAt: 1,
+            pace: 'live',
+            yourTurn: false,
+            endsAt: null,
+            opponent: null,
+          },
+        ],
+      }),
     );
 
     await user.click(await screen.findByRole('button', { name: /Waiting for a friend/ }));

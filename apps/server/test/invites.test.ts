@@ -117,7 +117,7 @@ describe('an invite to a game', () => {
     const { ana, bo, gameId } = room;
 
     expect(await invitesOf(bo)).toEqual([
-      { gameId, mode: 'express', opponent: 'Ana', endsAt: START + INVITE_TTL_MS },
+      { gameId, mode: 'express', opponent: 'Ana', endsAt: START + INVITE_TTL_MS, pace: 'live' },
     ]);
     expect(await invitesOf(ana)).toEqual([]);
     expect(await openIds(bo)).toEqual([]);

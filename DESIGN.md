@@ -264,12 +264,19 @@ Games against the bot (Decided):
   counts as one open game (section 2), a resign is no strike, and a rematch
   opens at once. The server gives the mark; the screens follow in #480.
 
-Async games:
+Async games between friends:
 
-- **Proposed**: Each turn has a deadline, chosen when the game is created: 8, 24
-  or 72 hours (default 24). A reminder is sent when 75% of the time has passed.
-- **Proposed**: A missed deadline plays a timeout move for the player: draw from
-  the draw pile and discard that card. Three in a row forfeit the game.
+- **Decided** (Chief of Staff, 2026-12-23): an async game is a room of the pace
+  **relaxed**. A turn has 3 days. As in live games nothing happens by itself
+  when they are over: no automatic move. The player can still play, and then
+  the turn goes on with 3 new days.
+- **Decided**: From that moment, and only while it is still that turn, the other
+  player may end the game. That is a win for them and a strike for the one who
+  did not respond.
+- **Decided**: A game without any move for 14 days ends without a result.
+- **Decided**: Nobody has to be connected, and leaving is no disconnect.
+  Resigning works as in live games, and a rematch keeps the pace.
+- **Proposed**: A reminder is sent when 75% of the time of a turn has passed.
 
 Both:
 
@@ -290,11 +297,14 @@ Both:
   decline the request still reads as asked, and that player cannot ask again. The
   one who declined can, which makes both friends at once.
 - **Decided**: A player has at most 100 friends and 100 open requests.
-- **Decided**: A player can invite a friend to a live game without sending a
+- **Decided**: A player can invite a friend to a game without sending a
   link. The second seat is kept for that friend: nobody else can take it, also
   not with the link. Only friends can be invited, and two players have at most
   one open invite, whoever asked.
-- **Decided**: An invite lives 10 minutes. It ends when the friend joins or
+- **Decided**: An invite is **live** or **relaxed** ("take your time"). A live
+  invite lives 10 minutes, a relaxed one 7 days. The game of a relaxed invite is
+  dealt when the friend accepts; nobody needs to be connected.
+- **Decided**: An invite ends when the friend joins or
   declines, when the player who asked takes it back, when its time is over or
   when one of the two accounts goes. Unless the friend joined, the game then ends
   without a result, and the waiting player is told of a No or of the end of the
@@ -303,9 +313,13 @@ Both:
   the phone's share sheet, for example to WhatsApp) or a 6-character friend code.
 - **Proposed**: A player can block another.
 - **Proposed**: The buddy list shows presence: online, in a game, or last seen.
-- **Proposed**: A challenge names the mode and the pace: **live** or **async**
-  (with its deadline). The buddy gets a push notification and an in-app invite.
-  A live invite expires after 10 minutes, an async invite after 7 days.
+- **Proposed**: The friend gets a push notification about an invite, besides
+  the invite in the app.
+- **Decided**: An async game counts as one of the open games of both (section 2),
+  and its stats as those of a game against a person. The median turn time counts
+  live games only.
+- **Decided**: The list of games says of each open game its pace, whether it is
+  the player's turn and until when.
 - **Proposed**: Buddy games are unrated: they do not change the rating used for
   matchmaking. Their stats are recorded and shown separately.
 - **Proposed**: In an async game, every turn sends a push notification to the
@@ -313,7 +327,7 @@ Both:
   in their own timezone (default 22:00 to 08:00).
 - **Proposed**: "My games" lists the async games, with the games where it is the
   player's turn first. They count toward the limit on open games (section 2).
-- **Proposed**: Live and async games use the same engine and the same `GameRoom`.
+- **Decided**: Live and async games use the same engine and the same `GameRoom`.
   Only the timer policy differs (section 6).
 - **Open**: async games against strangers through matchmaking.
 
@@ -374,7 +388,7 @@ game that was never dealt counts as nothing.
 - Per mode: games played, won and lost
 - Strikes (games lost by timeout forfeit or, under the earlier rule, abandon)
   and reconnects, as plain counts
-- Median turn time, milestones per hand, average penalty points per hand and hits
+- Median turn time (of live games only), milestones per hand, average penalty points per hand and hits
   per game
 - Blocks played and received
 - Win rate when starting first versus second
@@ -500,8 +514,9 @@ apps/web            React + Vite PWA
   player; the display name, which starts as the first name from Google until the
   player changes it, and whether the player confirmed it; the join date; the
   sign-in sessions (a hash of the token, the time of the sign-in and of a recent
-  visit); the open games of the player; the open rematch requests; the open
-  invites to a game (the game, who asks whom, the mode and the time); the friends
+  visit); the open games of the player, with their pace, whose turn it is and
+  until when; the open rematch requests; the open invites to a game (the game,
+  who asks whom, the mode, the pace and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
   friends or declined); the finished
   games with their moves, times and numbers, and whether a game, open or

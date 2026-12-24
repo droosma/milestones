@@ -9,6 +9,7 @@ import {
   ORIGIN,
   START,
   type SignedIn,
+  TURN_MS,
   nextOf,
   readStorage,
   runningRoom,
@@ -85,14 +86,18 @@ describe('GET /api/me/stats and /api/me/games', () => {
   it('show a game of the real room while it is open and when it is over', async () => {
     const room = await runningRoom();
     const [ana, bo] = room.players;
-    const open = (opponent: string) => ({
+    const starter = room.creatorState.view.current;
+    const open = (seat: number, opponent: string) => ({
       gameId: room.gameId,
       mode: 'express',
       openedAt: START,
       opponent,
+      pace: 'live',
+      yourTurn: seat === starter,
+      endsAt: START + TURN_MS,
     });
-    await vi.waitFor(async () => expect((await games(bo)).open).toEqual([open('Ana')]));
-    expect((await games(ana)).open).toEqual([open('Bo')]);
+    await vi.waitFor(async () => expect((await games(bo)).open).toEqual([open(1, 'Ana')]));
+    expect((await games(ana)).open).toEqual([open(0, 'Bo')]);
 
     room.creator.send(JSON.stringify({ type: 'resign' }));
     await nextOf(room.creator, 'events');
@@ -138,7 +143,15 @@ describe('GET /api/me/stats and /api/me/games', () => {
     await claimOpenGame(env.DB, row);
 
     expect((await games(ana)).open).toEqual([
-      { gameId: ana.id, mode: 'flip', openedAt: row.openedAt, opponent: null },
+      {
+        gameId: ana.id,
+        mode: 'flip',
+        openedAt: row.openedAt,
+        opponent: null,
+        pace: 'live',
+        yourTurn: false,
+        endsAt: null,
+      },
     ]);
   });
 

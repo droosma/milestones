@@ -20,7 +20,7 @@ import {
 import type { MyGames, PlayerStats, ServerMessage } from '@milestones/protocol';
 
 import { bot } from '../src/bot.js';
-import { BOT_DELAY_MS, RELAXED_IDLE_GAME_MS } from '../src/clock.js';
+import { BOT_DELAY_MS, BOT_IDLE_GAME_MS } from '../src/clock.js';
 import { MAX_OPEN_GAMES, listOpenGames } from '../src/openGames.js';
 import { replay } from '../src/replay.js';
 import { type StoredGame, getGame, putGame } from '../src/storage.js';
@@ -447,7 +447,7 @@ describe('without a clock', () => {
       const state = { ...current.state, current: 1 as const };
       await putGame(ctx.storage, { ...current, state });
     });
-    advance(RELAXED_IDLE_GAME_MS - 1);
+    advance(BOT_IDLE_GAME_MS - 1);
 
     client.send(JSON.stringify({ type: 'claimTimeout' }));
 
@@ -464,9 +464,9 @@ describe('without a clock', () => {
     });
     const open = async () => (await listOpenGames(env.DB, room.host.id, now)).length;
 
-    advance(RELAXED_IDLE_GAME_MS - 1);
+    advance(BOT_IDLE_GAME_MS - 1);
     await alarm(room);
-    expect((await readStorage(room.stub)).alarm).toBe(START + RELAXED_IDLE_GAME_MS);
+    expect((await readStorage(room.stub)).alarm).toBe(START + BOT_IDLE_GAME_MS);
     expect(await open()).toBe(1);
 
     advance(1);
@@ -479,7 +479,7 @@ describe('without a clock', () => {
   it('counts toward the 5 open games for all of the 30 days', async () => {
     const { host } = await botGame();
     for (let i = 1; i < MAX_OPEN_GAMES; i++) await botGame('express', host);
-    advance(RELAXED_IDLE_GAME_MS - 1);
+    advance(BOT_IDLE_GAME_MS - 1);
 
     const sixth = await post(host, { mode: 'express', opponent: 'bot' });
     const live = await post(host, { mode: 'express' });

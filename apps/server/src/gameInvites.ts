@@ -4,26 +4,28 @@
 
 import type { InviteItem } from '@milestones/protocol';
 
-import { INVITE_TTL_MS } from './clock.js';
+import { INVITE_TTL_MS, RELAXED_INVITE_TTL_MS } from './clock.js';
 import type { RematchInvite } from './rematchInvites.js';
 
-export type GameInvite = RematchInvite;
+export type GameInvite = RematchInvite & { relaxed?: boolean };
 
 /** Adds the invite, unless the two players have an open one, whoever asked.
  *  Returns null when it was added, else the game of the open one. Removes every
  *  invite that is over. Throws when D1 fails. */
 export async function addGameInvite(
   db: D1Database,
-  { gameId, askerId, askedId, mode, askedAt }: GameInvite,
+  { gameId, askerId, askedId, mode, askedAt, relaxed = false }: GameInvite,
 ): Promise<string | null> {
   const [, added, open] = await db.batch<{ gameId: string }>([
-    db.prepare('DELETE FROM game_invites WHERE asked_at <= ?').bind(askedAt - INVITE_TTL_MS),
+    db
+      .prepare('DELETE FROM game_invites WHERE asked_at <= CASE relaxed WHEN 1 THEN ? ELSE ? END')
+      .bind(askedAt - RELAXED_INVITE_TTL_MS, askedAt - INVITE_TTL_MS),
     db
       .prepare(
-        `INSERT INTO game_invites (game_id, asker_id, asked_id, mode, asked_at)
-         VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        `INSERT INTO game_invites (game_id, asker_id, asked_id, mode, asked_at, relaxed)
+         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
       )
-      .bind(gameId, askerId, askedId, mode, askedAt),
+      .bind(gameId, askerId, askedId, mode, askedAt, relaxed ? 1 : 0),
     db
       .prepare(
         `SELECT game_id AS gameId FROM game_invites
@@ -56,12 +58,13 @@ export async function listInviteItems(
   const { results } = await db
     .prepare(
       `SELECT invite.game_id AS gameId, invite.mode, players.name AS opponent,
-         invite.asked_at + ?1 AS endsAt
+         invite.asked_at + CASE invite.relaxed WHEN 1 THEN ?2 ELSE ?1 END AS endsAt,
+         CASE invite.relaxed WHEN 1 THEN 'relaxed' ELSE 'live' END AS pace
        FROM game_invites invite JOIN players ON players.id = invite.asker_id
-       WHERE invite.asked_id = ?2 AND invite.asked_at > ?3 - ?1
+       WHERE invite.asked_id = ?3 AND endsAt > ?4
        ORDER BY invite.asked_at DESC, invite.game_id`,
     )
-    .bind(INVITE_TTL_MS, playerId, now)
+    .bind(INVITE_TTL_MS, RELAXED_INVITE_TTL_MS, playerId, now)
     .all<InviteItem>();
   return results;
 }

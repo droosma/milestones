@@ -136,6 +136,16 @@ describe('computeStats', () => {
     ['adds up the games', [game({ reconnects: 1 }), game({ reconnects: 3 })], 4],
   ]);
 
+  it('leaves relaxed games out of the median turn time only', () => {
+    const live = game({ turnMs: [1000] });
+    const relaxed = { ...game({ turnMs: [90_000_000] }), relaxed: true };
+
+    expect(computeStats([live, relaxed])).toMatchObject({
+      medianTurnMs: 1000,
+      total: { games: 2 },
+    });
+  });
+
   field('medianTurnMs', [
     [
       'takes the middle of an odd number of turns',
