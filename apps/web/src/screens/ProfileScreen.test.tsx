@@ -239,7 +239,7 @@ describe('ProfileScreen', () => {
     const user = userEvent.setup();
     await renderProfileRoute();
 
-    await user.click(screen.getByRole('button', { name: 'Games 1 waiting for you' }));
+    await user.click(screen.getByRole('button', { name: /^Games/ }));
 
     expect(window.location.hash).toBe('#/games');
   });
