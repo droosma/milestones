@@ -11,6 +11,9 @@ import { SEARCH_TTL_MS } from '../src/clock.js';
 import { askFriend } from '../src/friends.js';
 import { saveGame } from '../src/games.js';
 import { openMatch } from '../src/matchmaker.js';
+import type { Player } from '../src/players.js';
+import * as push from '../src/push.js';
+import { postSearch } from '../src/searchRoutes.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import { STRUCK_WAIT_MS, matchWaiting, startSearch } from '../src/searches.js';
 import {
@@ -207,6 +210,18 @@ describe('a search', () => {
     expect(await seated(gameId)).toEqual([cas!.id, ana.id]);
   });
 
+  it('seats the longer waiting player first, also when they ask again', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await strike(ana!);
+    await waits(ana!);
+    advance(1000);
+    await waits(bo!);
+
+    advance(STRUCK_WAIT_MS);
+
+    expect(await seated(await matches(ana!))).toEqual([ana!.id, bo!.id]);
+  });
+
   it('takes the last stranger when nobody else waits', async () => {
     const { ana, bo } = await strangers();
     await waits(bo);
@@ -315,6 +330,25 @@ describe('a search', () => {
     expect((await gamesOf(ana!)).searches).toHaveLength(1);
     expect((await gamesOf(bo!)).searches).toEqual([]);
     expect([...(await openIds(ana!)), ...(await openIds(bo!))]).toEqual([]);
+  });
+
+  it('sets up the room also when the player who asked is gone', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await waits(ana!);
+    const kept: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (work: Promise<unknown>) => kept.push(work) };
+    const request = new Request(`${ORIGIN}/api/search`, {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'express' }),
+    });
+
+    // Nobody awaits the reply: only what `waitUntil` got goes on.
+    void postSearch(request, env, { ...bo!, name: 'Bo' } as Player, ctx as ExecutionContext);
+    await vi.waitFor(() => expect(kept).not.toHaveLength(0));
+    expect(await kept[0]).toMatchObject({ status: 201 });
+
+    const [gameId] = await openIds(ana!);
+    expect(await seated(gameId!)).toEqual([ana!.id, bo!.id]);
   });
 
   it('goes with a deleted account', async () => {
@@ -433,6 +467,58 @@ describe('a block', () => {
     const asked = await call('POST', `/api/games/${gameId}/friend`, bo);
     expect(await asked.json()).toEqual({ friend: 'asked' });
     expect(await listOf(ana)).toEqual({ friends: [], requests: [] });
+  });
+
+  it('closes friend links of the blocked player to the blocker', async () => {
+    const { ana, bo, gameId } = await strangers();
+    const link = await (await call('POST', '/api/me/friend-links', bo)).json<{ code: string }>();
+    await block(ana, gameId);
+
+    for (const action of ['open', 'accept']) {
+      const reply = await call('POST', `/api/friend-link/${action}`, ana, { code: link.code });
+      expect(reply.status).toBe(404);
+    }
+  });
+
+  /** Ends the game of the two, and lets `player` ask for a rematch. */
+  async function askForRematch(gameId: string, player: SignedIn) {
+    const client = await connectAs(gameId, player);
+    client.join();
+    await nextOf(client, 'joined');
+    await nextOf(client, 'state');
+    client.send(JSON.stringify({ type: 'resign' }));
+    await nextOf(client, 'events');
+    await nextOf(client, 'state');
+    await nextOf(client, 'gameOver');
+    client.send(JSON.stringify({ type: 'rematch' }));
+    await nextOf(client, 'gameOver');
+    client.close();
+  }
+
+  const rematchRows = async () =>
+    (await env.DB.prepare('SELECT * FROM rematch_invites').all()).results;
+
+  it('shows the blocker no rematch request of the blocked player', async () => {
+    const { ana, bo, gameId } = await strangers();
+    await block(ana, gameId);
+    const notified = vi.spyOn(push, 'notify');
+
+    await askForRematch(gameId, bo);
+
+    expect(await rematchRows()).toEqual([]);
+    expect((await gamesOf(ana)).rematches).toEqual([]);
+    expect(notified.mock.calls.filter(([, , message]) => message.kind === 'rematch')).toEqual([]);
+  });
+
+  it('removes an open rematch request of the blocked player', async () => {
+    const { ana, bo, gameId } = await strangers();
+    await askForRematch(gameId, bo);
+    await vi.waitFor(async () => expect((await gamesOf(ana)).rematches).toHaveLength(1));
+
+    await block(ana, gameId);
+
+    expect(await rematchRows()).toEqual([]);
+    expect((await gamesOf(ana)).rematches).toEqual([]);
   });
 
   it('closes friend links to the blocked player', async () => {

@@ -11,7 +11,7 @@ import { opponentOf } from './friendRoutes.js';
 import { endInvite } from './inviteRoutes.js';
 import { openMatch, wakeMatchmaker } from './matchmaker.js';
 import { type Player, getPlayer } from './players.js';
-import { STRUCK_WAIT_MS, isStruck, startSearch, stopSearch } from './searches.js';
+import { STRUCK_WAIT_MS, type SearchKey, isStruck, startSearch, stopSearch } from './searches.js';
 
 const badRequest = () => new Response('Bad request', { status: 400 });
 const notFound = () => new Response('Not found', { status: 404 });
@@ -35,6 +35,19 @@ export async function postSearch(
 ): Promise<Response> {
   const key = await keyOf(request, player);
   if (key === null) return badRequest();
+  // A client that leaves cancels the request: the match and its room must not
+  // stop half way.
+  const work = searchFor(env, player, ctx, key);
+  ctx.waitUntil(work);
+  return work;
+}
+
+async function searchFor(
+  env: Env,
+  player: Player,
+  ctx: ExecutionContext,
+  key: SearchKey,
+): Promise<Response> {
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();
   const now = Date.now();

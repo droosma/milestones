@@ -104,7 +104,8 @@ export async function matchWaiting(
 function pairOf(taken: Waiting[], playerId: string): [Waiting, Waiting] | null {
   const mine = taken.find((search) => search.playerId === playerId);
   const theirs = taken.find((search) => search.playerId !== playerId);
-  return mine && theirs ? [theirs, mine] : null;
+  if (!mine || !theirs) return null;
+  return mine.askedAt < theirs.askedAt ? [mine, theirs] : [theirs, mine];
 }
 
 /** Starts the search, unless it waits already or the player is at the limit of

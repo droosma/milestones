@@ -269,24 +269,6 @@ invite between the two. Nothing tells the blocked player: a new request from
 them is stored as declined and reads as asked, their rematch request is not
 shown, and a [friend link](#friend-link) between the two answers `404`.
 
-## Searches
-
-`src/searches.ts` and `src/matchmaker.ts`. A waiting search is a row of
-`searches`. A match is one D1 transaction: it takes the other search, removes
-both and adds both [open games](#open-games), so two requests at the same moment
-cannot give a player two games or lose one. Then the room is created with both
-seats, the longer waiting player first, and dealt at once. When the room cannot
-be set up, the open games go and the searches wait again. Whoever did not ask
-gets the notification of a found opponent.
-
-The other search has the same mode and race, is of another player and of nobody
-in a block with them. The last stranger comes last, then a player of the other
-kind (with or without strikes), then the longest waiting one goes first. Whether
-a player has strikes (3 or more in their last 20 games against people) is stored
-when the search starts; the two kinds meet once the one with strikes waited 24
-hours. The one `Matchmaker` Durable Object has an alarm for that moment, which
-matches every waiting search that can be matched.
-
 ### `GET /api/me`
 
 The signed-in player, from the [session](#sessions) cookie or the
@@ -445,6 +427,24 @@ declined. The finished games stay for the
 opponents: the player's `player_id` in
 `game_players` becomes NULL, so their name is gone from
 [`GET /api/me/games`](#get-apimegames). A later sign-in creates a new player.
+
+## Searches
+
+`src/searches.ts` and `src/matchmaker.ts`. A waiting search is a row of
+`searches`. A match is one D1 transaction: it takes the other search, removes
+both and adds both [open games](#open-games), so two requests at the same moment
+cannot give a player two games or lose one. Then the room is created with both
+seats, the longer waiting player first, and dealt at once. When the room cannot
+be set up, the open games go and the searches wait again. Whoever did not ask
+gets the notification of a found opponent.
+
+The other search has the same mode and race, is of another player and of nobody
+in a block with them. The last stranger comes last, then a player of the other
+kind (with or without strikes), then the longest waiting one goes first. Whether
+a player has strikes (3 or more in their last 20 games against people) is stored
+when the search starts; the two kinds meet once the one with strikes waited 24
+hours. The one `Matchmaker` Durable Object has an alarm for that moment, which
+matches every waiting search that can be matched.
 
 ## Who is online
 
