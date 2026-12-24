@@ -3,24 +3,16 @@ import type { MyGames } from '@milestones/protocol';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type AccountClient, AccountProvider, createFakeAccountClient } from '../data/account';
+import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
-import { previewsEnabled } from '../previews';
-import { GamesScreen, sceneForMode } from './GamesScreen';
+import { GamesScreen } from './GamesScreen';
 
-vi.mock('../previews', () => ({ previewsEnabled: vi.fn(() => true) }));
-
-const client = createFakeAccountClient();
-
-function renderGames(
-  games: StatsClient['games'] = createFakeStatsClient().games,
-  account: AccountClient = createFakeAccountClient(),
-): void {
+function renderGames(games: StatsClient['games'] = createFakeStatsClient().games): void {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
       <StatsProvider client={{ ...createFakeStatsClient(), games }}>
-        <AccountProvider client={account}>
+        <AccountProvider client={createFakeAccountClient()}>
           <GamesScreen />
         </AccountProvider>
       </StatsProvider>
@@ -52,131 +44,16 @@ const finishedGame = (
   ...overrides,
 });
 
-/** The section of the screen by its accessible label. Throws when it is gone. */
-function section(name: string): HTMLElement {
-  const region = screen.getByRole('region', { name });
-  return region;
-}
-
 afterEach(() => {
   cleanup();
   history.replaceState(null, '', '/');
-  vi.mocked(previewsEnabled).mockReturnValue(true);
 });
 
 describe('GamesScreen', () => {
-  it('shows the title and the async count of the account games', () => {
+  it('shows the title', () => {
     renderGames();
 
     expect(screen.getByRole('heading', { level: 1, name: 'My games' })).toBeDefined();
-    expect(screen.getByText(`${client.asyncGames().length} of 10 async`)).toBeDefined();
-  });
-
-  it('splits the async games by whose turn it is', () => {
-    renderGames();
-
-    const yourTurn = within(section('Your turn'));
-    const waiting = within(section('Waiting for them'));
-    for (const game of client.asyncGames()) {
-      const target = game.yourTurn ? yourTurn : waiting;
-      expect(target.getByText(game.summary)).toBeDefined();
-    }
-    expect(yourTurn.getAllByRole('button')).toHaveLength(
-      client.asyncGames().filter((game) => game.yourTurn).length,
-    );
-    expect(waiting.getAllByRole('button')).toHaveLength(
-      client.asyncGames().filter((game) => !game.yourTurn).length,
-    );
-  });
-
-  it('moves an accepted invite into "Waiting for them" and removes the invite', async () => {
-    const user = userEvent.setup();
-    renderGames();
-    const invite = client.invites()[0];
-    if (invite === undefined) {
-      throw new Error('The sample account has one invite');
-    }
-    expect(section('Invites')).toBeDefined();
-    expect(within(section('Waiting for them')).queryByText(invite.from.name)).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
-
-    expect(
-      within(section('Waiting for them')).getByText(invite.from.name, { exact: false }),
-    ).toBeDefined();
-    expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull();
-    expect(screen.queryByText(/challenges you/)).toBeNull();
-  });
-
-  it('removes a declined invite from the screen', async () => {
-    const user = userEvent.setup();
-    renderGames();
-
-    await user.click(screen.getByRole('button', { name: 'Decline' }));
-
-    expect(screen.queryByText(/challenges you/)).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull();
-    expect(
-      within(section('Waiting for them')).queryByText(client.invites()[0]?.from.name ?? ''),
-    ).toBeNull();
-  });
-
-  it('accepts a live invite without adding an async waiting game', async () => {
-    const user = userEvent.setup();
-    const sample = client.invites()[0];
-    if (sample === undefined) {
-      throw new Error('The sample account has one invite');
-    }
-    const liveClient: AccountClient = {
-      ...createFakeAccountClient(),
-      invites: () => [{ ...sample, id: 'invite-live', pace: 'live', detail: 'Right now' }],
-    };
-    renderGames(undefined, liveClient);
-
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
-
-    expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull();
-    expect(
-      within(section('Waiting for them')).queryByText(sample.from.name, { exact: false }),
-    ).toBeNull();
-  });
-
-  it('opens a Flip game on the wild-side table scene', async () => {
-    const user = userEvent.setup();
-    history.replaceState(null, '', '/#/games');
-    renderGames();
-    const flip = client.asyncGames().find((game) => game.mode === 'flip');
-    if (flip === undefined) {
-      throw new Error('The sample account has a Flip game');
-    }
-
-    await user.click(
-      within(section('Your turn')).getByRole('button', {
-        name: new RegExp(`${flip.opponent.name} · Flip`),
-      }),
-    );
-
-    expect(window.location.hash).toBe('#/table?scene=flip-wild');
-  });
-
-  it('opens any other game on the standard hand three scene', async () => {
-    const user = userEvent.setup();
-    history.replaceState(null, '', '/#/games');
-    renderGames();
-    const standard = client.asyncGames().find((game) => game.mode !== 'flip');
-    if (standard === undefined) {
-      throw new Error('The sample account has a non-Flip game');
-    }
-
-    await user.click(
-      within(section('Waiting for them')).getByRole('button', {
-        name: new RegExp(
-          `${standard.opponent.name} · ${standard.mode === 'express' ? 'Express' : 'Standard'}`,
-        ),
-      }),
-    );
-
-    expect(window.location.hash).toBe('#/table?scene=standard-hand3');
   });
 
   it('lists each open game with its opponent and mode', async () => {
@@ -305,24 +182,5 @@ describe('GamesScreen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('No games yet')).toBeDefined();
-  });
-
-  it('has no invites and no async games without previews', async () => {
-    vi.mocked(previewsEnabled).mockReturnValue(false);
-    renderGames();
-
-    expect(await screen.findByRole('region', { name: 'Open' })).toBeDefined();
-    for (const name of ['Your turn', 'Waiting for them', 'Invites']) {
-      expect(screen.queryByRole('region', { name })).toBeNull();
-    }
-    expect(screen.queryByText(/ async$/)).toBeNull();
-  });
-});
-
-describe('sceneForMode', () => {
-  it('maps Flip to the wild side and every other mode to the standard hand', () => {
-    expect(sceneForMode('flip')).toBe('flip-wild');
-    expect(sceneForMode('standard')).toBe('standard-hand3');
-    expect(sceneForMode('express')).toBe('standard-hand3');
   });
 });

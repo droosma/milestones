@@ -136,7 +136,7 @@ describe('the choice behind Play a friend', () => {
     expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
     await press('Invite Ben');
 
-    expect(sendInvite).toHaveBeenCalledWith('express', 'f1');
+    expect(sendInvite).toHaveBeenCalledWith('express', 'f1', 'live');
     expect(window.location.hash).toBe('#/game/g1');
     expect(sentInvite(PLAYER, 'g1')).toMatchObject({ name: 'Ben', mode: 'express' });
   });
@@ -249,7 +249,7 @@ describe('Friends', () => {
     await press('Invite Ben');
     await press('Standard');
 
-    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1');
+    expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live');
     expect(window.location.hash).toBe('#/game/g1');
   });
 });
@@ -336,7 +336,7 @@ describe('an invite that waits', () => {
     });
     await pass();
 
-    const line = screen.getByText('Ana invites you · Flip');
+    const line = screen.getByText('Ana invites you · Flip · Play now');
     expect(within(line).queryByRole('button')).toBeNull();
     expect(document.title).toBe('(1) Milestones');
   });
@@ -414,7 +414,7 @@ describe('the wait for an invited friend', () => {
     expect(screen.getByRole('alert').textContent).toBe(text);
     expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
     await press('Invite Ben again');
-    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1');
+    expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live');
     expect(window.location.hash).toBe('#/game/g2');
   });
 

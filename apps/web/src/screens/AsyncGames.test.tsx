@@ -1,0 +1,303 @@
+// Games with a friend at your own pace: inviting, the lists, the counts and the
+// table.
+
+import { newGame, viewFor } from '@milestones/engine';
+import type { MyGames, OpenGameItem, ServerMessage } from '@milestones/protocol';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { App } from '../App';
+import { createFakePlayerClient, PlayerProvider } from '../data/player';
+import { describeMoves, formatTimeLeft } from '../data/relaxed';
+import { sentInvite } from '../data/invite';
+import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
+import { createFakeAccountClient } from '../data/account';
+
+const PLAYER = createFakeAccountClient().me().id;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+const NONE: MyGames = { open: [], finished: [], rematches: [], friendRequests: [], invites: [] };
+
+const relaxed = (
+  gameId: string,
+  opponent: string | null,
+  yourTurn: boolean,
+  left: number,
+): OpenGameItem => ({
+  gameId,
+  mode: 'express',
+  openedAt: Date.now(),
+  opponent,
+  pace: 'relaxed',
+  yourTurn,
+  endsAt: Date.now() + left,
+});
+
+const games = (open: OpenGameItem[]) => async (): Promise<MyGames> => ({ ...NONE, open });
+
+class FakeSocket extends EventTarget {
+  static last: FakeSocket;
+  readyState = 1;
+  sent: string[] = [];
+  constructor() {
+    super();
+    FakeSocket.last = this;
+  }
+  send(data: string): void {
+    this.sent.push(data);
+  }
+  close(): void {
+    this.readyState = 3;
+  }
+}
+
+const receive = (...messages: ServerMessage[]) =>
+  act(async () => {
+    for (const message of messages) {
+      FakeSocket.last.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
+    }
+  });
+
+const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(hash: string, stats: Partial<StatsClient>): Promise<void> {
+  window.location.hash = hash;
+  render(
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={{ ...createFakeStatsClient(), ...stats }}>
+        <App />
+      </StatsProvider>
+    </PlayerProvider>,
+  );
+  await pass();
+}
+
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await pass();
+};
+
+/** A dealt game in which it is the turn of the player, or of the other one. */
+function state(yourTurn: boolean, deadline: number, more: object = {}): ServerMessage {
+  const game = newGame('express', 'seed', 0);
+  const view = viewFor(game, yourTurn ? 0 : 1);
+  return {
+    type: 'state',
+    view,
+    seats: [
+      { name: yourTurn ? 'Alex' : 'Ben', connected: yourTurn },
+      { name: yourTurn ? 'Ben' : 'Alex', connected: !yourTurn },
+    ],
+    deadline,
+    seedHash: null,
+    ...more,
+  };
+}
+
+async function table(yourTurn: boolean, deadline: number, more: object = {}): Promise<void> {
+  await receive(
+    {
+      type: 'joined',
+      seat: yourTurn ? 0 : 1,
+      gameId: 'g1',
+      opponentName: 'Ben',
+      relaxed: true,
+    },
+    state(yourTurn, deadline, more),
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('WebSocket', FakeSocket);
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', '/');
+  document.title = '';
+});
+
+describe('the time left', () => {
+  it.each([
+    [3 * DAY - 1000, '2 days left'],
+    [DAY + HOUR, '1 day left'],
+    [DAY - 1, '23 hours left'],
+    [HOUR, '1 hour left'],
+    [HOUR - 1, 'Less than 1 hour left'],
+    [0, 'Time is over'],
+    [-DAY, 'Time is over'],
+  ])('reads %i ms as "%s"', (left, text) => {
+    expect(formatTimeLeft(left, 0)).toBe(text);
+  });
+});
+
+describe('the line with the last moves', () => {
+  const top = { id: 7, face: { kind: 'number', value: 7, color: 'teal', flip: false } } as const;
+
+  it('says what the opponent drew, laid down, added and discarded', () => {
+    expect(
+      describeMoves(
+        [
+          { type: 'drew', player: 1, source: 'discard', cardId: 3 },
+          { type: 'laidDown', player: 1, milestone: 0 },
+          { type: 'hit', player: 1, owner: 1, meldIndex: 0, cardId: 1 },
+          { type: 'hit', player: 1, owner: 1, meldIndex: 0, cardId: 2 },
+          { type: 'discarded', player: 1, cardId: 7 },
+        ],
+        'Ben',
+        top,
+      ),
+    ).toBe('Ben drew from the discard, laid down, added 2 cards to melds and discarded teal 7.');
+  });
+
+  it('does not name a discarded card that is no longer on top, and is null without moves', () => {
+    expect(describeMoves([{ type: 'discarded', player: 1, cardId: 2 }], 'Ben', top)).toBe(
+      'Ben discarded a card.',
+    );
+    expect(describeMoves([], 'Ben', top)).toBeNull();
+  });
+});
+
+describe.each([
+  ['live', 'Play now', 10 * 60 * 1000],
+  ['relaxed', 'Take your time: up to 3 days per turn', 7 * DAY],
+] as const)('a %s invite from Home', (pace, label, ttl) => {
+  it('goes out with its pace, which the waiting page keeps', async () => {
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await open('#/', {
+      games: games([]),
+      friends: async () => ({ friends: [{ id: 'f1', name: 'Ben' }], requests: [] }),
+      sendInvite,
+    });
+    await press('Play a friend');
+
+    await press(label);
+    expect(screen.queryByRole('button', { name: 'Share a link' }) !== null).toBe(pace === 'live');
+    const sentAt = Date.now();
+    await press('Invite Ben');
+
+    expect(sendInvite).toHaveBeenCalledWith('express', 'f1', pace);
+    expect(sentInvite(PLAYER, 'g1')).toMatchObject({ pace, endsAt: sentAt + ttl });
+    expect(screen.getByRole('heading', { name: 'Waiting for Ben.' })).toBeDefined();
+    expect(screen.getByText(pace === 'live' ? '10:00 left' : '7 days left')).toBeDefined();
+  });
+});
+
+describe('an invite that waits', () => {
+  it('says which pace it is', async () => {
+    await open('#/', {
+      games: async () => ({
+        ...NONE,
+        invites: [
+          { gameId: 'i', mode: 'flip', opponent: 'Ana', pace: 'relaxed', endsAt: Date.now() + DAY },
+        ],
+      }),
+    });
+
+    expect(screen.getByText('Take your time: up to 3 days per turn')).toBeDefined();
+  });
+});
+
+describe('the games that wait for you', () => {
+  const list = () => [
+    relaxed('new', 'Cas', true, 2 * DAY + HOUR),
+    relaxed('theirs', 'Dee', false, 5 * HOUR + 1000),
+    relaxed('old', 'Ben', true, 3 * HOUR + 1000),
+  ];
+
+  it('are on Home, the one that waits longest first', async () => {
+    await open('#/', { games: games(list()) });
+
+    const banners = screen.getAllByRole('button', { name: /^Your turn against/ });
+    expect(banners.map((banner) => banner.textContent)).toEqual([
+      'Your turn against Ben',
+      'Your turn against Cas',
+    ]);
+    await press('Your turn against Ben');
+    expect(window.location.hash).toBe('#/game/old');
+  });
+
+  it('are counted on the Games tab and in the title of the browser tab', async () => {
+    await open('#/', { games: games(list()) });
+
+    expect(screen.getByRole('button', { name: /^Games/ }).textContent).toBe(
+      'Games2 waiting for you',
+    );
+    expect(document.title).toBe('(2) Milestones');
+  });
+
+  it('are apart from the waiting ones on Games, each with its time left', async () => {
+    await open('#/games', { games: games(list()) });
+
+    const rows = (name: string) =>
+      within(screen.getByRole('region', { name }))
+        .getAllByRole('button')
+        .map((row) => row.textContent);
+    expect(rows('Your turn')).toEqual([
+      expect.stringMatching(/Ben.*3 hours left/),
+      expect.stringMatching(/Cas.*2 days left/),
+    ]);
+    expect(rows('Waiting')).toEqual([expect.stringMatching(/Dee.*5 hours left/)]);
+    expect(screen.queryByRole('region', { name: 'Open' })).toBeNull();
+  });
+});
+
+describe('the table of a relaxed game', () => {
+  it('shows your turn with the days left, and counts no seconds', async () => {
+    await open('#/game/g1', { games: games([]) });
+    await table(true, Date.now() + 3 * DAY - 1000);
+
+    expect(screen.getByText('2 days left')).toBeDefined();
+    expect(screen.queryByRole('progressbar', { name: /Turn timer/ })).toBeNull();
+    expect(screen.queryByText(/disconnected/)).toBeNull();
+    await pass(5000);
+    expect(screen.getByText('2 days left')).toBeDefined();
+  });
+
+  it('says after your turn that you can leave, and leads to the next game', async () => {
+    await open('#/game/g1', {
+      games: games([
+        relaxed('g1', 'Ben', true, DAY),
+        relaxed('later', 'Cas', true, 2 * DAY),
+        relaxed('next', 'Dee', true, HOUR),
+      ]),
+    });
+    await table(false, Date.now() + 2 * DAY + HOUR);
+
+    expect(screen.getByText('Ben can play now. You can leave, your game waits here')).toBeDefined();
+    await press('Next: your turn against Dee');
+    expect(window.location.hash).toBe('#/game/next');
+  });
+
+  it('shows the last moves of the opponent on coming back, until you end your turn', async () => {
+    await open('#/game/g1', { games: games([]) });
+    await table(true, Date.now() + DAY, {
+      lastMoves: [{ type: 'drew', player: 1, source: 'pile' }],
+    });
+
+    expect(screen.getByText('Ben drew from the pile.')).toBeDefined();
+    await receive({ type: 'events', events: [{ type: 'drew', player: 0, source: 'pile' }] });
+    expect(screen.getByText('Ben drew from the pile.')).toBeDefined();
+    await receive({ type: 'events', events: [{ type: 'discarded', player: 0, cardId: 1 }] });
+    expect(screen.queryByText('Ben drew from the pile.')).toBeNull();
+  });
+
+  it('lets you end a game once the 3 days are over, after a question', async () => {
+    await open('#/game/g1', { games: games([]) });
+    await table(false, Date.now() + HOUR);
+    expect(screen.queryByRole('button', { name: 'End game' })).toBeNull();
+
+    await pass(HOUR);
+    await press('End game');
+    expect(screen.getByText(/You win, and Ben gets a strike/)).toBeDefined();
+    await press('End game');
+
+    expect(FakeSocket.last.sent).toContain(JSON.stringify({ type: 'claimTimeout' }));
+  });
+});

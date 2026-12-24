@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 
+import { useWaitingCount } from '../data/stats';
 import styles from './TabBar.module.css';
 
 export type TabId = 'play' | 'games' | 'friends' | 'stats';
@@ -89,6 +90,7 @@ const TABS: ReadonlyArray<{ id: TabId; label: string; icon: JSX.Element }> = [
 ];
 
 export function TabBar(props: { active: TabId; onSelect: (tab: TabId) => void }): JSX.Element {
+  const waiting = useWaitingCount();
   return (
     <nav aria-label="Main" className={styles.bar}>
       {TABS.map((tab) => {
@@ -105,6 +107,12 @@ export function TabBar(props: { active: TabId; onSelect: (tab: TabId) => void })
           >
             {tab.icon}
             <span>{tab.label}</span>
+            {tab.id === 'games' && waiting > 0 && (
+              <span className={styles.badge}>
+                {waiting}
+                <span className={styles.hidden}> waiting for you</span>
+              </span>
+            )}
           </button>
         );
       })}

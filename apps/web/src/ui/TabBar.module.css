@@ -20,6 +20,31 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+  position: relative;
+}
+
+/* How many games wait for you, on the corner of the Games icon. */
+.badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  min-width: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .active {
@@ -44,6 +69,11 @@
     padding: 12px 22px;
     border-radius: var(--radius-md);
     font-size: 13px;
+  }
+
+  /* The label stands beside the icon here, so the count follows it. */
+  .badge {
+    position: static;
   }
 
   .active {

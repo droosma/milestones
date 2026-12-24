@@ -170,18 +170,6 @@ describe('HomeScreen', () => {
     expect(window.location.hash).toBe('#/searching?mode=standard');
   });
 
-  it('shows the count of async games on your turn in the banner', async () => {
-    await renderHome();
-    expect(screen.getByText('Your turn in 1 of 3 async games')).toBeDefined();
-  });
-
-  it('opens the games screen from the banner', async () => {
-    const user = userEvent.setup();
-    await renderHome();
-    await user.click(screen.getByText('Your turn in 1 of 3 async games'));
-    expect(window.location.hash).toBe('#/games');
-  });
-
   it('opens the buddies screen from the challenge button', async () => {
     const user = userEvent.setup();
     await renderHome();

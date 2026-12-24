@@ -234,7 +234,8 @@ function Result({
         {strike !== null && <p className={styles.strike}>{strike}</p>}
         <p className={styles.meta}>
           {MODES[view.mode].name} · {result.hands.length}{' '}
-          {result.hands.length === 1 ? 'hand' : 'hands'} · {result.minutes} min
+          {result.hands.length === 1 ? 'hand' : 'hands'}
+          {!view.relaxed && ` · ${result.minutes} min`}
         </p>
       </section>
 

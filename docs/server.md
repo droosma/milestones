@@ -955,8 +955,10 @@ Sent once after a join.
 | `gameId`       | string         |
 | `opponentName` | string or null |
 | `opponentBot`? | `true`         |
+| `relaxed`?     | `true`         |
 
 `opponentName` is the name of the other seat, and null while that seat is empty.
+`relaxed` marks a [relaxed game](#relaxed-games) between two players.
 
 #### `state`
 
@@ -969,6 +971,7 @@ The game as the receiving player sees it now.
 | `deadline`    | integer or null                | end of the turn, epoch ms; always null with the bot   |
 | `seedHash`    | string or null                 | hex SHA-256 of the shuffle seed; null before the deal |
 | `lastHandEnd` | list of game events, or absent | how the last hand ended, see below                    |
+| `lastMoves`   | list of game events, or absent | what the other player did, see below                  |
 
 In a seat info, `name` is a string or null. `deadline` stays after it passed,
 also for a player who joins later, and is null before the deal and after the
@@ -979,6 +982,11 @@ end.
 `discarded`, `wentOut`, `handEnded` and `handStarted` [events](#events) of the
 change that ended the last hand, filtered for the receiving player. So it holds
 nothing that the live `events` message did not hold.
+
+`lastMoves` comes only in the first `state` of a socket that joins a
+[relaxed game](#relaxed-games) between two players. It holds the events of the
+other player since the last turn of the receiving player ended, from the event
+log, filtered in the same way.
 
 The fields of `PlayerView`:
 

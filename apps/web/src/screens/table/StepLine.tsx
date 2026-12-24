@@ -16,7 +16,10 @@ export function discardTakable(view: TableView): boolean {
 function stepText(view: TableView, timeIsUp: boolean): string {
   if (view.step === 'done') {
     const opponent = firstName(view.opponent.name);
-    return timeIsUp ? `${opponent} has not played for a while` : `${opponent} is playing`;
+    if (timeIsUp) return `${opponent} has not played for a while`;
+    return view.relaxed
+      ? `${opponent} can play now. You can leave, your game waits here`
+      : `${opponent} is playing`;
   }
   const ready = !view.you.laidDown && view.you.progress.away === 0;
   if (view.step === 'draw') {

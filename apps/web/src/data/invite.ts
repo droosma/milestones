@@ -3,12 +3,16 @@
 // says whom it waits for.
 
 import type { ProfileId } from '@milestones/engine';
-import { AlreadyInvited } from '@milestones/protocol';
+import { AlreadyInvited, type Pace } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 
 /** How long the server keeps an invite open (docs/server.md, Game invites). */
 export const INVITE_TTL_MS = 10 * 60 * 1000;
+const RELAXED_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const inviteTtlMs = (pace: Pace): number =>
+  pace === 'relaxed' ? RELAXED_INVITE_TTL_MS : INVITE_TTL_MS;
 
 export type SendInviteResult =
   | { ok: true; gameId: string }
@@ -17,12 +21,16 @@ export type SendInviteResult =
   | { ok: false; reason: 'already-invited'; gameId: string };
 
 /** Creates a game whose second seat is kept for the friend of the friendship. */
-export async function sendInvite(mode: ProfileId, friendshipId: string): Promise<SendInviteResult> {
+export async function sendInvite(
+  mode: ProfileId,
+  friendshipId: string,
+  pace: Pace,
+): Promise<SendInviteResult> {
   try {
     const response = await fetch(apiUrl('/api/games'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, friendshipId }),
+      body: JSON.stringify({ mode, friendshipId, ...(pace === 'relaxed' && { pace }) }),
     });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 404) return { ok: false, reason: 'not-a-friend' };
@@ -62,6 +70,8 @@ export type SentInvite = {
   name: string;
   mode: ProfileId;
   endsAt: number;
+  /** Absent in what an earlier version stored: a live invite. */
+  pace?: Pace;
 };
 
 const SENT_KEPT = 10;

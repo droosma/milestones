@@ -396,3 +396,27 @@ describe('a relaxed game', () => {
     expect(await openIds(game.bo)).toEqual([game.gameId]);
   });
 });
+
+describe('coming back to a relaxed game', () => {
+  it('says that the game is relaxed, and what the other player did since your turn', async () => {
+    const game = await dealt();
+    const first = await turn(game);
+    const second = first === 0 ? 1 : 0;
+
+    const client = await connectAs(game.gameId, seatOf(game, second));
+    client.join();
+    expect(await nextOf(client, 'joined')).toMatchObject({ relaxed: true });
+    const state = await nextOf(client, 'state');
+    expect(state.lastMoves).toMatchObject([
+      { type: 'drew', player: first, source: 'pile' },
+      { type: 'discarded', player: first },
+    ]);
+    // The card drawn from the pile stays hidden.
+    expect(state.lastMoves![0]).not.toHaveProperty('cardId');
+    client.close();
+
+    // The one who moved sees no moves of the other yet.
+    const back = await sit(game, seatOf(game, first));
+    expect(back.state).not.toHaveProperty('lastMoves');
+  });
+});

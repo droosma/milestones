@@ -56,9 +56,9 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
 }
 
 /** The menu of the table header: "Resign" asks for a confirmation before it
- *  resigns the game. A game against the bot can be left at any time, so there
- *  the menu says so and leads Home. */
-export function TableMenu(props: { bot?: boolean | undefined }): JSX.Element {
+ *  resigns the game. A game against the bot and a relaxed one can be left at
+ *  any time, so there the menu says so and leads Home. */
+export function TableMenu(props: { leavable?: boolean | undefined }): JSX.Element {
   const client = useContext(GameContext);
   const reactions = useContext(ReactionContext) !== null;
   const reactionsHidden = useReactionsHidden();
@@ -97,7 +97,7 @@ export function TableMenu(props: { bot?: boolean | undefined }): JSX.Element {
       </button>
       {open === 'menu' && (
         <div className={styles.popover}>
-          {props.bot && (
+          {props.leavable && (
             <>
               <p className={styles.note}>You can leave, your game waits here.</p>
               <button

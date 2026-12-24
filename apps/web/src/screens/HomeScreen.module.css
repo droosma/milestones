@@ -182,19 +182,6 @@
   cursor: pointer;
 }
 
-.bannerCount {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  background: var(--color-gold);
-  color: var(--color-on-gold);
-  font-weight: 700;
-  font-size: 13px;
-}
-
 .bannerText {
   flex: 1;
 }
@@ -350,13 +337,6 @@
   .banner {
     padding: 14px 16px;
     font-size: 16px;
-  }
-
-  .bannerCount {
-    min-width: 28px;
-    height: 28px;
-    border-radius: 14px;
-    font-size: 15px;
   }
 
   .findButton {
