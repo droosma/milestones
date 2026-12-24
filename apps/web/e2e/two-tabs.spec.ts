@@ -188,6 +188,8 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   await ben.getByRole('button', { name: 'Home' }).click();
   if (asks) {
     await ben.getByRole('button', { name: 'Accept' }).click();
+    // Without the answer of the server, Ana may still have no friends.
+    await expect(ben.getByText('Ana wants to be friends')).toBeHidden();
   }
 
   await ana.getByRole('button', { name: /^Express/ }).click();
