@@ -106,7 +106,8 @@ async function befriend(
 
 /** `askerId` asks `askedId`. When the other one asked first, also when that was
  *  declined, both are friends at once: a new request would tell them about the
- *  No. A repeat changes nothing. Both players must have an account. */
+ *  No. A repeat changes nothing. Both players must have an account. `blocked` when
+ *  the asker blocked the other one: nothing is stored. */
 export async function askFriend(
   db: D1Database,
   askerId: string,
@@ -114,7 +115,9 @@ export async function askFriend(
   askedAt: number,
   /** Called with the id of a new request, not for a repeat of one. */
   onAsked?: (friendshipId: string) => void,
-): Promise<'asked' | 'friend' | FriendLimit> {
+): Promise<'asked' | 'friend' | 'blocked' | FriendLimit> {
+  // Only what the asker did themselves.
+  if (await hasBlocked(db, askerId, askedId)) return 'blocked';
   // Who was blocked is not told: the request reads like one that got a No.
   if (await hasBlocked(db, askedId, askerId)) {
     await db
@@ -126,8 +129,6 @@ export async function askFriend(
       .run();
     return 'asked';
   }
-  // Nor does asking somebody you blocked reach them.
-  if (await hasBlocked(db, askerId, askedId)) return 'asked';
   let row = await pairRow(db, askerId, askedId);
   if (!row) {
     const id = crypto.randomUUID();

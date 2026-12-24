@@ -12,6 +12,7 @@ CREATE TABLE searches (
 CREATE INDEX searches_waiting ON searches(mode, race, asked_at);
 
 CREATE TABLE blocks (
+  id TEXT NOT NULL UNIQUE,          -- names the block without the blocked player
   blocker_id TEXT NOT NULL REFERENCES players(id),
   blocked_id TEXT NOT NULL REFERENCES players(id),
   created_at INTEGER NOT NULL,

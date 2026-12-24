@@ -242,6 +242,15 @@ export type SearchItem = z.infer<typeof SearchItem>;
 export const BlockRequest = z.object({ gameId: z.string().min(1).max(100) });
 export type BlockRequest = z.infer<typeof BlockRequest>;
 
+/** A block of the player as `GET /api/me/blocks` lists it. The id is of the
+ *  block, not of the blocked player. */
+export const BlockItem = z.object({ id: z.string(), name: z.string(), blockedAt: z.number() });
+export type BlockItem = z.infer<typeof BlockItem>;
+
+/** The body of `GET /api/me/blocks`: newest first. */
+export const MyBlocks = z.object({ blocks: z.array(BlockItem) });
+export type MyBlocks = z.infer<typeof MyBlocks>;
+
 /** The body of `GET /api/me/games`. */
 export const MyGames = z.object({
   open: z.array(OpenGameItem),

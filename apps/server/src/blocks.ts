@@ -1,6 +1,8 @@
 // The blocked players on D1 (migrations/0017_search.sql). A blocked player is
 // not told: what they can see reads like a No.
 
+import type { BlockItem } from '@milestones/protocol';
+
 export const MAX_BLOCKS = 200;
 
 /** SQL that holds when one of the two players blocked the other. */
@@ -37,10 +39,10 @@ export async function addBlock(
   await db.batch([
     db
       .prepare(
-        `INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at)
-           SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM blocks WHERE blocker_id = ?1) < ?4`,
+        `INSERT OR IGNORE INTO blocks (id, blocker_id, blocked_id, created_at)
+           SELECT ?5, ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM blocks WHERE blocker_id = ?1) < ?4`,
       )
-      .bind(blocker, blocked, now, MAX_BLOCKS),
+      .bind(blocker, blocked, now, MAX_BLOCKS, crypto.randomUUID()),
     ...[
       `DELETE FROM friendships WHERE ${isBlocked}
            AND ((asker_id = ?1 AND asked_id = ?2)
@@ -58,4 +60,27 @@ export async function removeBlock(db: D1Database, blocker: string, blocked: stri
     .prepare('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?')
     .bind(blocker, blocked)
     .run();
+}
+
+/** Takes back the block with that id. False when the player has no such block. */
+export async function removeBlockById(db: D1Database, blocker: string, id: string) {
+  const { meta } = await db
+    .prepare('DELETE FROM blocks WHERE id = ? AND blocker_id = ?')
+    .bind(id, blocker)
+    .run();
+  return meta.changes > 0;
+}
+
+/** The blocks of the player, newest first. */
+export async function listBlocks(db: D1Database, blocker: string): Promise<BlockItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT blocks.id, players.name, blocks.created_at AS blockedAt FROM blocks
+       JOIN players ON players.id = blocks.blocked_id
+       WHERE blocks.blocker_id = ?
+       ORDER BY blocks.created_at DESC, blocks.id`,
+    )
+    .bind(blocker)
+    .all<BlockItem>();
+  return results;
 }
