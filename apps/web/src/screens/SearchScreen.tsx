@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import type { ProfileId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
-import { TOO_MANY_GAMES, rememberBotGame, savedBotLevel } from '../data/friendGame';
+import { TOO_MANY_GAMES, savedBotLevel } from '../data/friendGame';
 import { initials } from '../data/game';
 import {
   LIVE_BOT_AFTER_MS,
@@ -16,7 +16,7 @@ import {
 import { usePlayer } from '../data/player';
 import { OPPONENT_COLOR } from '../data/serverGame';
 import { motionSwitch } from '../motion/preference';
-import { navigate, redirect } from '../router';
+import { redirect } from '../router';
 import { soundSwitch } from '../sound/preference';
 import { play } from '../sound/speaker';
 import { Avatar } from '../ui/Avatar';
@@ -31,6 +31,8 @@ const VIBRATION_MS = 35;
 /** The radius of the ring in its 220 x 220 box, and its length. */
 const RADIUS = 104;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+const OFFLINE_TEXT = 'The connection dropped. We connect again.';
 
 const REFUSED_TEXT: Record<Refusal, string> = {
   'too-many-games': TOO_MANY_GAMES,
@@ -145,10 +147,7 @@ function Search({
     if (!dealt || !visible || gameId === null) return;
     // The bot was announced for some seconds already.
     const wait = bot && !wasHidden.current ? 0 : MATCH_MOMENT_MS;
-    const timer = setTimeout(() => {
-      if (bot) rememberBotGame(gameId);
-      redirect({ screen: 'game', gameId });
-    }, wait);
+    const timer = setTimeout(() => redirect({ screen: 'game', gameId }), wait);
     return () => clearTimeout(timer);
   }, [dealt, visible, bot, gameId]);
 
@@ -181,7 +180,7 @@ function Search({
               type="button"
               className={styles.button}
               onClick={() => {
-                navigate({ screen: 'home' });
+                redirect({ screen: 'home' });
               }}
             >
               Home
@@ -191,19 +190,22 @@ function Search({
       ) : match !== null && opponent !== null ? (
         <Found match={match} opponent={opponent}>
           {!dealt && (
-            <div className={styles.actions}>
-              {bot && !match.joining && againButton}
-              {cancelButton}
-            </div>
+            <>
+              <p className={styles.news} role="status">
+                {offline && OFFLINE_TEXT}
+              </p>
+              <div className={styles.actions}>
+                {bot && !match.joining && againButton}
+                {cancelButton}
+              </div>
+            </>
           )}
         </Found>
       ) : (
         <>
           <Ring since={since} name={name} />
           <p className={styles.news} role="status">
-            {offline
-              ? 'The connection dropped. We connect again.'
-              : missed && 'Your opponent did not come. We search on'}
+            {offline ? OFFLINE_TEXT : missed && 'Your opponent did not come. We search on'}
           </p>
           <div className={styles.actions}>
             <p className={styles.hint}>

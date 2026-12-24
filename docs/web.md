@@ -878,7 +878,7 @@ with the level of the bot when the player chose one.
 | A match                 | "You play Mia", with a sound and a short vibration when these are on; **Cancel** until the cards are dealt; after 1.5 seconds the table                               |
 | Nobody after 60 seconds | "Nobody is searching right now. You play Milo, the bot.", the bot avatar, **Search again** and **Cancel**; after 3 seconds the game starts                            |
 | The other did not join  | "Your opponent did not come. We search on", and the ring goes on with the time already waited                                                                         |
-| The connection dropped  | "The connection dropped. We connect again.", until the server answers again                                                                                           |
+| The connection dropped  | "The connection dropped. We connect again.", until the server answers again; also after a match, until the cards are dealt                                            |
 | The search ended        | "You did not join in time.", "Could not search. Try again." or that another tab searches, with **Search again** and **Home**; at 5 open games the limit, and **Home** |
 
 The page joins the matched game itself and keeps the search socket open until
@@ -889,7 +889,9 @@ back. There is no vibration with reduced motion or with "Motion and vibration"
 off, and the ring then steps each second instead of moving.
 
 Leaving the page stops the search, and a notice says so for 5 seconds. **Cancel**
-goes Home. Back from the table does not return to the search.
+goes Home. Back from the table does not return to the search. A search that
+stops while the connection is gone connects once more and closes normally, so
+that the server ends it too; it tries for 60 seconds.
 
 #### Anytime games
 
