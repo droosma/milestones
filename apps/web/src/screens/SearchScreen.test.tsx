@@ -176,6 +176,28 @@ describe('the search for a live game', () => {
     expect(text()).not.toContain('the search stopped');
   });
 
+  it('keeps "You play Mia" until the table is there, without a link', async () => {
+    await open();
+    match('g1', 'Mia');
+    game().receive(deal());
+    await pass(MATCH_MOMENT_MS);
+    await pass(0);
+    expect(games()).toHaveLength(2);
+    // Before and after the server answers the game page.
+    expect(heading()).toBe('You play Mia');
+    expect(text()).not.toMatch(/friend|Waiting|#\/game|Copy/);
+    game().receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Mia' });
+    await pass(200);
+    expect(text()).not.toContain('Waiting');
+    await pass(1000);
+    expect(heading()).toBe('You play Mia');
+    expect(text()).toContain('Waiting for Mia…');
+    expect(text()).not.toMatch(/friend|#\/game|Copy/);
+    game().receive(deal());
+    expect(screen.queryByText('Waiting for Mia…')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'You play Mia' })).toBeNull();
+  });
+
   it('says the match in the title of a page in the background, and waits for it', async () => {
     await open();
     setVisibility('hidden');

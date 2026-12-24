@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
 
+import { rememberFound } from '../data/found';
 import { TOO_MANY_GAMES } from '../data/friendGame';
 import { usePlayer } from '../data/player';
 import { forgetSearch, rememberSearch } from '../data/search';
@@ -55,6 +56,7 @@ export function useSearch(): {
       return;
     }
     if (result.reply.state === 'matched') {
+      rememberFound(result.reply.gameId, '');
       navigate({ screen: 'game', gameId: result.reply.gameId });
       return;
     }

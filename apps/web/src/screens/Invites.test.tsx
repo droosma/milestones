@@ -606,6 +606,9 @@ describe('the wait for an invited friend', () => {
     if (invitedFriend) sent();
     const games: MyGames = { ...NONE, invites: [invite(), { ...invite(), gameId: 'g1' }] };
     await game(client({ games: async () => games }));
+    if (!invitedFriend) {
+      await receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: null });
+    }
 
     // Only the other game: this page takes up the invite to its own.
     expect(screen.getAllByText('Ana invites you')).toHaveLength(1);

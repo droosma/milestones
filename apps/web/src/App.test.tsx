@@ -413,7 +413,8 @@ describe('App, session ended during an action', () => {
     const session = sessionServer(401);
     vi.stubGlobal('WebSocket', RefusedSocket);
     await open('/#/game/abc');
-    await screen.findByRole('heading', { name: 'Waiting for your friend' });
+    // The server never answers, so the page knows nothing of the game.
+    await screen.findByText('Opening your game…');
     session.ended = true;
 
     const link = await screen.findByRole(
@@ -427,7 +428,7 @@ describe('App, session ended during an action', () => {
     cleanup();
     session.ended = false;
     renderApp(createPlayerClient());
-    expect(await screen.findByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
+    expect(await screen.findByText('Opening your game…')).toBeDefined();
   });
 
   it('shows the sign-in screen when a later session check gets the 401', async () => {
@@ -463,7 +464,7 @@ describe('App, session ended during an action', () => {
       },
       { timeout: 4000 },
     );
-    expect(screen.getByRole('heading', { name: 'Waiting for your friend' })).toBeDefined();
+    expect(screen.getByText('Opening your game…')).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
   });
 });

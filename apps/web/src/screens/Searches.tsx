@@ -3,6 +3,7 @@ import type { JSX, ReactNode } from 'react';
 
 import type { MyGames, SearchItem } from '@milestones/protocol';
 
+import { rememberFound } from '../data/found';
 import { usePlayer } from '../data/player';
 import { type Followed, followSearches, forgetSearch, writeSearches } from '../data/search';
 import { type Loaded, useStatsClient } from '../data/stats';
@@ -97,6 +98,7 @@ export function Searches({
               className={styles.primary}
               onClick={() => {
                 forgetSearch(playerId, item.mode, item.race);
+                rememberFound(game.gameId, game.opponent ?? '');
                 navigate({ screen: 'game', gameId: game.gameId });
               }}
             >

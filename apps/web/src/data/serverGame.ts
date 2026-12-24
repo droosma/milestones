@@ -52,6 +52,9 @@ type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
 /** How long after a drop the client stops trying to reconnect. */
 const GIVE_UP_MS = 60_000;
+/** How long the other player is gone before the table says so: a page that
+ *  changes its socket, as at the start of a game, is back sooner. */
+const AWAY_AFTER_MS = 1000;
 /** After this many closes without a new `joined`, the session may have ended:
  *  a refused socket carries no status to tell. Each later close asks again
  *  until the server answers. */
@@ -295,6 +298,8 @@ export function createServerGameClient(
   let sessionChecked = false; // in this outage: asked, or about to be answered
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
+  let awayTimer: ReturnType<typeof setTimeout> | undefined;
+  let away = false; // the other player is gone for `AWAY_AFTER_MS`
 
   let latest: StateMessage | null = null;
   let opponentName: string | null = null; // from `joined`
@@ -397,7 +402,8 @@ export function createServerGameClient(
       last = events.find((event) => event.type === 'tookBack') ?? last;
     }
     // In a relaxed game nobody has to be there.
-    if (!seats[them].connected && !relaxed) {
+    // The result has no such wait: it only offers what needs the other player.
+    if (!seats[them].connected && !relaxed && (away || result !== null)) {
       shared.connection.opponent = result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
     }
 
@@ -479,6 +485,7 @@ export function createServerGameClient(
     clearTimeout(retryTimer);
     clearTimeout(giveUpTimer);
     giveUpTimer = undefined;
+    clearTimeout(awayTimer);
     socket.close();
   }
 
@@ -512,6 +519,16 @@ export function createServerGameClient(
           secondsLeft = turnSeconds;
         }
         latest = message;
+        if (message.seats[other(message.view.you)].connected) {
+          clearTimeout(awayTimer);
+          awayTimer = undefined;
+          away = false;
+        } else {
+          awayTimer ??= setTimeout(() => {
+            away = true;
+            notify();
+          }, AWAY_AFTER_MS);
+        }
         if (awaitingState) {
           awaitingState = false;
           joins += 1;

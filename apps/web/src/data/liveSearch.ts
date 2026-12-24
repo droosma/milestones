@@ -7,6 +7,7 @@ import type { BotLevel, ProfileId } from '@milestones/engine';
 import { type LiveSearchMessage, parseLiveSearchMessage } from '@milestones/protocol';
 
 import { wsUrl } from './api';
+import { rememberFound } from './found';
 import { rememberBotGame } from './friendGame';
 import { type ServerGameClient, createServerGameClient } from './serverGame';
 
@@ -164,6 +165,7 @@ export function createLiveSearch(options: {
       const dealt = client.dealt();
       const opponent = match.name ?? client.waitingFor();
       if (dealt) hangUp();
+      if (!match.bot && opponent !== null) rememberFound(gameId, opponent);
       if (dealt || opponent !== match.name) {
         update({ offline: false, match: { ...match, name: opponent, dealt } });
       }

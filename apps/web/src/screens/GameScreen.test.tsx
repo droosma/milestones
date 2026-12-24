@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { closeTurnNotification } from '../data/push';
+import { rememberFound } from '../data/found';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { GameScreen } from './GameScreen';
@@ -190,6 +191,43 @@ describe('Play a friend', () => {
     expect(localStorage.length).toBe(0);
     // Only what the link of a new game says about it.
     expect(Object.keys(sessionStorage)).toEqual(text === null ? ['milestones.link.g1'] : []);
+  });
+});
+
+describe('before the table', () => {
+  const page = () => document.body.textContent;
+  const show = () =>
+    renderInPlayer(<GameScreen gameId="g1" playerId="p1" name="Ana" socketFactory={factory} />);
+
+  it.each([
+    ['a found game', 'Ben', 'You play Ben'],
+    ['a game found at once, without a name', '', 'Opening your game…'],
+    ['any other game', null, 'Opening your game…'],
+  ])('never shows a link for %s before the server answers', (_, found, text) => {
+    if (found !== null) rememberFound('g1', found);
+    show();
+    expect(page()).toContain(text);
+    expect(page()).not.toMatch(/friend|#\/game|Copy/);
+  });
+
+  it('names whom an Anytime search found once the server says it', () => {
+    rememberFound('g1', '');
+    vi.useFakeTimers();
+    show();
+    join('Ben');
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole('heading').textContent).toBe('You play Ben');
+    expect(page()).toContain('Waiting for Ben…');
+    expect(page()).not.toMatch(/friend|#\/game|Copy/);
+  });
+
+  it('asks the one who shares a link to send it, once the server answers', () => {
+    show();
+    join();
+    expect(screen.getByRole('heading').textContent).toBe('Waiting for your friend');
+    expect(page()).toContain('#/game/g1');
   });
 });
 
