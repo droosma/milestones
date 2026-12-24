@@ -162,8 +162,7 @@ describe('a relaxed invite', () => {
     ]);
     expect(await openIds(bo)).toEqual([]);
     expect((await readStorage(game.stub)).alarm).toBe(endsAt);
-    // An invite is not a link: Games offers no Stop for it.
-    expect((await gamesOf(ana)).open[0]?.link).toBeUndefined();
+    expect((await gamesOf(ana)).open[0]?.waits).toBe('invite');
   });
 
   it('deals when the friend accepts after days, with nobody connected', async () => {
@@ -260,7 +259,7 @@ describe('a relaxed link', () => {
     });
     expect((await readStorage(stub)).alarm).toBe(endsAt);
     expect((await gamesOf(ana)).open).toMatchObject([
-      { gameId, pace: 'relaxed', link: true, opponent: null, yourTurn: false, endsAt },
+      { gameId, pace: 'relaxed', waits: 'link', opponent: null, yourTurn: false, endsAt },
     ]);
     // Your own link, again: the same seat.
     advance(DAY);
@@ -336,14 +335,14 @@ describe('a relaxed link', () => {
     await nextOf(client, 'state');
 
     expect((await call('DELETE', `/api/games/${gameId}/invite`, ana)).status).toBe(404);
-    expect((await gamesOf(ana)).open[0]?.link).toBeUndefined();
+    expect((await gamesOf(ana)).open[0]?.waits).toBeUndefined();
   });
 
   it('is taken back also when it is live', async () => {
     const [ana, bo] = [await signIn('Ana'), await signIn('Bo')];
     const response = await call('POST', '/api/games', ana, { mode: 'express' });
     const { gameId } = await response.json<{ gameId: string }>();
-    expect((await gamesOf(ana)).open[0]?.link).toBeUndefined();
+    expect((await gamesOf(ana)).open[0]?.waits).toBe('link');
 
     expect((await call('DELETE', `/api/games/${gameId}/invite`, bo)).status).toBe(404);
     expect((await call('DELETE', `/api/games/${gameId}/invite`, ana)).status).toBe(204);
@@ -367,6 +366,21 @@ describe('a relaxed link', () => {
 
     expect(response.status).toBe(404);
     expect(await openIds(bo)).toEqual([gameId]);
+  });
+
+  it('cannot be taken back once the other one joined a live game', async () => {
+    const [ana, bo] = [await signIn('Ana'), await signIn('Bo')];
+    const response = await call('POST', '/api/games', ana, { mode: 'express' });
+    const { gameId } = await response.json<{ gameId: string }>();
+    const client = await connectAs(gameId, bo);
+    client.join();
+    await nextOf(client, 'joined');
+
+    expect((await call('DELETE', `/api/games/${gameId}/invite`, ana)).status).toBe(404);
+
+    expect(await openIds(ana)).toEqual([gameId]);
+    expect(await openIds(bo)).toEqual([gameId]);
+    expect((await gamesOf(ana)).open[0]?.waits).toBeUndefined();
   });
 
   it('is refused at the limit of 5 open games', async () => {

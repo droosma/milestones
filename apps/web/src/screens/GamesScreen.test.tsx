@@ -117,18 +117,40 @@ describe('GamesScreen', () => {
     mode: 'express' as const,
     openedAt: 1,
     pace: 'relaxed' as const,
-    link: true as const,
+    waits: 'link' as const,
     yourTurn: false,
     endsAt: null,
     opponent: null,
   };
 
-  it('offers Stop only for a game that waits by link', async () => {
-    const invited = { ...byLink, gameId: 'invite', link: undefined };
-    renderGames(listing({ open: [byLink, invited] }));
+  it('offers Stop for a link and Cancel for an invite, in both lists', async () => {
+    renderGames(
+      listing({
+        open: [
+          byLink,
+          { ...byLink, gameId: 'live', pace: 'live' },
+          { ...byLink, gameId: 'invite', waits: 'invite' },
+          { ...byLink, gameId: 'joined', waits: undefined },
+        ],
+      }),
+    );
 
-    await screen.findByRole('region', { name: 'Waiting' });
-    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1);
+    const waiting = within(await screen.findByRole('region', { name: 'Waiting' }));
+    expect(waiting.getAllByRole('button', { name: 'Stop' })).toHaveLength(1);
+    expect(waiting.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+    const live = within(screen.getByRole('region', { name: 'Open' }));
+    expect(live.getAllByRole('button', { name: 'Stop' })).toHaveLength(1);
+  });
+
+  it('cancels an invite without a question', async () => {
+    const user = userEvent.setup();
+    const endInvite = vi.fn(async () => 'ended' as const);
+    renderGames(listing({ open: [{ ...byLink, waits: 'invite' }] }), endInvite);
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(endInvite).toHaveBeenCalledWith('link');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it.each(['ended', 'gone'] as const)(

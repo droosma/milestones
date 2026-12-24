@@ -527,11 +527,12 @@ left and writes the line of last moves.
   **Home**. The waiting page of a live link has the same **Cancel**, once the
   server gave the player a seat.
 - **Stop a link.** **Cancel** on the waiting page of a link, and **Stop** under
-  the row of a relaxed link on Games (`link` of the open game), ask once: "Stop
-  this game? The link no longer works." **Stop game** ends the game and frees
-  its place; whoever opens the link then reads "This game is over". Both are
-  `src/screens/EndGameButton.tsx`, which **Cancel** of an invite also uses,
-  without the question.
+  the row of a waiting link on Games, live or relaxed (`waits` of the open game),
+  ask once: "Stop this game? The link no longer works." **Stop game** ends the
+  game and frees its place; whoever opens the link then reads "This game is
+  over". Both are `src/screens/EndGameButton.tsx`, which **Cancel** of an invite
+  also uses, without the question, on the waiting page and under its row on
+  Games.
 
 - **Home** has a banner "Your turn against <name>" for each one that waits for
   you, first the one with the least time left, which waits longest.
@@ -1619,7 +1620,9 @@ it says "Loading your games…", and on a failure "Your games did not load." wit
 
 - **Your turn** and **Waiting** list the [relaxed games](#relaxed-games).
 - **Open** lists the other open games with the opponent ("Waiting for a friend"
-  without a name) and the mode. A tap opens `#/game/<gameId>`.
+  without a name) and the mode. A tap opens `#/game/<gameId>`. A game that
+  waits for a second player has **Stop** or **Cancel** under its row (see
+  [Relaxed games](#relaxed-games)).
 - **Finished** lists won or lost against, the mode, how the game ended when not
   normally and when (`formatEndedAt`): "resigned", or for a strike (`strikeText`)
   "<opponent> did not respond. <opponent> gets a strike." or "You did not
