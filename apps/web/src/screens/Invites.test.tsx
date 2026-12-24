@@ -24,6 +24,7 @@ const invite = (): MyGames['invites'][number] => ({
   mode: 'flip',
   opponent: 'Ana',
   endsAt: Date.now() + 60_000,
+  pace: 'live',
 });
 
 const invited = (): MyGames => ({ ...NONE, invites: [invite()] });
@@ -34,6 +35,9 @@ const open = (count: number): MyGames['open'] =>
     mode: 'flip',
     openedAt: Date.now(),
     opponent: 'Cas',
+    pace: 'live',
+    yourTurn: false,
+    endsAt: null,
   }));
 
 const BEN: MyFriends = { friends: [{ id: 'f1', name: 'Ben' }], requests: [] };
