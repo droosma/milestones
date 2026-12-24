@@ -70,6 +70,21 @@ async function botGame(mode: ProfileId = 'express', player?: SignedIn) {
 
 type BotGame = Awaited<ReturnType<typeof botGame>>;
 
+/** A bot game with the same seed and starter on every run, so that a full game
+ *  plays the same way. The player signs in first: cookies are random too. */
+async function fixedBotGame(mode: ProfileId) {
+  setClock((now = START));
+  const host = await signIn('Ana');
+  const random = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+    new Uint8Array(array!.buffer).fill(7);
+    return array;
+  });
+  const room = await botGame(mode, host);
+  random.mockRestore();
+  expect((await game(room)).seed).toBe('07'.repeat(32));
+  return room;
+}
+
 /** The human takes the seat; reads `joined` and the first `state`. */
 async function sit({ gameId, host }: BotGame) {
   const client = await connectAs(gameId, host);
@@ -182,6 +197,26 @@ async function giveBot(room: BotGame, hand: Card[]) {
 const cardsOf = (mode: ProfileId, kind: string) =>
   createDeck(getProfile(mode).deck).filter((card) => faceOf(card, 'color').kind === kind);
 
+/** Like `giveBot`, but the bot still has to draw, and draws `top`: it lies on
+ *  the draw pile, and a Block on the discard pile cannot be taken. */
+async function giveBotDraw(room: BotGame, hand: Card[], top: Card) {
+  await giveBot(room, hand);
+  await runInDurableObject(room.stub, async (_room, ctx) => {
+    const current = (await getGame(ctx.storage))!;
+    const drawPile = [...current.state.drawPile, top];
+    const discardPile = [...current.state.discardPile, cardsOf('express', 'block')[2]!];
+    const state = { ...current.state, drawPile, discardPile, step: 'draw' as const };
+    await putGame(ctx.storage, { ...current, state });
+  });
+}
+
+/** Three number cards, and a fourth that does not complete the first milestone
+ *  of Express with them: the bot draws it and then ends its turn. */
+function plainDraw() {
+  const numbers = cardsOf('express', 'number');
+  return { hand: numbers.slice(0, 3), top: numbers[3]! };
+}
+
 const stats = async ({ cookie }: SignedIn) =>
   (await SELF.fetch(`${ORIGIN}/api/me/stats`, { headers: { cookie } })).json<PlayerStats>();
 
@@ -258,7 +293,7 @@ describe('a full game against the bot', () => {
   it.each(modes)(
     'finishes in %s with the player connected',
     async (mode) => {
-      const room = await botGame(mode);
+      const room = await fixedBotGame(mode);
       const seen = vi.spyOn(bot, 'choose');
 
       await playConnected(room);
@@ -282,7 +317,7 @@ describe('a full game against the bot', () => {
   it.each(modes)(
     'finishes in %s with the player away and returning',
     async (mode) => {
-      const room = await botGame(mode);
+      const room = await fixedBotGame(mode);
 
       await playAway(room);
 
@@ -337,6 +372,21 @@ describe('the turn of the bot', () => {
     expect((await game(room)).botAt).toBeUndefined();
   });
 
+  it('keeps the turn after it draws a Block', async () => {
+    const room = await botGame();
+    const [block] = cardsOf('express', 'block');
+    await giveBotDraw(room, plainDraw().hand, block!);
+
+    await alarm(room);
+    await alarm(room);
+
+    expect((await readLog(room.stub)).slice(1)).toMatchObject([
+      { type: 'move', seat: 1, intent: { type: 'draw', source: 'pile' } },
+      { type: 'move', seat: 1, intent: { type: 'discard', cardId: block!.id } },
+    ]);
+    expect(await game(room)).toMatchObject({ state: { current: 1, step: 'draw' } });
+  });
+
   it('goes out with its last card and starts the next hand', async () => {
     const room = await botGame();
     await giveBot(room, cardsOf('express', 'number').slice(0, 1));
@@ -374,14 +424,8 @@ describe('the turn of the bot', () => {
   ])('goes on where it was after a restart %s', async (_, deployed) => {
     const version = env.CF_VERSION.id;
     const room = await botGame();
-    await giveBot(room, cardsOf('express', 'number').slice(0, 3));
-    await runInDurableObject(room.stub, async (_room, ctx) => {
-      const current = (await getGame(ctx.storage))!;
-      // The bot draws this card. A drawn Block it would discard, and keep the turn.
-      const drawPile = [...current.state.drawPile, cardsOf('express', 'number')[3]!];
-      const state = { ...current.state, drawPile, step: 'draw' as const };
-      await putGame(ctx.storage, { ...current, state });
-    });
+    const { hand, top } = plainDraw();
+    await giveBotDraw(room, hand, top);
     const client = await sit(room);
     await runInDurableObject(room.stub, async (_room, ctx) => {
       const current = (await getGame(ctx.storage))!;
@@ -414,12 +458,8 @@ describe('the turn of the bot', () => {
     ['chooses an illegal move', () => ({ type: 'discard' as const, cardId: -1 })],
   ])('draws and discards plainly when the bot %s', async (_, broken) => {
     const room = await botGame();
-    await giveBot(room, cardsOf('express', 'number').slice(0, 3));
-    await runInDurableObject(room.stub, async (_room, ctx) => {
-      const current = (await getGame(ctx.storage))!;
-      const state = { ...current.state, step: 'draw' as const };
-      await putGame(ctx.storage, { ...current, state });
-    });
+    const { hand, top } = plainDraw();
+    await giveBotDraw(room, hand, top);
     vi.spyOn(bot, 'choose').mockImplementation(broken);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
