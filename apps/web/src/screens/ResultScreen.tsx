@@ -38,6 +38,13 @@ const SHUFFLE_TEXT: Record<ShuffleCheck | 'checking', string> = {
   unchecked: 'The shuffle could not be checked',
 };
 
+/** The last sentence of the explanation: what comparing the two values gave. */
+const SHUFFLE_VERDICT: Record<ShuffleCheck, string> = {
+  match: 'They match, so the order was not changed during the game.',
+  mismatch: 'They do not match, so the order may have been changed during the game.',
+  unchecked: 'They could not be compared, so the order was not checked.',
+};
+
 /** The fair shuffle line with the outcome of the check, and "What is this?" with
  *  the check in plain words and the two values that were compared. */
 function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
@@ -84,9 +91,11 @@ function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
       <details className={styles.fairDetails}>
         <summary>What is this?</summary>
         <p className={styles.fairExplanation}>
-          The order of the cards was fixed before the first card was dealt. Milestones gave your
-          device a fingerprint of it at the start and the key to it at the end.
-          {outcome === 'match' && ' They match, so the order was not changed during the game.'}
+          The order of the cards was fixed before the first card was dealt.{' '}
+          {seedHash === null
+            ? 'Milestones gave your device the key to it at the end, but this device does not have the fingerprint from the start.'
+            : 'Milestones gave your device a fingerprint of it at the start and the key to it at the end.'}
+          {outcome !== 'checking' && ` ${SHUFFLE_VERDICT[outcome]}`}
         </p>
         <dl className={styles.fairValues}>
           <dt>Fingerprint at the start</dt>

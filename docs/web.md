@@ -1421,8 +1421,12 @@ changed during the game.", or "The shuffle could not be checked" (no hash is
 kept, or the page has no `crypto.subtle`, which needs a secure context).
 **What is this?** says: "The order of the cards was fixed before the first card
 was dealt. Milestones gave your device a fingerprint of it at the start and the
-key to it at the end." With a match it adds: "They match, so the order was not
-changed during the game." Below, smaller, are the hash as "Fingerprint at the
+key to it at the end." When no hash is kept, the second sentence is "Milestones
+gave your device the key to it at the end, but this device does not have the
+fingerprint from the start." After the check a third sentence gives the result:
+"They match, so the order was not changed during the game.", "They do not match,
+so the order may have been changed during the game.", or "They could not be
+compared, so the order was not checked." Below, smaller, are the hash as "Fingerprint at the
 start" and the seed as "Key at the end". The check says nothing about how the
 deck follows from the seed.
 
