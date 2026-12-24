@@ -1,14 +1,25 @@
-import { SELF } from 'cloudflare:test';
+import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { faceOf, other } from '@milestones/engine';
 import { PushConfig, PushMessage } from '@milestones/protocol';
 
-import { INVITE_TTL_MS, REMATCH_TTL_MS } from '../src/clock.js';
+import { INVITE_TTL_MS, RELAXED_TURN_MS, REMATCH_TTL_MS, REMIND_BEFORE_MS } from '../src/clock.js';
 import { askFriend } from '../src/friends.js';
 import { MAX_SUBSCRIPTIONS, allowedEndpoint, notify } from '../src/push.js';
 import { encryptMessage, fromBase64url, toBase64url, vapidAuthorization } from '../src/webPush.js';
-import { ORIGIN, type SignedIn, dealtRoom, nextOf, signIn } from './helpers.js';
+import {
+  ORIGIN,
+  START,
+  type SignedIn,
+  connectAs,
+  dealtRoom,
+  nextOf,
+  readStorage,
+  setClock,
+  signIn,
+} from './helpers.js';
 
 const encoder = new TextEncoder();
 
@@ -458,6 +469,185 @@ describe('without keys', () => {
     expect((await subscribe(bo, await newDevice())).status).toBe(404);
     expect((await invite(ana, friendshipId)).status).toBe(201);
     await notify(env, bo.id, { kind: 'friend', from: 'Ana', friendshipId: 'f' });
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('your turn', () => {
+  const HOUR = 60 * 60 * 1000;
+
+  type Client = Awaited<ReturnType<typeof connectAs>>;
+
+  /** A relaxed game that Bo accepted: Ana and Bo with a device each, nobody
+   *  connected, and the clock of the room at `START`. */
+  async function relaxed() {
+    // Before the sign-ins: their sessions count from this time.
+    setClock(START);
+    const { ana, bo, friendshipId } = await friends();
+    const devices = new Map([
+      [ana.id, await subscribed(ana)],
+      [bo.id, await subscribed(bo)],
+    ]);
+    const sent = pushService();
+    const response = await call('POST', '/api/games', ana, {
+      mode: 'express',
+      friendshipId,
+      pace: 'relaxed',
+    });
+    const { gameId } = await response.json<{ gameId: string }>();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect((await call('POST', `/api/games/${gameId}/invite`, bo)).status).toBe(200);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+    const { room, game } = await readStorage(stub);
+    const current = game!.state.current;
+    const seats = [ana, bo] as const;
+    const onTurn = seats[current];
+    const waiting = seats[other(current)];
+    // Ana is told at the deal when she starts; Bo, who accepted, is not.
+    if (current === 0) await vi.waitFor(() => expect(sent).toHaveLength(2));
+    sent.length = 0;
+    return { gameId, stub, room, sent, devices, onTurn, waiting };
+  }
+
+  type Game = Awaited<ReturnType<typeof relaxed>>;
+
+  async function sit({ gameId }: Game, player: SignedIn): Promise<Client> {
+    const client = await connectAs(gameId, player);
+    client.join();
+    await nextOf(client, 'joined');
+    await nextOf(client, 'state');
+    return client;
+  }
+
+  /** Draws and discards a card that ends the turn for the other player. */
+  async function playTurn({ stub }: Game, client: Client) {
+    client.send(JSON.stringify({ type: 'draw', source: 'pile' }));
+    await nextOf(client, 'events');
+    await nextOf(client, 'state');
+    const { game } = await readStorage(stub);
+    const { players, current } = game!.state;
+    const card = players[current].hand.find((one) => faceOf(one, 'color').kind !== 'block')!;
+    client.send(JSON.stringify({ type: 'discard', cardId: card.id }));
+    await nextOf(client, 'events');
+    await nextOf(client, 'state');
+  }
+
+  const messageTo = async ({ devices }: Game, player: SignedIn, request: { body: Uint8Array }) =>
+    decrypt(devices.get(player.id)!, request.body);
+
+  /** The clock moves to `at`, and the alarm fires. */
+  async function alarmAt({ stub }: Game, at: number) {
+    setClock(at);
+    await runDurableObjectAlarm(stub);
+  }
+
+  /** A later message to the player: when it is the only one, none went before. */
+  async function onlySends(game: Game, player: SignedIn) {
+    await notify(env, player.id, { kind: 'friend', from: 'Ana', friendshipId: 'f' });
+    expect(game.sent).toHaveLength(1);
+    expect((await messageTo(game, player, game.sent[0]!)).tag).toBe('friend:f');
+  }
+
+  it('tells the player who is away, once per turn, under one tag per game', async () => {
+    const game = await relaxed();
+    const first = await sit(game, game.onTurn);
+
+    await playTurn(game, first);
+    await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+    const name = game.onTurn.name;
+    const message = await messageTo(game, game.waiting, game.sent[0]!);
+    expect(message).toEqual({
+      body: `Your turn against ${name}`,
+      tag: `turn:${game.gameId}`,
+      endsAt: START + RELAXED_TURN_MS,
+    });
+    expect(game.sent[0]!.headers.get('TTL')).toBe(String(RELAXED_TURN_MS / 1000));
+
+    const second = await sit(game, game.waiting);
+    first.close();
+    await nextOf(second, 'state');
+    await playTurn(game, second);
+
+    await vi.waitFor(() => expect(game.sent).toHaveLength(2));
+    expect((await messageTo(game, game.onTurn, game.sent[1]!)).tag).toBe(message.tag);
+  });
+
+  it('says nothing while the game is open', async () => {
+    const game = await relaxed();
+    const first = await sit(game, game.onTurn);
+    await sit(game, game.waiting);
+    // The first sees the other come.
+    await nextOf(first, 'state');
+
+    await playTurn(game, first);
+
+    await onlySends(game, game.waiting);
+  });
+
+  it('reminds once when less than 12 hours are left', async () => {
+    const game = await relaxed();
+    const due = START + RELAXED_TURN_MS - REMIND_BEFORE_MS;
+    expect((await readStorage(game.stub)).game!.remindAt).toBe(due);
+
+    await alarmAt(game, due - HOUR);
+    await alarmAt(game, due + 1);
+    await alarmAt(game, due + HOUR);
+
+    await vi.waitFor(() => expect(game.sent).toHaveLength(1));
+    const message = await messageTo(game, game.onTurn, game.sent[0]!);
+    expect(message.body).toBe(`Your turn against ${game.waiting.name}: less than 12 hours left`);
+    expect(message.tag).toBe(`turn:${game.gameId}`);
+    expect((await readStorage(game.stub)).game!.remindAt).toBeUndefined();
+  });
+
+  it('reminds of nothing to a player who has the game open', async () => {
+    const game = await relaxed();
+    await sit(game, game.onTurn);
+
+    await alarmAt(game, START + RELAXED_TURN_MS - HOUR);
+
+    await onlySends(game, game.onTurn);
+  });
+
+  it('can be off on a device while invites stay on', async () => {
+    const game = await relaxed();
+    const { endpoint, keys } = game.devices.get(game.waiting.id)!;
+    await call('PUT', '/api/me/push', game.waiting, { endpoint, keys, turns: false });
+
+    await playTurn(game, await sit(game, game.onTurn));
+
+    await onlySends(game, game.waiting);
+  });
+
+  it('loses a gone device', async () => {
+    const game = await relaxed();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 410 }));
+
+    await playTurn(game, await sit(game, game.onTurn));
+
+    await vi.waitFor(async () => expect(await endpointsOf(game.waiting)).toEqual([]));
+  });
+
+  it('sends nothing without keys', async () => {
+    const game = await relaxed();
+    unconfigure();
+
+    await playTurn(game, await sit(game, game.onTurn));
+    await alarmAt(game, START + RELAXED_TURN_MS - HOUR);
+
+    expect(game.sent).toEqual([]);
+  });
+
+  it('is not said in a game against the bot', async () => {
+    const bo = await signIn('Bo');
+    await subscribed(bo);
+    const sent = pushService();
+
+    const response = await call('POST', '/api/games', bo, { mode: 'express', opponent: 'bot' });
+    const { gameId } = await response.json<{ gameId: string }>();
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+
+    expect((await readStorage(stub)).game!.remindAt).toBeUndefined();
     expect(sent).toEqual([]);
   });
 });

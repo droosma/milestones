@@ -8,6 +8,7 @@ import { GameContext, firstName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { PACE_TEXT, formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
+import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
@@ -82,6 +83,16 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
       forgetInvite(playerId, gameId);
     }
   }, [dealt, playerId, gameId]);
+
+  // Its "your turn" goes once the game is seen.
+  useEffect(() => {
+    const close = () => {
+      if (document.visibilityState !== 'hidden') void closeTurnNotification(gameId);
+    };
+    close();
+    document.addEventListener('visibilitychange', close);
+    return () => document.removeEventListener('visibilitychange', close);
+  }, [gameId]);
 
   useEffect(() => {
     if (asked && playerId !== null) {

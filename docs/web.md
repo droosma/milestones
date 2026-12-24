@@ -232,7 +232,11 @@ after a tap on **Turn on notifications**.
 | `iphone`  | on an iPhone that has not installed the site: how to install it first |
 | `blocked` | how to allow notifications again                                      |
 | `off`     | **Turn on notifications**                                             |
-| `on`      | **Turn off notifications**, for this device only                      |
+| `on`      | **Turn off notifications**, for this device only, and **Your turn**   |
+
+A line above the button names what it covers. **Your turn** is a checkbox that is
+on by default. It stays off for that player in this browser until they check it
+again, and goes to the server with every subscription.
 
 Sign out and account deletion end the subscription of the browser, and so does a
 sign-in of another player. A sign-in of the same player sends it to the server
@@ -243,7 +247,9 @@ where every request shows. It uses only a window that shows the app (path `/`),
 and opens one when there is none. A notification of the same request replaces the
 earlier one. The app closes those whose request no longer waits when it loads
 the games, and the worker closes expired ones when the next one comes: a browser
-allows no silent push to do it. The worker runs in a production build only, so
+allows no silent push to do it. A turn notification (`turn:<gameId>`) sounds
+again when it replaces an earlier one, and is silent from 22:00 to 8:00 by the
+clock of the device. Opening the game closes it. The worker runs in a production build only, so
 `npm run dev` offers no notifications.
 
 ## Layout

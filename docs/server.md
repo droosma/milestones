@@ -352,11 +352,11 @@ run, put them in the git-ignored `apps/server/.dev.vars`;
 `node apps/server/scripts/vapid-keys.mjs` makes a pair.
 [deploy.md](deploy.md#notifications-optional) is the guide of the owner.
 
-| Route                 | Does                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/push`       | `{ "publicKey": string \| null }`; no sign-in                                                                             |
-| `PUT /api/me/push`    | stores the device: `{ endpoint, keys: { p256dh, auth } }`. `204`, `400` for a refused address or keys, `404` without keys |
-| `DELETE /api/me/push` | removes the device of the player: `{ endpoint }`. `204`                                                                   |
+| Route                 | Does                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/push`       | `{ "publicKey": string \| null }`; no sign-in                                                                                     |
+| `PUT /api/me/push`    | stores the device: `{ endpoint, keys: { p256dh, auth }, turns? }`. `204`, `400` for a refused address or keys, `404` without keys |
+| `DELETE /api/me/push` | removes the device of the player: `{ endpoint }`. `204`                                                                           |
 
 `PUT` and `DELETE` need a signed-in player and follow the
 [origin rule](#origin-rule).
@@ -375,6 +375,16 @@ session that turned it on, with the account, and when the push service answers
 | Invite to a game | `POST /api/games` invited a friend     | as long as the invite    |
 | Rematch request  | the first vote for a rematch is stored | 10 minutes               |
 | Friend request   | a new request is stored, not a repeat  | 28 days                  |
+| Your turn        | a turn of a relaxed game starts        | until the turn is over   |
+| Reminder of it   | 12 hours of the turn are left          | until the turn is over   |
+
+"Your turn" goes only to devices stored with `turns` not `false`
+(`migrations/0011_push_turns.sql`), and only when the player on turn has no
+joined socket in that room. Nor is a player told at a deal that they caused and
+are about to see: the friend who accepts an invite, and at a rematch whoever is
+in the old room or just answered. The room keeps the time of the reminder
+(`remindAt`) and its alarm sends it once. Games against the bot and live games
+send neither.
 
 Only the other player is told, and of a rematch request only a player who has
 no live connection to that room. Sending runs after the reply (`waitUntil`), with

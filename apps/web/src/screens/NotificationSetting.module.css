@@ -20,6 +20,21 @@
   text-align: center;
 }
 
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.part input {
+  width: 20px;
+  height: 20px;
+}
+
 .offer {
   display: flex;
   flex-direction: column;
@@ -38,6 +53,7 @@
 @media (min-width: 900px) and (min-height: 640px) {
   .button,
   .hint,
+  .part,
   .text {
     font-size: 16px;
   }

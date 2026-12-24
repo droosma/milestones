@@ -58,6 +58,24 @@ describe('the service worker', () => {
     expect(open.close).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [7, true],
+    [8, false],
+    [21, false],
+    [22, true],
+  ])('shows a turn at %i o’clock of the device with silent %s', async (hour, silent) => {
+    vi.spyOn(Date.prototype, 'getHours').mockReturnValue(hour);
+    const { scope, fire } = worker();
+    const message = { body: 'Your turn against Ben', tag: 'turn:g', endsAt: 5 };
+
+    await fire('push', { data: { json: () => message } });
+
+    expect(scope.registration.showNotification).toHaveBeenCalledWith(
+      'Milestones',
+      expect.objectContaining({ tag: 'turn:g', renotify: true, silent }),
+    );
+  });
+
   const tap = () => ({ notification: { close: vi.fn() } });
 
   it('opens My games on a tap with the app closed', async () => {

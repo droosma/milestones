@@ -11,12 +11,15 @@ const HINTS: Partial<Record<PushState, string>> = {
 };
 
 function Setting({ push }: { push: ReturnType<typeof usePush> }): JSX.Element | null {
-  const { state, busy, failed, turnOn, turnOff } = push;
+  const { state, busy, failed, turnOn, turnOff, turns, setTurns } = push;
   if (state === 'hidden') return null;
   const hint = HINTS[state];
   if (hint !== undefined) return <p className={styles.hint}>{hint}</p>;
   return (
     <>
+      <p className={styles.hint}>
+        Notifications for invites, rematch and friend requests, and your turn.
+      </p>
       <button
         type="button"
         className={styles.button}
@@ -25,6 +28,17 @@ function Setting({ push }: { push: ReturnType<typeof usePush> }): JSX.Element | 
       >
         {state === 'on' ? 'Turn off notifications' : 'Turn on notifications'}
       </button>
+      {state === 'on' && (
+        <label className={styles.part}>
+          <input
+            type="checkbox"
+            checked={turns}
+            disabled={busy}
+            onChange={(event) => setTurns(event.target.checked)}
+          />
+          Your turn
+        </label>
+      )}
       {failed && (
         <p className={styles.hint} role="alert">
           That did not work. Try again.
@@ -50,7 +64,9 @@ export function NotificationOffer({ onClose }: { onClose: () => void }): JSX.Ele
   if (push.state === 'hidden' || push.state === 'on') return null;
   return (
     <div className={styles.offer}>
-      <p className={styles.text}>Hear when a friend wants to play, also with Milestones closed.</p>
+      <p className={styles.text}>
+        Hear when a friend wants to play or has played, also with Milestones closed.
+      </p>
       <Setting push={push} />
       <button type="button" className={styles.button} onClick={onClose}>
         Not now

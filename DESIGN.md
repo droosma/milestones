@@ -315,9 +315,9 @@ Both:
 - **Proposed**: The buddy list shows presence: online, in a game, or last seen.
 - **Decided** (owner, 2026-12-23): a player who does not have Milestones open
   gets a notification (Web Push) of a request.
-- **Decided** (Chief of Staff, 2026-12-23): of a game invite, a rematch request
-  and a friend request, nothing else, and never of what the player did
-  themselves. A tap opens Milestones where the request shows. An invite that is
+- **Decided** (Chief of Staff, 2026-12-23): of a game invite, a rematch request,
+  a friend request and the player's turn (below), nothing else, and never of what
+  the player did themselves. A tap opens Milestones where the request shows. An invite that is
   over does not stay as a notification where the browser allows to replace or
   close it. The browser asks for permission only after a tap on "Turn on
   notifications", offered on Friends and Stats and once after a first friend,
@@ -329,9 +329,14 @@ Both:
   the player's turn and until when.
 - **Proposed**: Buddy games are unrated: they do not change the rating used for
   matchmaking. Their stats are recorded and shown separately.
-- **Proposed**: In an async game, every turn sends a push notification to the
-  other player ("Your turn against Mira"). Push respects the player's quiet hours,
-  in their own timezone (default 22:00 to 08:00).
+- **Decided** (owner, 2026-12-23): in a relaxed game with a friend, a player
+  whose turn comes while they do not have that game open gets a notification.
+- **Decided** (Chief of Staff, 2026-12-23): it reads "Your turn against Ben".
+  There is one per game: a newer one replaces it, and opening the game closes it
+  where the browser allows. One reminder follows when less than 12 hours of the
+  turn are left. Between 22:00 and 8:00 on the device it is silent; the device
+  decides, and no timezone is stored. "Your turn" can be turned off per device
+  while the other notifications stay on. Games against the bot send none.
 - **Proposed**: "My games" lists the async games, with the games where it is the
   player's turn first. They count toward the limit on open games (section 2).
 - **Decided**: Live and async games use the same engine and the same `GameRoom`.

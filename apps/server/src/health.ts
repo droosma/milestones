@@ -3,7 +3,7 @@
 import type { Env } from './env.js';
 
 /** The newest file in `migrations`; `health.test.ts` fails when it is not. */
-const NEWEST_MIGRATION = '0010_push_subscriptions.sql';
+const NEWEST_MIGRATION = '0011_push_turns.sql';
 
 /** 503 when D1 does not answer or lacks the newest migration. Only the log says why. */
 export async function getHealth(env: Env): Promise<Response> {
