@@ -254,6 +254,8 @@ export type ServerGameClient = GameClient & {
   /** True for a game against the bot, as far as this tab knows before the
    *  server answers. */
   againstBot(): boolean;
+  /** True once the server gave this player a seat. */
+  joined(): boolean;
   /** True for a game over several days with a person, once the server said so. */
   severalDays(): boolean;
   /** The error that turned this client away for good, or null. */
@@ -832,6 +834,7 @@ export function createServerGameClient(
     waitingFor: () => opponentName,
 
     againstBot: () => bot,
+    joined: () => everJoined,
     severalDays: () => relaxed,
     refusal: () => refusal,
 

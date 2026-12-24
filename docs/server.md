@@ -196,14 +196,15 @@ connected. Answers:
 ### `DELETE /api/games/:id/invite`
 
 Ends the [invite](#game-invites) to the game `:id`: the friend declines it, or
-the player who asked takes it back. The creator of a waiting
-[relaxed link](#relaxed-games) ends it the same way. It takes no body and
-follows the [origin rule](#origin-rule). Answers:
+the player who asked takes it back. The creator of a game that waits by link,
+live or [relaxed](#relaxed-games), ends it the same way. It takes no body and
+follows the [origin rule](#origin-rule). The room decides, so of this request
+and a `join` at the same moment only one succeeds. Answers:
 
 - `204`. The game is over without a result.
 - `401` or `403` as `POST /api/games` does.
 - `404` when the game has no open invite of or for the caller and no waiting
-  relaxed link of theirs, also once the other player joined.
+  link of theirs, also once the other player joined.
 - `503` with `{ "error": "unavailable" }` when D1 fails. The caller can send the
   request again.
 
@@ -269,12 +270,13 @@ The games of the signed-in player. Answers:
   - A [race](#race) has `"race": true` in `open`, `finished`, `rematches` and
     `invites`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
-"endsAt" }` for each [open game](#open-games), newest first. `opponent` is
+"endsAt", "link"? }` for each [open game](#open-games), newest first. `opponent` is
     null while nobody else has a seat. `pace` is `live` or `relaxed`. `yourTurn`
     is false before the deal, and always true against the [bot](#the-bot), which
     plays at once. `endsAt` is when the time of the turn is over, which can be
     past; before the deal of an invite or of a [relaxed link](#relaxed-games) it
-    is when that ends; else null.
+    is when that ends; else null. `link` is `true` for a relaxed game that waits
+    for whoever opens its link, and absent otherwise.
   - `finished`:
     `{ "gameId", "mode", "endedAt", "won", "endReason", "opponent", "friend" }`
     for the last 50 finished games, newest first. `friend` says what the

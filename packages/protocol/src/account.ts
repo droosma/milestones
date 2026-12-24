@@ -76,6 +76,9 @@ export const OpenGameItem = z.object({
   /** A race: the first through all milestones wins, without penalty points. */
   race: z.literal(true).optional(),
   pace: Pace,
+  /** A game over several days that waits for whoever opens its link, so this
+   *  player can stop it. */
+  link: z.literal(true).optional(),
   /** False while the game is not dealt. */
   yourTurn: z.boolean(),
   /** When the time of the turn is over, which can be past, or before the deal

@@ -221,7 +221,7 @@ describe('the end of an invite', () => {
     expect((await end(room.gameId, room.bo, 'https://evil.test')).status).toBe(403);
     expect((await end('nonsense', room.bo)).status).toBe(404);
     const link = await createRoom();
-    expect((await end(link.gameId, link.host)).status).toBe(404);
+    expect((await end(link.gameId, cy)).status).toBe(404);
 
     expect(await invitesOf(room.bo)).toHaveLength(1);
   });

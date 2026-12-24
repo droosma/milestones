@@ -12,12 +12,13 @@ import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
-import { type Loaded, useMyGames, useStatsClient } from '../data/stats';
+import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
 import { useGameSounds } from '../sound/useGameSounds';
 import styles from './GameScreen.module.css';
+import { EndGameButton } from './EndGameButton';
 import { MODES } from './modes';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
@@ -136,6 +137,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         gameId={gameId}
         playerId={playerId ?? ''}
         waitingFor={client.waitingFor()}
+        joined={client.joined()}
         severalDays={client.severalDays()}
         error={view.lastEvent}
         refusal={client.refusal()}
@@ -246,6 +248,7 @@ function Waiting(props: {
   gameId: string;
   playerId: string;
   waitingFor: string | null;
+  joined: boolean;
   severalDays: boolean;
   error: string | null;
   refusal: string | null;
@@ -332,10 +335,13 @@ function Waiting(props: {
             {copied === 'copied' && 'Link copied'}
             {copied === 'failed' && 'Could not copy. Select the link and copy it.'}
           </p>
-          {/* A live link ends by itself after 10 minutes. */}
-          {props.severalDays && (
-            <CancelWait
+          {props.joined && (
+            <EndGameButton
               gameId={props.gameId}
+              label="Cancel"
+              failedText="Could not cancel. Try again."
+              className={styles.homeButton!}
+              confirm
               onEnded={() => {
                 navigate({ screen: 'home' });
               }}
@@ -359,49 +365,6 @@ function HomeButton(): JSX.Element {
     >
       Home
     </button>
-  );
-}
-
-/** Cancel on a waiting page: ends the invite or the link of the game. */
-function CancelWait({ gameId, onEnded }: { gameId: string; onEnded: () => void }): JSX.Element {
-  const client = useStatsClient();
-  const { expire } = usePlayer();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function cancel(): Promise<void> {
-    setBusy(true);
-    setFailed(false);
-    const result = await client.endInvite(gameId);
-    if (result === 'signed-out') {
-      expire();
-    } else if (result === 'ended') {
-      onEnded();
-    } else {
-      // `gone`: the other one joined or the wait is over, as the socket tells.
-      setBusy(false);
-      setFailed(result === 'failed');
-    }
-  }
-
-  return (
-    <>
-      {failed && (
-        <p className={styles.hint} role="alert">
-          Could not cancel. Try again.
-        </p>
-      )}
-      <button
-        type="button"
-        className={styles.homeButton}
-        disabled={busy}
-        onClick={() => {
-          void cancel();
-        }}
-      >
-        Cancel
-      </button>
-    </>
   );
 }
 
@@ -431,8 +394,11 @@ function InviteWaiting({
           ? formatTimeLeft(sent.endsAt, Date.now())
           : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`}
       </p>
-      <CancelWait
+      <EndGameButton
         gameId={sent.gameId}
+        label="Cancel"
+        failedText="Could not cancel. Try again."
+        className={styles.homeButton!}
         onEnded={() => {
           forgetInvite(playerId, sent.gameId);
           navigate({ screen: 'home' });
