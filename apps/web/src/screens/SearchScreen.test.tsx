@@ -234,6 +234,8 @@ describe('the search for a live game', () => {
     await pass(BOT_START_MS);
     expect(games()).toHaveLength(1);
     expect(button('Search again')).toBeNull();
+    // Also when the page is closed before the table opens.
+    expect(isBotGame('b1')).toBe(true);
     game().receive(deal());
     await pass(0);
     expect(location.hash).toBe('#/game/b1');
@@ -309,6 +311,48 @@ describe('the search for a live game', () => {
     expect(searches()).toHaveLength(2);
   });
 
+  it.each([false, true])('says that the connection dropped after a match, bot %s', async (bot) => {
+    await open();
+    if (bot) search().receive({ type: 'matched', gameId: 'g1', bot, level: 'normal' });
+    else match('g1', 'Mia');
+    search().drop();
+    expect(text()).toContain('The connection dropped. We connect again.');
+    expect(button('Cancel')).not.toBeNull();
+    await pass(500);
+    search().receive({ type: 'matched', gameId: 'g1', bot, ...(bot && { level: 'normal' }) });
+    expect(text()).not.toContain('The connection dropped');
+  });
+
+  it('tells the server of a Cancel while the connection is gone', async () => {
+    await open('#/search?mode=flip&race=1');
+    search().receive({ type: 'searching', waitedMs: 0 });
+    search().drop();
+    await click('Cancel');
+    expect(searches()).toHaveLength(2);
+    expect(search().url).toBe(searches()[0]!.url);
+    search().drop();
+    await pass(500);
+    expect(searches()).toHaveLength(3);
+    search().receive({ type: 'searching', waitedMs: 1000 });
+    expect(search().closedWith).toBe(1000);
+    await pass(10_000);
+    expect(searches()).toHaveLength(3);
+  });
+
+  it('drops that goodbye for a new search', async () => {
+    await open();
+    search().drop();
+    await click('Cancel');
+    const goodbye = search();
+    act(() => {
+      location.hash = '#/search?mode=express';
+    });
+    await pass(50);
+    expect(goodbye.closedWith).toBe(1000);
+    await pass(10_000);
+    expect(searches()).toHaveLength(3);
+  });
+
   it('says why a player with 5 open games cannot search', async () => {
     await open();
     search().receive({ type: 'refused', code: 'too-many-games' });
@@ -317,8 +361,11 @@ describe('the search for a live game', () => {
     expect(button('Search again')).toBeNull();
     await pass(10_000);
     expect(searches()).toHaveLength(1);
+    const entries = history.length;
     await click('Home');
     expect(location.hash).toBe('#/');
+    // Back does not return to the search, which would start a new one.
+    expect(history.length).toBe(entries);
   });
 
   it('offers to search again after a search that ended', async () => {
