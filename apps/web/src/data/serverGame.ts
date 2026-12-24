@@ -486,6 +486,7 @@ export function createServerGameClient(
     clearTimeout(giveUpTimer);
     giveUpTimer = undefined;
     clearTimeout(awayTimer);
+    awayTimer = undefined;
     socket.close();
   }
 

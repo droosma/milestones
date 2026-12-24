@@ -1,9 +1,10 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { MyGames, OpenGameItem, SearchItem } from '@milestones/protocol';
 
+import { App } from '../App';
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { createFakeGameClient, GameContext } from '../data/game';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
@@ -70,6 +71,35 @@ async function show(children: React.ReactNode, client: StatsClient): Promise<str
     </PlayerProvider>,
   );
   return (await screen.findByText(/^ready /)).textContent!.slice('ready '.length);
+}
+
+/** The whole app, for the page a search leads to. Returns the server's answer
+ *  to the socket of the game. */
+function showApp(client: StatsClient): (opponentName: string) => void {
+  let socket: EventTarget | undefined;
+  class Socket extends EventTarget {
+    readyState = 0;
+    constructor() {
+      super();
+      socket = this;
+    }
+    send(): void {}
+    close(): void {}
+  }
+  vi.stubGlobal('WebSocket', Socket);
+  render(
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={client}>
+        <App />
+      </StatsProvider>
+    </PlayerProvider>,
+  );
+  return (opponentName) => {
+    const joined = { type: 'joined', seat: 0, gameId: 'g1', opponentName };
+    act(() => {
+      socket!.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(joined) }));
+    });
+  };
 }
 
 const playerId = async () => (await createFakePlayerClient().me())!.id;
@@ -184,6 +214,22 @@ describe('Find an opponent', () => {
     });
   });
 
+  it('shows no link for a game found at once', async () => {
+    const { client } = server({
+      search: async () => ({ ok: true, reply: { state: 'matched', gameId: 'g1' } }),
+    });
+    const joined = showApp(client);
+    await screen.findByRole('button', { name: 'Find an opponent' });
+    await search();
+    expect(await screen.findByText('Opening your game…')).toBeDefined();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(text()).not.toMatch(/friend|#\/game|Copy/i);
+    joined('Mia');
+    expect(screen.getByRole('heading').textContent).toBe('You play Mia');
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(text()).not.toMatch(/friend|#\/game|Copy/i);
+  });
+
   it.each([
     [
       'too-many-games' as const,
@@ -216,6 +262,19 @@ describe('Find an opponent', () => {
     expect(screen.queryByRole('button', { name: /against Mia|with Mia/ })).toBeNull();
     await click('Play');
     expect(location.hash).toBe('#/game/g1');
+  });
+
+  it('shows no link for a found game opened from the searches', async () => {
+    rememberSearch(await playerId(), { mode: 'express', endsAt: Date.now() + SEARCH_TTL_MS - 60 });
+    const { client } = server({}, { open: [{ ...FOUND, openedAt: Date.now() + 1 }] });
+    showApp(client);
+    const row = (await screen.findByText('Your game against Mia has started')).parentElement!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Play' }));
+    expect((await screen.findByRole('heading', { name: 'You play Mia' })).textContent).toBe(
+      'You play Mia',
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(text()).not.toMatch(/friend|#\/game|Copy/i);
   });
 
   it('asks to search again after a week without anybody', async () => {
