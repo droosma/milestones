@@ -275,6 +275,17 @@ describe('NotificationSetting', () => {
     expect(found).not.toHaveBeenCalled();
     expect(seen).toHaveBeenCalled();
   });
+
+  it('closes the news of a found opponent of the game that is opened only', async () => {
+    const { shown } = browser('granted');
+    const [opened, another] = [vi.fn(), vi.fn()];
+    shown.push({ tag: 'match:mine', close: opened }, { tag: 'match:other', close: another });
+
+    await closeTurnNotification('mine');
+
+    expect(opened).toHaveBeenCalled();
+    expect(another).not.toHaveBeenCalled();
+  });
 });
 
 describe('the offer and the setting on one screen', () => {
