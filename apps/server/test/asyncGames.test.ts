@@ -1,5 +1,5 @@
 // Relaxed games between two friends (DESIGN.md sections 6 and 7).
-import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
+import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,8 @@ import { RELAXED_IDLE_GAME_MS, RELAXED_INVITE_TTL_MS, RELAXED_TURN_MS } from '..
 import { askFriend } from '../src/friends.js';
 import { listStatsRows } from '../src/games.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
+import type { GameRoom } from '../src/room.js';
+import { getGame, putGame } from '../src/storage.js';
 import {
   ORIGIN,
   START,
@@ -333,6 +335,37 @@ describe('a relaxed game', () => {
 
     await expectListed(game);
     expect((await readStorage(game.stub)).game!.rowDue).toBeUndefined();
+  });
+
+  it('keeps the save retry when a player resigns while the alarm writes the list', async () => {
+    const game = await dealt();
+    await expectListed(game);
+    await sit(game, game.ana);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await runInDurableObject(game.stub, async (room: GameRoom, ctx) => {
+      const stored = (await getGame(ctx.storage))!;
+      await putGame(ctx.storage, { ...stored, rowDue: { at: now, attempts: 1 } });
+      const [socket] = ctx.getWebSockets();
+      const prepare = env.DB.prepare.bind(env.DB);
+      const failing = (run: () => Promise<never>) =>
+        ({ bind: () => ({ run }) }) as unknown as D1PreparedStatement;
+      const down = () => Promise.reject(new Error('D1 is down'));
+      vi.spyOn(env.DB, 'prepare').mockImplementation((sql) => {
+        if (sql.includes('UPDATE open_games SET moved_at')) {
+          return failing(async () => {
+            await room.webSocketMessage(socket!, JSON.stringify({ type: 'resign' }));
+            return down();
+          });
+        }
+        return sql.includes('DELETE FROM open_games') ? failing(down) : prepare(sql);
+      });
+      await room.alarm();
+    });
+
+    const { room, alarm } = await readStorage(game.stub);
+    expect(room.ending).toMatchObject({ saved: false });
+    expect(alarm).toBe(room.ending!.nextSaveAt);
   });
 
   it('resigns as a live game does, and a rematch stays relaxed and deals at once', async () => {

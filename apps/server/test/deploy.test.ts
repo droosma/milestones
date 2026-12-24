@@ -1,8 +1,11 @@
-import { evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
+import { SELF, evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MyGames } from '@milestones/protocol';
+
 import {
+  ORIGIN,
   START,
   TURN_MS,
   connectAs,
@@ -76,6 +79,26 @@ describe('a deploy in a running game', () => {
     expect(stored.game).toMatchObject({ deadline: START + 90_000 + TURN_MS, movedAt: START });
     expect(stored.game!.state.status).toBe('playing');
     expect(await readLog(stub)).toMatchObject([{ type: 'deal' }]);
+  });
+
+  it('lists the new end of the turn', async () => {
+    const room = await runningRoom();
+    const { gameId, host, stub } = room;
+    const endsAt = async () => {
+      const response = await SELF.fetch(`${ORIGIN}/api/me/games`, {
+        headers: { cookie: host.cookie },
+      });
+      const { open } = MyGames.parse(await response.json());
+      return open.find((game) => game.gameId === gameId)?.endsAt;
+    };
+    await vi.waitFor(async () => expect(await endsAt()).toBe(START + TURN_MS));
+    await deploy(room);
+
+    setClock(START + 30_000);
+    await runDurableObjectAlarm(stub);
+
+    await vi.waitFor(async () => expect(await endsAt()).toBe(START + 30_000 + TURN_MS));
+    expect((await readStorage(stub)).game!.rowDue).toBeUndefined();
   });
 
   it('treats an eviction without a new version as before', async () => {
