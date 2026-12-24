@@ -265,7 +265,7 @@ The WebSocket of a search for a [live game against a stranger](#live-searches).
 `race` and `level` are optional; `level` is that of the bot, Normal without one.
 It needs a signed-in player (`401`) and follows the [origin rule](#origin-rule)
 (`403`); another query is `400`. The client sends nothing, and closing the socket
-ends the search. The server sends, as `LiveSearchMessage` of
+with code `1000`, `1001` or without a code ends the search. The server sends, as `LiveSearchMessage` of
 `packages/protocol`:
 
 | Message     | Fields                    | When                                                                                              |
@@ -515,10 +515,14 @@ for 15 seconds (`LIVE_JOIN_MS`). Then the object asks the room
 (`POST /join-check`): a game of two players has started when it is dealt, one
 with the bot when the player joined. A game that did not start is deleted with
 its open games, so it has no result and no strike; who joined waits on with the
-time already waited. Only a game that started sets the last stranger.
+time already waited. Only a game that started sets the last stranger. When the
+room cannot be set up, the open games go and the object tries again after 5
+seconds (`LIVE_RETRY_MS`).
 
-A closed socket deletes its entry, except when a deploy closed it. A restart can
-also drop the sockets without a word. Such an entry takes part in no match; when
+A socket that the page closed (code `1000`, `1001` or none) deletes its entry,
+except when a deploy closed it. A lost connection (another code or a socket
+error) keeps it, and a restart can also drop the sockets without a word. Such an
+entry takes part in no new match; when
 its page connects again, it keeps its time waited. It is deleted 60 seconds
 (`LIVE_RESUME_MS`) after its time for the bot.
 

@@ -111,8 +111,8 @@ export class Matchmaker extends DurableObject<Env> {
     return new Response(null, { status: 204 });
   }
 
-  override async webSocketClose(ws: WebSocket): Promise<void> {
-    await this.live.close(ws);
+  override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    await this.live.close(ws, code);
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
