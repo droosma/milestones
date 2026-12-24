@@ -53,6 +53,11 @@
   cursor: pointer;
 }
 
+.points {
+  width: 200px;
+  padding: 0 var(--space-3);
+}
+
 .switch {
   display: flex;
   align-items: center;

@@ -3,7 +3,7 @@
 // All functions are pure: they return a new state and never mutate their
 // input.
 
-import { type Card, type CardId, type Side, faceOf, type Face } from './cards.js';
+import { type Card, type CardId, type Side, faceOf, type Face, type PointPart } from './cards.js';
 import { type HitError, type RunEnd, hit, hitPair } from './hits.js';
 import { type LaidMeld, type MeldError, formMeld } from './melds.js';
 import { type Milestone, getProfile } from './profiles.js';
@@ -66,6 +66,9 @@ export type GameEvent =
       reason: HandEndReason;
       penalties: [number, number]; // points each player scores this hand
       advanced: [boolean, boolean]; // who laid down and advances
+      // how the penalties are made up, per player; absent in a race, and in a
+      // hand logged before the server kept it
+      parts?: [PointPart[], PointPart[]];
     }
   | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }
   | { type: 'timedOut'; player: PlayerIndex; count: number } // timeouts this player has in a row

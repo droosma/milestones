@@ -82,6 +82,15 @@
   font-weight: 700;
 }
 
+.parts {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.help {
+  margin: -6px 0;
+}
+
 .milestone {
   color: var(--color-gold);
   font-weight: 600;

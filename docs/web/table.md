@@ -218,6 +218,14 @@ two hands ended while away, only the last one shows.
 - One row per player: the penalty points of the hand, the total, and
   "Milestone N next" or "Milestone N again". In a sudden-death hand both read
   "again".
+- Under the points of each player, how they are made up, from the `parts` of
+  the server (`points.tsx`, no counting in the app): "1 wild × 25 + 2 high (10
+  to 12) × 10 + 3 low (1 to 9) × 5 = 60", or "No cards left, no points". In
+  Flip a wild is a "star". A hand stored without `parts` shows only the total.
+- "How points work" below the players opens the values of the mode's scoring
+  table; a kind that scores 0 (the Block in Flip) has no row. The game menu has
+  the same table, also during a hand. A race shows no points, no parts and no
+  table.
 - Who starts the next hand, and "It is your turn." once it is.
 - **Next hand**, Escape and a tap beside the sheet close it, on this device
   only. It never closes by itself, and the other player can play while it is

@@ -1,0 +1,34 @@
+/* "How points work": on the sheet after a hand and in the table menu. */
+
+.summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.caption {
+  padding-bottom: 4px;
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.table th {
+  padding: 3px 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.table td {
+  padding: 3px 0 3px 12px;
+  font-weight: 700;
+  text-align: right;
+}

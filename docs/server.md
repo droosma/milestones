@@ -1345,25 +1345,31 @@ The events of the last change, filtered for the receiving player.
 
 Each game event has its own `type`:
 
-| Event `type`  | Fields                                                                      |
-| ------------- | --------------------------------------------------------------------------- |
-| `drew`        | `player`, `source` (`pile` or `discard`), `cardId`                          |
-| `reshuffled`  | `drawCount`                                                                 |
-| `laidDown`    | `player`, `milestone`                                                       |
-| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId`?                   |
-| `discarded`   | `player`, `cardId`                                                          |
-| `flipped`     | `player`, `side`                                                            |
-| `blocked`     | `player`                                                                    |
-| `turnSkipped` | `player`                                                                    |
-| `wentOut`     | `player`                                                                    |
-| `handEnded`   | `handNumber`, `wentOut` (player or null), `reason`, `penalties`, `advanced` |
-| `handStarted` | `handNumber`, `starter`                                                     |
-| `timedOut`    | `player`, `count`                                                           |
-| `gameEnded`   | `winner`                                                                    |
+| Event `type`  | Fields                                                                                |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `drew`        | `player`, `source` (`pile` or `discard`), `cardId`                                    |
+| `reshuffled`  | `drawCount`                                                                           |
+| `laidDown`    | `player`, `milestone`                                                                 |
+| `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId`?                             |
+| `discarded`   | `player`, `cardId`                                                                    |
+| `flipped`     | `player`, `side`                                                                      |
+| `blocked`     | `player`                                                                              |
+| `turnSkipped` | `player`                                                                              |
+| `wentOut`     | `player`                                                                              |
+| `handEnded`   | `handNumber`, `wentOut` (player or null), `reason`, `penalties`, `advanced`, `parts`? |
+| `handStarted` | `handNumber`, `starter`                                                               |
+| `timedOut`    | `player`, `count`                                                                     |
+| `gameEnded`   | `winner`                                                                              |
 
 `penalties` is a pair of numbers and `advanced` a pair of booleans, by player
 index. `reason` is `went-out`, `both-laid-down`, `last-milestone` or
 `no-cards`; the middle two happen in a [race](#race) only.
+
+`parts` is a pair of lists by player index, how `penalties` are made up: each
+entry is `{ kind, count, value }` with the `kind` `low`, `high`, `wild` or
+`block`, only the kinds that are there, the highest value first. Both players
+get both lists; they hold counts, never cards. It is absent in a race and in a
+hand logged before the server kept it.
 
 #### `error`
 

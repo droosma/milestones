@@ -139,6 +139,7 @@ describe('applyAction discard of a block', () => {
         reason: 'went-out',
         penalties: [0, expect.any(Number)],
         advanced: [false, false],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);

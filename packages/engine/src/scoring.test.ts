@@ -35,6 +35,15 @@ describe('endHand scoring', () => {
         reason: 'went-out',
         penalties: [0, 55],
         advanced: [false, false],
+        parts: [
+          [],
+          [
+            { kind: 'wild', count: 1, value: 25 },
+            { kind: 'block', count: 1, value: 15 },
+            { kind: 'high', count: 1, value: 10 },
+            { kind: 'low', count: 1, value: 5 },
+          ],
+        ],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);
@@ -219,6 +228,7 @@ describe('endHand the next hand', () => {
         reason: 'no-cards',
         penalties: [expect.any(Number), expect.any(Number)],
         advanced: [false, false],
+        parts: [expect.any(Array), expect.any(Array)],
       },
       { type: 'handStarted', handNumber: 2, starter: 1 },
     ]);

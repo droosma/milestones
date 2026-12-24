@@ -31,6 +31,7 @@ import {
   ok,
   planMilestone,
   type ViewTakeBack,
+  type PointPart,
 } from '@milestones/engine';
 import { createContext, type Context, useCallback, useContext, useSyncExternalStore } from 'react';
 
@@ -203,6 +204,8 @@ export type HandScore = {
   /** Laid down in the hand that ended. In sudden death the milestone of such a
    *  player stays the last one. */
   advanced: boolean;
+  /** How `points` are made up; absent in a race and in a hand stored without. */
+  parts?: PointPart[];
 };
 
 /** A hand that ended while the game goes on, as the server reports it. */

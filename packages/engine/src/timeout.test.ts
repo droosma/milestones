@@ -232,6 +232,7 @@ describe('going out and the timeout streak', () => {
       reason: 'went-out',
       penalties: [0, 5],
       advanced: [false, false],
+      parts: [expect.any(Array), expect.any(Array)],
     });
     expect(result.state.handNumber).toBe(2);
     expect(result.state.players[0]!.timeoutsInARow).toBe(0);

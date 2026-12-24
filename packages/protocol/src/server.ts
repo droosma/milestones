@@ -13,6 +13,13 @@ import { ReactionId } from './client.js';
 const PlayerIndex = z.union([z.literal(0), z.literal(1)]);
 const Side = z.enum(['color', 'wild']);
 const Color = z.enum(COLORS);
+const PointParts = z.array(
+  z.object({
+    kind: z.enum(['low', 'high', 'wild', 'block']),
+    count: z.number(),
+    value: z.number(),
+  }),
+);
 const DrawSource = z.enum(['pile', 'discard']);
 
 const Face = z.discriminatedUnion('kind', [
@@ -107,6 +114,7 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     reason: z.enum(['went-out', 'both-laid-down', 'last-milestone', 'no-cards']),
     penalties: z.tuple([z.number(), z.number()]),
     advanced: z.tuple([z.boolean(), z.boolean()]),
+    parts: z.tuple([PointParts, PointParts]).optional(),
   }),
   z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
   z.object({ type: z.literal('timedOut'), player: PlayerIndex, count: z.number() }),

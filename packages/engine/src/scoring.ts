@@ -4,7 +4,7 @@
 // never mutate their input.
 
 import { type GameEvent, type HandEndReason } from './actions.js';
-import { faceOf, penaltyPoints } from './cards.js';
+import { type PointPart, faceOf, penaltyParts } from './cards.js';
 import { getProfile } from './profiles.js';
 import { type GameState, type PlayerIndex, type PlayerState, dealHand, other } from './state.js';
 
@@ -15,7 +15,8 @@ import { type GameState, type PlayerIndex, type PlayerState, dealHand, other } f
  *     their penalty total.
  *  2. A player who laid down this hand advances to the next milestone.
  *  3. A `handEnded` event reports the hand number, who went out (or null),
- *     why the hand ended, the points each player scores this hand and who advances.
+ *     why the hand ended, the points each player scores this hand, how they are
+ *     made up (not in a race) and who advances.
  *  4. The game ends when a player completes the final milestone (DESIGN.md
  *     section 4 "Winning"):
  *     - One player completed the final milestone: that player wins.
@@ -39,19 +40,21 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
   const { milestones, scoring } = getProfile(state.profileId);
   const last = milestones.length; // one past the index of the final milestone
 
-  /** The points of the cards left in `player`'s hand, on the side in play.
-   *  A race counts none. */
-  const handPoints = (player: PlayerState): number =>
-    state.race
-      ? 0
-      : player.hand.reduce(
-          (sum, card) => sum + penaltyPoints(faceOf(card, state.side), scoring),
-          0,
-        );
+  /** The cards left in `player`'s hand per kind, on the side in play. */
+  const handParts = (player: PlayerState): PointPart[] =>
+    penaltyParts(
+      player.hand.map((card) => faceOf(card, state.side)),
+      scoring,
+    );
+
+  /** The points of those cards. A race counts none. */
+  const handPoints = (parts: PointPart[]): number =>
+    state.race ? 0 : parts.reduce((sum, { count, value }) => sum + count * value, 0);
 
   const first = state.players[0]!;
   const second = state.players[1]!;
-  const penalties: [number, number] = [handPoints(first), handPoints(second)];
+  const parts: [PointPart[], PointPart[]] = [handParts(first), handParts(second)];
+  const penalties: [number, number] = [handPoints(parts[0]), handPoints(parts[1])];
   const advanced: [boolean, boolean] = [first.laidDown, second.laidDown];
 
   /** The player with the penalty points of this hand added and, when they
@@ -80,6 +83,7 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     reason: handEndReason(state, last),
     penalties,
     advanced,
+    ...(!state.race && { parts }),
   };
 
   /** The game ends: `winner` wins, the hand stays over and no hand is dealt. */
