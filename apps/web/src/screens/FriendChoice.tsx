@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { JSX } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
@@ -23,9 +24,15 @@ export function FriendChoice(props: {
   onShareLink: () => void;
   onClose: () => void;
 }): JSX.Element {
-  const { ref, onKeyDown } = useSheetFocus(props.onClose);
-  const { invite, busy: inviting, message } = useInvite();
+  const { invite, busy: inviting, message, clearMessage } = useInvite();
   const busy = props.busy || inviting;
+  // A request on its way cannot be taken back, so the sheet stays until it is
+  // answered. A ref: Escape calls the function of the first render.
+  const pending = useRef(busy);
+  pending.current = busy;
+  const { ref, onKeyDown } = useSheetFocus(() => {
+    if (!pending.current) props.onClose();
+  });
   const error = message ?? props.error;
 
   return (
@@ -70,10 +77,18 @@ export function FriendChoice(props: {
           </p>
         )}
         <div className={`${styles.footer} ${dialog.footer}`}>
-          <button type="button" className={styles.link} disabled={busy} onClick={props.onShareLink}>
+          <button
+            type="button"
+            className={styles.link}
+            disabled={busy}
+            onClick={() => {
+              clearMessage();
+              props.onShareLink();
+            }}
+          >
             Share a link
           </button>
-          <button type="button" className={styles.link} onClick={props.onClose}>
+          <button type="button" className={styles.link} disabled={busy} onClick={props.onClose}>
             Cancel
           </button>
         </div>

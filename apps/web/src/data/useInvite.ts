@@ -19,6 +19,7 @@ export function useInvite(): {
   busy: boolean;
   /** Why the last invite did not go out. */
   message: string | null;
+  clearMessage: () => void;
 } {
   const client = useStatsClient();
   const { state, expire } = usePlayer();
@@ -34,8 +35,8 @@ export function useInvite(): {
     };
   }, []);
 
-  /** Opens the waiting page of the game. */
-  function wait(gameId: string, friend: FriendItem, mode: ProfileId, endsAt: number): void {
+  /** What the waiting page of the game needs to name the friend. */
+  function remember(gameId: string, friend: FriendItem, mode: ProfileId, endsAt: number): void {
     rememberInvite(playerId, {
       gameId,
       friendshipId: friend.id,
@@ -43,6 +44,11 @@ export function useInvite(): {
       mode,
       endsAt,
     });
+  }
+
+  /** Opens the waiting page of the game. */
+  function wait(gameId: string, friend: FriendItem, mode: ProfileId, endsAt: number): void {
+    remember(gameId, friend, mode, endsAt);
     navigate({ screen: 'game', gameId });
   }
 
@@ -75,8 +81,11 @@ export function useInvite(): {
     setBusy(true);
     setMessage(null);
     const result = await client.sendInvite(mode, friend.id);
+    // Remembered also after the player left: the friend has the invite, and the
+    // waiting page of the game must name them and offer Cancel.
+    if (result.ok) remember(result.gameId, friend, mode, Date.now() + INVITE_TTL_MS);
     if (!mounted.current) return;
-    if (result.ok) return wait(result.gameId, friend, mode, Date.now() + INVITE_TTL_MS);
+    if (result.ok) return navigate({ screen: 'game', gameId: result.gameId });
     if (result.reason === 'signed-out') return expire();
     if (result.reason === 'already-invited') return openInvite(result.gameId, friend, mode);
     setBusy(false);
@@ -89,5 +98,9 @@ export function useInvite(): {
     );
   }
 
-  return { invite, busy, message };
+  const clearMessage = (): void => {
+    setMessage(null);
+  };
+
+  return { invite, busy, message, clearMessage };
 }

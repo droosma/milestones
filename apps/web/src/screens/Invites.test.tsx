@@ -191,6 +191,52 @@ describe('the choice behind Play a friend', () => {
   });
 });
 
+describe('a request from the choice that is on its way', () => {
+  it('keeps the sheet open', async () => {
+    await show(<HomeScreen />, client({ sendInvite: () => new Promise(() => {}) }));
+
+    await press('Play a friend');
+    await press('Invite Ben');
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('dialog')).toBeDefined();
+  });
+
+  it('remembers an invite that goes out after the player left', async () => {
+    let answer = (): void => {};
+    const sendInvite = () =>
+      new Promise<{ ok: true; gameId: string }>((resolve) => {
+        answer = () => resolve({ ok: true, gameId: 'g1' });
+      });
+    await show(<HomeScreen />, client({ sendInvite }));
+
+    await press('Play a friend');
+    await press('Invite Ben');
+    cleanup();
+    answer();
+    await pass();
+
+    expect(sentInvite(PLAYER, 'g1')).toMatchObject({ name: 'Ben' });
+    expect(window.location.hash).toBe('');
+  });
+
+  it('gives way to the error of the link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 500 })),
+    );
+    const sendInvite = async () => ({ ok: false as const, reason: 'not-a-friend' as const });
+    await show(<HomeScreen />, client({ sendInvite }));
+
+    await press('Play a friend');
+    await press('Invite Ben');
+    await press('Share a link');
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not create the game. Try again.');
+  });
+});
+
 describe('Friends', () => {
   it('asks for the mode and invites', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
@@ -304,6 +350,30 @@ describe('the wait for an invited friend', () => {
     expect(screen.getByText('8:59 left')).toBeDefined();
     expect(screen.queryByText(/#\/game\//)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+  });
+
+  it.each([
+    ['for an invited friend', true],
+    ['with a link', false],
+  ])('shows an invite of another player %s', async (_, invitedFriend) => {
+    if (invitedFriend) sent();
+    const games: MyGames = { ...NONE, invites: [invite(), { ...invite(), gameId: 'g1' }] };
+    await game(client({ games: async () => games }));
+
+    // Only the other game: this page takes up the invite to its own.
+    expect(screen.getAllByText('Ana invites you')).toHaveLength(1);
+    await press('Play');
+    expect(window.location.hash).toBe('#/game/inv');
+  });
+
+  it('keeps why the room was gone when the time is over later', async () => {
+    sent(Date.now() + 15_000);
+    await game(client());
+    await receive({ type: 'error', code: 'expired', message: 'This game no longer exists' });
+
+    await pass(30_000);
+
+    expect(screen.getByRole('alert').textContent).toBe('Ben cannot play now');
   });
 
   it('takes the invite back on Cancel', async () => {
