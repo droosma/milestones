@@ -118,7 +118,7 @@ function RelaxedGames({
                       size={36}
                     />
                   }
-                  title={name ?? 'Waiting for a friend'}
+                  title={name ?? (yourTurn ? 'Deleted player' : 'Waiting for a friend')}
                   subtitle={MODES[game.mode].name}
                   trailing={
                     game.endsAt !== null && (
