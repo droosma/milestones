@@ -146,6 +146,7 @@ export function MilestonePanel(props: {
             label={`Your milestones: ${progress.milestone - 1} of ${progress.total} done`}
             current={progress.milestone}
             total={progress.total}
+            laidDown={laidDown}
           />
         </>
       ) : null}

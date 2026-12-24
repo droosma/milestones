@@ -2,6 +2,7 @@ import { useContext, useId } from 'react';
 import type { JSX } from 'react';
 
 import { GameContext, type HandSummary, firstName, useGameView } from '../../data/game';
+import { CountUp } from '../../motion/CountUp';
 import { useSheetFocus } from '../../ui/useSheetFocus';
 import dialog from '../../ui/Dialog.module.css';
 import styles from './HandEndSheet.module.css';
@@ -69,7 +70,8 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
               <li key={player} className={styles.player}>
                 <span className={styles.name}>{player === 'you' ? 'You' : opponent}</span>
                 <span>
-                  +{score.points} points · {score.total} total
+                  +<CountUp to={score.points} /> points ·{' '}
+                  <CountUp to={score.total} from={score.total - score.points} /> total
                 </span>
                 <span className={styles.milestone}>
                   Milestone {score.milestone} {next}

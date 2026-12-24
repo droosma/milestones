@@ -9,6 +9,7 @@ import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import './styles/tokens.css';
+import './styles/motion.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -16,6 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createFakePlayerClient, createPlayerClient, PlayerProvider } from './data/player';
 import { createFakeStatsClient, createStatsClient, StatsProvider } from './data/stats';
+import { applyMotionSwitch } from './motion/preference';
 import { registerServiceWorker } from './pwa/install';
 import { parseRoute } from './router';
 
@@ -32,6 +34,7 @@ const playerClient =
     : createPlayerClient();
 const statsClient = import.meta.env.MODE === 'fake' ? createFakeStatsClient() : createStatsClient();
 
+applyMotionSwitch();
 registerServiceWorker(import.meta.env.PROD);
 
 createRoot(rootElement).render(

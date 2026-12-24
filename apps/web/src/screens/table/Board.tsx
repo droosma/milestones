@@ -70,7 +70,13 @@ export function Board(props: {
 
       <ConnectionBanner />
 
-      <section className={styles.panel} aria-label={`Opponent ${view.opponent.name}`}>
+      {/* A soft gold edge while the opponent plays. */}
+      <section
+        className={styles.panel}
+        aria-label={`Opponent ${view.opponent.name}`}
+        data-anchor="opponent"
+        data-active={view.step === 'done'}
+      >
         <div className={styles.opponentTop}>
           <Avatar
             initials={initials(view.opponent.name)}
@@ -147,6 +153,7 @@ export function Board(props: {
           label={`${view.opponent.name}'s milestones: ${view.opponent.milestone - 1} of ${milestones.length} done`}
           current={view.opponent.milestone}
           total={milestones.length}
+          laidDown={view.opponent.laidDown}
         />
       </section>
 

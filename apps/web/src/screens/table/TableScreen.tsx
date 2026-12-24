@@ -88,7 +88,7 @@ export function TableBody(props: { onLayDown?: () => void }): JSX.Element {
     />
   );
   const meldArea = view.you.laidDown ? (
-    <div className={handStyles.meldAreaFilled}>
+    <div className={handStyles.meldAreaFilled} data-anchor="melds">
       <LaidCards
         melds={view.you.melds}
         side={view.side}

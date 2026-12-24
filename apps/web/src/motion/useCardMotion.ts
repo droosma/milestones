@@ -4,6 +4,9 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import type { GameClient, TableView } from '../data/game';
+import { createCelebrations } from './celebrate';
+import { momentsBetween } from './moments';
+import { motionAllowed } from './preference';
 import styles from './motion.module.css';
 import {
   type Motion,
@@ -76,16 +79,6 @@ function withHeld(places: Picture['places']): Picture['places'] {
   }
   held.clear();
   return moved;
-}
-
-/** False for a player who asked for less motion, in a hidden tab, and in a
- *  browser that cannot animate. */
-export function motionAllowed(): boolean {
-  return (
-    typeof Element.prototype.animate === 'function' &&
-    document.visibilityState !== 'hidden' &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 /** A copy of a card for the flight: no name, no focus, at rest. */
@@ -267,7 +260,7 @@ type Shown = {
 };
 
 /** Lets the cards below `root` travel from where they were to where they go on
- *  every change of the game. It belongs above the parts that a new hand draws
+ *  every change of the game, and celebrates its moments (celebrate.ts). It belongs above the parts that a new hand draws
  *  anew, and it does nothing while `root` is not on the page. */
 export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameClient): void {
   const view = useSyncExternalStore(client.subscribe, client.view);
@@ -275,6 +268,8 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
   const before = useRef<Snapshot | null>(null);
   const stage = useRef<ReturnType<typeof createStage> | null>(null);
   stage.current ??= createStage();
+  const party = useRef<ReturnType<typeof createCelebrations> | null>(null);
+  party.current ??= createCelebrations();
 
   // The client reports a change before React draws it: the last moment at which
   // the cards still lie where they were.
@@ -290,8 +285,24 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
     const was = shown.current?.client === client ? shown.current : null;
     if (root.current === null) {
       // The result took the place of the table: the last move still lands.
+      if (was !== null) {
+        party.current!.clear();
+        const result = client.result();
+        // A game that was over when this device opened it is no news.
+        if (result?.winner === 'you' && result.replay !== true && motionAllowed()) {
+          party.current!.win();
+        }
+      }
       shown.current = null;
       return;
+    }
+    if (was !== null && was.view !== view) {
+      party.current!.prune();
+      if (motionAllowed()) {
+        party.current!.play(momentsBetween(was.view, view), root.current);
+      } else {
+        party.current!.clear();
+      }
     }
     const cards = cardsOf(view);
     if (was !== null && was.cards === cards) {
@@ -332,10 +343,12 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
     stage.current!.run(motions, old, now);
   }, [client, root, view]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const unlisten = party.current!.listen();
+    return () => {
+      unlisten();
       stage.current!.remove();
-    },
-    [],
-  );
+      party.current!.remove();
+    };
+  }, []);
 }

@@ -146,6 +146,11 @@
   background: var(--color-card);
 }
 
+.panel[data-active='true'] {
+  border-color: var(--color-gold);
+  box-shadow: 0 0 26px var(--color-gold-glow);
+}
+
 .opponentTop {
   display: flex;
   align-items: center;
@@ -393,6 +398,12 @@
   flex: 1;
   height: 6px;
   border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trail > div {
+    transition: background-color 0.6s;
+  }
 }
 
 .trailDone {

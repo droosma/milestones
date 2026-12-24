@@ -160,6 +160,8 @@ async function main(): Promise<void> {
       const context = await browser.newContext({
         viewport: size,
         deviceScaleFactor: DEVICE_SCALE_FACTOR,
+        // The captures show the settled screen, not a screen that fades in.
+        reducedMotion: 'reduce',
       });
       const entries: { name: string; after: string }[] = [];
       for (const { name, route } of routes) {

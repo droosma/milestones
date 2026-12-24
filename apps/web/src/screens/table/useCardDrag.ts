@@ -5,7 +5,8 @@ import { type PointerEvent, useEffect, useRef } from 'react';
 
 import type { CardId } from '@milestones/engine';
 
-import { holdCard, motionAllowed } from '../../motion/useCardMotion';
+import { motionAllowed } from '../../motion/preference';
+import { holdCard } from '../../motion/useCardMotion';
 
 /** A press that moves less than this many px stays a tap. */
 const DRAG_PX = 9;

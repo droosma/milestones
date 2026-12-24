@@ -9,6 +9,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { setMotionSwitch } from '../motion/preference';
 import { MatchFoundScreen, fakeCoinToss } from './MatchFoundScreen';
 
 const MODES_IN_PLAY: ProfileId[] = ['standard', 'express', 'flip'];
@@ -23,6 +24,7 @@ function renderMatch(mode: ProfileId): void {
 
 afterEach(() => {
   cleanup();
+  setMotionSwitch(true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   history.replaceState(null, '', '/');
@@ -85,6 +87,12 @@ describe('MatchFoundScreen', () => {
         media: query,
       })),
     );
+    renderMatch('standard');
+    expect(screen.getByText('You start')).toBeDefined();
+  });
+
+  it('shows the result at once with the switch "Motion and vibration" off', () => {
+    setMotionSwitch(false);
     renderMatch('standard');
     expect(screen.getByText('You start')).toBeDefined();
   });
