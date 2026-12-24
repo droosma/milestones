@@ -260,7 +260,12 @@ test('a friend is added by a link', async ({ context }, testInfo) => {
   await expect(ana.getByRole('button', { name: `Remove friend ${name}` })).toBeVisible();
   await ana.getByRole('button', { name: `Remove friend ${name}` }).click();
   await ana.getByRole('button', { name: 'Remove', exact: true }).click();
-  await ana.getByRole('button', { name: 'Stop my links' }).click();
+  await ana
+    .getByRole('button', { name: /^Actions for Link of/ })
+    .first()
+    .click();
+  await ana.getByRole('button', { name: 'Stop', exact: true }).click();
+  await ana.getByRole('button', { name: 'Stop link' }).click();
 });
 
 test('friends see each other come and go', async ({ context }, testInfo) => {
@@ -283,7 +288,7 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
     async ({ owner, others }) => {
       const post = (path: string, player: string, body: object) =>
         fetch(`${path}?dev=${player}`, { method: 'POST', body: JSON.stringify(body) });
-      const made = await post('/api/me/friend-link', owner, {});
+      const made = await post('/api/me/friend-links', owner, {});
       const { code } = (await made.json()) as { code: string };
       for (const player of others) await post('/api/friend-link/accept', player, { code });
     },

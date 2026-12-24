@@ -1,18 +1,25 @@
-import { SELF } from 'cloudflare:test';
+import { SELF, applyD1Migrations, reset } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { FriendLink, FriendLinkStatus, FriendLinkView, MyFriends } from '@milestones/protocol';
+import {
+  FriendLink,
+  FriendLinkId,
+  FriendLinkView,
+  MyFriendLinks,
+  MyFriends,
+} from '@milestones/protocol';
 
 import { FRIEND_LINK_TTL_MS, MAX_LINKS, MAX_MISSES, MISS_WINDOW_MS } from '../src/friendLinks.js';
 import { MAX_FRIENDS, askFriend, removeFriend } from '../src/friends.js';
 import { deletePlayer } from '../src/players.js';
+import { hashSeed } from '../src/shuffle.js';
 import { ORIGIN, START, type SignedIn, setClock, signIn } from './helpers.js';
 
 afterEach(() => vi.restoreAllMocks());
 
 const call = (
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   { cookie }: { cookie: string },
   body?: unknown,
@@ -24,10 +31,15 @@ const call = (
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
 
-const make = async (player: SignedIn, code?: string) =>
-  FriendLink.parse(await (await call('POST', '/api/me/friend-link', player, { code })).json());
-const status = async (player: SignedIn) =>
-  FriendLinkStatus.parse(await (await call('GET', '/api/me/friend-link', player)).json());
+const OWN = '/api/me/friend-links';
+const make = async (player: SignedIn) =>
+  FriendLink.parse(await (await call('POST', OWN, player)).json());
+const list = async (player: SignedIn) =>
+  MyFriendLinks.parse(await (await call('GET', OWN, player)).json()).links;
+const rename = (player: SignedIn, id: string, name: string) =>
+  call('PATCH', `${OWN}/${id}`, player, { name });
+const extend = (player: SignedIn, id: string) => call('POST', `${OWN}/${id}/extend`, player);
+const stop = (player: SignedIn, id: string) => call('DELETE', `${OWN}/${id}`, player);
 const open = (player: SignedIn, code: string) =>
   call('POST', '/api/friend-link/open', player, { code });
 const accept = (player: SignedIn, code: string) =>
@@ -87,57 +99,177 @@ describe('a friend link', () => {
     expect(JSON.stringify(results)).not.toContain(code);
   });
 
-  it('works for 7 days; the same one is given again, and a new one after that', async () => {
+  it('works for 7 days', async () => {
     setClock(START);
     const [ana, ben] = await two();
-    const first = await make(ana);
-    expect(first.endsAt).toBe(START + FRIEND_LINK_TTL_MS);
+    const { code, endsAt } = await make(ana);
+    expect(endsAt).toBe(START + FRIEND_LINK_TTL_MS);
 
     setClock(START + FRIEND_LINK_TTL_MS - 1);
-    expect(await make(ana, first.code)).toEqual(first);
-    expect(await view(ben, first.code)).toEqual({ state: 'ask', name: 'Ana' });
-    expect(await status(ana)).toEqual({ endsAt: first.endsAt });
+    expect(await view(ben, code)).toEqual({ state: 'ask', name: 'Ana' });
+    expect(await list(ana)).toHaveLength(1);
 
     setClock(START + FRIEND_LINK_TTL_MS);
-    expect((await open(ben, first.code)).status).toBe(404);
-    expect((await accept(ben, first.code)).status).toBe(404);
-    expect(await status(ana)).toEqual({ endsAt: null });
-    expect((await make(ana, first.code)).code).not.toBe(first.code);
+    expect((await open(ben, code)).status).toBe(404);
+    expect((await accept(ben, code)).status).toBe(404);
+    expect(await list(ana)).toEqual([]);
   });
 
-  it('keeps the earlier link when a second device makes one', async () => {
-    const [ana, ben] = await two();
-    const phone = await make(ana);
-    const laptop = await make(ana);
+  it('lists the working links, the newest first, without a code or a hash', async () => {
+    setClock(START);
+    const [ana] = await two();
+    const first = await make(ana);
+    setClock(START + 1);
+    const second = await make(ana);
 
-    for (const { code } of [phone, laptop]) {
-      expect(await view(ben, code)).toEqual({ state: 'ask', name: 'Ana' });
+    const text = await (await call('GET', OWN, ana)).text();
+
+    expect(JSON.parse(text)).toStrictEqual({
+      links: [
+        { id: second.id, name: null, madeAt: START + 1, endsAt: second.endsAt, joins: 0 },
+        { id: first.id, name: null, madeAt: START, endsAt: first.endsAt, joins: 0 },
+      ],
+    });
+    const hashes = await env.DB.prepare('SELECT code_hash AS hash FROM friend_links').all<{
+      hash: string;
+    }>();
+    for (const secret of [first.code, second.code, ...hashes.results.map(({ hash }) => hash)]) {
+      expect(text).not.toContain(secret);
     }
+    // The id cannot open the link.
+    expect(first.id).not.toBe(first.code);
+    expect((await open(await signIn('Cas'), first.id)).status).toBe(404);
   });
 
-  it('ends the oldest link when a sixth is made', async () => {
+  it('refuses a sixth link and keeps the five', async () => {
     setClock(START);
     const [ana, ben] = await two();
     const links = [];
-    for (let i = 0; i <= MAX_LINKS; i += 1) {
-      setClock(START + i);
-      links.push(await make(ana));
-    }
+    for (let i = 0; i < MAX_LINKS; i += 1) links.push(await make(ana));
 
-    const codes = await Promise.all(links.map(async ({ code }) => (await open(ben, code)).status));
+    const sixth = await call('POST', OWN, ana);
 
-    expect(codes).toEqual([404, 200, 200, 200, 200, 200]);
-    expect(await status(ana)).toEqual({ endsAt: links[MAX_LINKS]!.endsAt });
+    expect(sixth.status).toBe(409);
+    expect(await sixth.json()).toEqual({ error: 'too-many-links' });
+    for (const { code } of links) expect((await open(ben, code)).status).toBe(200);
+    // One that is over makes room.
+    setClock(START + FRIEND_LINK_TTL_MS);
+    expect((await call('POST', OWN, ana)).status).toBe(200);
   });
 
-  it('ends every link at once on stop', async () => {
+  it('takes a name of 30 characters at most, and none with an empty one', async () => {
+    const [ana] = await two();
+    const { id } = await make(ana);
+    const name = async () => (await list(ana))[0]!.name;
+
+    expect((await rename(ana, id, ` ${'a'.repeat(30)} `)).status).toBe(204);
+    expect(await name()).toBe('a'.repeat(30));
+    expect((await rename(ana, id, 'a'.repeat(31))).status).toBe(400);
+    expect(await name()).toBe('a'.repeat(30));
+    expect((await rename(ana, id, '')).status).toBe(204);
+    expect(await name()).toBeNull();
+  });
+
+  it('starts the 7 days again, but not for a link that is over', async () => {
+    setClock(START);
     const [ana, ben] = await two();
-    const links = [await make(ana), await make(ana)];
+    const { id, code } = await make(ana);
+    const late = START + FRIEND_LINK_TTL_MS - 1;
 
-    expect((await call('DELETE', '/api/me/friend-link', ana)).status).toBe(204);
+    setClock(late);
+    expect((await extend(ana, id)).status).toBe(204);
+    expect((await list(ana))[0]).toMatchObject({
+      madeAt: START,
+      endsAt: late + FRIEND_LINK_TTL_MS,
+    });
+    expect((await open(ben, code)).status).toBe(200);
 
-    for (const { code } of links) expect((await accept(ben, code)).status).toBe(404);
-    expect(await status(ana)).toEqual({ endsAt: null });
+    setClock(late + FRIEND_LINK_TTL_MS);
+    expect((await extend(ana, id)).status).toBe(404);
+    expect((await rename(ana, id, 'Old')).status).toBe(404);
+    expect((await open(ben, code)).status).toBe(404);
+  });
+
+  it('stops one link while the others work, and then all', async () => {
+    const [ana, ben] = await two();
+    const [first, second, third] = [await make(ana), await make(ana), await make(ana)];
+
+    expect((await stop(ana, second.id)).status).toBe(204);
+
+    expect((await open(ben, second.code)).status).toBe(404);
+    expect((await accept(ben, first.code)).status).toBe(204);
+    expect((await open(ben, third.code)).status).toBe(200);
+
+    expect((await call('DELETE', OWN, ana)).status).toBe(204);
+    for (const { code } of [first, third]) expect((await open(ben, code)).status).toBe(404);
+    expect(await list(ana)).toEqual([]);
+    // Who is already a friend stays one.
+    expect(await friendNames(ana)).toEqual(['Ben']);
+  });
+
+  it('counts who became a friend through the link, once each', async () => {
+    const [ana, ben] = await two();
+    const cas = await signIn('Cas');
+    const { code } = await make(ana);
+    const other = await make(ana);
+    const joins = async () =>
+      Object.fromEntries((await list(ana)).map((link) => [link.id, link.joins]));
+
+    await accept(ben, code);
+    expect((await joins())[other.id]).toBe(0);
+    expect(Object.values(await joins()).sort()).toEqual([0, 1]);
+    await accept(cas, code);
+    await accept(cas, code);
+    await accept(ben, other.code);
+
+    expect(Object.values(await joins()).sort()).toEqual([0, 2]);
+  });
+
+  it('lets nobody else see or change a link', async () => {
+    const [ana, ben] = await two();
+    const { id, code } = await make(ana);
+
+    expect(await list(ben)).toEqual([]);
+    expect((await rename(ben, id, 'Mine')).status).toBe(404);
+    expect((await extend(ben, id)).status).toBe(404);
+    expect((await stop(ben, id)).status).toBe(404);
+    expect((await call('POST', `${OWN}/own`, ben, { code })).status).toBe(404);
+    await call('DELETE', OWN, ben);
+
+    expect(await list(ana)).toMatchObject([{ id, name: null }]);
+  });
+
+  it('says which own link has a code', async () => {
+    const [ana] = await two();
+    const { id, code } = await make(ana);
+
+    const response = await call('POST', `${OWN}/own`, ana, { code });
+
+    expect(FriendLinkId.parse(await response.json())).toEqual({ id });
+    expect((await call('POST', `${OWN}/own`, ana, { code: 'wrong' })).status).toBe(404);
+  });
+
+  it('keeps and lists a link from before the migration', async () => {
+    await reset();
+    const earlier = env.TEST_MIGRATIONS.findIndex(({ name }) => name.startsWith('0015'));
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, earlier));
+    setClock(START);
+    const [ana, ben] = await two();
+    const code = 'a-code-from-before';
+    const endsAt = START + 1000;
+    await env.DB.prepare(
+      'INSERT INTO friend_links (player_id, code_hash, ends_at) VALUES (?, ?, ?)',
+    )
+      .bind(ana.id, await hashSeed(code), endsAt)
+      .run();
+
+    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+    expect(await list(ana)).toMatchObject([
+      { name: null, madeAt: endsAt - FRIEND_LINK_TTL_MS, endsAt, joins: 0 },
+    ]);
+    expect((await list(ana))[0]!.id).toMatch(/^[0-9a-f]{32}$/);
+    expect((await accept(ben, code)).status).toBe(204);
   });
 
   it('keeps a count of wrong codes only while there is one in the hour', async () => {
@@ -165,13 +297,6 @@ describe('a friend link', () => {
     setClock(START + 2 * MISS_WINDOW_MS);
     await make(ana);
     expect(await counted()).toEqual([]);
-  });
-
-  it('gives the link of one player only to that player', async () => {
-    const [ana, ben] = await two();
-    const { code } = await make(ana);
-
-    expect((await make(ben, code)).code).not.toBe(code);
   });
 
   it('says so for the own link', async () => {
@@ -244,10 +369,21 @@ describe('a friend link', () => {
     const { code } = await make(ana);
     const nobody = { cookie: '' };
     expect((await call('POST', '/api/friend-link/open', nobody, { code })).status).toBe(401);
-    for (const path of ['/api/friend-link/accept', '/api/me/friend-link']) {
-      const response = await call('POST', path, ben, { code }, 'https://evil.example');
+    const { id } = (await list(ana))[0]!;
+    for (const [method, path] of [
+      ['POST', '/api/friend-link/accept'],
+      ['POST', OWN],
+      ['DELETE', OWN],
+      ['POST', `${OWN}/own`],
+      ['PATCH', `${OWN}/${id}`],
+      ['DELETE', `${OWN}/${id}`],
+      ['POST', `${OWN}/${id}/extend`],
+    ] as const) {
+      const response = await call(method, path, ana, { code, name: '' }, 'https://evil.example');
       expect(response.status).toBe(403);
     }
+    expect((await call('GET', OWN, nobody)).status).toBe(401);
+    expect(await list(ana)).toHaveLength(1);
     expect(await friendNames(ben)).toEqual([]);
   });
 });

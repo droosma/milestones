@@ -315,23 +315,32 @@ It follows the [origin rule](#origin-rule). Answers `204`, `401`, `403`, or
 
 ### Friend link
 
-`src/friendLinks.ts` keeps up to 5 links per player: for each, the SHA-256 of a
-code of 32 random bytes and its end after 7 days. No reply holds a player id. All routes
-need a signed-in player; `POST` and `DELETE` follow the
-[origin rule](#origin-rule). The code travels in the body, never in an address.
+`src/friendLinks.ts` keeps up to 5 links per player: for each, an id, the SHA-256
+of a code of 32 random bytes, the name the player gave it, when it was made, its
+end after 7 days and how many became a friend through it. No reply holds a player
+id, and only the reply that makes a link holds its code. All routes need a
+signed-in player; those that change something, and `open`, `accept` and `own`,
+follow the [origin rule](#origin-rule). The code travels in the body, never in an
+address. The id is not the code and cannot open the link.
 
-| Route                          | Does                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `GET /api/me/friend-link`      | `200` `{ "endsAt": number \| null }`                                                       |
-| `POST /api/me/friend-link`     | `{ "code"? }`: `200` `{ "code", "endsAt" }`                                                |
-| `DELETE /api/me/friend-link`   | stops all links, `204`                                                                     |
-| `POST /api/friend-link/open`   | `{ "code" }`: `200` `{ "state": "ask" \| "own" \| "friends" \| "full", "name", "player" }` |
-| `POST /api/friend-link/accept` | `{ "code" }`: `204`, both are friends at once                                              |
+| Route                                  | Does                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /api/me/friend-links`             | `200` `{ "links": [{ "id", "name", "madeAt", "endsAt", "joins" }] }`                       |
+| `POST /api/me/friend-links`            | a new link: `200` `{ "id", "code", "endsAt" }`, or `409` `{ "error": "too-many-links" }`   |
+| `DELETE /api/me/friend-links`          | stops all links, `204`                                                                     |
+| `POST /api/me/friend-links/own`        | `{ "code" }`: `200` `{ "id" }` of the own link with it, or `404`                           |
+| `PATCH /api/me/friend-links/:id`       | `{ "name" }`: `204`                                                                        |
+| `POST /api/me/friend-links/:id/extend` | 7 days from now, `204`                                                                     |
+| `DELETE /api/me/friend-links/:id`      | stops this link, `204`                                                                     |
+| `POST /api/friend-link/open`           | `{ "code" }`: `200` `{ "state": "ask" \| "own" \| "friends" \| "full", "name", "player" }` |
+| `POST /api/friend-link/accept`         | `{ "code" }`: `204`, both are friends at once                                              |
 
-- `POST /api/me/friend-link` gives the same link again only when `code` is that
-  of a working link, because the server has only its hash. Else it makes a new
-  one. Earlier links keep working; a sixth ends the oldest.
-- `endsAt` of `GET` is that of the link that ends last.
+- The list holds the working links only, the newest first. `name` is `null`
+  without one.
+- A name is trimmed and at most 30 characters; an empty one takes the name away.
+- A change to one link gives `404` when the caller has no such link; rename and
+  extend also when it is over.
+- `joins` counts the accepts that made a friendship.
 - `name` is that of the owner of the link; `own` has none. `player` comes with
   `full` only: `you` or `opponent` (the owner) has 100 friends.
 - `open` and `accept` give `404` for a wrong, stopped or ended code alike.
@@ -366,7 +375,7 @@ Deletes the account of the signed-in player. It takes no body. Answers:
   for the player by [invite](#game-invites). The account stays.
 
 In one transaction it removes the player, their identities, sessions, open
-games, and the invites, rematch requests, friend requests and friendships from or to them, and their friend link.
+games, and the invites, rematch requests, friend requests and friendships from or to them, and their friend links.
 Before that, each game that waits for the player by invite ends as if they
 declined. The finished games stay for the
 opponents: the player's `player_id` in
@@ -463,7 +472,7 @@ request otherwise. `npm run dev` sets it to the address of Vite,
 `POST` and `DELETE /api/games/:id/rematch`,
 `POST` and `DELETE /api/games/:id/invite`,
 `POST /api/games/:id/friend`,
-`POST` and `DELETE /api/me/friend-link`,
+the changes under `/api/me/friend-links`,
 `POST /api/friend-link/open` and `accept`, and
 `POST` and `DELETE /api/me/friends/:id`
 change something for the player, so their `Origin` header must equal the origin
@@ -540,7 +549,7 @@ Players, sessions, friendships, game invites, open games and finished games live
 | `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`                                                                                      | one row per open [rematch request](#rematch-requests)                             |
 | `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`                                                                           | one row per open [invite](#game-invites)                                          |
 | `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                          | one row per pair of [friends or request](#friends)                                |
-| `friend_links`       | `code_hash`, `player_id`, `ends_at`                                                                                                        | one row per [friend link](#friend-link)                                           |
+| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                      | one row per [friend link](#friend-link)                                           |
 | `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                             | the wrong codes of a player in the hour                                           |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the

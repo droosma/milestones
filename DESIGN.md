@@ -314,12 +314,22 @@ Both:
 - **Decided** (Chief of Staff, 2026-12-24): "Invite a friend" on Friends opens
   the share sheet of the phone, or copies the link. The link holds a random code
   of its own, never a player id. A link works for 7 days and for several people.
-  A new link never ends an earlier one: a player has up to 5 at the same time,
-  and the oldest goes when a sixth is made. "Stop my links" ends all of them at
-  once. Who opens it signs
+  Each tap makes a new link: a player has up to 5 at the same time, and a sixth
+  is refused until one is stopped or over. Who opens it signs
   in first and accepts or says no thanks. Accept makes both friends at once, also
   after an earlier No; the owner of the link gets a notification of it. Only the
   name of the owner of a working link is shown, and only to a signed-in player.
+- **Decided** (owner, 2026-12-24): a player sees the friend links that work,
+  with the time left, and can change each one.
+- **Decided** (Chief of Staff, 2026-12-24): "Your links" on Friends lists them,
+  newest first: the name, or "Link of 24 December" without one, the time left
+  and how many friends joined through it. Per link: share or copy (only on the
+  device that made it, because the server keeps a hash of the code), rename (30
+  characters at most, seen by nobody else), "7 more days" (as often as wanted)
+  and stop (asks once; friendships stay). "Stop all links" ends all of them,
+  offered with two or more. A link that is over is not shown. There is no other
+  length than 7 days, no limit on the people per link and no record of who
+  joined through which link.
 - **Proposed**: A 6-character friend code.
 - **Proposed**: A player can block another.
 - **Decided** (owner, 2026-12-24): a player sees which friends are online.
@@ -569,7 +579,8 @@ apps/web            React + Vite PWA
   who asks whom, the mode, the pace and the time); the friends
   and friend requests (the two players, who asked, when, and the state: asked,
   friends or declined); the friend links of the player, at most 5 (a hash of
-  each code and when it ends) and how many wrong codes they tried in an hour; the
+  each code, an id, the name the player gave it, when it was made and ends and how
+  many became a friend through it) and how many wrong codes they tried in an hour; the
   finished
   games with their moves, times and numbers, and whether a game, open or
   finished, is against the bot, and the level of the bot; whether friends see

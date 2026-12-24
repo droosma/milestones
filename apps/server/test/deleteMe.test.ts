@@ -86,7 +86,7 @@ async function accountWithData() {
     await putRematchInvite(env.DB, { ...row, mode: 'express', askedAt: Date.now() });
   }
   await askFriend(env.DB, player.id, opponent.id, Date.now());
-  await makeFriendLink(env.DB, player.id, undefined, Date.now());
+  await makeFriendLink(env.DB, player.id, Date.now());
   await findFriendLink(env.DB, player.id, 'wrong', Date.now());
   const device = { endpoint: `https://push.example.net/${name}`, keys: { p256dh: 'k', auth: 'a' } };
   await addSubscription(env.DB, player.id, device, null, Date.now());

@@ -1,5 +1,7 @@
-// The friend links on D1 (migrations/0013_friend_links.sql): a random code of
+// The friend links on D1 (migrations/0015_friend_link_rows.sql): a random code of
 // its own, never a player id, stored as a hash. A player has up to `MAX_LINKS`.
+
+import type { FriendLink, FriendLinkItem } from '@milestones/protocol';
 
 import { randomValue } from './cookies.js';
 import { hashSeed as sha256Hex } from './shuffle.js';
@@ -11,68 +13,111 @@ export const MAX_LINKS = 5;
 export const MAX_MISSES = 10;
 export const MISS_WINDOW_MS = 60 * 60 * 1000;
 
-export type FriendLink = { code: string; endsAt: number };
-
-/** When the last link of the player ends, or null without a working one. */
-export async function friendLinkEndsAt(
-  db: D1Database,
-  playerId: string,
-  now: number,
-): Promise<number | null> {
-  const row = await db
-    .prepare('SELECT max(ends_at) AS endsAt FROM friend_links WHERE player_id = ? AND ends_at > ?')
-    .bind(playerId, now)
-    .first<{ endsAt: number }>();
-  return row?.endsAt ?? null;
-}
-
 /** Removes the counts of wrong codes whose hour is over. */
 const forgetMisses = (db: D1Database, now: number): D1PreparedStatement =>
   db.prepare('DELETE FROM friend_link_misses WHERE since <= ?').bind(now - MISS_WINDOW_MS);
 
-/** The link to share: the one of `code` while it is a working link of the
- *  player, else a new one. Only the browser that made a link knows its code. A
- *  new one ends an earlier one only past `MAX_LINKS`, the oldest first. Removes
- *  every link that is over. */
+/** The working links of the player, the newest first. */
+export async function listFriendLinks(
+  db: D1Database,
+  playerId: string,
+  now: number,
+): Promise<FriendLinkItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, name, made_at AS madeAt, ends_at AS endsAt, joins FROM friend_links
+       WHERE player_id = ? AND ends_at > ? ORDER BY made_at DESC, rowid DESC`,
+    )
+    .bind(playerId, now)
+    .all<FriendLinkItem>();
+  return results;
+}
+
+/** A new link, or `too-many` while `MAX_LINKS` work: none ends by itself for
+ *  it. One statement counts and writes. Removes every link that is over. */
 export async function makeFriendLink(
   db: D1Database,
   playerId: string,
-  code: string | undefined,
   now: number,
-): Promise<FriendLink> {
-  if (code !== undefined) {
-    const row = await db
-      .prepare(
-        `SELECT ends_at AS endsAt FROM friend_links
-         WHERE player_id = ? AND code_hash = ? AND ends_at > ?`,
-      )
-      .bind(playerId, await sha256Hex(code), now)
-      .first<{ endsAt: number }>();
-    if (row) return { code, endsAt: row.endsAt };
-  }
-  const made = { code: randomValue(), endsAt: now + FRIEND_LINK_TTL_MS };
-  await db.batch([
+): Promise<FriendLink | 'too-many'> {
+  const code = randomValue();
+  const id = crypto.randomUUID();
+  const endsAt = now + FRIEND_LINK_TTL_MS;
+  const [, made] = await db.batch([
     db.prepare('DELETE FROM friend_links WHERE ends_at <= ?').bind(now),
     db
-      .prepare('INSERT INTO friend_links (player_id, code_hash, ends_at) VALUES (?, ?, ?)')
-      .bind(playerId, await sha256Hex(made.code), made.endsAt),
-    // All links live equally long, so the oldest is the first to end.
-    db
       .prepare(
-        `DELETE FROM friend_links WHERE rowid IN (
-           SELECT rowid FROM friend_links WHERE player_id = ?
-           ORDER BY ends_at DESC, rowid DESC LIMIT -1 OFFSET ?
-         )`,
+        `INSERT INTO friend_links (id, player_id, code_hash, made_at, ends_at)
+         SELECT ?1, ?2, ?3, ?4, ?5
+         WHERE (SELECT count(*) FROM friend_links WHERE player_id = ?2) < ?6`,
       )
-      .bind(playerId, MAX_LINKS),
+      .bind(id, playerId, await sha256Hex(code), now, endsAt, MAX_LINKS),
     forgetMisses(db, now),
   ]);
-  return made;
+  return made!.meta.changes > 0 ? { id, code, endsAt } : 'too-many';
+}
+
+/** Names the working link of the player; null takes the name away. False when
+ *  the player has no such link. */
+export async function renameFriendLink(
+  db: D1Database,
+  playerId: string,
+  id: string,
+  name: string | null,
+  now: number,
+): Promise<boolean> {
+  const { meta } = await db
+    .prepare('UPDATE friend_links SET name = ? WHERE id = ? AND player_id = ? AND ends_at > ?')
+    .bind(name, id, playerId, now)
+    .run();
+  return meta.changes > 0;
+}
+
+/** Starts the time of a working link again. False when the player has no such
+ *  link, so that one that is over stays over. */
+export async function extendFriendLink(
+  db: D1Database,
+  playerId: string,
+  id: string,
+  now: number,
+): Promise<boolean> {
+  const { meta } = await db
+    .prepare('UPDATE friend_links SET ends_at = ? WHERE id = ? AND player_id = ? AND ends_at > ?')
+    .bind(now + FRIEND_LINK_TTL_MS, id, playerId, now)
+    .run();
+  return meta.changes > 0;
+}
+
+/** Stops one link of the player. False when the player has no such link. */
+export async function stopFriendLink(
+  db: D1Database,
+  playerId: string,
+  id: string,
+): Promise<boolean> {
+  const { meta } = await db
+    .prepare('DELETE FROM friend_links WHERE id = ? AND player_id = ?')
+    .bind(id, playerId)
+    .run();
+  return meta.changes > 0;
 }
 
 /** Stops every link of the player. */
 export async function stopFriendLinks(db: D1Database, playerId: string): Promise<void> {
   await db.prepare('DELETE FROM friend_links WHERE player_id = ?').bind(playerId).run();
+}
+
+/** The id of the working link of the player with that code, or null. */
+export async function ownFriendLinkId(
+  db: D1Database,
+  playerId: string,
+  code: string,
+  now: number,
+): Promise<string | null> {
+  const row = await db
+    .prepare('SELECT id FROM friend_links WHERE player_id = ? AND code_hash = ? AND ends_at > ?')
+    .bind(playerId, await sha256Hex(code), now)
+    .first<{ id: string }>();
+  return row?.id ?? null;
 }
 
 export type FoundLink = { ownerId: string; name: string; codeHash: string };

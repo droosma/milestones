@@ -4,18 +4,22 @@
 import type { ProfileId } from '@milestones/engine';
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { FriendLinkStatus, MyFriends, MyGames, type Pace, PlayerStats } from '@milestones/protocol';
+import { MyFriendLinks, MyFriends, MyGames, type Pace, PlayerStats } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 import {
   type AcceptLinkResult,
+  type LinkChangeResult,
   type MakeLinkResult,
   type OpenLinkResult,
-  type StopLinkResult,
   acceptFriendLink,
+  extendFriendLink,
   makeFriendLink,
   openFriendLink,
+  ownFriendLinkId,
+  renameFriendLink,
   stopFriendLink,
+  stopFriendLinks,
 } from './friendLink';
 import {
   type AcceptFriendResult,
@@ -44,10 +48,15 @@ export interface StatsClient {
   acceptFriend(id: string): Promise<AcceptFriendResult>;
   /** Also declines a request. */
   removeFriend(id: string): Promise<RemoveResult>;
-  friendLink(): Promise<FriendLinkStatus | null>; // as `games()`
-  /** The link to share: that of `code` while it works, else a new one. */
-  makeFriendLink(code: string | null): Promise<MakeLinkResult>;
-  stopFriendLink(): Promise<StopLinkResult>;
+  friendLinks(): Promise<MyFriendLinks | null>; // as `games()`
+  makeFriendLink(): Promise<MakeLinkResult>;
+  renameFriendLink(id: string, name: string): Promise<LinkChangeResult>;
+  /** 7 days from now. */
+  extendFriendLink(id: string): Promise<LinkChangeResult>;
+  stopFriendLink(id: string): Promise<LinkChangeResult>;
+  stopFriendLinks(): Promise<LinkChangeResult>;
+  /** The id of the own link with that code, or null; throws: failed. */
+  ownFriendLinkId(code: string): Promise<string | null>;
   openFriendLink(code: string): Promise<OpenLinkResult>;
   acceptFriendLink(code: string): Promise<AcceptLinkResult>;
 }
@@ -87,9 +96,13 @@ export function createStatsClient(): StatsClient {
     askFriend,
     acceptFriend,
     removeFriend,
-    friendLink: () => load('/api/me/friend-link', FriendLinkStatus),
+    friendLinks: () => load('/api/me/friend-links', MyFriendLinks),
     makeFriendLink,
+    renameFriendLink,
+    extendFriendLink,
     stopFriendLink,
+    stopFriendLinks,
+    ownFriendLinkId,
     openFriendLink,
     acceptFriendLink,
   };
@@ -222,12 +235,16 @@ export function createFakeStatsClient(): StatsClient {
     askFriend: async () => ({ ok: true, friend: 'asked' }),
     acceptFriend: async () => ({ ok: true }),
     removeFriend: async () => 'removed',
-    friendLink: async () => ({ endsAt: null }),
+    friendLinks: async () => ({ links: [] }),
     makeFriendLink: async () => ({
       ok: true,
-      link: { code: 'sample', endsAt: Date.now() + 7 * 24 * HOUR_MS },
+      link: { id: 'link-1', code: 'sample', endsAt: Date.now() + 7 * 24 * HOUR_MS },
     }),
-    stopFriendLink: async () => 'stopped',
+    renameFriendLink: async () => 'done',
+    extendFriendLink: async () => 'done',
+    stopFriendLink: async () => 'done',
+    stopFriendLinks: async () => 'done',
+    ownFriendLinkId: async () => null,
     openFriendLink: async () => ({ ok: true, view: { state: 'ask', name: 'Ana' } }),
     acceptFriendLink: async () => ({ ok: true }),
   };

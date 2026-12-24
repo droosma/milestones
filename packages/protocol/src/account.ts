@@ -165,16 +165,37 @@ export const FriendLimit = z.object({
 export type FriendLimit = z.infer<typeof FriendLimit>;
 
 /** The code of a friend link: the body of `POST /api/friend-link/open` and
- *  `accept`, and, optional, of `POST /api/me/friend-link`. */
+ *  `accept`, and of `POST /api/me/friend-links/own`. */
 export const FriendLinkCode = z.object({ code: z.string().min(1).max(100) });
 
-/** The reply of `POST /api/me/friend-link`. */
-export const FriendLink = FriendLinkCode.extend({ endsAt: z.number() });
+/** The id of a friend link: not its code, so it cannot open the link. The reply
+ *  of `POST /api/me/friend-links/own`. */
+export const FriendLinkId = z.object({ id: z.string() });
+export type FriendLinkId = z.infer<typeof FriendLinkId>;
+
+/** The reply of `POST /api/me/friend-links`, the only one with a code. */
+export const FriendLink = FriendLinkId.extend(FriendLinkCode.shape).extend({ endsAt: z.number() });
 export type FriendLink = z.infer<typeof FriendLink>;
 
-/** The reply of `GET /api/me/friend-link`: null without a working link. */
-export const FriendLinkStatus = z.object({ endsAt: z.number().nullable() });
-export type FriendLinkStatus = z.infer<typeof FriendLinkStatus>;
+/** The most characters of the name of a friend link. */
+export const MAX_LINK_NAME = 30;
+
+/** The body of `PATCH /api/me/friend-links/:id`; an empty name takes it away. */
+export const FriendLinkName = z.object({ name: z.string().trim().max(MAX_LINK_NAME) });
+
+/** A working friend link of the player: the name they gave it, when it was made
+ *  and ends, and how many became their friend through it. */
+export const FriendLinkItem = FriendLinkId.extend({
+  name: z.string().nullable(),
+  madeAt: z.number(),
+  endsAt: z.number(),
+  joins: z.number().int().nonnegative(),
+});
+export type FriendLinkItem = z.infer<typeof FriendLinkItem>;
+
+/** The reply of `GET /api/me/friend-links`: the newest first. */
+export const MyFriendLinks = z.object({ links: z.array(FriendLinkItem) });
+export type MyFriendLinks = z.infer<typeof MyFriendLinks>;
 
 /** The reply of `POST /api/friend-link/open`: what the link of another player,
  *  or the own one, means to this player. `name` is that of its owner. */

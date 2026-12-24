@@ -7,9 +7,13 @@ import type { Env } from './env.js';
 import {
   acceptFriendLink,
   deleteFriendLink,
-  getFriendLink,
+  deleteFriendLinks,
+  getFriendLinks,
   openFriendLink,
+  patchFriendLink,
   postFriendLink,
+  postFriendLinkExtend,
+  postOwnFriendLink,
 } from './friendLinkRoutes.js';
 import { answerFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { addGameInvite, removeGameInvite } from './gameInvites.js';
@@ -302,16 +306,34 @@ export default {
         sameOrigin(request, env) ? answerFriend(env, friendId, player, accept) : forbidden(),
       );
     }
-    if (pathname === '/api/me/friend-link') {
+    if (pathname === '/api/me/friend-links') {
       if (request.method === 'GET') {
-        return forPlayer(request, env, (player) => getFriendLink(env, player));
+        return forPlayer(request, env, (player) => getFriendLinks(env, player));
       }
       if (request.method === 'POST' || request.method === 'DELETE') {
-        const post = request.method === 'POST';
-        return forPlayer(request, env, (player) => {
-          if (!sameOrigin(request, env)) return forbidden();
-          return post ? postFriendLink(request, env, player) : deleteFriendLink(env, player);
-        });
+        const answer = request.method === 'POST' ? postFriendLink : deleteFriendLinks;
+        return forPlayer(request, env, (player) =>
+          sameOrigin(request, env) ? answer(env, player) : forbidden(),
+        );
+      }
+    }
+    if (pathname === '/api/me/friend-links/own' && request.method === 'POST') {
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env) ? postOwnFriendLink(request, env, player) : forbidden(),
+      );
+    }
+    const ownLink = /^\/api\/me\/friend-links\/([^/]+)(\/extend)?$/.exec(pathname);
+    if (ownLink !== null) {
+      const id = ownLink[1]!;
+      const change = ownLink[2]
+        ? request.method === 'POST' && ((player: Player) => postFriendLinkExtend(env, player, id))
+        : (request.method === 'PATCH' &&
+            ((player: Player) => patchFriendLink(request, env, player, id))) ||
+          (request.method === 'DELETE' && ((player: Player) => deleteFriendLink(env, player, id)));
+      if (change) {
+        return forPlayer(request, env, (player) =>
+          sameOrigin(request, env) ? change(player) : forbidden(),
+        );
       }
     }
     const linkAction = /^\/api\/friend-link\/(open|accept)$/.exec(pathname)?.[1];

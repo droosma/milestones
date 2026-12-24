@@ -560,13 +560,23 @@ screen says who is at it.
 Without friends it says "Add a friend after a game: tap Add friend on the
 result."
 
-**Friend link.** Above the list, also when it is empty, `InviteFriend.tsx` has
-**Invite a friend**: it opens the share sheet with "Be my friend on Milestones"
-and the link `#/friend/<code>`, or copies the link where there is none, and a
-line says what happened. **Stop my links** shows while a link works, and ends
-all of them. `src/data/friendLink.ts` keeps the code in `localStorage`, per
-player, so that the same link is shared again; in another browser a tap makes a
-second link, and both work.
+**Friend links.** Above the list, also when it is empty, `InviteFriend.tsx` has
+**Invite a friend**: each tap makes a new link, opens the share sheet with "Be my
+friend on Milestones" and the link `#/friend/<code>`, or copies the link where
+there is none, and a line says what happened. With 5 links that work it asks to
+stop one first.
+
+**Your links** below it has one row per working link, newest first, and is absent
+without one: the name (or "Link of 24 December"), the time left and how many
+friends joined. The **⋯** menu of a row has **Share** or **Copy**, **Rename**,
+**7 more days** and **Stop**, which asks once. **Stop all links** shows with two
+or more. `src/data/useFriendLinks.ts` loads the list, also every 30 seconds while
+the page is visible, and drops a link when it ends.
+
+`src/data/friendLink.ts` keeps the codes in `localStorage`, per player and by
+link id. A device without the code says "Made on another device" and cannot
+share the link. A code that an earlier version kept is matched to its link
+through `POST /api/me/friend-links/own`.
 
 `FriendLinkScreen.tsx` is the page behind the link: "<name> wants to be
 friends", **Accept** (which leads to Friends) and **No thanks** (which leads to
