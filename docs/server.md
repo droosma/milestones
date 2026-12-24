@@ -1023,6 +1023,13 @@ what it shows with the latest `state`. It does not build the game from
 `parseClientMessage` and `parseServerMessage` return the error `bad-json` for a
 frame that is not JSON, and `bad-message` for JSON that is not a known message.
 
+The web app ignores a server message that does not parse. So a page loaded
+before a deploy drops a whole `events` message with an event type it does not
+know, such as `tookBack`, and goes on with the `state` that follows. It misses
+the line of that change, and after a change that went out also the summary of
+the hand, until it joins again. `tookBack` is in no list of a `state`, so that
+`state` still parses.
+
 A player index (`seat`, `you`, `player`, `owner`, `winner`, `starter`) is `0`
 or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 `coral`. `?` marks an optional field.
