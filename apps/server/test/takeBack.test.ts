@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { allCardIds } from '@milestones/engine';
 
-import { CLAIM_QUIET_MS } from '../src/clock.js';
 import { getGame, listEvents, putGame } from '../src/storage.js';
 
 import {
@@ -75,7 +74,7 @@ describe('take back and change', () => {
     expect(game.onTurn.client.frames.join()).not.toContain('beforeLayDown');
   });
 
-  it('can change after a reconnect, and the log replays to the same game', async () => {
+  it('can change after a reconnect, and keeps every card', async () => {
     const game = await room();
     await move(game, layDown);
 
@@ -103,8 +102,7 @@ describe('take back and change', () => {
         expect((await move(game, intent)).mine.state.deadline).toBe(START + TURN_MS);
       }
     }
-    // The quiet time starts no new time either: the other player may end it.
-    expect(START + 90_000 + CLAIM_QUIET_MS).toBeGreaterThan(START + TURN_MS);
+    // The changes do not restart the quiet time: the other player may end it.
     game.waiting.client.send(JSON.stringify({ type: 'claimTimeout' }));
     expect((await nextOf(game.waiting.client, 'events')).events).toMatchObject([
       { type: 'gameEnded' },

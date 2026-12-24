@@ -123,6 +123,29 @@ describe('the moves of the opponent', () => {
     ]);
   });
 
+  it('takes their lay down back from the melds to their backs', () => {
+    const before = picture({ theirs: 1, melds: [40, 41, 42] });
+    expect(flights(before, picture({ theirs: 4 }))).toEqual([
+      { key: 'theirs-1', from: 'card-42', back: 'card-42', duration: 420 },
+      { key: 'theirs-2', from: 'card-41', back: 'card-41', duration: 420 },
+      { key: 'theirs-3', from: 'card-40', back: 'card-40', duration: 420 },
+    ]);
+  });
+
+  it('deals their new hand from the draw pile, not from the old melds', () => {
+    const before = picture({ theirs: 1, melds: [40, 41, 42] });
+    const after = picture({ hand: [], theirs: 3 });
+    after.view.handNumber = before.view.handNumber + 1;
+    expect(flights(before, after, true)).toEqual(
+      ['theirs-0', 'theirs-1', 'theirs-2'].map((key) => ({
+        key,
+        from: 'draw',
+        back: null,
+        duration: 420,
+      })),
+    );
+  });
+
   it('does not fly the card that a smaller discard pile shows', () => {
     const after = picture({ hand: [1, 2, 3, 9], discard: [8] });
     expect(flights(picture({ discard: [8, 9] }), after).map(({ key }) => key)).toEqual(['card-9']);

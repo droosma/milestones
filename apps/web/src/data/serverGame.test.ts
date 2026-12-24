@@ -756,6 +756,79 @@ describe('a lay down of this turn', () => {
     expect(socket().sent.at(-1)).toEqual({ type: 'takeBack' });
   });
 
+  /** Two sets on the table, a fourth 7 added to a set of the opponent since,
+   *  and one card left in the hand. */
+  function laid(): PlayerView {
+    const card = (id: number, value: number) => ({
+      id,
+      face: { kind: 'number' as const, value, color: 'amber' as const, flip: false },
+    });
+    const set = (value: number, ids: number[]) => {
+      const cards = ids.map((id) => card(id, value));
+      return {
+        kind: 'set' as const,
+        cards,
+        faces: cards.map((each) => each.face),
+        value,
+        color: null,
+        start: null,
+        end: null,
+      };
+    };
+    const [you, opponent] = dealt().players;
+    return {
+      ...view(),
+      hand: [card(7, 9)],
+      players: [
+        { ...you, laidDown: true, melds: [set(7, [0, 1, 2]), set(8, [3, 4, 5])] },
+        { ...opponent, laidDown: true, melds: [set(7, [100, 101, 102, 6])] },
+      ],
+      takeBack: {
+        groups: [
+          [0, 1, 2],
+          [3, 4, 5],
+        ],
+        added: [6],
+      },
+    };
+  }
+
+  it('is changed with one message, from the cards on the table', () => {
+    const client = seated(state(laid()));
+    // 6 lies on the melds of the opponent, the others on your own.
+    const groups = [{ cardIds: [0, 1, 6] }, { cardIds: [3, 4, 5] }];
+    expect(client.changeLayDown(groups).ok).toBe(true);
+    expect(socket().sent.slice(1)).toEqual([{ type: 'changeLayDown', groups }]);
+  });
+
+  it('sends no change with invalid groups', () => {
+    const client = seated(state(laid()));
+    const changed = client.changeLayDown([{ cardIds: [0, 1, 3] }, { cardIds: [2, 4, 5] }]);
+    expect(changed).toMatchObject({ ok: false, error: { group: 0 } });
+    expect(socket().sent).toEqual([{ type: 'join' }]);
+  });
+
+  it('refuses a change when there is nothing to take back', () => {
+    const gone = laid();
+    delete gone.takeBack;
+    const client = seated(state(gone));
+    const changed = client.changeLayDown([{ cardIds: [0, 1, 2] }, { cardIds: [3, 4, 5] }]);
+    expect(changed).toEqual({ ok: false, error: { group: -1, error: 'wrong-step' } });
+    expect(socket().sent).toEqual([{ type: 'join' }]);
+  });
+
+  // A page loaded before a deploy meets an event it does not know the same way:
+  // `tookBack` was one.
+  it('plays on after events with a type it does not know', () => {
+    const client = seated();
+    const later = { type: 'events', events: [{ type: 'addedLater', player: 1 }] };
+    socket().receive(later as unknown as ServerMessage);
+    socket().receive(state(view()));
+    expect(client.view().step).toBe('play');
+    client.discard(view().hand[0]!.id);
+    expect(socket().sent.at(-1)).toEqual({ type: 'discard', cardId: view().hand[0]!.id });
+  });
+
   it('reads as one change, and is remembered for the rest of the hand', () => {
     const client = seated();
 
