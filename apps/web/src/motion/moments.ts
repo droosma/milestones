@@ -24,10 +24,11 @@ export function momentsBetween(was: TableView, view: TableView): Moment[] {
     moments.push({ type: 'hand-end' });
   }
   if (was.handNumber === view.handNumber) {
-    if (!was.you.laidDown && view.you.laidDown) {
+    // A lay down after a take back was celebrated already in this hand.
+    if (!was.you.laidDown && view.you.laidDown && !view.you.tookBack) {
       moments.push({ type: 'laid-down', who: 'you', milestone: view.you.progress.milestone });
     }
-    if (!was.opponent.laidDown && view.opponent.laidDown) {
+    if (!was.opponent.laidDown && view.opponent.laidDown && !view.opponent.tookBack) {
       moments.push({ type: 'laid-down', who: 'opponent' });
     }
     if (view.block !== undefined && view.block.count !== was.block?.count) {

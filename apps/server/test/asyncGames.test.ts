@@ -13,10 +13,14 @@ import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.j
 import type { GameRoom } from '../src/room.js';
 import { getGame, putGame } from '../src/storage.js';
 import {
+  FIFTH_ODD,
+  KEPT,
+  ODDS,
   ORIGIN,
   START,
   type SignedIn,
   connectAs,
+  giveOdds,
   nextOf,
   readLog,
   readStorage,
@@ -398,6 +402,25 @@ describe('a relaxed game', () => {
 });
 
 describe('coming back to a relaxed game', () => {
+  it('tells only what stayed of a turn with take backs', async () => {
+    const game = await dealt();
+    const first = await onTurn(game);
+    await giveOdds(game.stub);
+    const client = await sit(game, seatOf(game, first));
+    const groups = [{ cardIds: ODDS }];
+    await send(client, { type: 'layDown', groups });
+    await send(client, { type: 'hit', cardId: FIFTH_ODD, owner: first, meldIndex: 0 });
+    await send(client, { type: 'takeBack' });
+    await send(client, { type: 'layDown', groups });
+    await send(client, { type: 'changeLayDown', groups });
+    await send(client, { type: 'discard', cardId: KEPT });
+    client.close();
+
+    const back = await sit(game, seatOf(game, other(first)));
+
+    expect(back.state.lastMoves!.map(({ type }) => type)).toEqual(['laidDown', 'discarded']);
+  });
+
   it('says that the game is relaxed, and what the other player did since your turn', async () => {
     const game = await dealt();
     const first = await turn(game);

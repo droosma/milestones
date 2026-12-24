@@ -149,6 +149,7 @@ const ERROR_TEXT = {
   'duplicate-card': 'A card is used twice',
   'must-lay-down-first': 'Lay down your milestone first',
   'no-such-meld': 'That meld does not exist',
+  'nothing-to-take-back': 'There is nothing to take back',
   'too-few-cards': 'A group has too few cards',
   'contains-block': 'A Block cannot be part of a meld',
   'no-number-card': 'A meld needs at least one number card',
@@ -217,8 +218,23 @@ function lastHandEnd(storage: DurableObjectStorage, { state }: StoredGame) {
 /** The level of the bot of a room with a bot. */
 const botLevel = (room: Room): BotLevel => room.level ?? 'normal';
 
+/** The events without the lay downs that were taken back: what stayed. A take
+ *  back undoes the lay down and the added cards of its turn. */
+function whatStayed(events: GameEvent[]): GameEvent[] {
+  return events.reduce<GameEvent[]>((stayed, event) => {
+    if (event.type !== 'tookBack') {
+      return [...stayed, event];
+    }
+    const turn = stayed.findLastIndex(({ type }) => type === 'discarded' || type === 'wentOut') + 1;
+    return [
+      ...stayed.slice(0, turn),
+      ...stayed.slice(turn).filter(({ type }) => type !== 'laidDown' && type !== 'hit'),
+    ];
+  }, []);
+}
+
 /** What the other seat did since the last turn of `seat` ended: its events,
- *  from the event log. */
+ *  from the event log, without what it took back. */
 function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[] {
   const since: GameEvent[] = [];
   for (const { entry } of listEvents(storage).reverse()) {
@@ -235,7 +251,7 @@ function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent
       ...entry.events.filter((event) => 'player' in event && event.player === other(seat)),
     );
   }
-  return since;
+  return whatStayed(since);
 }
 
 /** The `state` message for one seat: only what that seat may see. `handEnd` and
@@ -329,13 +345,17 @@ function finishedGame(
 const turnEnd = (room: Room) => Date.now() + turnLengthMs(room);
 
 /** The deadline after a move: none once the game ended and against the bot,
- *  the full time for a new turn. */
+ *  the full time for a new turn. A turn with a take back keeps its deadline,
+ *  so that changing again and again cannot stretch the clock. */
 function deadlineFor(room: Room, game: StoredGame, newTurn: boolean): number | null {
   if (game.state.status === 'finished' || room.seats[1].bot) {
     return null;
   }
-  return newTurn || game.deadline === null
-    ? turnEnd(room)
+  if (newTurn || game.deadline === null) {
+    return turnEnd(room);
+  }
+  return game.tookBack
+    ? game.deadline
     : deadlineAfterMove(turnLengthMs(room), game.deadline, Date.now());
 }
 
@@ -1324,9 +1344,15 @@ export class GameRoom extends DurableObject<Env> {
     newTurn: boolean,
   ): Promise<void> {
     const delay = this.joinedSockets().length > 0 ? BOT_DELAY_MS : 0;
-    const deadline = deadlineFor(room, changed, newTurn);
+    const moved = { ...changed };
+    if (newTurn) {
+      delete moved.tookBack;
+    } else if (entry.events.some((event) => event.type === 'tookBack')) {
+      moved.tookBack = true;
+    }
+    const deadline = deadlineFor(room, moved, newTurn);
     const timed = {
-      ...changed,
+      ...moved,
       deadline,
       ...(newTurn &&
         isAsync(room) &&

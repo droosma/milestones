@@ -99,7 +99,8 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
       rememberAsked(playerId, gameId);
     }
   }, [asked, playerId, gameId]);
-  const canLayDown = view.step === 'play' && !view.you.laidDown;
+  const canLayDown =
+    view.step === 'play' && (!view.you.laidDown || view.you.takeBack !== undefined);
 
   const bot = view.opponent.bot === true;
   useEffect(() => {

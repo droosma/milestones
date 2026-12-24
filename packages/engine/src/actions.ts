@@ -10,7 +10,13 @@ import { type Milestone, getProfile } from './profiles.js';
 import { type Result, err, ok } from './result.js';
 import { shuffle } from './rng.js';
 import { endHand } from './scoring.js';
-import { type GameState, type PlayerIndex, type PlayerState, other } from './state.js';
+import {
+  type BeforeLayDown,
+  type GameState,
+  type PlayerIndex,
+  type PlayerState,
+  other,
+} from './state.js';
 
 /** One group of cards laid down at once: a set, or a run with an optional start. */
 export type MeldGroup = { cardIds: CardId[]; runStart?: number };
@@ -18,6 +24,8 @@ export type MeldGroup = { cardIds: CardId[]; runStart?: number };
 export type Action =
   | { type: 'draw'; source: 'pile' | 'discard' }
   | { type: 'layDown'; groups: MeldGroup[] }
+  | { type: 'takeBack' }
+  | { type: 'changeLayDown'; groups: MeldGroup[] }
   | {
       type: 'hit';
       cardId: CardId;
@@ -33,6 +41,7 @@ export type GameEvent =
   | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'discard'; cardId: CardId }
   | { type: 'reshuffled'; drawCount: number }
   | { type: 'laidDown'; player: PlayerIndex; milestone: number }
+  | { type: 'tookBack'; player: PlayerIndex }
   | {
       type: 'hit';
       player: PlayerIndex;
@@ -69,6 +78,7 @@ export type ActionError =
   | 'wrong-group-count'
   | 'duplicate-card'
   | 'must-lay-down-first'
+  | 'nothing-to-take-back'
   | 'no-such-meld'
   | MeldError
   | HitError;
@@ -140,6 +150,10 @@ function applyToState(
       return applyLayDown(state, player, action.groups);
     case 'hit':
       return applyHit(state, player, action);
+    case 'takeBack':
+      return applyTakeBack(state, player);
+    case 'changeLayDown':
+      return applyChangeLayDown(state, player, action.groups);
   }
 }
 
@@ -307,7 +321,7 @@ function applyDiscard(
   // (DESIGN.md 6).
   return ok({
     state: {
-      ...state,
+      ...withoutBeforeLayDown(state),
       players: withHand(state, player, rest),
       discardPile,
       drawPile: flips ? [...state.drawPile].reverse() : state.drawPile,
@@ -392,10 +406,58 @@ function applyLayDown(
     );
   }
 
+  const beforeLayDown: BeforeLayDown = {
+    hand,
+    melds: [state.players[0]!.melds, state.players[1]!.melds],
+    groups: groups.map((group) => [...group.cardIds]),
+  };
   return ok({
-    state: { ...state, players: laid },
+    state: { ...state, players: laid, beforeLayDown },
     events: [{ type: 'laidDown', player, milestone: playerState.milestone }],
   });
+}
+
+/** Puts the table back to just before the lay down of this turn: the hand of
+ *  the player and the melds of both, so cards added since come back too. */
+function applyTakeBack(
+  state: GameState,
+  player: PlayerIndex,
+): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
+  const before = state.beforeLayDown;
+  if (before === undefined) {
+    return err('nothing-to-take-back');
+  }
+  const table = withoutBeforeLayDown(state);
+  const mine = { ...table.players[player]!, hand: before.hand, laidDown: false };
+  const theirs = table.players[other(player)]!;
+  const players: GameState['players'] =
+    player === 0
+      ? [
+          { ...mine, melds: before.melds[0] },
+          { ...theirs, melds: before.melds[1] },
+        ]
+      : [
+          { ...theirs, melds: before.melds[0] },
+          { ...mine, melds: before.melds[1] },
+        ];
+  return ok({ state: { ...table, players }, events: [{ type: 'tookBack', player }] });
+}
+
+/** Takes the lay down back and lays `groups` down, or changes nothing. */
+function applyChangeLayDown(
+  state: GameState,
+  player: PlayerIndex,
+  groups: MeldGroup[],
+): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
+  const taken = applyTakeBack(state, player);
+  if (!taken.ok) {
+    return taken;
+  }
+  const laid = applyLayDown(taken.value.state, player, groups);
+  if (!laid.ok) {
+    return laid;
+  }
+  return ok({ state: laid.value.state, events: [...taken.value.events, ...laid.value.events] });
 }
 
 function applyHit(
@@ -480,8 +542,15 @@ function finishHand(
   state: GameState,
   events: GameEvent[],
 ): { state: GameState; events: GameEvent[] } {
-  const ended = endHand(state);
+  const ended = endHand(withoutBeforeLayDown(state));
   return { state: ended.state, events: [...events, ...ended.events] };
+}
+
+/** `state` without what a lay down kept: nothing can be taken back. */
+function withoutBeforeLayDown(state: GameState): GameState {
+  const next = { ...state };
+  delete next.beforeLayDown;
+  return next;
 }
 
 /** Returns the players array with `player`'s hand replaced by a copy of `hand`. */

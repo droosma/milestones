@@ -146,6 +146,10 @@ function moves(before: Picture, after: Picture): Motion[] {
         .map(([key]) => key);
   const last = [...before.places].filter(([, place]) => place.zone === 'theirs').at(-1)?.[0];
   const oldTop = before.view.discardTop;
+  // The cards that left the table: a lay down that was taken back.
+  const returned = [...before.places]
+    .filter(([key, place]) => place.zone === 'melds' && !after.places.has(key))
+    .map(([key]) => key);
   const motions: Motion[] = [];
   let turned = 0;
 
@@ -177,6 +181,11 @@ function moves(before: Picture, after: Picture): Motion[] {
     }
     // After a flip the cards of the other side only turn: nobody drew.
     if (was === undefined && now.zone === 'theirs' && !flipped) {
+      const back = returned.pop();
+      if (back !== undefined) {
+        fly(key, back, back);
+        continue;
+      }
       // A reshuffle shrinks the pile too, but leaves its top card.
       const taken =
         after.view.discardCount < before.view.discardCount &&

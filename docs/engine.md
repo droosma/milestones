@@ -284,6 +284,10 @@ Key types: `PlayerIndex` (`0 | 1`), `GameState` and `PlayerState`.
 | `penalty`        | Total penalty points so far; `endHand` adds the points of the hand that just ended.                                                                                                                       |
 | `timeoutsInARow` | Timeouts in a row; `applyTimeout` raises it, any valid move clears it — the lay-down, the hit or the discard, also when it goes out — and it carries over to the next hand (see _Timeout and resigning_). |
 
+`beforeLayDown` is optional: the hand of the player on turn, the melds of both
+players and the card ids of the laid groups, as they were before the lay down of
+this turn. `layDown` sets it; the discard and the end of a hand remove it.
+
 When a hand is over, `endHand` scores it, advances the players and either ends
 the game or deals the next one (see _Ending a hand_ and _Winning_).
 
@@ -307,7 +311,10 @@ The contract:
 - Every other action runs the checks in a fixed order: the game must be
   playing (`game-over`), the hand must not be over (`hand-over`), and the
   acting player must be the current player (`not-your-turn`).
-- Each action then checks the step: `draw` needs the `draw` step; `layDown`,
+- `takeBack` and `changeLayDown` need no step check: they need the
+  `beforeLayDown` that `layDown` puts in the state, which is there only between
+  a lay down and the discard of that turn (`nothing-to-take-back` otherwise).
+- Each other action then checks the step: `draw` needs the `draw` step; `layDown`,
   `hit` and `discard` need the `play` step. Otherwise `wrong-step`.
 - A rejected action leaves the state untouched. An accepted one returns a new
   state plus the `GameEvent`s of what happened, in order.
@@ -324,34 +331,37 @@ The contract:
 - A `layDown` error can be any `MeldError` and a `hit` error any `HitError`,
   from `formMeld` and `hit` (see _Melds_ and _Hits_).
 
-The `Action` type has five members:
+The `Action` type has seven members:
 
-| Action    | Fields                                                  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `draw`    | `source: 'pile' \| 'discard'`                           | Takes the top card of the draw pile or of the discard pile into the hand. Taking a Block from the discard pile fails (`cannot-take-block`); an empty discard pile fails (`discard-pile-empty`). An empty draw pile reshuffles the discard pile, except its top card, into a new draw pile (`reshuffled`), at most once per hand; when the draw pile runs out a second time in the same hand, or the discard pile holds at most that top card, the hand ends with nobody going out. |
-| `layDown` | `groups: MeldGroup[]`                                   | Lays down the current milestone: one group per requirement, each group checked against it. A `MeldGroup` is `{ cardIds, runStart? }`; `runStart` pins the start of a run group. Fails with `already-laid-down`, `wrong-group-count`, `card-not-in-hand`, `duplicate-card` or a `MeldError`. If the lay down empties the hand, the player goes out.                                                                                                                                 |
-| `hit`     | `cardId`, `secondCardId?`, `owner`, `meldIndex`, `end?` | Adds the card to the meld at `meldIndex` of `owner`'s melds, as in _Hits_; `end` picks the end a wild joins. Needs the player's own lay down (`must-lay-down-first`); fails with `no-such-meld`, `card-not-in-hand` or a `HitError`. With `secondCardId` both cards join as a pair (`hitPair`, `end` is ignored) and leave the hand in one move; the same id twice is `duplicate-card`. If the hit empties the hand, the player goes out.                                          |
-| `discard` | `cardId`                                                | Discards a card from the hand onto the discard pile and passes the turn. Passing the last card ends the hand (`wentOut`). Discarding a Block that is not the last card makes the opponent lose their next turn (`blocked`, `turnSkipped`): the same player acts again. Discarding a flip-marked card in Flip switches the side in play (`flipped`, see _Flip_).                                                                                                                    |
-| `resign`  | —                                                       | Ends the game at once: the other player wins (`gameEnded`). Allowed at any time by either player, also when it is not their turn and also between hands (see _Timeout and resigning_).                                                                                                                                                                                                                                                                                             |
+| Action          | Fields                                                  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draw`          | `source: 'pile' \| 'discard'`                           | Takes the top card of the draw pile or of the discard pile into the hand. Taking a Block from the discard pile fails (`cannot-take-block`); an empty discard pile fails (`discard-pile-empty`). An empty draw pile reshuffles the discard pile, except its top card, into a new draw pile (`reshuffled`), at most once per hand; when the draw pile runs out a second time in the same hand, or the discard pile holds at most that top card, the hand ends with nobody going out. |
+| `layDown`       | `groups: MeldGroup[]`                                   | Lays down the current milestone: one group per requirement, each group checked against it. A `MeldGroup` is `{ cardIds, runStart? }`; `runStart` pins the start of a run group. Fails with `already-laid-down`, `wrong-group-count`, `card-not-in-hand`, `duplicate-card` or a `MeldError`. If the lay down empties the hand, the player goes out.                                                                                                                                 |
+| `takeBack`      | —                                                       | Puts the hand, in its order, and the melds of both players back to just before the lay down of this turn, so cards added since come back too. The player has not laid down (`tookBack`).                                                                                                                                                                                                                                                                                           |
+| `changeLayDown` | `groups: MeldGroup[]`                                   | `takeBack` and `layDown` in one step (`tookBack`, `laidDown`). When the new groups are not valid, nothing changes and the error is that of `layDown`. It may go out.                                                                                                                                                                                                                                                                                                               |
+| `hit`           | `cardId`, `secondCardId?`, `owner`, `meldIndex`, `end?` | Adds the card to the meld at `meldIndex` of `owner`'s melds, as in _Hits_; `end` picks the end a wild joins. Needs the player's own lay down (`must-lay-down-first`); fails with `no-such-meld`, `card-not-in-hand` or a `HitError`. With `secondCardId` both cards join as a pair (`hitPair`, `end` is ignored) and leave the hand in one move; the same id twice is `duplicate-card`. If the hit empties the hand, the player goes out.                                          |
+| `discard`       | `cardId`                                                | Discards a card from the hand onto the discard pile and passes the turn. Passing the last card ends the hand (`wentOut`). Discarding a Block that is not the last card makes the opponent lose their next turn (`blocked`, `turnSkipped`): the same player acts again. Discarding a flip-marked card in Flip switches the side in play (`flipped`, see _Flip_).                                                                                                                    |
+| `resign`        | —                                                       | Ends the game at once: the other player wins (`gameEnded`). Allowed at any time by either player, also when it is not their turn and also between hands (see _Timeout and resigning_).                                                                                                                                                                                                                                                                                             |
 
 ### ActionError
 
 Every `ActionError`:
 
-| Error                 | When it is returned                                          |
-| --------------------- | ------------------------------------------------------------ |
-| `game-over`           | The game is finished.                                        |
-| `hand-over`           | The hand is over.                                            |
-| `not-your-turn`       | The acting player is not the current player.                 |
-| `wrong-step`          | The action does not fit the step.                            |
-| `card-not-in-hand`    | The card is not in the acting player's hand.                 |
-| `discard-pile-empty`  | A draw from an empty discard pile.                           |
-| `cannot-take-block`   | The top of the discard pile is a Block.                      |
-| `already-laid-down`   | A second lay down in the same hand.                          |
-| `wrong-group-count`   | The group count does not match the milestone's requirements. |
-| `duplicate-card`      | The same card is in two groups, or given twice in a `hit`.   |
-| `must-lay-down-first` | A hit before the player has laid down.                       |
-| `no-such-meld`        | `owner` and `meldIndex` name no meld.                        |
+| Error                  | When it is returned                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `game-over`            | The game is finished.                                                                       |
+| `hand-over`            | The hand is over.                                                                           |
+| `not-your-turn`        | The acting player is not the current player.                                                |
+| `wrong-step`           | The action does not fit the step.                                                           |
+| `card-not-in-hand`     | The card is not in the acting player's hand.                                                |
+| `discard-pile-empty`   | A draw from an empty discard pile.                                                          |
+| `cannot-take-block`    | The top of the discard pile is a Block.                                                     |
+| `already-laid-down`    | A second lay down in the same hand.                                                         |
+| `wrong-group-count`    | The group count does not match the milestone's requirements.                                |
+| `duplicate-card`       | The same card is in two groups, or given twice in a `hit`.                                  |
+| `must-lay-down-first`  | A hit before the player has laid down.                                                      |
+| `no-such-meld`         | `owner` and `meldIndex` name no meld.                                                       |
+| `nothing-to-take-back` | No lay down of this turn can be taken back, also in a game stored before this was possible. |
 
 A `layDown` can also return any `MeldError` and a `hit` any `HitError`; both
 unions are listed in _Melds_ and _Hits_.
@@ -365,6 +375,7 @@ Every `GameEvent`:
 | `drew`        | `player`, `source`, `cardId`                              | A card was drawn from the pile or the discard pile.                                                                      |
 | `reshuffled`  | `drawCount`                                               | The draw pile was empty; the discard pile, except its top card, was shuffled into it; at most once per hand.             |
 | `laidDown`    | `player`, `milestone`                                     | The player laid down the milestone; `milestone` is the player's milestone index.                                         |
+| `tookBack`    | `player`                                                  | The player took back the lay down of this turn.                                                                          |
 | `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId?` | A card, or a pair, joined a meld on the table.                                                                           |
 | `discarded`   | `player`, `cardId`                                        | A card went to the discard pile.                                                                                         |
 | `flipped`     | `player`, `side`                                          | Flip: the player discarded a flip-marked card; the side in play switched to `side` (see _Flip_).                         |
@@ -540,6 +551,11 @@ and face on the side in play), `players` — a `PublicPlayer` for each player,
 holding the `handCount`, `milestone`, `laidDown`, `melds` and `penalty` —
 `discardTop`, `discardCount`, `drawCount`, `current`, `step`, `handNumber`,
 `handStarter`, `suddenDeath`, `status`, `winner` and `endReason`.
+
+The player on turn also gets `takeBack` while the lay down of this turn can be
+changed: `groups`, the card ids of each laid group, and `added`, the ids of the
+cards added to melds since. All are their own cards, face up on the table.
+`beforeLayDown` itself is never in a view.
 
 Meld cards are reduced to a `VisibleCard`: the card's id and the face that lies
 up on the table — the face the card was laid with, which after a Flip is not

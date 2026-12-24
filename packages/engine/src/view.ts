@@ -45,6 +45,11 @@ export type PublicPlayer = {
   penalty: number;
 };
 
+/** The lay down of this turn that the player can still change: the card ids of
+ *  its groups, and those of the cards added to groups since. All of them are
+ *  the player's own and lie on the table. */
+export type ViewTakeBack = { groups: CardId[][]; added: CardId[] };
+
 /** Everything `player` may see of `state`, and nothing else. */
 export type PlayerView = {
   profileId: ProfileId;
@@ -65,6 +70,7 @@ export type PlayerView = {
   status: GameState['status'];
   winner: PlayerIndex | null;
   endReason: GameState['endReason'];
+  takeBack?: ViewTakeBack; // only for the player on turn, while it is possible
 };
 
 /** The side that is not in play: what each player sees of the other side of
@@ -119,6 +125,22 @@ function publicPlayer(player: PlayerState): PublicPlayer {
   };
 }
 
+function takeBackFor(state: GameState, player: PlayerIndex): ViewTakeBack | undefined {
+  const before = state.beforeLayDown;
+  if (before === undefined || state.status !== 'playing' || state.current !== player) {
+    return undefined;
+  }
+  // What left the hand since, but not by the lay down, was added to a group.
+  const stays = new Set([
+    ...state.players[player]!.hand.map((card) => card.id),
+    ...before.groups.flat(),
+  ]);
+  return {
+    groups: before.groups,
+    added: before.hand.flatMap((card) => (stays.has(card.id) ? [] : [card.id])),
+  };
+}
+
 /** Builds the view of `state` for `player`: every fact this player may see,
  *  and nothing that stays hidden. Pure: the state is not changed. */
 export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
@@ -145,7 +167,10 @@ export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
       ? null
       : { id: discardTopCard.id, face: faceOf(discardTopCard, state.side) };
 
+  const takeBack = takeBackFor(state, player);
+
   return {
+    ...(takeBack && { takeBack }),
     profileId: state.profileId,
     you: player,
     side: state.side,

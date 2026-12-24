@@ -19,6 +19,14 @@ export type PlayerState = {
   timeoutsInARow: number;
 };
 
+/** What the table looked like just before the player on turn laid down, so
+ *  that they can take it back until they discard (DESIGN.md section 4). */
+export type BeforeLayDown = {
+  hand: Card[]; // of the player on turn, in its order
+  melds: [LaidMeld[], LaidMeld[]]; // of both players
+  groups: CardId[][]; // the cards of each group of the lay down
+};
+
 export type GameState = {
   profileId: ProfileId;
   rng: RngState;
@@ -29,6 +37,9 @@ export type GameState = {
   current: PlayerIndex;
   step: 'draw' | 'play' | 'hand-over';
   drawnCardId: CardId | null; // card drawn this turn
+  // Set by a lay down, gone with the discard and the end of the hand. Absent
+  // also in games stored before this field.
+  beforeLayDown?: BeforeLayDown;
   handNumber: number; // 1-based
   handStarter: PlayerIndex;
   wentOut: PlayerIndex | null; // who went out this hand

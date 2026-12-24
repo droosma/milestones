@@ -116,6 +116,10 @@ color side in play.
 - **Discard pile**: a Wild may be taken from it. A Block may not.
 - **Laying down**: you must hold every card of your current milestone. You may lay
   it down once per hand. Laying down completes the milestone for this hand.
+- **Changing a lay down** (**Decided**, owner, 2026-12-24): until you discard,
+  you can change what you laid down in this turn, or take it back. The cards you
+  added to melds since then come back too. A discard ends this, and so does
+  going out.
 - **Hitting**: once your own milestone is down, you may add cards to any laid-down
   meld, yours or your opponent's, if the card fits that meld.
 - **Block** (decks that have them): discarding a Block ends your turn and makes

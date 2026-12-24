@@ -815,6 +815,8 @@ The one interface every table screen reads:
 | `draw(source)`                                       | draws one card, only in the draw step; `'pile'` takes the next scripted card into the hand, `'discard'` takes the discard top. Ignored otherwise.                                                                                     |
 | `discard(cardId)`                                    | discards a card from the hand onto the discard top, only in the play step and when the card is in the hand. Ignored otherwise.                                                                                                        |
 | `layDown(groups)`                                    | lays down the milestone: one group per requirement, each checked with `formMeld`. Returns a `Result<void, LayDownError>`.                                                                                                             |
+| `takeBack()`                                         | takes back the lay down of this turn, with the cards added since. Ignored unless `you.takeBack` is there in the play step.                                                                                                            |
+| `changeLayDown(groups)`                              | `takeBack` and `layDown` in one step, checked like `layDown`.                                                                                                                                                                         |
 | `hit(cardId, owner, meldIndex, end?, secondCardId?)` | adds a hand card, or with `secondCardId` a pair, to a laid-down meld, yours (`owner` 0) or the opponent's (1), only in the play step and after your lay down. `end`, `'low'` or `'high'`, picks the end of a run. Returns a `Result`. |
 | `resign()`                                           | gives up the game, the opponent wins. Ignored when the game is over.                                                                                                                                                                  |
 | `arrangement()`                                      | the card ids per requirement that the lay-down sheet's Auto-arrange fills from, or null                                                                                                                                               |
@@ -1051,6 +1053,10 @@ engine's answers:
 | Last card, no card fits                  | Last card: tap it, then Discard to end the hand                                                    |
 | Not your turn                            | <opponent> is playing                                                                              |
 
+While the lay down of this turn can be changed, and the hand has more than the
+last card or pair, the line reads "Your milestone is down. You can still change
+it until you discard."
+
 Once the time of the turn is over, the line says more; see _Waiting_.
 
 A tap on a hand card in the draw step selects it and frames the line in gold,
@@ -1103,7 +1109,9 @@ The lay-down sheet marks hand cards too, see _Lay-down sheet_.
 
 ### Actions
 
-`ActionBar.tsx`, the bottom of the hand slot: **Lay down** opens the
+`ActionBar.tsx`, the bottom of the hand slot: after the lay down of this turn,
+while `you.takeBack` is there, **Lay down** reads **Change** and opens the same
+sheet. **Lay down** opens the
 lay-down sheet (the table route with `sheet=laydown`), enabled in the play
 step before the milestone is laid down, with the ring of the sheet's button
 while the hand can complete the milestone; **Discard <card>** discards the
@@ -1208,6 +1216,12 @@ fills the groups from `client.arrangement()`; **Lay down** calls
 `client.layDown` and returns to the table when it succeeds. Focus moves into
 the sheet when it opens and Tab wraps inside it, so the dimmed table stays
 out of reach.
+
+As **Change** the sheet opens with the groups as they were laid down and every
+other card of `handBeforeLayDown` in the hand, also those added to melds since,
+and then says "The cards you added this turn come back to your hand." **Lay
+down** calls `client.changeLayDown`, **Take back** calls `client.takeBack`, and
+Close changes nothing.
 
 The first group that is not complete is highlighted when the sheet opens. A
 tap or an Auto-arrange that completes the highlighted group moves the
@@ -1332,6 +1346,9 @@ The big moments of a game are felt. `useCardMotion` asks `momentsBetween`
 | A hand ends            | the points of the _Hand-end sheet_ count up in 850 ms (`CountUp.tsx`); screen readers get the exact number only                        |
 | You win                | three bursts from the trophy of the result. A loss, or a game that was over when this device opened it (`GameResult.replay`), has none |
 
+- A player is celebrated for a lay down once per hand: not again after a change
+  or a take back. The other player sees the cards go back to the hand and come
+  again, and the line "<name> changed the cards on the table".
 - A label lasts 1.2 s and is smaller on a phone. `freeSpot` puts it at the free
   place nearest to its anchor, so it covers no card and no button; with no free
   place or with a dialog open it is left out. It also keeps out of the room

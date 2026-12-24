@@ -612,13 +612,15 @@ from the event log alone. They are stored in `game_players.summary`.
 | `hands`          | hands that were scored (`handEnded` events), the same for both seats       |
 | `milestones`     | scored hands in which the seat had laid down its milestone                 |
 | `penalty`        | the sum of the seat's penalty points over the scored hands                 |
-| `hits`           | `hit` events of the seat; a pair is one hit                                |
+| `hits`           | `hit` events of the seat that stayed; a pair is one hit                    |
 | `blocksPlayed`   | `blocked` events of the other seat                                         |
 | `blocksReceived` | `blocked` events of the seat: a turn it lost to a Block                    |
 | `timeouts`       | `timeout` entries of the seat, which only old logs have                    |
 | `drops`          | `drop` entries of the seat, and returns that have no such entry            |
 | `reconnects`     | `rejoin` entries of the seat, without those after a deploy                 |
 | `turnMs`         | a list with the duration of each counted turn of the seat, in milliseconds |
+
+A `tookBack` event removes the hits of its turn: only what stayed counts.
 
 The log of a room dealt by an earlier version has no `drop` entry for a drop
 before the deal. A `rejoin` entry without one, and not after a deploy, counts as
@@ -861,6 +863,7 @@ Absent before the deal. The deal writes it, and each accepted move updates it.
 | `seedHash`      | string             | the hash of the seed                                               |
 | `deadline`      | number or null     | when the time of the turn is over; null once ended, or with a bot  |
 | `movedAt`       | number             | the time of the deal or of the last move                           |
+| `tookBack`      | `true`, absent     | the player on turn took a lay down back: the deadline stays        |
 | `openRenewedAt` | number, absent     | when a move last renewed the rows of the [open games](#open-games) |
 | `rowDue`        | object, absent     | `{ at, attempts }`: the next write of the turn to those rows       |
 
@@ -939,6 +942,11 @@ no loss. The player can still play. A draw, a lay-down or a hit does not add
 time, with two exceptions: a move made after the time is over gives 60 new
 seconds, and a move leaves at least 10 seconds before the other player can claim
 the game.
+
+A turn with a take back (`takeBack` or `changeLayDown`) keeps its deadline: no
+later move of that turn adds time, also not one of those two exceptions, so
+changing again and again cannot stretch the clock. The room keeps `tookBack` in
+the key `game` until the turn ends.
 
 The waiting player ends the game with `claimTimeout`. The room checks, after it
 noticed any deploy:
@@ -1021,18 +1029,20 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 ### Client messages
 
-| `type`         | Fields                                                  | Meaning                                            |
-| -------------- | ------------------------------------------------------- | -------------------------------------------------- |
-| `join`         | none                                                    | join a game, or reconnect to it                    |
-| `draw`         | `source`: `pile` or `discard`                           | take the top card of that pile                     |
-| `layDown`      | `groups`: list of meld groups                           | lay down the milestone                             |
-| `hit`          | `cardId`, `secondCardId`?, `owner`, `meldIndex`, `end`? | add a hand card, or a pair, to a laid meld         |
-| `discard`      | `cardId`: number                                        | end the turn                                       |
-| `resign`       | none                                                    | concede the game                                   |
-| `claimTimeout` | none                                                    | end the game after the time of the opponent's turn |
-| `rematch`      | none                                                    | ask for a rematch                                  |
-| `react`        | `reaction`: id of a [quick reaction](#quick-reactions)  | send a reaction to both players                    |
-| `visibility`   | `hidden`: whether the page is hidden                    | a hidden page does not have the game open          |
+| `type`          | Fields                                                  | Meaning                                            |
+| --------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| `join`          | none                                                    | join a game, or reconnect to it                    |
+| `draw`          | `source`: `pile` or `discard`                           | take the top card of that pile                     |
+| `layDown`       | `groups`: list of meld groups                           | lay down the milestone                             |
+| `takeBack`      | none                                                    | take back the lay down of this turn                |
+| `changeLayDown` | `groups`: list of meld groups                           | change the lay down of this turn                   |
+| `hit`           | `cardId`, `secondCardId`?, `owner`, `meldIndex`, `end`? | add a hand card, or a pair, to a laid meld         |
+| `discard`       | `cardId`: number                                        | end the turn                                       |
+| `resign`        | none                                                    | concede the game                                   |
+| `claimTimeout`  | none                                                    | end the game after the time of the opponent's turn |
+| `rematch`       | none                                                    | ask for a rematch                                  |
+| `react`         | `reaction`: id of a [quick reaction](#quick-reactions)  | send a reaction to both players                    |
+| `visibility`    | `hidden`: whether the page is hidden                    | a hidden page does not have the game open          |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
@@ -1080,6 +1090,8 @@ end.
 change that ended the last hand, filtered for the receiving player. So it holds
 nothing that the live `events` message did not hold.
 
+`lastMoves` holds no `tookBack`, and no lay down or hit that was taken back.
+
 `lastMoves` comes only in the first `state` of a socket that joins a
 [relaxed game](#relaxed-games) between two players. It holds the events of the
 other player since the last turn of the receiving player ended, from the event
@@ -1107,6 +1119,7 @@ The fields of `PlayerView`:
 | `status`            | `playing` or `finished`                                      |
 | `winner`            | player index, or null                                        |
 | `endReason`         | `completed`, `resign`, `timeout-forfeit`, `abandon`, or null |
+| `takeBack`          | absent, or `{ groups, added }`: card ids, see below          |
 
 - A **card** is `{ id: number, face }`.
 - A **face** is one of `{ kind: "number", value: number, color, flip: boolean }`,
@@ -1118,6 +1131,9 @@ boolean, melds: meld[], penalty: number }`.
   `set`, `run`, `colorRun`, `color`, `odd`, `even`, `oddRun`, `evenRun` or
   `pairRun`. `cards` is a list of cards and `faces` a list of faces. `value`,
   `start` and `end` are a number or null; `color` is a color or null.
+- `takeBack` is there only for the player on turn, while the lay down of this
+  turn can be changed: `groups` are the cards of each laid group, `added` the
+  cards added to melds since.
 
 #### `events`
 
@@ -1234,7 +1250,8 @@ nothing for it, so rooms written before this field have it too.
 
 ## Playing
 
-`draw`, `layDown`, `hit`, `discard` and `resign` are intents. The room applies
+`draw`, `layDown`, `takeBack`, `changeLayDown`, `hit`, `discard` and `resign`
+are intents. The room applies
 an intent with the engine's `applyAction`, so the engine decides every rule.
 `resign` is allowed for either player, also out of turn.
 
