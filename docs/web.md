@@ -1127,7 +1127,10 @@ down** stays available, but quiet.
 After your lay down, in the play step, select a hand card: every meld it can
 join, yours or the opponent's, becomes a button ("Hit your meld 1", "Hit Mira's
 meld 2"). Where the two ends of a run give different runs, **Low** and **High**
-buttons pick the end. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
+buttons pick the end, and name the number the Wild takes there ("Low · 5",
+"High · 8"). A Wild in a laid-down run shows its number, small and in gold, and
+is named "wild as 8"; `runNumbers.ts` reads it from the start and end of the
+meld. `LaidCards.tsx` asks the engine (`canHit`, `hit`) which
 melds take the card, and a tap calls `client.hit`. A refused hit shows its
 reason above the hand until you select a card. A hit that empties your hand
 goes out, with no discard.
@@ -1222,6 +1225,15 @@ other card of `handBeforeLayDown` in the hand, also those added to melds since,
 and then says "The cards you added this turn come back to your hand." **Lay
 down** calls `client.changeLayDown`, **Take back** calls `client.takeBack`, and
 Close changes nothing.
+
+The cards of a ready run lie in its order, each Wild with the number it stands
+for. When the cards allow more than one run (the engine's `possibleStarts`),
+the group asks "Where does the wild go?" (or "Where do the wilds go?") with one
+button per run, such as "5 6 7" and "6 7 8"; the chosen one has a check mark
+and a heavier edge. The lowest run counts at first. A choice stays while the
+cards allow it, a number card that extends only one of the runs selects that
+run, **Change** opens on the run as laid, and **Lay down** sends the start of
+each run.
 
 The first group that is not complete is highlighted when the sheet opens. A
 tap or an Auto-arrange that completes the highlighted group moves the

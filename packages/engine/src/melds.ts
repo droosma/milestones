@@ -241,6 +241,22 @@ function formRun(
   });
 }
 
+/** Every start `formMeld` accepts as `runStart` for these cards, lowest first:
+ *  one for each run the cards can form. Empty for the kinds that are no run,
+ *  and when the cards form no run. */
+export function possibleStarts(
+  requirement: MeldRequirement,
+  cards: readonly Card[],
+  side: Side,
+): number[] {
+  if (requirement.kind !== 'pairRun' && RUN_SHAPES[requirement.kind] === undefined) {
+    return [];
+  }
+  return Array.from({ length: 12 }, (_, index) => index + 1).filter(
+    (runStart) => formMeld(requirement, cards, side, { runStart }).ok,
+  );
+}
+
 /** The number values a run kind still misses: of every start that keeps the
  *  run within 1..12 with the kind's parity, the window that misses the fewest
  *  of the values, the lowest start on a tie. Null for the kinds that are no

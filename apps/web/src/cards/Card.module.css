@@ -70,6 +70,21 @@
   color: var(--color-on-gold);
 }
 
+/* The number a wild stands for in a run, on its own dark ground so that gold
+   reads on a paper face too. */
+.standsFor {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--color-card-wild-face);
+  color: var(--color-gold);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
 /* The mark of a card that can be used. It takes no room, so it moves nothing.
    Over the left part of the card: in the hand the next card covers the rest. */
 .usablePointer {

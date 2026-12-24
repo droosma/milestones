@@ -134,6 +134,9 @@ table — yours or your opponent's — if the card fits that meld.
   next number above the highest number of the run — two apart for an odd or
   even run, one apart otherwise. A Wild fits on either end. The run never
   grows past 12 or below 1.
+- **Where a Wild goes in a run**: when your cards allow more than one run, you
+  choose it as you lay them down — 6, 7 and a Wild can be 5, 6, 7 or 6, 7, 8.
+  The Wild keeps that number.
 - **Run of pairs**: takes a card of a number that is already in it, any number
   of times — a third 10 joins 9, 9, 10, 10. A Wild always fits, as a card of
   one of those numbers. A single card of the next number below or above does

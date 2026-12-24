@@ -44,6 +44,8 @@ export type CardProps = {
   /** A hand card that can be used now: its name says so. The wrapper of the
    *  card draws the `UsablePointer`. */
   usable?: boolean;
+  /** The number a wild stands for in a run: the card shows it. */
+  standsFor?: number;
   onClick?: () => void;
   /** A tappable card that cannot be tapped now. */
   disabled?: boolean;
@@ -269,7 +271,23 @@ export function Card(props: CardProps): JSX.Element {
       </div>
     ) : null;
 
-  const name = props.usable === true ? `${cardLabel(face)}, can be used` : cardLabel(face);
+  const { standsFor } = props;
+  const stands =
+    standsFor === undefined ? null : (
+      <span
+        className={styles.standsFor}
+        aria-hidden="true"
+        style={{ fontSize: Math.max(10, Math.round(width * 0.24)) }}
+      >
+        {standsFor}
+      </span>
+    );
+
+  const label =
+    standsFor === undefined
+      ? cardLabel(face)
+      : cardLabel(face).replace(/^[^,]*/, (base) => `${base} as ${standsFor}`);
+  const name = props.usable === true ? `${label}, can be used` : label;
   if (onClick !== undefined) {
     return (
       <button
@@ -284,6 +302,7 @@ export function Card(props: CardProps): JSX.Element {
       >
         {content}
         {badge}
+        {stands}
       </button>
     );
   }
@@ -297,6 +316,7 @@ export function Card(props: CardProps): JSX.Element {
     >
       {content}
       {badge}
+      {stands}
     </div>
   );
 }

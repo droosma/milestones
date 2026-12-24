@@ -173,6 +173,38 @@
   border-radius: 6px;
 }
 
+/* The runs a group can form, when there is more than one. The chosen one has a
+   check mark and a heavier edge, so color is not the only cue. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choiceHint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.choice {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.choice[aria-pressed='true'] {
+  border: 3px solid var(--color-gold);
+  font-weight: 700;
+}
+
 .handSection {
   display: flex;
   flex-direction: column;
