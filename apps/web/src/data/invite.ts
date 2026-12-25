@@ -16,7 +16,7 @@ export const inviteTtlMs = (pace: Pace): number =>
 
 export type SendInviteResult =
   | { ok: true; gameId: string }
-  | { ok: false; reason: 'signed-out' | 'too-many-games' | 'not-a-friend' | 'failed' }
+  | { ok: false; reason: 'signed-out' | 'too-many-games' | 'not-a-friend' | 'failed' | 'no-answer' }
   /** The two have an open invite already, whoever asked. */
   | { ok: false; reason: 'already-invited'; gameId: string };
 
@@ -41,7 +41,9 @@ export async function sendInvite(
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 404) return { ok: false, reason: 'not-a-friend' };
     if (response.status === 409) {
-      const invited = AlreadyInvited.safeParse(await response.json());
+      const body: unknown = await response.json().catch(() => undefined);
+      if (body === undefined) return { ok: false, reason: 'failed' };
+      const invited = AlreadyInvited.safeParse(body);
       return invited.success
         ? { ok: false, reason: 'already-invited', gameId: invited.data.gameId }
         : { ok: false, reason: 'too-many-games' };
@@ -50,7 +52,7 @@ export async function sendInvite(
     const { gameId } = (await response.json()) as { gameId: string };
     return { ok: true, gameId };
   } catch {
-    return { ok: false, reason: 'failed' };
+    return { ok: false, reason: 'no-answer' };
   }
 }
 

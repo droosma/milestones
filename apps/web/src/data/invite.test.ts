@@ -69,7 +69,7 @@ describe('sendInvite', () => {
   it('fails without a network', async () => {
     stubFetch(offline);
 
-    expect(await sendInvite('flip', 'f1', 'live')).toEqual({ ok: false, reason: 'failed' });
+    expect(await sendInvite('flip', 'f1', 'live')).toEqual({ ok: false, reason: 'no-answer' });
   });
 });
 

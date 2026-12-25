@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { CHANGE_LIMIT_MS, READ_LIMIT_MS } from '../data/api';
-import { MAY_HAVE_MADE } from '../data/lostStart';
+import { MAY_HAVE_MADE, noteOpened } from '../data/lostStart';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
 import { createFakeStatsClient, createStatsClient, StatsProvider } from '../data/stats';
 import { Blocked } from './Blocked';
@@ -37,6 +37,10 @@ const BOT_GAME: MyGames['open'][number] = {
 let down: boolean;
 let games: MyGames;
 let posts: string[];
+let friends: { id: string; name: string }[];
+/** How the list of games answers, when not at once. */
+let listStatus: number;
+let listDelay: number;
 
 async function server(url: string | URL | Request, init?: RequestInit): Promise<Response> {
   const path = new URL(url as string).pathname;
@@ -49,10 +53,14 @@ async function server(url: string | URL | Request, init?: RequestInit): Promise<
     });
   }
   const fake = createFakeStatsClient();
-  if (path === '/api/me/games') return Response.json(games);
+  if (path === '/api/me/games') {
+    if (listDelay > 0) await new Promise((resolve) => setTimeout(resolve, listDelay));
+    return Response.json(games, { status: listStatus });
+  }
+  if (path === '/api/search') return Response.json({ state: 'waiting', endsAt: 9 });
   if (path === '/api/me/stats') return Response.json(await fake.stats());
   if (path === '/api/me/friends') {
-    return Response.json({ friends: [{ id: 'f1', name: 'Noor' }], requests: [] });
+    return Response.json({ friends, requests: [] });
   }
   if (path === '/api/me/blocks') return Response.json({ blocks: [] });
   if (path === '/api/me/friend-links') return Response.json({ links: [] });
@@ -64,6 +72,9 @@ beforeEach(() => {
   down = true;
   games = NONE;
   posts = [];
+  friends = [{ id: 'f1', name: 'Noor' }];
+  listStatus = 200;
+  listDelay = 0;
   localStorage.setItem('milestones.botLevel', 'easy');
   vi.stubGlobal('fetch', server);
 });
@@ -199,6 +210,35 @@ describe('a start of a game whose answer got lost', () => {
     expect(window.location.hash).toBe('#/game/next');
   });
 
+  it('does not count a game that the player has opened', async () => {
+    await lose();
+    games = { ...NONE, open: [{ ...BOT_GAME, gameId: 'seen' }] };
+    noteOpened('seen');
+    await press('Play the bot');
+    expect(window.location.hash).toBe('#/game/next');
+  });
+
+  it('does not say "No connection" when the list of games answers an error', async () => {
+    await lose();
+    listStatus = 500;
+    await press('Play the bot');
+    expect(screen.getByRole('alert').textContent).toBe('Could not create the game. Try again.');
+    expect(posts).toEqual(['/api/games']);
+  });
+
+  it('gives the list of games and the start one limit of a change', async () => {
+    await lose();
+    listDelay = READ_LIMIT_MS - 1000;
+    await press('Play the bot');
+    down = true;
+    await wait(CHANGE_LIMIT_MS);
+    expect(posts).toEqual(['/api/games', '/api/games']);
+    expect(button('Play the bot').disabled).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'No connection. Could not create the game. Try again.',
+    );
+  });
+
   it('starts nothing while the list of games does not load', async () => {
     await lose();
     down = true;
@@ -206,6 +246,87 @@ describe('a start of a game whose answer got lost', () => {
     await wait(READ_LIMIT_MS);
     expect(posts).toEqual(['/api/games']);
     expect(button('Play the bot').disabled).toBe(false);
+  });
+});
+
+const waitingSearch = { mode: 'express' as const, endsAt: 9 };
+
+async function loseSearch(): Promise<void> {
+  down = false;
+  await show(<HomeScreen />);
+  await press('Find an opponent');
+  fireEvent.click(screen.getByRole('button', { name: /^Anytime/ }));
+  down = true;
+  await press('Search');
+  await wait(CHANGE_LIMIT_MS);
+  down = false;
+  games = { ...NONE, searches: [waitingSearch] };
+}
+
+describe('a search whose answer got lost', () => {
+  it('says so before a game against the bot starts', async () => {
+    await loseSearch();
+    await press('Cancel');
+    await press('Play the bot');
+    expect(screen.getByRole('alert').textContent).toBe(MAY_HAVE_MADE);
+    expect(posts).toEqual(['/api/search']);
+
+    await press('Play the bot');
+    expect(posts).toEqual(['/api/search', '/api/games']);
+  });
+
+  it('asks again at once for the same search', async () => {
+    await loseSearch();
+    await press('Search');
+    expect(posts).toEqual(['/api/search', '/api/search']);
+  });
+
+  it('says so in the sheet after a lost game against the bot', async () => {
+    down = false;
+    await show(<HomeScreen />);
+    down = true;
+    await press('Play the bot');
+    await wait(CHANGE_LIMIT_MS);
+    down = false;
+    games = { ...NONE, open: [{ ...BOT_GAME, gameId: 'lost' }] };
+    await press('Find an opponent');
+    fireEvent.click(screen.getByRole('button', { name: /^Anytime/ }));
+    await press('Search');
+    expect(screen.getByRole('dialog').textContent).toContain(MAY_HAVE_MADE);
+    expect(posts).toEqual(['/api/games']);
+  });
+});
+
+describe.each([
+  ['an invite', ['Invite Noor'], 'Could not send the invite. Try again.'],
+  ['a group', ['Noor', 'Ben', 'Invite 2 friends'], 'Could not create the game. Try again.'],
+])('%s whose answer got lost', (_, steps, failure) => {
+  it('says that a game may have been made before it makes another', async () => {
+    friends = [
+      { id: 'f1', name: 'Noor' },
+      { id: 'f2', name: 'Ben' },
+    ];
+    down = false;
+    await show(<HomeScreen />);
+    fireEvent.click(screen.getByRole('button', { name: /^Standard/ }));
+    await press('Play with friends');
+    for (const name of steps.slice(0, -1)) {
+      fireEvent.click(screen.getByRole('checkbox', { name }));
+    }
+    const send = steps.at(-1)!;
+    down = true;
+    await press(send);
+    await wait(CHANGE_LIMIT_MS);
+    expect(screen.getByRole('alert').textContent).toBe(`No connection. ${failure}`);
+    expect(button(send).disabled).toBe(false);
+
+    down = false;
+    // The friend has joined: the invite is not open anymore.
+    const { bot: _bot, ...human } = BOT_GAME;
+    games = { ...NONE, open: [{ ...human, gameId: 'joined' }] };
+    await press(send);
+    expect(screen.getByRole('alert').textContent).toBe(MAY_HAVE_MADE);
+    expect(posts).toEqual(['/api/games']);
   });
 });
 

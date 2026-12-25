@@ -68,7 +68,7 @@ describe.each([
   ['a stopped search', () => stopSearch('express'), 'failed'],
   ['a block', () => blockPlayer('g1'), 'failed'],
   ['an unblock', () => unblockPlayer('b1'), 'failed'],
-  ['an invite', () => sendInvite('express', 'f1', 'live'), failed],
+  ['an invite', () => sendInvite('express', 'f1', 'live'), noAnswer],
   ['an ended invite', () => endInvite('g1'), 'failed'],
   ['a friend request', () => askFriend('g1'), failed],
   ['an accepted friend', () => acceptFriend('f1'), failed],

@@ -21,19 +21,26 @@ it loads every 10 seconds.
 
 ### A start of a game without an answer
 
-A change that was cut off may still have arrived. `createGame`, `createGroup`
-and `searchOpponent` answer `no-answer` then. `guardedStart` of
+A change that was cut off may still have arrived. `createGame`, `createGroup`,
+`searchOpponent` and `sendInvite` answer `no-answer` then. `guardedStart` of
 `src/data/lostStart.ts` runs these starts. After a `no-answer`, the next start
 first loads the games again:
 
-- A game that was not listed before the lost start: nothing starts, and the
-  player reads that a game may have been made. The next tap starts one.
-- The list does not load: nothing starts.
+- A game that was not listed before the lost start, and that the player did not
+  open: nothing starts, and the player reads that a game or a search may have
+  been made. The next tap starts one.
+- A search that was not listed before: the same, unless the next start asks for
+  that same search, which the server does not make twice.
+- The list does not load: nothing starts. The player reads **No connection**
+  only when no answer came.
 - Otherwise the start runs.
 
-Invites need no such check: the server keeps at most one open invite for two
-players. This state is kept in memory only; after a reload the list of games
-shows what there is.
+The list and that start share one limit of 15 seconds. This state is kept in
+memory only; after a reload the list of games shows what there is.
+
+A live search has no request. A new socket that gets no message of the server
+within 10 seconds (`ANSWER_LIMIT_MS` of `src/data/liveSearch.ts`) counts as
+lost: the page says that the connection dropped, and connects again.
 
 ## Stats client
 
