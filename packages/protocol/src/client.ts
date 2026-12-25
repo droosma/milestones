@@ -108,10 +108,12 @@ export const AddBot = z.object({
 });
 
 /** In the waiting room: the one who made it frees a seat of the `room`
- *  message: removes a player or a bot, or takes back an invite. */
+ *  message: removes a player or a bot, or takes back an invite. `revision` is
+ *  that of the message, so that the index still means the same seat. */
 export const RemoveSeat = z.object({
   type: z.literal('removeSeat'),
   seat: PlayerIndex,
+  revision: z.number().int().nonnegative(),
 });
 
 export const ClientMessage = z.discriminatedUnion('type', [

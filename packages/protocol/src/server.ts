@@ -179,6 +179,8 @@ export const ErrorCode = z.enum([
   'unavailable',
   // the waiting room of a group
   'removed',
+  'left',
+  'seats-changed',
   'not-host',
   'too-few-players',
   'no-free-seat',
@@ -291,6 +293,8 @@ export const WaitingRoom = z.object({
   you: PlayerIndex,
   host: PlayerIndex.nullable(),
   startsAt: z.number().int().nullable(),
+  /** Changes when the seats do; `removeSeat` sends it back. */
+  revision: z.number().int().nonnegative(),
   seats: z.array(SeatInfo.extend({ state: z.enum(['joined', 'invited', 'bot']) })).max(MAX_PLAYERS),
 });
 

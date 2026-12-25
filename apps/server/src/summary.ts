@@ -96,6 +96,13 @@ export function summarize(
     if (entry.type === 'forfeit' && group) {
       seats[entry.seat]!.timeouts += 1;
     }
+    // The player on turn left a group, and the game goes on with the next one.
+    // Of a forfeit, that is always the player on turn.
+    const passed = entry.type === 'forfeit' ? group : entry.type === 'move' && entry.passedTurn;
+    if (passed && !entry.events.some((event) => event.type === 'gameEnded')) {
+      startTurn(at);
+      continue;
+    }
     if (entry.type === 'timeout') {
       seats[entry.seat]!.timeouts += 1;
       startTurn(at);

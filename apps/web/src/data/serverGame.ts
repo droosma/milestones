@@ -71,6 +71,7 @@ const FATAL_ERRORS: readonly ErrorCode[] = [
   'expired',
   'invite-declined',
   'invite-expired',
+  'left',
 ];
 /** `WebSocket.OPEN`, also for a fake socket in a test. */
 const OPEN = 1;

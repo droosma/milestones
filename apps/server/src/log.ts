@@ -6,7 +6,8 @@ import type { Intent } from '@milestones/protocol';
 export type LogEntry =
   // `players` is there for three and more.
   | { type: 'deal'; starter: PlayerIndex; race?: true; players?: number }
-  | { type: 'move'; seat: PlayerIndex; intent: Intent; events: GameEvent[] }
+  // `passedTurn`: `seat` left a group on their turn, which passed it on.
+  | { type: 'move'; seat: PlayerIndex; intent: Intent; events: GameEvent[]; passedTurn?: true }
   // The other player ended the game: `seat` did not respond in time.
   | { type: 'forfeit'; seat: PlayerIndex; events: GameEvent[] }
   // Written by earlier versions only: the played timeout and the abandon.

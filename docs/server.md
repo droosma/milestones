@@ -936,6 +936,7 @@ Every `join` of a waiting room gets `joined`, with `opponentName` null, and the
 | `you`      | the index of the receiver in `seats`                               |
 | `host`     | the index of who made the game, or null without a seat             |
 | `startsAt` | while a started live game waits: when it deals, epoch ms           |
+| `revision` | changes when the seats do; `removeSeat` sends it back              |
 | `seats`    | `{ state: joined, invited or bot, name, connected, bot?, level? }` |
 
 - Whoever has the link takes a free seat. The seat of an invited friend is kept.
@@ -943,11 +944,14 @@ Every `join` of a waiting room gets `joined`, with `opponentName` null, and the
   host removed them, or a player who sits [blocked](#post-apimeblocks-and-delete-apimeblocks) them.
 - Only the host sends `start`, `addBot` and `removeSeat`; others get
   `not-host`. `start` needs 2 seated players or bots (`too-few-players`), and
-  `addBot` a free seat (`no-free-seat`). A removed player's socket gets `removed`.
+  `addBot` a free seat (`no-free-seat`). `removeSeat` with an old `revision`
+  gets `seats-changed`. A removed player's socket gets `removed`, one of a
+  player who left by themselves `left`.
 - The game starts by itself when every seat is taken.
 - **Live:** when a seated player is not connected at the start, the room waits
   15 seconds (`startsAt`). Then whoever is not there is taken out, without a
-  loss. With fewer than 2 left, it waits on and keeps the seat of the host.
+  loss. With fewer than 2, or no person, left, it waits on and keeps the seat of
+  the host.
   Only invited players can still sit during the wait.
 - **Anytime,** and one person with bots: dealt at the start.
 - At the deal every socket gets `joined` again, because seats can have moved,
@@ -1334,7 +1338,7 @@ is `0` to `5`, and `0` or `1` in a game of two. A `side` is `color` or `wild`. A
 | `visibility`    | `hidden`: whether the page is hidden                    | a hidden page does not have the game open          |
 | `start`         | none                                                    | start the game of a [waiting room](#groups)        |
 | `addBot`        | `level`?                                                | give a free seat of a waiting room to the bot      |
-| `removeSeat`    | `seat`: index in the `room` message                     | free that seat of a waiting room                   |
+| `removeSeat`    | `seat`: index in the `room` message, and its `revision` | free that seat of a waiting room                   |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and

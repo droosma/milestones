@@ -29,6 +29,8 @@ export type Group = {
   hostId: string; // who made the game
   invited: { playerId: string; name: string }[]; // their seats are kept
   removed: string[]; // by the host: they cannot sit again
+  /** How often the seats changed. */
+  revision?: number;
   pace?: 'relaxed'; // as chosen; `Room.pace` is also set for a game of bots
   startsAt?: number; // a live game that was started waits for its players
   dealt?: true;
