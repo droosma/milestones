@@ -756,7 +756,7 @@ npx wrangler d1 migrations apply DB --local
 
 `apps/server/src/games.ts` writes and reads the finished games. `saveGame` stores
 a game and both its players in one batch, and a repeat changes nothing.
-`listStatsRows` and `listFinishedGames` read the games of one player, and
+`readStatsCounts` and `listFinishedGames` read the games of one player, and
 `readLog` gives the event log of a saved game. When and how often a room saves
 is in [Saving and deleting a finished game](#saving-and-deleting-a-finished-game).
 
@@ -835,7 +835,7 @@ A drop of the other player does not leave a turn out.
 
 The `PlayerStats` of [`GET /api/me/stats`](#get-apimestats) are computed in
 `apps/server/src/stats.ts` from the player's saved games, in the order of their
-end:
+end. [The database counts them](#how-the-stats-are-counted).
 
 | Field                                 | Definition                                                         |
 | ------------------------------------- | ------------------------------------------------------------------ |
@@ -856,6 +856,39 @@ A race counts as a game of its mode, with wins and streaks. `penaltyPerHand`
 leaves races out, which have no penalty points.
 
 Rates are fractions from 0 to 1.
+
+### How the stats are counted
+
+The saved games are the only source: no table stores totals. `readStatsCounts`
+in `apps/server/src/games.ts` sends one batch of three statements, so all
+numbers come from the same moment. `statsOf` in `apps/server/src/stats.ts` turns
+the result into `PlayerStats`.
+
+| Statement  | Rows to the Worker                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| sums       | one for each combination of mode, won, bot, level, race, group and starter that the player has    |
+| streaks    | at most 1: the current streak and the longest winning streak, found with window functions         |
+| turn times | at most 20: the `turnMs` of the last 20 live games of two against people (not relaxed, not a bot) |
+
+The number of rows does not grow with the number of games. The statements find
+the games with the index `game_players_player` and each game with its primary
+key. The query plans show no scan of a whole table.
+
+Measured on the local D1 of the tests (2026-12-25), for a player with ten turn
+times in each game. "Before" is one row for each game, counted in the Worker.
+"Request" is the median time of the queries and the count. "Parse" is the time
+to parse the JSON of the rows in Node.
+
+| Games  | Rows before / after | Bytes before / after | Request before / after | Parse before / after |
+| ------ | ------------------- | -------------------- | ---------------------- | -------------------- |
+| 100    | 100 / 40            | 34 kB / 5.9 kB       | 1 ms / 1 ms            | 0.1 ms / 0.01 ms     |
+| 1,000  | 1,000 / 40          | 341 kB / 6.0 kB      | 6 ms / 4 ms            | 0.9 ms / 0.01 ms     |
+| 10,000 | 10,000 / 40         | 3.4 MB / 6.2 kB      | 48 ms / 36 ms          | 8 ms / 0.01 ms       |
+
+The database still reads every game of the player. D1 counts these reads for
+[its limits](https://developers.cloudflare.com/d1/platform/pricing/): about 10
+rows for each game in one request (96,000 for 10,000 games), where the query
+before read about 3.
 
 ## Open games
 

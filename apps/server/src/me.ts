@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { Env } from './env.js';
 import { listInviteItems, listInvitedGameIds } from './gameInvites.js';
 import { listFriendRequests } from './friends.js';
-import { listFinishedGames, listStatsRows } from './games.js';
+import { listFinishedGames, readStatsCounts } from './games.js';
 import { endInvite } from './inviteRoutes.js';
 import { listOpenGameItems, listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
@@ -15,7 +15,7 @@ import { VISIBLE_HEADER, setShowOnline, signOfLife } from './presence.js';
 import { listRematchItems } from './rematchInvites.js';
 import { listSearches } from './searches.js';
 import { endSession } from './sessions.js';
-import { computeStats } from './stats.js';
+import { statsOf } from './stats.js';
 
 /** The body of `PATCH /api/me`: one of the two. */
 const Change = z.union([
@@ -37,7 +37,7 @@ export function getMe({ id, name, nameChosen, createdAt, showOnline }: Player): 
 
 /** `GET /api/me/stats`: the `PlayerStats` of the player. */
 export async function getMyStats(env: Env, player: Player): Promise<Response> {
-  return uncached(computeStats(await listStatsRows(env.DB, player.id)));
+  return uncached(statsOf(await readStatsCounts(env.DB, player.id)));
 }
 
 /** `GET /api/me/games`: the open games, the searches, the last finished ones and

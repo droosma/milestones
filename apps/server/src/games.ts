@@ -5,9 +5,14 @@ import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
 import type { BotLevel, FinishedGameItem, SeatSummary } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
-import type { StatsRow } from './stats.js';
+import type { StatsCounts, StatsTotal } from './stats.js';
 import type { LoggedEntry } from './storage.js';
 import { summarize } from './summary.js';
+
+const PACE_GAMES = 20;
+
+type Flag = 'won' | 'bot' | 'race' | 'grouped' | 'startedFirst';
+type TotalRow = Omit<StatsTotal, Flag> & Record<Flag, number>;
 
 export type FinishedGame = {
   gameId: string;
@@ -86,39 +91,69 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
   ]);
 }
 
-/** The games of the player for their stats, oldest first. The logs stay behind. */
-export async function listStatsRows(db: D1Database, playerId: string): Promise<StatsRow[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT games.mode, mine.won, games.end_reason AS endReason,
-         mine.seat = games.starter AS startedFirst, mine.summary, games.bot, games.relaxed,
-         games.level, games.race, games.players
-       FROM game_players mine JOIN games ON games.id = mine.game_id
-       WHERE mine.player_id = ? ORDER BY mine.ended_at, mine.game_id`,
-    )
-    .bind(playerId)
-    .all<{
-      mode: ProfileId;
-      won: number;
-      endReason: StatsRow['endReason'];
-      startedFirst: number;
-      summary: string;
-      bot: number;
-      relaxed: number;
-      level: BotLevel | null;
-      race: number;
-      players: number;
-    }>();
-  return results.map(({ level, ...row }) => ({
-    ...row,
-    ...(row.bot === 1 && { level: level ?? 'normal' }),
-    relaxed: row.relaxed === 1,
-    race: row.race === 1,
-    won: row.won === 1,
-    startedFirst: row.startedFirst === 1,
-    bot: row.bot === 1,
-    summary: JSON.parse(row.summary) as SeatSummary,
-  }));
+const MY_GAMES = `FROM game_players mine JOIN games ON games.id = mine.game_id
+  WHERE mine.player_id = ?`;
+const MY_DUELS = `${MY_GAMES} AND games.bot = 0 AND games.players <= 2`;
+
+const sumOf = (field: keyof SeatSummary) =>
+  `SUM(json_extract(mine.summary, '$.${field}')) AS ${field}`;
+
+const SUMMED = [
+  'hands',
+  'milestones',
+  'penalty',
+  'hits',
+  'drops',
+  'reconnects',
+  'blocksPlayed',
+  'blocksReceived',
+] as const;
+
+export async function readStatsCounts(db: D1Database, playerId: string): Promise<StatsCounts> {
+  const statements = [
+    `SELECT games.mode, mine.won, games.bot,
+       CASE games.bot WHEN 1 THEN coalesce(games.level, 'normal') END AS level,
+       games.race, games.players > 2 AS grouped, mine.seat = games.starter AS startedFirst,
+       COUNT(*) AS games, ${SUMMED.map(sumOf).join(', ')},
+       SUM(games.end_reason IN ('timeout-forfeit', 'abandon')) AS forfeits,
+       TOTAL(json_extract(mine.summary, '$.timeouts') > 0) AS timedOut
+     ${MY_GAMES}
+     GROUP BY 1, 2, 3, 4, 5, 6, 7`,
+    `WITH duels AS (
+       SELECT mine.won, row_number() OVER ordered AS place,
+         CASE mine.won WHEN 1 THEN SUM(1 - mine.won) OVER ordered
+           ELSE SUM(mine.won) OVER ordered END AS run
+       ${MY_DUELS}
+       WINDOW ordered AS (ORDER BY mine.ended_at, mine.game_id ROWS UNBOUNDED PRECEDING)
+     ), runs AS (
+       SELECT won, COUNT(*) AS length, MAX(place) AS last FROM duels GROUP BY won, run
+     )
+     SELECT won, length, MAX(CASE won WHEN 1 THEN length END) OVER () AS longestWin
+     FROM runs ORDER BY last DESC LIMIT 1`,
+    `SELECT json_extract(mine.summary, '$.turnMs') AS turnMs
+     ${MY_DUELS} AND games.relaxed = 0
+     ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ${PACE_GAMES}`,
+  ];
+  const [totals, runs, paced] = await db.batch(
+    statements.map((sql) => db.prepare(sql).bind(playerId)),
+  );
+  const run = runs!.results[0] as
+    { won: number; length: number; longestWin: number | null } | undefined;
+  return {
+    totals: (totals!.results as TotalRow[]).map((row) => ({
+      ...row,
+      won: row.won === 1,
+      bot: row.bot === 1,
+      race: row.race === 1,
+      grouped: row.grouped === 1,
+      startedFirst: row.startedFirst === 1,
+    })),
+    streak: run ? { won: run.won === 1, length: run.length } : null,
+    longestWinStreak: run?.longestWin ?? 0,
+    turnMs: (paced!.results as { turnMs: string }[]).flatMap(
+      (row) => JSON.parse(row.turnMs) as number[],
+    ),
+  };
 }
 
 const LISTED_GAMES = 50;

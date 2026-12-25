@@ -6,7 +6,7 @@ import { addBlock } from '../src/blocks.js';
 import { makeFriendLink, findFriendLink } from '../src/friendLinks.js';
 import { askFriend } from '../src/friends.js';
 import { addGameInvite } from '../src/gameInvites.js';
-import { listStatsRows, readLog, saveGame } from '../src/games.js';
+import { readLog, saveGame } from '../src/games.js';
 import { claimOpenGame } from '../src/openGames.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
 import { addSubscription } from '../src/push.js';
@@ -14,6 +14,7 @@ import { putRematchInvite } from '../src/rematchInvites.js';
 import { rememberStrangers, startSearch } from '../src/searches.js';
 import { createSession } from '../src/sessions.js';
 import { ORIGIN, START, type SignedIn, signIn } from './helpers.js';
+import { listStatsRows } from './referenceStats.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
