@@ -31,6 +31,9 @@ draws everything closer together and leaves out "Welcome back" and the
 descriptions of the modes, so that the race switch, the buttons and the tab bar
 fit 360 x 640.
 
+With three and more players on a phone, the tiles of the opponents keep their
+height and the area with the groups takes what is left, at least one line.
+
 Test a change of the table at 390 x 664, 360 x 640, 412 x 732 and
 390 x 844 px, in Express, Standard and Flip, before and after laying down.
 
@@ -55,6 +58,10 @@ The game table (`GameScreen` and `TableScreen`) takes the window, up to
    in Flip also the other side of their hand;
 3. your milestone, the piles around the timer, and your laid-down cards;
 4. the line that says what to do, the hand and the buttons.
+
+With three and more players, row 2 is a column for each opponent, with their
+groups below the tile; the columns take the room the rest leaves and their
+groups scroll.
 
 Many laid-down cards wrap and scroll inside their own area. The milestone panel
 and the meld area stand beside the piles, so `TableScreen` passes them to

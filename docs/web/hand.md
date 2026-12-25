@@ -28,6 +28,8 @@ it, and dragging adds no rule:
   flashes. In the turn of the opponent nothing moves.
 - A drop on a target (`data-drop`) clicks it. A drop elsewhere or a cancelled
   touch brings the card back.
+- In a group, the area with the groups on the table scrolls while a card is
+  held at its top or bottom edge.
 - A press on a card neither scrolls nor selects text (`touch-action: none`).
   The rest of the page scrolls as before, so a target outside a small screen is
   scrolled into view before the drag.
@@ -38,7 +40,7 @@ ends in ", can be used". `usableCards.ts` takes every answer from the engine:
 - Before the lay down, when the hand can complete the milestone, in the draw
   and the play step: the cards of the planner's arrangement
   (`you.progress.ready`).
-- After the lay down, in your play step: the cards that fit a meld of either
+- After the lay down, in your play step: the cards that fit a meld of any
   player (`canHit`).
 - In the turn of the opponent: none.
 

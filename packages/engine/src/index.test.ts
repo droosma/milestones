@@ -22,6 +22,7 @@ describe('the package entry point', () => {
       'faceOf',
       'penaltyParts',
       'penaltyPoints',
+      'rankPlaces',
       'isNumber',
       'faceLabel',
       'seedRng',

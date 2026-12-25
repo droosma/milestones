@@ -878,3 +878,98 @@ describe('a lay down of this turn', () => {
     expect(client.view().opponents[0]!).not.toHaveProperty('tookBack');
   });
 });
+
+describe('a group', () => {
+  /** The deal of three players as seat 1 sees it: seat 0 starts. */
+  const view = (): PlayerView => viewFor(newGame('standard', 'seed', 0, { players: 3 }), 1);
+  const seats = ['Cy', 'Ana', 'Ben'].map((name) => ({ name, connected: true }));
+  const group = () => seated(state(view(), { seats }));
+
+  it('counts the seats from yours, in the order of play', () => {
+    const table = group().view();
+
+    expect(table.opponents.map(({ name, serverSeat }) => [name, serverSeat])).toEqual([
+      ['Ben', 2],
+      ['Cy', 0],
+    ]);
+    expect(table.turn).toBe(2);
+  });
+
+  it('says who blocked you', () => {
+    const client = group();
+    socket().receive({
+      type: 'events',
+      events: [
+        { type: 'discarded', player: 0, cardId: 1 },
+        { type: 'blocked', player: 1 },
+        { type: 'turnSkipped', player: 1 },
+      ],
+    });
+    socket().receive(state({ ...view(), current: 2 }, { seats }));
+
+    expect(client.view().you.blockedBy).toBe('Cy');
+    expect(client.view().lastEvent).toBe('Cy blocked you');
+    expect(client.view().block).toEqual({ at: 0, count: 1 });
+  });
+
+  it('names the seat of the server to whom a Block goes', () => {
+    const client = seated(state({ ...view(), current: 1, step: 'play' }, { seats }));
+
+    client.discard(client.view().you.hand[0]!.id, 2);
+
+    expect(socket().sent.at(-1)).toMatchObject({ type: 'discard', target: 0 });
+  });
+
+  it('gives every player a place on the result', () => {
+    const client = group();
+    socket().receive({
+      type: 'gameOver',
+      winner: 2,
+      endReason: 'completed',
+      seed: 'seed',
+      rematchVotes: [false, false, false],
+      rematchGameId: null,
+      summary: {
+        hands: 1,
+        milestones: 1,
+        penalty: 0,
+        hits: 0,
+        blocksPlayed: 0,
+        blocksReceived: 0,
+        timeouts: 0,
+        drops: 0,
+        reconnects: 0,
+        turnMs: [],
+      },
+      startedAt: NOW,
+      endedAt: NOW,
+      handPenalties: [[5, 10, 0]],
+      places: [2, 3, 1],
+    });
+
+    expect(client.result()?.winner).toBe(1);
+    expect(client.result()?.players.map(({ name, place }) => [name, place])).toEqual([
+      ['Ana', 3],
+      ['Ben', 1],
+      ['Cy', 2],
+    ]);
+  });
+
+  it('recaps the moves of everybody since your turn, one line each', () => {
+    const client = seated(
+      state(view(), {
+        seats,
+        lastMoves: [
+          { type: 'drew', player: 2, source: 'pile' },
+          { type: 'discarded', player: 2, cardId: 1 },
+          { type: 'blocked', player: 1 },
+          { type: 'drew', player: 0, source: 'pile' },
+        ],
+      }),
+    );
+
+    expect(client.view().recap).toBe(
+      'Ben drew from the pile and discarded a card, blocked you.\nCy drew from the pile.',
+    );
+  });
+});

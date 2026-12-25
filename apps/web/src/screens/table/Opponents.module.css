@@ -79,10 +79,12 @@ button.tile {
   font-weight: 700;
 }
 
-.numbers,
-.flags {
+.numbers {
+  overflow: hidden;
   font-size: 11px;
   line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-text-muted);
 }
 
@@ -94,10 +96,10 @@ button.tile {
 /* Columns on a wide window, each with its own groups, which scroll. */
 @media (min-width: 900px) and (min-height: 640px) {
   .wide {
-    flex: 0 1 auto;
+    /* The columns take the room the rest of the table leaves. */
+    flex: 100 1 0;
     grid-template-rows: minmax(0, 1fr);
-    min-height: 130px;
-    max-height: max(190px, 30vh);
+    min-height: 120px;
     gap: 16px;
   }
 
@@ -111,8 +113,7 @@ button.tile {
     font-size: 16px;
   }
 
-  .wide .numbers,
-  .wide .flags {
+  .wide .numbers {
     font-size: 14px;
   }
 
