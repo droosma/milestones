@@ -123,7 +123,8 @@ A player adds the opponent of a game as a friend. `src/screens/AddFriend.tsx`
 is on the result of a game on the server and on each finished game in My games:
 **Add friend**, then "Request sent", or "Friends" when you are friends already.
 What the two are comes from the `friend` of the finished game in
-`useMyGames()`. An opponent without an account has no button. When nothing was
+`useMyGames()`; of a player of a group, from `friendStatus` of the stats client.
+An opponent without an account has no button. When nothing was
 sent, a line says why: a failure, a limit ("You already have 100 friends",
 "<name> already has 100 open requests") or a deleted account.
 

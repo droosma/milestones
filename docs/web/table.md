@@ -97,7 +97,8 @@ app counts seats from yours: 0 is you, 1 and up the others in the order of play.
   (`rankPlaces` of the engine, on the result the places of the server), and
   "Out" for who left. The result shows the points of each hand.
 - The game menu and the result have **Add <name>** and **Block <name>** for
-  each person.
+  each person. A person who is a friend or was asked shows that instead of
+  **Add <name>** (`GET /api/games/:id/friend`).
 - The recap of an Anytime game has one line for each player who moved
   (`describeGroupMoves`).
 - A rematch opens a new waiting room; only who asked goes there.

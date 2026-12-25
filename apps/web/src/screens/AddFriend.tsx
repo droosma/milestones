@@ -1,19 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { FriendStatus } from '@milestones/protocol';
 
 import { limitText } from '../data/friends';
 import { usePlayer } from '../data/player';
-import { type StatsClient, useStatsClient } from '../data/stats';
+import { useStatsClient } from '../data/stats';
 import styles from './AddFriend.module.css';
 
-/** The answers of this page load, so a button that was tapped does not come
- *  back when the game menu opens again. */
-const answers = new WeakMap<StatsClient, Map<string, FriendStatus | 'gone'>>();
-
 /** Add friend for the opponent of one game. `status` is what the server last
- *  said; the answer to a tap shows at once. */
+ *  said of the opponent of a game of two; the answer to a tap shows at once. */
 export function AddFriend(props: {
   gameId: string;
   status: FriendStatus;
@@ -24,17 +20,25 @@ export function AddFriend(props: {
   const client = useStatsClient();
   const { expire } = usePlayer();
   const [busy, setBusy] = useState(false);
-  const key = `${props.gameId}:${props.seat ?? ''}`;
-  const [answer, showAnswer] = useState<FriendStatus | 'gone' | null>(
-    () => answers.get(client)?.get(key) ?? null,
-  );
-  const setAnswer = (given: FriendStatus | 'gone'): void => {
-    answers.set(client, (answers.get(client) ?? new Map()).set(key, given));
-    showAnswer(given);
-  };
+  const [answer, setAnswer] = useState<FriendStatus | 'gone' | null>(null);
+  // No list of games says what the players of a group are, so the server is asked.
+  const [asked, setAsked] = useState<FriendStatus | null>(null);
+  const { gameId, seat } = props;
+  useEffect(() => {
+    if (seat === undefined) return;
+    let shown = true;
+    void client.friendStatus(gameId, seat).then((friend) => {
+      if (shown) setAsked(friend);
+    });
+    return () => {
+      shown = false;
+    };
+  }, [client, gameId, seat]);
   const [message, setMessage] = useState<string | null>(null);
 
-  const status = props.status === 'friend' ? 'friend' : (answer ?? props.status);
+  // Null until the server has said what a player of a group is.
+  const known = seat === undefined ? props.status : asked;
+  const status = known === 'friend' ? 'friend' : (answer ?? known);
 
   async function ask(): Promise<void> {
     setBusy(true);

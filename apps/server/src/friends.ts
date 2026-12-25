@@ -2,7 +2,7 @@
 // row for each pair of players. A declined row stays, so that the player who
 // asked cannot ask again and is not told about the No.
 
-import type { FriendItem, FriendLimit, MyFriends } from '@milestones/protocol';
+import type { FriendItem, FriendLimit, FriendStatus, MyFriends } from '@milestones/protocol';
 
 import { blockedPair, hasBlocked } from './blocks.js';
 
@@ -156,6 +156,18 @@ export async function askFriend(
   // Gone: the row changed meanwhile, so it is read again.
   if (refused === 'gone') return askFriend(db, askerId, askedId, askedAt, onAsked);
   return refused ?? 'friend';
+}
+
+/** What `playerId` and `otherId` are, as the player may see it: a request that
+ *  got a No still reads as asked. */
+export async function friendStatus(
+  db: D1Database,
+  playerId: string,
+  otherId: string,
+): Promise<FriendStatus> {
+  const row = await pairRow(db, playerId, otherId);
+  if (row?.state === 'friends') return 'friend';
+  return row?.askerId === playerId ? 'asked' : 'none';
 }
 
 export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {

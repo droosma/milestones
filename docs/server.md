@@ -186,6 +186,14 @@ and follows the [origin rule](#origin-rule). Answers:
 - `409` with `{ "error": "too-many-friends" | "too-many-requests", "player": "you" | "opponent" }`
   at a [limit](#friends).
 
+### `GET /api/games/:id/friend`
+
+What the caller and the other player of the game `:id` are, with `?seat=` as for
+the `POST`. It answers `200` with `{ "friend": "none" | "asked" | "friend" }`.
+`asked` is a request of the caller, also one that was declined. It answers `401`
+without a session, and `404` when the `POST` would, or when the other account is
+gone.
+
 ### `POST /api/games/:id/invite`
 
 Accepts the [relaxed invite](#relaxed-games) to the game `:id`, which deals it.

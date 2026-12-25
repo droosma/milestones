@@ -71,35 +71,30 @@ describe('the table of a group', () => {
     ).toEqual(["Mira K.'s laid-down melds", "Ben's laid-down melds"]);
   });
 
-  it('adds a card to the group of any player', async () => {
+  it.each([
+    [1, 'Mira K.', 1024],
+    [2, 'Ben', 1024],
+    [1, 'Mira K.', 390],
+    [2, 'Ben', 390],
+  ])('adds a card to the group of seat %i, %s, at %i px', async (owner, name, width) => {
+    vi.stubGlobal('innerWidth', width);
     const user = userEvent.setup();
     const client = createFakeGameClient('group-4');
     const { hand } = client.view().you;
     client.layDown([{ cardIds: [hand[0]!.id, hand[1]!.id] }, { cardIds: [] }]);
+    const [mira, ben, third] = client.view().opponents;
     const patched = withView(client, {
       you: { ...client.view().you, laidDown: true },
-      opponents: client.view().opponents.map((opponent, index) =>
-        index === 1
-          ? {
-              ...opponent,
-              melds: [
-                { ...opponent.melds[0]!, value: 9, cards: hand.slice(0, 2), faces: [] },
-                ...opponent.melds.slice(1),
-              ],
-            }
-          : opponent,
-      ),
+      // Both have the same first group, so the card fits either of them.
+      opponents: [mira!, { ...ben!, melds: mira!.melds }, third!],
     });
     const hit = vi.spyOn(patched, 'hit');
     renderTable(patched);
 
     await user.click(screen.getAllByRole('button', { name: /^amber 2\b|^teal 2\b/ })[0]!);
-    const targets = screen.queryAllByRole('button', { name: /^Hit / });
-    expect(targets.map((target) => target.getAttribute('aria-label'))).toContain(
-      "Hit Mira K.'s meld 1",
-    );
-    await user.click(screen.getByRole('button', { name: "Hit Mira K.'s meld 1" }));
-    expect(hit.mock.calls[0]![1]).toBe(1);
+    await user.click(screen.getByRole('button', { name: `Hit ${name}'s meld 1` }));
+
+    expect(hit.mock.calls[0]!.slice(1, 3)).toEqual([owner, 0]);
   });
 
   it('asks who loses a turn to a Block, and Cancel keeps the card', async () => {

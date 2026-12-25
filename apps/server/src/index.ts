@@ -22,7 +22,7 @@ import {
   postFriendLinkExtend,
   postOwnFriendLink,
 } from './friendLinkRoutes.js';
-import { answerFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
+import { answerFriend, getGameFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { addGameInvite, removeGameInvite } from './gameInvites.js';
 import { friendById } from './friends.js';
 import { finishGoogle, startGoogle } from './google.js';
@@ -477,12 +477,15 @@ export default {
       );
     }
     const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
-    if (friendOfGame !== undefined && request.method === 'POST') {
+    if (friendOfGame !== undefined && (request.method === 'GET' || request.method === 'POST')) {
       const seat = seatParam(new URL(request.url));
       return forPlayer(request, env, (player) => {
-        if (!sameOrigin(request, env)) return forbidden();
+        const asks = request.method === 'POST';
+        if (asks && !sameOrigin(request, env)) return forbidden();
         if (seat === null) return Response.json({ error: 'invalid-seat' }, { status: 400 });
-        return postGameFriend(env, friendOfGame, player, ctx, seat);
+        return asks
+          ? postGameFriend(env, friendOfGame, player, ctx, seat)
+          : getGameFriend(env, friendOfGame, player, seat);
       });
     }
     if (request.method === 'GET' && pathname === '/api/me/friends') {

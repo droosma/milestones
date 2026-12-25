@@ -450,3 +450,39 @@ describe('GameScreen', () => {
     expect(rematch.disabled).toBe(false);
   });
 });
+
+describe('the rematch of a group', () => {
+  const three: ServerMessage = {
+    ...state,
+    view: viewFor(newGame('express', 'seed', 0, { players: 3 }), 0),
+    seats: [seat, { ...seat, name: 'Ben' }, { ...seat, name: 'Cy' }],
+  };
+  const over = (rematchGameId: string | null, youAsked: boolean): ServerMessage => ({
+    ...(gameOver(null) as Extract<ServerMessage, { type: 'gameOver' }>),
+    rematchVotes: [youAsked, false, true],
+    rematchGameId,
+    handPenalties: [[0, 20, 20]],
+    places: [1, 2, 2],
+  });
+  const show = () => {
+    renderInPlayer(<GameScreen gameId="g1" playerId="p1" name="Ana" socketFactory={factory} />);
+    join();
+  };
+
+  it('keeps a player who did not ask on the result', () => {
+    show();
+    server(three, over(null, false));
+    server(over('g2', false));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'You win!' })).toBeDefined();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('takes a player who asked to the new room', () => {
+    show();
+    server(three, over(null, true));
+    server(over('g2', true));
+
+    expect(window.location.hash).toBe('#/game/g2');
+  });
+});

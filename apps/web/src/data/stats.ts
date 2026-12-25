@@ -5,6 +5,7 @@ import type { ProfileId } from '@milestones/engine';
 import { createContext, createElement, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  type FriendStatus,
   type MyBlocks,
   MyFriendLinks,
   MyFriends,
@@ -34,6 +35,7 @@ import {
   type RemoveResult,
   acceptFriend,
   askFriend,
+  friendStatus,
   removeFriend,
 } from './friends';
 import { type EndInviteResult, type SendInviteResult, endInvite, sendInvite } from './invite';
@@ -75,6 +77,8 @@ export interface StatsClient {
   blocks(): Promise<MyBlocks | null>; // as `games()`
   unblock(id: string): Promise<UnblockResult>;
   askFriend(gameId: string, seat?: number): Promise<AskResult>;
+  /** What the player and the one at `seat` of a group are. */
+  friendStatus(gameId: string, seat: number): Promise<FriendStatus>;
   acceptFriend(id: string): Promise<AcceptFriendResult>;
   /** Also declines a request. */
   removeFriend(id: string): Promise<RemoveResult>;
@@ -129,6 +133,7 @@ export function createStatsClient(): StatsClient {
     blocks: loadBlocks,
     unblock: unblockPlayer,
     askFriend,
+    friendStatus,
     acceptFriend,
     removeFriend,
     friendLinks: () => load('/api/me/friend-links', MyFriendLinks),
@@ -278,6 +283,7 @@ export function createFakeStatsClient(): StatsClient {
     blocks: async () => ({ blocks: [] }),
     unblock: async () => 'unblocked',
     askFriend: async () => ({ ok: true, friend: 'asked' }),
+    friendStatus: async () => 'none',
     acceptFriend: async () => ({ ok: true }),
     removeFriend: async () => 'removed',
     friendLinks: async () => ({ links: [] }),
