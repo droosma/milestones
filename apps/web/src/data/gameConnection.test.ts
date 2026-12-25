@@ -216,6 +216,37 @@ describe('a dead socket', () => {
     expect(connection.connection().you).toBe('reconnecting');
   });
 
+  it('is asked 3 seconds after the first of several moves without an answer', () => {
+    const { connection } = pinged();
+    const draw = () => connection.send({ type: 'draw', source: 'pile' });
+    draw();
+    vi.advanceTimersByTime(2500);
+    draw();
+    vi.advanceTimersByTime(500);
+    expect(pings(socket())).toBe(1);
+    vi.advanceTimersByTime(2000);
+    draw();
+    vi.advanceTimersByTime(3000);
+    expect(connection.connection().you).toBe('reconnecting');
+  });
+
+  it('is asked after a move when a state tells only of the other seat', () => {
+    const { connection } = pinged();
+    connection.send({ type: 'draw', source: 'pile' });
+    vi.advanceTimersByTime(1000);
+    socket().receive(state);
+    vi.advanceTimersByTime(2000);
+    expect(pings(socket())).toBe(1);
+  });
+
+  it('is not asked 3 seconds after a move that was answered', () => {
+    const { connection } = pinged();
+    connection.send({ type: 'draw', source: 'pile' });
+    socket().receive({ type: 'events', events: [] });
+    vi.advanceTimersByTime(3000);
+    expect(pings(socket())).toBe(0);
+  });
+
   it('is let go when it is not joined 8 seconds after it was made', () => {
     start();
     vi.advanceTimersByTime(7999);
@@ -365,6 +396,64 @@ describe('a move without an answer', () => {
     vi.advanceTimersByTime(15_500);
     comeBack();
     expect(connection.error()).toBe(LOST);
+  });
+
+  /** A state in which the view changed. */
+  const changed = (): ServerMessage => {
+    if (state.type !== 'state') throw new Error('not a state');
+    return { ...state, view: { ...state.view, drawCount: state.view.drawCount - 1 } };
+  };
+
+  it('stays told of while the view is the same', () => {
+    const { connection } = drawAndLose();
+    comeBack();
+    socket().receive(state);
+    expect(connection.error()).toBe(LOST);
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    comeBack();
+    expect(connection.error()).toBe(LOST);
+  });
+
+  it.each([
+    ['a changed view', () => socket().receive(changed())],
+    ['events', () => socket().receive({ type: 'events', events: [] })],
+  ])('is no longer told of after %s', (_, next) => {
+    const { connection } = drawAndLose();
+    comeBack();
+    next();
+    expect(connection.error()).toBeNull();
+  });
+
+  it('is no longer told of when the player sends again', () => {
+    const { connection } = drawAndLose();
+    comeBack();
+    connection.send({ type: 'draw', source: 'pile' });
+    expect(connection.error()).toBeNull();
+    socket().receive(state);
+    expect(connection.error()).toBeNull();
+  });
+
+  it('is told of for a resignation when others changed the view, also before the loss', () => {
+    const { connection } = pinged();
+    connection.resign();
+    socket().receive({ type: 'events', events: [] });
+    socket().receive(changed());
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    comeBack(changed());
+    expect(connection.error()).toBe(LOST);
+  });
+
+  it('is not told of for a resignation that ended the game', () => {
+    const { connection } = pinged();
+    connection.resign();
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    const over = changed();
+    if (over.type !== 'state') throw new Error('not a state');
+    comeBack({ ...over, view: { ...over.view, status: 'finished' } });
+    expect(connection.error()).toBeNull();
   });
 
   it('is not told of after the server answered it', () => {
