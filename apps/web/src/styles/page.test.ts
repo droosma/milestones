@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (path: string): string => readFileSync(join(web, path), 'utf8');
-const parse = (path: string): Document =>
-  new DOMParser().parseFromString(read(path), 'text/html');
+const parse = (path: string): Document => new DOMParser().parseFromString(read(path), 'text/html');
 const scheme = (page: Document): string | null | undefined =>
   page.querySelector('meta[name="color-scheme"]')?.getAttribute('content');
 const rule = (css: string, selector: string): string =>
