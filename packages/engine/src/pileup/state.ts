@@ -9,7 +9,7 @@ export const PILE_TURN_SECONDS = 60;
 export const PILE_TARGET_POINTS = 500;
 export const PILE_CAUGHT_CARDS = 4;
 
-export type PilePlayer = { hand: PileCard[]; points: number };
+export type PilePlayer = { hand: PileCard[]; points: number; lacks?: Color[] };
 
 export type PilePenalty = { count: number; kind: 'plusTwo' | 'wildFour' };
 

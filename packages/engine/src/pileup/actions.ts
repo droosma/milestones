@@ -16,6 +16,8 @@ import {
   drawCards,
   endTurn,
   facePenalty,
+  noteHolds,
+  noteLack,
   seatAfter,
   takePenalty,
 } from './table.js';
@@ -147,6 +149,11 @@ function play(
     return err('color-missing');
   }
 
+  if (card.face.kind === 'wildFour' && table.penalty === null) {
+    noteLack(table, player, table.color);
+  } else if (card.face.color !== null) {
+    noteHolds(table, player, card.face.color);
+  }
   hand.splice(index, 1);
   table.discardPile.push(card);
   table.color = inPlay;
@@ -185,6 +192,7 @@ function play(
 
 function draw(table: PileState, events: PileEvent[]): void {
   const player = table.current;
+  noteLack(table, player, table.color);
   const [card] = drawCards(table, player, 1, 'turn', events);
   if (card === undefined) {
     table.emptyDraws += 1;

@@ -4,7 +4,12 @@ import { type PileCard } from './cards.js';
 import { mayPlay } from './rules.js';
 import { type PilePenalty, type PileState, pileActiveSeats } from './state.js';
 
-export type PublicPilePlayer = { handCount: number; points: number; out?: true };
+export type PublicPilePlayer = {
+  handCount: number;
+  points: number;
+  lacks?: Color[];
+  out?: true;
+};
 
 export type PileView = {
   mode: 'pileup';
@@ -44,6 +49,7 @@ export function pileViewFor(state: PileState, player: PlayerIndex): PileView {
     players: state.players.map((other, seat) => ({
       handCount: other.hand.length,
       points: other.points,
+      ...(other.lacks && { lacks: [...other.lacks] }),
       ...(!active.includes(seat as PlayerIndex) && { out: true as const }),
     })),
     discardTop: state.discardPile[state.discardPile.length - 1]!,

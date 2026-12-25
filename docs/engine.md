@@ -804,6 +804,7 @@ its own state, actions, events and view. `GameState`, `ProfileId` and
 | `pileViewFor(state, player)`             | What one player may see.                                                    |
 | `createPileDeck()`, `pilePoints(face)`   | The 108 cards and what a card scores.                                       |
 | `simulatePileGame(seed, options?)`       | Plays a whole game with random legal moves and checks that no card is lost. |
+| `choosePileAction(view, level?)`         | The bot's next action, or `null`. See _The bot of Pile-up_.                 |
 
 **Also exported**: `pileActiveSeats(state)` (the seats that still play),
 `allPileCardIds(state)` (for checks that no card is lost) and the numbers
@@ -826,6 +827,48 @@ them for the others. The other events are `played`, `kept`, `turnSkipped`,
 count and points of each seat, the top card, the color in play, the direction,
 the penalty, who is exposed and the size of both piles. It holds no other hand,
 no card under the top one and no rng.
+
+**Public memory**: `lacks` of a seat, in the state and the view, lists the colors
+that the player did not have when everybody could see it: the color in play at a
+draw, or at a Wild +4. A color goes away when the player plays it. The list goes
+away when the player is given cards (a penalty, a catch) and at a new deal. It is
+a guess, because a drawn card can be of that color.
+
+### The bot of Pile-up
+
+From `pileup/bot/index.ts`. `choosePileAction(view, level = 'normal')` reads only
+the `PileView` of its seat. It is pure: the same view and level give the same
+answer. It returns a `PileAction`, or `null` when the seat has nothing to do.
+The levels are the `BOT_LEVELS`.
+
+Call it for the seat on turn. While a player is exposed, call it for every seat
+also: the answer is then `call` or `catch`.
+
+"Half of the time" and "one of four" are worked out from public numbers: the
+hand number, the size of the draw pile, the seat and a card id.
+
+- **Easy** plays the first card that fits. It passes a penalty on only half of
+  the time. It forgets to call the last card in about one of four, and does not
+  call it later. It never catches.
+- **Normal** plays an action card when the next player holds 2 cards or less,
+  and keeps a Wild while something else fits. It chooses the color that it holds
+  most of. It always passes a penalty on when it can, preferably with a +2, and
+  always calls. It catches an exposed player about half of the time.
+- **Hard** attacks as Normal does, and also:
+  - gets rid of the most expensive card when somebody holds 1 card (not in a
+    race, which has no points);
+  - prefers a color that the next player could not follow (`lacks`);
+  - keeps the card that can bring the play back to another of its colors;
+  - keeps its only +2 or Wild +4 while somebody holds 2 cards or less, the next
+    player holds more than 1 and something else fits;
+  - does not turn the direction toward a player with fewer cards;
+  - draws instead of playing a Wild while it holds more than 3 cards and the
+    next player is not low;
+  - always catches.
+
+`pileup/bot/play.test.ts` measures the levels with fixed seeds: hands of one
+race each, with the two levels in alternate seats. Each level must win more than
+51.5 % of the hands against the level below, with 2 and with 4 players.
 
 ## Timeout and resigning
 
