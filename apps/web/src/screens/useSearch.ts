@@ -17,6 +17,8 @@ import { navigate } from '../router';
 export function useSearch(): {
   /** Calls `onWaiting` when the player has to wait. */
   search: (mode: ProfileId, race: boolean, onWaiting: () => void) => Promise<void>;
+  /** Opens the live search, which has no request of its own. */
+  searchLive: (mode: ProfileId, race: boolean) => Promise<void>;
   busy: boolean;
   /** Why the last search did not start. */
   message: string | null;
@@ -35,6 +37,29 @@ export function useSearch(): {
     };
   }, []);
 
+  function fail(reason: string): void {
+    if (reason === 'signed-out') return expire();
+    setBusy(false);
+    setMessage(
+      reason === 'too-many-games'
+        ? TOO_MANY_GAMES
+        : reason === 'may-have-made'
+          ? MAY_HAVE_MADE
+          : reason === 'no-answer'
+            ? `${NO_CONNECTION}. Could not search. Try again.`
+            : 'Could not search. Try again.',
+    );
+  }
+
+  async function searchLive(mode: ProfileId, race: boolean): Promise<void> {
+    setBusy(true);
+    setMessage(null);
+    const result = await guardedStart(client, () => Promise.resolve({ ok: true as const }));
+    if (!mounted.current) return;
+    if (!result.ok) return fail(result.reason);
+    navigate({ screen: 'search', mode, race });
+  }
+
   async function search(mode: ProfileId, race: boolean, onWaiting: () => void): Promise<void> {
     setBusy(true);
     setMessage(null);
@@ -49,20 +74,7 @@ export function useSearch(): {
       }
     }
     if (!mounted.current) return;
-    if (!result.ok) {
-      if (result.reason === 'signed-out') return expire();
-      setBusy(false);
-      setMessage(
-        result.reason === 'too-many-games'
-          ? TOO_MANY_GAMES
-          : result.reason === 'may-have-made'
-            ? MAY_HAVE_MADE
-            : result.reason === 'no-answer'
-              ? `${NO_CONNECTION}. Could not search. Try again.`
-              : 'Could not search. Try again.',
-      );
-      return;
-    }
+    if (!result.ok) return fail(result.reason);
     if (result.reply.state === 'matched') {
       rememberFound(result.reply.gameId, '');
       navigate({ screen: 'game', gameId: result.reply.gameId });
@@ -72,5 +84,5 @@ export function useSearch(): {
     onWaiting();
   }
 
-  return { search, busy, message };
+  return { search, searchLive, busy, message };
 }

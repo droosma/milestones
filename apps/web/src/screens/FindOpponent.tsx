@@ -6,7 +6,6 @@ import type { ProfileId } from '@milestones/engine';
 import { usePlayer } from '../data/player';
 import { usePush } from '../data/push';
 import { usePace } from '../data/pace';
-import { navigate } from '../router';
 import dialog from '../ui/Dialog.module.css';
 import { useSheetFocus } from '../ui/useSheetFocus';
 import styles from './FindOpponent.module.css';
@@ -53,7 +52,7 @@ export function FindOpponent(props: {
   onWaiting: () => void;
   onClose: () => void;
 }): JSX.Element {
-  const { search, busy, message } = useSearch();
+  const { search, searchLive, busy, message } = useSearch();
   const [pace, setPace] = usePace();
   const live = pace === 'live';
   // A search that is on its way cannot be called off: the sheet stays until
@@ -95,7 +94,7 @@ export function FindOpponent(props: {
             disabled={busy}
             onClick={() => {
               if (live) {
-                navigate({ screen: 'search', mode: props.mode, race: props.race });
+                void searchLive(props.mode, props.race);
               } else {
                 void search(props.mode, props.race, props.onWaiting);
               }
