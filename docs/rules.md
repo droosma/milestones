@@ -366,6 +366,52 @@ other side of the top card of the draw pile. A player never sees the other
 side of their own hand: their hand is read through the side in play only, and
 the other side of a laid meld card stays face down.
 
+## Pile-up
+
+Pile-up (`pileup`) has its own deck and rules; the sections above do not apply
+to it. The goal of a hand is to get rid of all cards.
+
+**Cards** (108): in each of the four colors one 0, two each of 1 to 9, two
+**Block**, two **Turn** and two **+2**; without a color 4 **Wild** and 4 **Wild
++4**.
+
+**Setup**: 2 to 6 players get 7 cards each. The next card opens the pile. A Wild
++4 goes back into the draw pile. After a Wild the first player may play any
+card. A Block makes the starter lose the turn. A Turn turns the direction, and
+the seat before the starter begins; of two, the other one begins. A +2 gives the
+starter a penalty of 2.
+
+**Your turn** (60 seconds): play one card that has the color in play, or the
+same number or kind as the top card, or a Wild, and then choose the color. You
+may play a Wild +4 only when you hold no card of the color in play. Or draw one
+card. A drawn card that fits may be played at once or kept; no other card may be
+played after a draw.
+
+- **Block**: the next player loses the turn.
+- **Turn**: the direction of play turns. With two players it works as a Block.
+- **+2 and Wild +4**: the next player draws that many cards and loses the turn.
+
+**Passing on**: unless the game is made without it, you can answer a +2 with a
++2 of any color or with a Wild +4, and a Wild +4 with a Wild +4. The numbers add
+up. Who does not add a card draws the whole sum and loses the turn.
+
+**Last card**: call it when you play down to one card. If you forget, the other
+players can catch you until the next move, and you draw 4 cards. You can still
+call before somebody catches you.
+
+**End of a hand**: a player without cards wins the hand. After a last +2 or Wild
++4 the next player first draws the whole penalty. The winner scores the cards of
+the others: numbers count their value, Block, Turn and +2 count 20, Wild and
+Wild +4 count 50. The first with 500 points wins the game. A **race** is one
+hand without points.
+
+**Empty draw pile**: the pile under its top card is shuffled into a new draw
+pile. When nobody can draw or play, the hand ends without points.
+
+**Leaving**: with two players the other one wins. In a group your cards go to
+the bottom of the draw pile, a penalty that you faced goes away, and the last
+player left wins.
+
 ## Turn timer
 
 In a live game a turn has 60 seconds, in every mode. When they are over,

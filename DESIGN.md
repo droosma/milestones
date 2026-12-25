@@ -18,6 +18,9 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 - **Decided**: Hosting should be free, or as close to free as possible.
 - **Decided**: Three game modes at launch: Express, Flip and Standard. The design
   must allow more modes later. A mode is data (a _game profile_), not code.
+- **Decided** (owner, 2026-12-25): a further mode,
+  [Pile-up](#pile-up) (`pileup`). It has its own rules in code; the milestone
+  modes stay data.
 - **Decided**: Original work only. Mechanics are free to use. Card art, colors,
   names and rule text are our own.
 
@@ -305,6 +308,63 @@ Express 2 to 3, Standard and Flip 2 to 6.
 - Scoring: on the side in play when the hand ends: 1 to 9 are 5 points, 10 to 12
   are 10, a Star is 20.
 - Live turn timer: 60 seconds. Expected length: 20 to 35 minutes.
+
+### Pile-up
+
+**Decided** (owner, 2026-12-25): a mode in which players get rid of their cards
+by matching color or number, and can pass a draw penalty on by adding a draw
+card of their own. Sections 3 to 5 do not apply to it.
+
+**Decided** (Chief of Staff, 2026-12-25):
+
+- **Deck**, 108 cards: per color one 0 and two each of 1 to 9 (76), two
+  **Block** (the next player loses the turn), two **Turn** (the direction of
+  play turns) and two **+2** (8 of each kind in all); without a color 4 **Wild**
+  and 4 **Wild +4**.
+- **Deal**: 2 to 6 players, 7 cards each, 60 seconds per turn. The next card
+  opens the pile. A Wild +4 goes back into the draw pile, which is shuffled
+  again. Wild: there is no color yet, so the first player may play any card.
+  Block: the starter loses the turn. Turn: the direction turns and the seat
+  before the starter begins; of two, the other one begins. +2: the starter
+  faces a penalty of 2. The first starter is drawn by lot, then the next seat
+  starts each hand.
+- **Turn**: play one card that has the color in play, or the same number or the
+  same kind as the top card, or a Wild (choose the color, also the same one
+  again). A Wild +4 only when the hand holds no card of the color in play; the
+  engine refuses it otherwise, so there is no challenge. Or draw one card, also
+  when a card would fit: a drawn card that fits may be played at once or kept, a
+  card that does not fit ends the turn by itself. No other card may be played
+  after a draw.
+- **Two players** (also when only two are left): Turn works as Block, so the
+  same player plays again.
+- **Penalty**: a +2 or Wild +4 gives the next player a penalty: they draw that
+  many cards and lose the turn.
+- **Passing on** (option `passOn`, on unless the game is made without): the
+  player who faces a penalty may add an own draw card instead of taking it: on
+  a +2 a +2 of any color or a Wild +4, on a Wild +4 only a Wild +4. The numbers
+  add up and go to the next player, without a limit. The rule for the Wild +4
+  above does not count here. Who does not add one takes the whole sum and loses
+  the turn. Without the option, or when the player holds no card that can be
+  added, the engine lets them take it at once within the same action.
+- **Last card**: who plays down to one card must call it with that play. Who
+  forgets is exposed until somebody makes the next move (play, draw, keep or
+  take; a penalty that the engine takes by itself is no move). While exposed,
+  the player can still call, and every other player can catch: the exposed
+  player then draws 4 cards. Call and catch are allowed out of turn and do not
+  change whose turn it is.
+- **End of a hand**: a player without cards wins the hand. When the last card is
+  a +2 or Wild +4, the next player first draws the penalty, with what was passed
+  on; it cannot be passed on any more. The winner scores all cards the others
+  hold: 0 to 9 their number, Block, Turn and +2 20, Wild and Wild +4 50. The
+  first with 500 points or more wins the game.
+- **Race**: one hand; who is out of cards first wins the game, without points.
+- **Empty draw pile**: all cards of the pile but the top one are shuffled into a
+  new draw pile, as often as needed. When a player must draw more than there is,
+  they draw what there is. When every player in a row had nothing to draw and
+  played nothing, the hand ends without points and a new one is dealt.
+- **Leaving**: as in the other modes: of two the other one wins; in a group the
+  hand goes to the bottom of the draw pile, a penalty that the leaver faced goes
+  away, and the last one left wins.
 
 ## 6. Turn timer, disconnects and leaving
 

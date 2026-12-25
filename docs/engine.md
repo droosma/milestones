@@ -787,6 +787,41 @@ for (const seed of ['sim-0', 'sim-1', 'sim-2']) {
 }
 ```
 
+## Pile-up
+
+The folder `pileup/` holds the rules of Pile-up (DESIGN.md, "Pile-up"). It has
+its own state, actions, events and view. `GameState`, `ProfileId` and
+`PROFILES` are for the milestone modes only.
+
+`ModeId` is `ProfileId | 'pileup'` and `MODE_IDS` lists all of them.
+`maxPlayersOf(mode)` and `turnSecondsOf(mode)` answer for both kinds.
+
+| Function                                 | What it does                                                                |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| `newPileGame(seed, starter, options?)`   | Deals the first hand. Options: `players`, `race`, `passOn` (on by default). |
+| `applyPileAction(state, player, action)` | Applies a move and returns `{ state, events }` or a `PileActionError`.      |
+| `applyPileForfeit(state)`                | Takes out the player on turn with `endReason: 'timeout-forfeit'`.           |
+| `pileViewFor(state, player)`             | What one player may see.                                                    |
+| `createPileDeck()`, `pilePoints(face)`   | The 108 cards and what a card scores.                                       |
+| `simulatePileGame(seed, options?)`       | Plays a whole game with random legal moves and checks that no card is lost. |
+
+**Actions**: `play { cardId, color?, call? }` (`color` for a Wild and a Wild +4
+only), `draw`, `keep`, `take`, `call`, `catch`, `resign` and `leave`. `call`,
+`catch`, `resign` and `leave` do not need the turn. `step` is `drawn` after a
+draw of a card that fits, and `play` otherwise.
+
+**Events**: every end of a turn gives `turnEnded`. `drewCards` has a `reason`:
+`turn` (a draw), `penalty`, `last-card` (the penalty after a hand's last draw
+card) or `caught`. Its `cardIds` are for that player only, so a server removes
+them for the others. The other events are `played`, `kept`, `turnSkipped`,
+`directionTurned`, `called`, `caught`, `reshuffled`, `wentOut`, `handEnded`,
+`handStarted`, `left` and `gameEnded`. `newPileGame` returns no events.
+
+**View**: the own hand, `playable` (the cards that can be played now), the card
+count and points of each seat, the top card, the color in play, the direction,
+the penalty, who is exposed and the size of both piles. It holds no other hand,
+no card under the top one and no rng.
+
 ## Timeout and resigning
 
 From `timeout.ts`, `abandon.ts` and `actions.ts`. The engine holds no clock and
