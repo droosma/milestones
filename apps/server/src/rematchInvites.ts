@@ -2,7 +2,7 @@
 // only shows a request to the player who is asked: the finished room decides
 // about the rematch.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import type { RematchItem } from '@milestones/protocol';
 
 import { REMATCH_TTL_MS } from './clock.js';
@@ -11,7 +11,7 @@ export type RematchInvite = {
   gameId: string;
   askerId: string;
   askedId: string;
-  mode: ProfileId;
+  mode: ModeId;
   askedAt: number;
   race?: boolean | undefined;
 };

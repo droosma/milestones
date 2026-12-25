@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { type ProfileId, PROFILES } from '@milestones/engine';
+import { type ModeId, type ProfileId, PROFILES } from '@milestones/engine';
 import type { Pace } from '@milestones/protocol';
 
 import { previewsEnabled } from './previews';
@@ -8,7 +8,7 @@ import { previewsEnabled } from './previews';
 /** What a game link says about its game, only to show it to who opens the link:
  *  the game itself decides. */
 export type LinkWords = {
-  mode?: ProfileId;
+  mode?: ModeId;
   pace?: Pace;
   race?: true;
   /** Of a group: who made it, and who else was asked when the link was shared. */

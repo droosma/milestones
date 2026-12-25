@@ -2,11 +2,13 @@
 // asking a player to be a friend, and the numbers of one seat in a game: the one definition of their shape, shared by the server and the web app. The type-level tests in
 // account.test.ts keep the mode and the end reason in step with the engine.
 
+import { MODE_IDS, type ModeId } from '@milestones/engine';
 import { z } from 'zod';
 
 import { PlayerIndex } from './seats.js';
 
-const Mode = z.enum(['standard', 'express', 'flip']);
+/** The id of a mode, the milestone modes and Pile-up. */
+export const Mode = z.enum(MODE_IDS as [ModeId, ...ModeId[]]);
 
 /** How strong the bot plays. */
 export const BotLevel = z.enum(['easy', 'normal', 'hard']);

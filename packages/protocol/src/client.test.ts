@@ -1,4 +1,4 @@
-import { type PlayerAction } from '@milestones/engine';
+import { type PileAction, type PlayerAction } from '@milestones/engine';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { type Intent, PlayerName, parseClientMessage } from './index.js';
@@ -43,8 +43,19 @@ describe('parseClientMessage', () => {
     });
   });
 
-  it('refuses a draw without a source', () => {
-    expect(parseJson({ type: 'draw' })).toEqual({ ok: false, error: 'bad-message' });
+  it('parses the draw of Pile-up, which has no source', () => {
+    expect(parseJson({ type: 'draw' })).toEqual({ ok: true, value: { type: 'draw' } });
+  });
+
+  it.each([
+    { type: 'play', cardId: 3, color: 'teal', call: true },
+    { type: 'play', cardId: 3 },
+    { type: 'keep' },
+    { type: 'take' },
+    { type: 'call' },
+    { type: 'catch' },
+  ])('parses the intent $type of Pile-up', (message) => {
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
   });
 
   it('refuses a draw with an unknown source', () => {
@@ -180,6 +191,13 @@ describe('Intent', () => {
     // engine PlayerAction, its Action without `leave`,
     // which no client may send. Equality, not only assignability, so that a variant or a
     // field the engine gains is not silently refused or stripped.
-    expectTypeOf<Intent>().toEqualTypeOf<PlayerAction>();
+    // `draw` of both kinds is one message, so its `source` is optional.
+    type Draw = Extract<PlayerAction, { type: 'draw' }>;
+    type PilePlayerAction = Exclude<PileAction, { type: 'draw' | 'resign' | 'leave' }>;
+    expectTypeOf<Intent>().toEqualTypeOf<
+      | Exclude<PlayerAction, Draw>
+      | PilePlayerAction
+      | { type: 'draw'; source?: Draw['source'] | undefined }
+    >();
   });
 });

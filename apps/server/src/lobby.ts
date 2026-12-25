@@ -1,11 +1,12 @@
 // The waiting room of a game made for a number of seats (DESIGN.md section 7),
 // and what such a room asks about its seats. Pure: the room does the I/O.
 
-import type { BotLevel, GameState, PlayerIndex } from '@milestones/engine';
+import type { BotLevel, PlayerIndex } from '@milestones/engine';
 import { activeSeats, getProfile, rankPlaces } from '@milestones/engine';
 import { nextBotName, type ServerMessage } from '@milestones/protocol';
 
 import { JOIN_TIMEOUT_MS, RELAXED_INVITE_TTL_MS, inviteTtlMs } from './clock.js';
+import type { AnyState } from './play.js';
 import type { Room, Seat } from './storage.js';
 
 /** Whether the room is a waiting room: its game is not dealt. */
@@ -52,6 +53,7 @@ export function waitingRoom(
     mode: room.mode,
     pace: group.pace ?? 'live',
     ...(room.race && { race: room.race }),
+    ...(room.passOn === false && { passOn: room.passOn }),
     size: group.size,
     you: you as PlayerIndex,
     host: host === -1 ? null : (host as PlayerIndex),
@@ -74,8 +76,18 @@ export function waitingRoom(
 }
 
 /** The place of each seat of a finished game: the winner first, then by
- *  milestones and then points. Equal seats share a place. */
-export function places(state: GameState): number[] {
+ *  milestones and then points; in Pile-up by points. Equal seats share a
+ *  place. */
+export function places(state: AnyState): number[] {
+  if (!('profileId' in state)) {
+    return rankPlaces(
+      state.players.map(({ points }, seat) => ({
+        winner: seat === state.winner,
+        milestone: points,
+        penalty: 0,
+      })),
+    );
+  }
   const last = getProfile(state.profileId).milestones.length;
   return rankPlaces(
     state.players.map(({ milestone, penalty }, seat) => ({

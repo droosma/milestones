@@ -2,12 +2,35 @@ import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, vi } from 'vitest';
 
-import { type GameState, type PlayerIndex, duelOpponent } from '@milestones/engine';
-import { type ServerMessage, parseServerMessage } from '@milestones/protocol';
+import { type GameEvent, type GameState, type PlayerIndex, duelOpponent } from '@milestones/engine';
+import type { PlayerView } from '@milestones/engine';
+import {
+  type MilestoneViewerEvent,
+  type ServerMessage as AnyServerMessage,
+  parseServerMessage,
+} from '@milestones/protocol';
 
+import type { LogEntry } from '../src/log.js';
 import { findOrCreatePlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
-import { getGame, getRoom, listEvents, putGame } from '../src/storage.js';
+import * as storageOf from '../src/storage.js';
+import { type StoredGame, getRoom, listEvents, putGame } from '../src/storage.js';
+
+/** A server message of a game of a milestone mode. */
+export type ServerMessage =
+  | Exclude<AnyServerMessage, { type: 'state' | 'events' }>
+  | (Omit<Extract<AnyServerMessage, { type: 'state' }>, 'view' | 'lastHandEnd' | 'lastMoves'> & {
+      view: PlayerView;
+      lastHandEnd?: MilestoneViewerEvent[] | undefined;
+      lastMoves?: MilestoneViewerEvent[] | undefined;
+    })
+  | { type: 'events'; events: MilestoneViewerEvent[] };
+
+/** The stored game of a room of a milestone mode. */
+export type MilestoneGame = Omit<StoredGame, 'state'> & { state: GameState };
+
+export const getGame = (storage: DurableObjectStorage) =>
+  storageOf.getGame(storage) as Promise<MilestoneGame | undefined>;
 
 /** The length of an express turn, the mode of these rooms. */
 export const TURN_MS = 60_000;
@@ -63,11 +86,12 @@ export async function connect(gameId: string, headers: Record<string, string> = 
     if (!parsed.ok) {
       throw new Error(`not a server message: ${String(event.data)}`);
     }
+    const message = parsed.value as ServerMessage;
     const resolve = waiting.shift();
     if (resolve) {
-      resolve(parsed.value);
+      resolve(message);
     } else {
-      inbox.push(parsed.value);
+      inbox.push(message);
     }
   });
   const closed = new Promise<number>((resolve) => {
@@ -110,10 +134,14 @@ export const readStorage = (stub: Awaited<ReturnType<typeof createRoom>>['stub']
     alarm: await state.storage.getAlarm(),
   }));
 
+type MilestoneEntry<E = LogEntry> = E extends { events: unknown }
+  ? Omit<E, 'events'> & { events: GameEvent[] }
+  : E;
+
 /** The entries of the event log, oldest first, without their times. */
 export const readLog = (stub: Awaited<ReturnType<typeof createRoom>>['stub']) =>
   runInDurableObject(stub, async (_room, state) =>
-    listEvents(state.storage).map((row) => row.entry),
+    listEvents(state.storage).map((row) => row.entry as MilestoneEntry),
   );
 
 /** A 4 odd of express milestone 1 (amber 1, teal 3, violet 5, coral 7), a fifth

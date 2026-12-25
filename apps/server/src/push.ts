@@ -3,7 +3,7 @@
 // (migrations/0010_push_subscriptions.sql), and the one way to send to them.
 // Nothing here logs an address or a key.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import { PACE_TEXT, type PushMessage, type PushSubscriptionBody } from '@milestones/protocol';
 
 import { RELAXED_TURN_MS, REMATCH_TTL_MS, inviteTtlMs } from './clock.js';
@@ -104,7 +104,7 @@ export type Request =
   | {
       kind: 'turn';
       from: string;
-      mode: ProfileId;
+      mode: ModeId;
       race?: boolean | undefined;
       gameId: string;
       endsAt: number;
@@ -113,7 +113,7 @@ export type Request =
   | {
       kind: 'invite';
       from: string;
-      mode: ProfileId;
+      mode: ModeId;
       race?: boolean | undefined;
       gameId: string;
       pace?: 'relaxed';
@@ -121,22 +121,24 @@ export type Request =
   | {
       kind: 'rematch';
       from: string;
-      mode: ProfileId;
+      mode: ModeId;
       race?: boolean | undefined;
       gameId: string;
       pace?: 'relaxed';
     }
-  | { kind: 'match'; from: string; mode: ProfileId; race?: boolean | undefined; gameId: string }
+  | { kind: 'match'; from: string; mode: ModeId; race?: boolean | undefined; gameId: string }
   // An Anytime game of a group was dealt.
-  | { kind: 'start'; from: string; mode: ProfileId; race?: boolean | undefined; gameId: string }
+  | { kind: 'start'; from: string; mode: ModeId; race?: boolean | undefined; gameId: string }
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
-/** The names of the modes on screen are the ids with a capital letter. */
-const modeName = (mode: ProfileId) => mode[0]!.toUpperCase() + mode.slice(1);
+/** The names of the modes on screen: the ids with a capital letter, and
+ *  "Pile-up". */
+const modeName = (mode: ModeId) =>
+  mode === 'pileup' ? 'Pile-up' : mode[0]!.toUpperCase() + mode.slice(1);
 
 /** How a notification names a game, e.g. "Express · Race · Anytime". */
-const gameName = (mode: ProfileId, race: boolean | undefined, anytime: boolean) =>
+const gameName = (mode: ModeId, race: boolean | undefined, anytime: boolean) =>
   [modeName(mode), race && 'Race', anytime && PACE_TEXT.relaxed].filter(Boolean).join(' · ');
 
 /** The message of a notification and how long it is worth delivering. */

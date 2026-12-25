@@ -17,13 +17,13 @@ import {
   getProfile,
   viewFor,
 } from '@milestones/engine';
-import type { MyGames, PlayerStats, ServerMessage } from '@milestones/protocol';
+import type { MyGames, PlayerStats } from '@milestones/protocol';
 
 import { bot } from '../src/bot.js';
 import { BOT_DELAY_MS, BOT_IDLE_GAME_MS } from '../src/clock.js';
 import { MAX_OPEN_GAMES, listOpenGames } from '../src/openGames.js';
 import { replay } from '../src/replay.js';
-import { type StoredGame, getGame, putGame } from '../src/storage.js';
+import { putGame } from '../src/storage.js';
 import { GAME_TIMEOUT_MS } from './botClient.js';
 import {
   ORIGIN,
@@ -35,6 +35,9 @@ import {
   readStorage,
   setClock,
   signIn,
+  getGame,
+  type MilestoneGame as StoredGame,
+  type ServerMessage,
 } from './helpers.js';
 
 const chooses = bot.choose;

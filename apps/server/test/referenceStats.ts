@@ -5,7 +5,7 @@ import {
   BOT_LEVELS,
   type BotLevel,
   type GameState,
-  PROFILES,
+  MODE_IDS,
   type ProfileId,
 } from '@milestones/engine';
 import type { PlayerStats, SeatSummary } from '@milestones/protocol';
@@ -54,7 +54,7 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
   const rows = people.filter((row) => (row.players ?? 2) <= 2);
   const groups = people.filter((row) => (row.players ?? 2) > 2);
   const modes = Object.fromEntries(
-    Object.keys(PROFILES).map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
+    MODE_IDS.map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
 
   // A cast, or TypeScript narrows the start value to `null` in the loop.

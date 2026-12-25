@@ -7,7 +7,7 @@ import { faceOf } from '@milestones/engine';
 import { CLAIM_QUIET_MS, IDLE_GAME_MS, KEEP_FINISHED_MS } from '../src/clock.js';
 import { RENEW_AFTER_MS, listOpenGames } from '../src/openGames.js';
 import { replay } from '../src/replay.js';
-import { getGame, listEvents } from '../src/storage.js';
+import { listEvents } from '../src/storage.js';
 
 import {
   type SignedIn,
@@ -21,6 +21,7 @@ import {
   rejoin,
   runningRoom,
   setClock,
+  getGame,
 } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof runningRoom>>;

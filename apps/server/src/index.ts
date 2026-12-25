@@ -1,12 +1,5 @@
-import {
-  BOT_LEVELS,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
-  PROFILES,
-  type ProfileId,
-  getProfile,
-} from '@milestones/engine';
-import { type AlreadyInvited, LiveSearchQuery, PlayerIndex } from '@milestones/protocol';
+import { BOT_LEVELS, MAX_PLAYERS, MIN_PLAYERS, maxPlayersOf } from '@milestones/engine';
+import { type AlreadyInvited, LiveSearchQuery, Mode, PlayerIndex } from '@milestones/protocol';
 import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
@@ -43,7 +36,7 @@ export { GameRoom } from './room.js';
 
 /** The body of `POST /api/games`. */
 const CreateGame = z.object({
-  mode: z.enum(Object.keys(PROFILES) as [ProfileId, ...ProfileId[]]),
+  mode: Mode,
   /** The second seat is kept for the friend of this friendship. */
   friendshipId: z.string().optional(),
   /** The bot takes the second seat. */
@@ -54,6 +47,8 @@ const CreateGame = z.object({
   pace: z.enum(['live', 'relaxed']).optional(),
   /** The first through all milestones wins, without penalty points. */
   race: z.boolean().optional(),
+  /** Pile-up only: `false` makes a game without passing penalties on. */
+  passOn: z.boolean().optional(),
   /** With 3 or more, a game for a group, which first has a waiting room. */
   seats: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS).optional(),
   /** Friends of a group to invite, by friendship. */
@@ -74,6 +69,9 @@ type CreateBody = z.infer<typeof CreateGame>;
 function validGame({ mode, opponent, level, pace, friendshipId, ...body }: CreateBody): boolean {
   const { seats = MIN_PLAYERS, friendshipIds = [], bots = [] } = body;
   const others = friendshipIds.length + bots.length;
+  if (body.passOn !== undefined && mode !== 'pileup') {
+    return false;
+  }
   if (seats === MIN_PLAYERS) {
     return (
       others === 0 &&
@@ -86,7 +84,7 @@ function validGame({ mode, opponent, level, pace, friendshipId, ...body }: Creat
     !opponent &&
     !level &&
     friendshipId === undefined &&
-    seats <= getProfile(mode).maxPlayers &&
+    seats <= maxPlayersOf(mode) &&
     others < seats &&
     new Set(friendshipIds).size === friendshipIds.length
   );
@@ -117,6 +115,7 @@ async function createGroup(
   const pace = body.pace === 'relaxed' ? ('relaxed' as const) : undefined;
   const relaxed = pace === 'relaxed';
   const race = body.race ? (true as const) : undefined;
+  const passOn = body.passOn === false ? (false as const) : undefined;
   const invited: Group['invited'] = [];
   for (const friendshipId of friendshipIds) {
     const friendId = await friendById(env.DB, friendshipId, player.id);
@@ -155,6 +154,7 @@ async function createGroup(
     group: { size: seats!, invited, bots },
     ...(pace && { pace }),
     ...(race && { race }),
+    ...(passOn === false && { passOn }),
   };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
@@ -199,6 +199,7 @@ async function createGame(
   const relaxed = body.data.pace === 'relaxed';
   const pace = relaxed ? ('relaxed' as const) : undefined;
   const race = body.data.race ? (true as const) : undefined;
+  const passOn = body.data.passOn === false ? (false as const) : undefined;
   let invitedId: string | null = null;
   if (friendshipId !== undefined) {
     invitedId = await friendById(env.DB, friendshipId, player.id);
@@ -248,6 +249,7 @@ async function createGame(
     ...(invitedId !== null && { invitedId, createdAt: openedAt }),
     ...(pace && { pace }),
     ...(race && { race }),
+    ...(passOn === false && { passOn }),
   };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {

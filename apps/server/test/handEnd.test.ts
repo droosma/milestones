@@ -2,9 +2,9 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getGame, putGame } from '../src/storage.js';
+import { putGame } from '../src/storage.js';
 
-import { nextOf, rejoin, runningRoom } from './helpers.js';
+import { nextOf, rejoin, runningRoom, getGame } from './helpers.js';
 
 afterEach(() => {
   vi.restoreAllMocks();

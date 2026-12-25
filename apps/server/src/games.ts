@@ -1,7 +1,7 @@
 // The finished games on D1 (migrations/0003_games.sql): one row for the game,
 // with its compressed event log, and one for each player.
 
-import type { GameState, PlayerIndex, ProfileId } from '@milestones/engine';
+import type { GameState, PlayerIndex, ModeId } from '@milestones/engine';
 import type { BotLevel, FinishedGameItem, SeatSummary } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
@@ -16,7 +16,7 @@ type TotalRow = Omit<StatsTotal, Flag> & Record<Flag, number>;
 
 export type FinishedGame = {
   gameId: string;
-  mode: ProfileId;
+  mode: ModeId;
   startedAt: number;
   endedAt: number;
   starter: PlayerIndex;

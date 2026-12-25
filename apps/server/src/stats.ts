@@ -1,13 +1,13 @@
 // The stats of one player, all derived from the saved games (DESIGN.md
 // section 9). Pure: no I/O.
 
-import { BOT_LEVELS, type BotLevel, PROFILES, type ProfileId } from '@milestones/engine';
+import { BOT_LEVELS, type BotLevel, MODE_IDS, type ModeId } from '@milestones/engine';
 import type { PlayerStats, SeatSummary } from '@milestones/protocol';
 
 type Summed = Exclude<keyof SeatSummary, 'turnMs' | 'timeouts'>;
 
 export type StatsTotal = Record<Summed, number> & {
-  mode: ProfileId;
+  mode: ModeId;
   won: boolean;
   bot: boolean;
   level: BotLevel | null;
@@ -60,7 +60,7 @@ export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCount
   const rows = totals.filter((row) => !row.bot && !row.grouped);
   const groups = totals.filter((row) => !row.bot && row.grouped);
   const modes = Object.fromEntries(
-    Object.keys(PROFILES).map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
+    MODE_IDS.map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
   const total = record(rows);
   const hands = sum(rows, (row) => row.hands);

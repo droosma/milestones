@@ -132,7 +132,7 @@ describe('ProfileScreen', () => {
     const empty: PlayerStats = {
       ...(await fakeStats()),
       total: none,
-      modes: { express: none, flip: none, standard: none },
+      modes: { express: none, flip: none, standard: none, pileup: none },
       winRate: null,
       streak: null,
       longestWinStreak: 0,

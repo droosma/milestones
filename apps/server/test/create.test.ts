@@ -6,13 +6,12 @@ import { describe, expect, it } from 'vitest';
 import {
   type StoredGame,
   appendEvent,
-  getGame,
   getRoom,
   listEvents,
   putGame,
   putRoom,
 } from '../src/storage.js';
-import { ORIGIN, createRoom, signIn as signInAs } from './helpers.js';
+import { ORIGIN, createRoom, signIn as signInAs, getGame } from './helpers.js';
 
 const createGame = (body: string, headers: Record<string, string> = {}) =>
   SELF.fetch(`${ORIGIN}/api/games`, { method: 'POST', headers, body });

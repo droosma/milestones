@@ -2,16 +2,10 @@ import { DurableObject } from 'cloudflare:workers';
 
 import {
   type BotLevel,
-  type GameEvent,
+  type ModeId,
   type PlayerIndex,
-  type ProfileId,
-  activeSeats,
-  applyTimeoutForfeit,
   duelOpponent,
-  newGame,
   nextSeat,
-  notePickups,
-  viewFor,
 } from '@milestones/engine';
 import {
   type ClientMessage,
@@ -35,7 +29,6 @@ import {
   waitingRoom,
 } from './lobby.js';
 import {
-  BOT_DELAY_MS,
   INVITE_RETRY_MS,
   KEEP_FINISHED_MS,
   LIVE_JOIN_MS,
@@ -62,7 +55,7 @@ import {
   removeOpenGameOf,
 } from './openGames.js';
 import { answerPings } from './pings.js';
-import { applyIntent } from './play.js';
+import { type AnyEvent, activeSeats, applyIntent, engineOf } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
 import { notify } from './push.js';
@@ -103,7 +96,7 @@ type SeatInit = { playerId: string; name: string };
 /** The body of the internal `POST /init`, sent by the Worker for a new game
  *  and by a finished room for its rematch. */
 export type InitBody = {
-  mode: ProfileId;
+  mode: ModeId;
   seats: SeatInit[]; // the seats taken at once, from seat 0
   rematchOf: string | null;
   // A game for a friend: who the second seat is kept for, and the time of the
@@ -119,6 +112,8 @@ export type InitBody = {
   present?: string[];
   level?: BotLevel;
   race?: true;
+  // A Pile-up game in which penalties cannot be passed on.
+  passOn?: false;
   // A game for a group, which first waits: `seats` then holds only who made
   // it.
   group?: { size: number; invited: Group['invited']; bots: BotLevel[] };
@@ -191,6 +186,13 @@ const ERROR_TEXT = {
   'block-target-missing': 'Choose who loses a turn',
   'block-target-not-allowed': 'That player cannot be chosen',
   'player-out': 'You are no longer in this game',
+  'penalty-pending': 'Take the penalty or add to it first',
+  'no-penalty': 'There is no penalty to take',
+  'wild-four-not-allowed': 'You hold a card of the color in play',
+  'color-missing': 'Choose a color',
+  'color-not-allowed': 'Only a Wild takes a color',
+  'nothing-to-call': 'You have nothing to call',
+  'nobody-to-catch': 'There is nobody to catch',
   'too-few-cards': 'A group has too few cards',
   'contains-block': 'A Block cannot be part of a meld',
   'no-number-card': 'A meld needs at least one number card',
@@ -254,8 +256,10 @@ const GROUP_FULL = 'This game is full';
 
 /** The events that say how a hand ended: who went out and how, the points and
  *  who starts the next one. */
-const HAND_END_EVENTS: readonly GameEvent['type'][] = [
+const HAND_END_EVENTS: readonly AnyEvent['type'][] = [
   'discarded',
+  'played',
+  'drewCards',
   'wentOut',
   'handEnded',
   'handStarted',
@@ -263,10 +267,13 @@ const HAND_END_EVENTS: readonly GameEvent['type'][] = [
 
 /** A logged `handEnded` from before it said why: without a race, a hand ends by
  *  going out or for lack of cards. */
-const withReason = (event: GameEvent): GameEvent =>
-  event.type === 'handEnded'
-    ? { ...event, reason: event.reason ?? (event.wentOut === null ? 'no-cards' : 'went-out') }
-    : event;
+const withReason = (event: AnyEvent): AnyEvent => {
+  if (event.type !== 'handEnded' || !('penalties' in event)) {
+    return event;
+  }
+  const logged: { wentOut: PlayerIndex | null; reason?: typeof event.reason } = event;
+  return { ...event, reason: logged.reason ?? (logged.wentOut === null ? 'no-cards' : 'went-out') };
+};
 
 /** How the last hand of a running game ended, from the event log; undefined in
  *  the first hand and once the game ended. */
@@ -288,8 +295,8 @@ const botLevel = (room: Room, seat: number = BOT_SEAT): BotLevel =>
 
 /** The events without the lay downs that were taken back: what stayed. A take
  *  back undoes the lay down and the added cards of its turn. */
-function whatStayed(events: GameEvent[]): GameEvent[] {
-  return events.reduce<GameEvent[]>((stayed, event) => {
+function whatStayed(events: AnyEvent[]): AnyEvent[] {
+  return events.reduce<AnyEvent[]>((stayed, event) => {
     if (event.type !== 'tookBack') {
       return [...stayed, event];
     }
@@ -304,15 +311,20 @@ function whatStayed(events: GameEvent[]): GameEvent[] {
 
 /** What the other seats did since the last turn of `seat` ended: its events,
  *  from the event log, without what it took back. */
-function movesSince(storage: DurableObjectStorage, seat: PlayerIndex, group: boolean): GameEvent[] {
-  const since: GameEvent[] = [];
+function movesSince(storage: DurableObjectStorage, seat: PlayerIndex, group: boolean): AnyEvent[] {
+  const since: AnyEvent[] = [];
   for (const { entry } of listEvents(storage).reverse()) {
     if (!('events' in entry)) {
       continue;
     }
     const turnEnded =
       entry.seat === seat &&
-      entry.events.some(({ type }) => type === 'discarded' || type === 'handEnded');
+      entry.events.some(
+        (event) =>
+          event.type === 'discarded' ||
+          event.type === 'handEnded' ||
+          (event.type === 'turnEnded' && event.player === seat),
+      );
     if (turnEnded) {
       break;
     }
@@ -337,8 +349,8 @@ function stateFor(
   room: Room,
   game: StoredGame,
   seat: PlayerIndex,
-  handEnd?: GameEvent[],
-  moves?: GameEvent[],
+  handEnd?: AnyEvent[],
+  moves?: AnyEvent[],
 ): ServerMessage {
   const seatInfo = ({ name, connected, bot, level }: Seat) => ({
     name,
@@ -347,7 +359,7 @@ function stateFor(
   });
   return {
     type: 'state',
-    view: viewFor(game.state, seat),
+    view: engineOf(room.mode).view(game.state, seat),
     seats: room.seats.map(seatInfo),
     deadline: game.deadline,
     seedHash: game.seedHash,
@@ -458,19 +470,16 @@ function deadlineFor(room: Room, game: StoredGame, newTurn: boolean): number | n
     : deadlineAfterMove(turnLengthMs(room), game.deadline, Date.now());
 }
 
-/** Whether a move ended a turn: a discard does (also a Block, which gives the
- *  same player the next turn), and so does the deal of a new hand. */
-const endsTurn = (events: GameEvent[]) =>
-  events.some((event) => event.type === 'discarded' || event.type === 'handStarted');
-
 const botTurn = (room: Room, { state }: StoredGame) =>
   state.status === 'playing' && room.seats[state.current]!.bot === true;
 
-/** The game with the time of the next move of the bot, `delay` from now, when
- *  it is the turn of the bot. */
-function withBotTime(room: Room, stored: StoredGame, delay: number): StoredGame {
+/** The game with the time of the next move of the bot, when it is the turn of
+ *  the bot: after the delay of the engine while somebody `watched`, else at
+ *  once. */
+function withBotTime(room: Room, stored: StoredGame, watched: boolean): StoredGame {
   const game = { ...stored };
   delete game.botAt;
+  const delay = watched ? engineOf(room.mode).botDelay(game.state) : 0;
   return botTurn(room, game) ? { ...game, botAt: Date.now() + delay } : game;
 }
 
@@ -538,6 +547,7 @@ export class GameRoom extends DurableObject<Env> {
       present,
       level,
       race,
+      passOn,
       group,
     } = await request.json<InitBody>();
     // A room has two seats until larger rooms are supported, so a body with
@@ -561,6 +571,7 @@ export class GameRoom extends DurableObject<Env> {
         },
         ...(pace && { pace }),
         ...(race && { race }),
+        ...(passOn === false && { passOn }),
         rematchOf,
         rematchVotes: [],
         rematchGameId: null,
@@ -583,6 +594,7 @@ export class GameRoom extends DurableObject<Env> {
       ...((bot || pace) && { pace: 'relaxed' as const }),
       ...(bot && { level: level ?? 'normal' }),
       ...(race && { race }),
+      ...(passOn === false && { passOn }),
       rematchOf,
       rematchVotes: taken.map(() => false),
       rematchGameId: null,
@@ -843,7 +855,7 @@ export class GameRoom extends DurableObject<Env> {
       this.unlisted = true;
     }
     // With nobody watching, the bot plays on at once.
-    const changed = withBotTime(room, timed, this.joinedSockets().length > 0 ? BOT_DELAY_MS : 0);
+    const changed = withBotTime(room, timed, this.joinedSockets().length > 0);
     // No await between the writes: they are stored together or not at all.
     if (!byDeploy && !isAsync(room)) {
       appendEvent(this.ctx.storage, Date.now(), { type: 'drop', seat });
@@ -986,13 +998,14 @@ export class GameRoom extends DurableObject<Env> {
         sendError(ws, 'claim-too-early');
         return;
       }
-      const forfeited = applyTimeoutForfeit(game.state);
+      const engine = engineOf(room.mode);
+      const forfeited = engine.forfeit(game.state);
       if (!forfeited.ok) {
         throw new Error(`forfeit failed: ${forfeited.error}`);
       }
       const { state, events } = forfeited.value;
       const entry = { type: 'forfeit', seat: game.state.current, events } as const;
-      const newTurn = state.current !== game.state.current || endsTurn(events);
+      const newTurn = state.current !== game.state.current || engine.endsTurn(events);
       // The claim counts as a move, so that the game does not end as idle.
       const movedAt = room.seats.length > 2 ? Date.now() : game.movedAt;
       await this.commit(room, { ...game, state, movedAt }, entry, newTurn);
@@ -1135,6 +1148,7 @@ export class GameRoom extends DurableObject<Env> {
       ...(relaxed && { relaxed: true as const }),
       ...(room.race && { race: room.race }),
       pings: true,
+      ...(room.passOn === false && { passOn: room.passOn }),
     });
   }
 
@@ -1405,6 +1419,7 @@ export class GameRoom extends DurableObject<Env> {
       mode: room.mode,
       rematchOf: room.gameId,
       ...(room.race && { race: room.race }),
+      ...(room.passOn === false && { passOn: room.passOn }),
       ...(second.bot
         ? { seats: [seatInit(room.seats[0]!)], bot: true, level: botLevel(room) }
         : { seats: room.seats.map(seatInit) }),
@@ -1521,7 +1536,7 @@ export class GameRoom extends DurableObject<Env> {
       sendError(ws, 'not-started');
       return;
     }
-    const applied = applyIntent(game, seat, intent);
+    const applied = applyIntent(room.mode, game, seat, intent);
     if (!applied.ok) {
       sendError(ws, applied.error);
       return;
@@ -1538,9 +1553,15 @@ export class GameRoom extends DurableObject<Env> {
       events,
       ...(leftOnTurn && { passedTurn: true as const }),
     } as const;
-    const newTurn = endsTurn(events) || moved.state.current !== game.state.current;
-    // Who resigns from a group out of turn leaves the clock as it is.
-    const aside = !newTurn && intent.type === 'resign';
+    const newTurn =
+      engineOf(room.mode).endsTurn(events) || moved.state.current !== game.state.current;
+    // Who resigns from a group, calls or catches out of turn leaves the clock
+    // as it is.
+    const outOfTurn = seat !== game.state.current;
+    const aside =
+      !newTurn &&
+      (intent.type === 'resign' ||
+        (outOfTurn && (intent.type === 'call' || intent.type === 'catch')));
     await this.commit(room, moved, entry, newTurn, aside);
     if (intent.type === 'resign') {
       await this.ctx.blockConcurrencyWhile(() => this.endWithoutPeople(room));
@@ -1630,11 +1651,10 @@ export class GameRoom extends DurableObject<Env> {
   private async commit(
     room: Room,
     changed: StoredGame,
-    entry: Extract<LogEntry, { events: GameEvent[] }>,
+    entry: Extract<LogEntry, { events: AnyEvent[] }>,
     newTurn: boolean,
     keepDeadline = false,
   ): Promise<void> {
-    const delay = this.joinedSockets().length > 0 ? BOT_DELAY_MS : 0;
     const moved = { ...changed };
     if (newTurn) {
       delete moved.tookBack;
@@ -1659,7 +1679,7 @@ export class GameRoom extends DurableObject<Env> {
         room.seats[BOT_SEAT]!.bot && {
           // What the seat after the bot, which can take the bot's discard, took
           // from the discard pile.
-          picked: notePickups(
+          picked: engineOf(room.mode).notePickups(
             changed.picked ?? [],
             entry.events,
             nextSeat(BOT_SEAT, room.seats.length),
@@ -1679,7 +1699,7 @@ export class GameRoom extends DurableObject<Env> {
       listed && isAsync(room)
         ? { ...timed, rowDue: { at: now + saveDelay(1), attempts: 0 } }
         : timed,
-      delay,
+      this.joinedSockets().length > 0,
     );
     if (finished) {
       // The alarm saves the game if the room restarts before it is saved.
@@ -1765,9 +1785,9 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
       const seat = game.state.current;
-      const { game: played, intent, events } = playBot(game, botLevel(room, seat), seat);
+      const { game: played, intent, events } = playBot(room.mode, game, botLevel(room, seat), seat);
       const entry = { type: 'move', seat, intent, events } as const;
-      const newTurn = endsTurn(events) || played.state.current !== seat;
+      const newTurn = engineOf(room.mode).endsTurn(events) || played.state.current !== seat;
       await this.commit(room, { ...played, movedAt: Date.now() }, entry, newTurn);
     });
     await this.followChange();
@@ -1898,11 +1918,11 @@ export class GameRoom extends DurableObject<Env> {
   private broadcast(
     room: Room,
     game: StoredGame,
-    events: GameEvent[] = [],
+    events: AnyEvent[] = [],
     joining?: {
       socket: WebSocket;
-      handEnd: GameEvent[] | undefined;
-      moves: GameEvent[] | undefined;
+      handEnd: AnyEvent[] | undefined;
+      moves: AnyEvent[] | undefined;
     },
   ): void {
     for (const { socket, seat } of this.joinedSockets()) {
@@ -1926,7 +1946,11 @@ export class GameRoom extends DurableObject<Env> {
     const now = Date.now();
     const deadline = botsOnly(room) ? null : turnEnd(room);
     const dealt: StoredGame = {
-      state: newGame(room.mode, seed, starter, { race: room.race, players: room.seats.length }),
+      state: engineOf(room.mode).deal(seed, starter, {
+        race: room.race,
+        passOn: room.passOn,
+        players: room.seats.length,
+      }),
       seed,
       seedHash,
       deadline,
@@ -1939,13 +1963,14 @@ export class GameRoom extends DurableObject<Env> {
     this.unlisted = !botsOnly(room) || room.group !== undefined;
     // The delay also when nobody is there yet: the player connects just after
     // the game is created, and sees the bot start.
-    const game = withBotTime(room, dealt, BOT_DELAY_MS);
+    const game = withBotTime(room, dealt, true);
     // No await between the writes: they are stored together or not at all.
     appendEvent(this.ctx.storage, Date.now(), {
       type: 'deal',
       starter,
       ...(room.race && { race: room.race }),
       ...(room.seats.length > 2 && { players: room.seats.length }),
+      ...(room.passOn === false && { passOn: room.passOn }),
     });
     await Promise.all([
       putRoom(this.ctx.storage, room),
@@ -2001,7 +2026,7 @@ export class GameRoom extends DurableObject<Env> {
       }
       const seat = activeSeats(game.state).at(-1)!;
       const intent: Intent = { type: 'resign' };
-      const applied = applyIntent(game, seat, intent);
+      const applied = applyIntent(room.mode, game, seat, intent);
       if (!applied.ok) {
         throw new Error(`a bot could not resign: ${applied.error}`);
       }
@@ -2394,6 +2419,7 @@ export class GameRoom extends DurableObject<Env> {
     const gameId = id.toString();
     const { mode, race } = room;
     const { pace, size } = room.group!;
+    const { passOn } = room;
     const askerId = room.seats[seat]!.playerId!;
     const name = room.seats[seat]!.name!;
     const askedAt = Date.now();
@@ -2420,6 +2446,7 @@ export class GameRoom extends DurableObject<Env> {
         group: { size, invited, bots },
         ...(pace && { pace }),
         ...(race && { race }),
+        ...(passOn === false && { passOn }),
       };
       const response = await this.env.GAME_ROOM.get(id).fetch('https://room/init', {
         method: 'POST',
