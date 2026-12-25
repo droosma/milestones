@@ -1455,7 +1455,7 @@ export class GameRoom extends DurableObject<Env> {
    *  from its log. */
   private gameOverFor(
     room: Room,
-    { state, seed }: StoredGame,
+    { state, seed, left }: StoredGame,
     seat: PlayerIndex,
   ): Extract<ServerMessage, { type: 'gameOver' }> {
     room.summaries ??= summarize(listEvents(this.ctx.storage), room.seats.length);
@@ -1471,6 +1471,7 @@ export class GameRoom extends DurableObject<Env> {
       ...room.record,
       ...(room.race && { race: room.race }),
       ...(room.seats.length > 2 && { places: places(state) }),
+      ...(left && { left }),
     };
   }
 

@@ -465,7 +465,11 @@ describe('a whole game of a group', () => {
         expect(stats).toMatchObject({ total: { games: 0 }, winRate: null, streak: null });
         expect(await open(player)).toEqual([]);
         const [finished] = (await myGames(player)).finished;
+        const names = ['Ana', 'Bo', 'Cy'].filter((_, other) => other !== seat);
         expect(finished).toMatchObject({ players: 3, friend: 'none' });
+        expect([...finished!.others!].sort()).toEqual(names);
+        expect(finished!.opponent).toBe(finished!.others!.join(', '));
+        expect(over.left).toBeUndefined();
       }
     },
     GAME_TIMEOUT_MS,
@@ -569,6 +573,7 @@ describe('a player who leaves or does not respond', () => {
       // Their account can go while the others play.
       await deletePlayer(env.DB, table.who[absent]!.id);
       await playOut(table, table.clients);
+      expect((await until(claimer, 'gameOver')).left).toEqual([absent]);
       for (const [seat, player] of table.who.entries()) {
         if (seat === absent) continue;
         await vi.waitFor(async () => expect((await myStats(player)).group.games).toBe(1));

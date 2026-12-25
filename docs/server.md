@@ -377,7 +377,9 @@ The games of the signed-in player. Answers:
     were dealt. `friend` says what the
     opponent is: `friend`, `asked` (by this player, also when they declined) or
     `none`. `pace` is `relaxed` for a relaxed game between two players, and
-    absent otherwise.
+    absent otherwise. A game of three or more has `players`, the number of seats,
+    and `opponent` names the others who have an account; `others` holds those
+    names one by one, except against bots alone.
   - `rematches`: `{ "gameId", "mode", "opponent", "endsAt", "pace"? }` for each
     [rematch request](#rematch-requests) that waits for this player, newest
     first. `gameId` is the finished game, `opponent` the player who asks and
@@ -1529,6 +1531,8 @@ The end of the game.
 | `endedAt`        | the time of the change that ended the game, epoch ms      |
 | `handPenalties`  | per scored hand, in play order, the penalties by seat     |
 | `race`?          | `true`                                                    |
+| `places`?        | in a [group](#groups), the place of each seat             |
+| `left`?          | in a group, the seats that resigned or were gone without  |
 
 `summary` never holds the numbers of the opponent. `startedAt`, `endedAt` and
 `handPenalties` are the same for both seats: `recordOf` in
