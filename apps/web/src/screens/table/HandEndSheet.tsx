@@ -1,7 +1,7 @@
 import { useContext, useId } from 'react';
 import type { JSX } from 'react';
 
-import { type PlayerIndex, rankPlaces } from '@milestones/engine';
+import { getProfile, type PlayerIndex, rankPlaces } from '@milestones/engine';
 
 import {
   GameContext,
@@ -54,10 +54,18 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
   const scores: HandScore[] = [summary.you, ...summary.opponents];
   const isOut = (seat: number): boolean =>
     (seat === 0 ? view.you.out : view.opponents[seat - 1]?.out) === true;
-  // A group is listed by where everybody stands; who left comes last.
+  const last = getProfile(view.mode).milestones.length;
+  /** The milestone a player is ranked by; who left comes last. In sudden death
+   *  "out" also means not in the deciding hand, and everybody in it has
+   *  completed the last milestone, as in `places` of the server. */
+  const rankedBy = (milestone: number, seat: number): number => {
+    if (!summary.suddenDeath) return isOut(seat) ? 0 : milestone;
+    return isOut(seat) ? milestone : last + 1;
+  };
+  // A group is listed by where everybody stands.
   const places = rankPlaces(
     scores.map(({ milestone, total }, seat) => ({
-      milestone: isOut(seat) ? 0 : milestone,
+      milestone: rankedBy(milestone, seat),
       penalty: total,
     })),
   );

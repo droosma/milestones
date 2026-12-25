@@ -187,6 +187,43 @@ describe('the table of a group', () => {
     expect(screen.getByText('Ben went out')).toBeDefined();
   });
 
+  it('ranks who completed the last milestone first after a tie, as the result does', () => {
+    const client = createFakeGameClient('group-6-hand-end');
+    const view = client.view();
+    const summary = view.handSummary!;
+    const [mira, ben, noor] = view.opponents;
+    const score = (total: number, milestone: number, advanced: boolean) => ({
+      ...summary.you,
+      total,
+      milestone,
+      advanced,
+    });
+    // Standard has 10 milestones. You and Mira are tied and set back to the
+    // last one; Ben completed it with more points, and Noor is still on it.
+    renderTable(
+      withView(client, {
+        mode: 'standard',
+        opponents: [mira!, { ...ben!, out: true }, { ...noor!, out: true }],
+        handSummary: {
+          ...summary,
+          suddenDeath: true,
+          you: score(40, 10, true),
+          opponents: [score(40, 10, true), score(60, 11, true), score(5, 10, false)],
+        },
+      }),
+    );
+
+    const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
+    expect(rows.map((row) => row.getAttribute('data-anchor'))).toEqual([
+      'milestone-0',
+      'milestone-1',
+      'milestone-2',
+      'milestone-3',
+    ]);
+    expect(rows[0]!.textContent).toContain('1. You');
+    expect(rows[1]!.textContent).toContain('1. Mira');
+  });
+
   it('lists everybody on the result, with place, parts of the points and who is out', () => {
     render(<ResultView client={createFakeGameClient('group-3-win')} />);
 

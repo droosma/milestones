@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { newGame, viewFor } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -484,5 +484,56 @@ describe('the rematch of a group', () => {
     server(over('g2', true));
 
     expect(window.location.hash).toBe('#/game/g2');
+  });
+});
+
+describe('adding and blocking the players of a group', () => {
+  // You sit on seat 1 of the server, so no seat of the screen is a server seat.
+  const three: ServerMessage = {
+    ...state,
+    view: viewFor(newGame('express', 'seed', 0, { players: 3 }), 1),
+    seats: [{ ...seat, name: 'Cy' }, seat, { ...seat, name: 'Ben' }],
+  };
+  const over: ServerMessage = {
+    ...(gameOver(null) as Extract<ServerMessage, { type: 'gameOver' }>),
+    rematchVotes: [false, false, false],
+    handPenalties: [[20, 0, 20]],
+    places: [2, 1, 2],
+  };
+
+  it.each([
+    ['the game menu', 'menu-group', [three]],
+    ['the result', 'result-group', [three, over]],
+  ] as const)('names each of them by their server seat on %s', async (where, gameId, messages) => {
+    const askFriend = vi.fn(async () => ({ ok: true as const, friend: 'asked' as const }));
+    const block = vi.fn(async () => 'blocked' as const);
+    const user = userEvent.setup();
+    renderInPlayer(
+      <GameScreen gameId={gameId} playerId="p1" name="Ana" socketFactory={factory} />,
+      { friendStatus: async () => 'none', askFriend, block },
+    );
+    act(() => {
+      socket().open();
+    });
+    server({ type: 'joined', seat: 1, gameId, opponentName: null }, ...messages);
+    if (where === 'the game menu') {
+      await user.click(screen.getByRole('button', { name: 'Game menu' }));
+    }
+
+    for (const [name, serverSeat] of [
+      ['Ben', 2],
+      ['Cy', 0],
+    ] as const) {
+      await user.click(await screen.findByRole('button', { name: `Add ${name}` }));
+      expect(askFriend).toHaveBeenLastCalledWith(gameId, serverSeat);
+
+      await user.click(screen.getByRole('button', { name: `Block ${name}` }));
+      const sheet = screen.getByRole('dialog');
+      await user.click(within(sheet).getByRole('button', { name: `Block ${name}` }));
+      expect(block).toHaveBeenLastCalledWith(gameId, serverSeat);
+      expect(await screen.findByText(`${name} is blocked`)).toBeDefined();
+    }
+    expect(askFriend).toHaveBeenCalledTimes(2);
+    expect(block).toHaveBeenCalledTimes(2);
   });
 });
