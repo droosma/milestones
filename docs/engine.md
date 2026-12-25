@@ -26,15 +26,14 @@ rules built it.
 
 From `cards.ts`.
 
-| Function                                                                   | What it does                                                                                                                                                           |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createDeck(deck: DeckId): Card[]`                                         | Builds an unshuffled deck: `'classic'` (108), `'express'` (54) or `'flip'` (104 double-sided cards). Card ids run from 0 in a fixed order.                             |
-| `faceOf(card: Card, side: Side): Face`                                     | The face in play: `card.front` for `'color'`, `card.back` for `'wild'` (falling back to the front when there is no back).                                              |
-| `penaltyParts(faces: readonly Face[], scoring: ScoringTable): PointPart[]` | How the penalty of `faces` is made up: one `{ kind, count, value }` per kind that is there (`low`, `high`, `wild`, `block`), highest value first.                      |
-| `penaltyPoints(face: Face, scoring: ScoringTable): number`                 | Penalty for a face left in hand: `low` for numbers 1–9, `high` for 10–12, `wild` for any wild face, `block` for a block.                                               |
-| `rankPlaces(standings: readonly Standing[]): number[]`                     | The place of each entry of a group (`Standing`: `winner?`, `milestone`, `penalty`): the winner first, then by milestones and then points; equal entries share a place. |
-| `isNumber(face: Face): face is NumberFace`                                 | Type guard for number faces.                                                                                                                                           |
-| `faceLabel(face: Face): string`                                            | Short label for logs and tests: `"amber-7"`, `"any-7"`, `"wild"`, `"amber-wild"`, `"block"`.                                                                           |
+| Function                                                                   | What it does                                                                                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDeck(deck: DeckId): Card[]`                                         | Builds an unshuffled deck: `'classic'` (108), `'express'` (54) or `'flip'` (104 double-sided cards). Card ids run from 0 in a fixed order.        |
+| `faceOf(card: Card, side: Side): Face`                                     | The face in play: `card.front` for `'color'`, `card.back` for `'wild'` (falling back to the front when there is no back).                         |
+| `penaltyParts(faces: readonly Face[], scoring: ScoringTable): PointPart[]` | How the penalty of `faces` is made up: one `{ kind, count, value }` per kind that is there (`low`, `high`, `wild`, `block`), highest value first. |
+| `penaltyPoints(face: Face, scoring: ScoringTable): number`                 | Penalty for a face left in hand: `low` for numbers 1–9, `high` for 10–12, `wild` for any wild face, `block` for a block.                          |
+| `isNumber(face: Face): face is NumberFace`                                 | Type guard for number faces.                                                                                                                      |
+| `faceLabel(face: Face): string`                                            | Short label for logs and tests: `"amber-7"`, `"any-7"`, `"wild"`, `"amber-wild"`, `"block"`.                                                      |
 
 Key types: `Color` (`'amber' | 'teal' | 'violet' | 'coral'`; the `COLORS`
 constant lists the four), `Side` (`'color' | 'wild'`), `Face` (`NumberFace`
@@ -445,9 +444,10 @@ for the second time in the same hand, or neither pile can supply a draw —
 next one. All functions are pure: they return a new state and
 never mutate their input.
 
-| Function                                                               | What it does                                                                                                        |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `endHand(state: GameState): { state: GameState; events: GameEvent[] }` | Ends the hand `state` is in: scores the hands, advances the players, ends the game on a win or deals the next hand. |
+| Function                                                               | What it does                                                                                                                                                           |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `endHand(state: GameState): { state: GameState; events: GameEvent[] }` | Ends the hand `state` is in: scores the hands, advances the players, ends the game on a win or deals the next hand.                                                    |
+| `rankPlaces(standings: readonly Standing[]): number[]`                 | The place of each entry of a group (`Standing`: `winner?`, `milestone`, `penalty`): the winner first, then by milestones and then points; equal entries share a place. |
 
 What `endHand` does, in order:
 
