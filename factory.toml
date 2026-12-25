@@ -13,7 +13,7 @@ model = "sonnet"
 
 # Each role has its own table. Set [agent.reviewer] model or command to run the pull
 # request review. Set [agent.<role>] command to replace the harness command for one role.
-# Placeholders: {prompt} {prompt_file} {cwd} {branch} {issue.number} {issue.title}
+# Placeholders: {prompt} {prompt_file} {cwd} {branch} {item.number} {item.title}
 # {model} {session_id}
 # [agent.reviewer]
 # model = "fusion"
@@ -29,7 +29,7 @@ wip_limit = 3
 # Launcher that opens the agent terminals: "herdr" or "none".
 launcher = "herdr"
 # npm ci runs once the foundation task has added package-lock.json.
-warmup_command = [["apm", "install"], ["sh", "-c", "if [ -f package-lock.json ]; then npm ci; fi"]]
+warmup_command = [["sh", "-c", "if [ -f package-lock.json ]; then npm ci; fi"]]
 
 [verify]
 # Deterministic verification suite (example):
