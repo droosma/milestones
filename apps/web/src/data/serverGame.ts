@@ -571,6 +571,10 @@ export function createServerGameClient(
         } else {
           secondsLeft = turnSeconds;
         }
+        // A block of the last hand is over.
+        if (latest !== null && message.view.handNumber !== latest.view.handNumber) {
+          blockedBy = null;
+        }
         latest = message;
         if (
           otherSeats(message.view.you, message.view.players.length).every(

@@ -6,7 +6,7 @@ import {
   type ProfileId,
   getProfile,
 } from '@milestones/engine';
-import { type AlreadyInvited, LiveSearchQuery } from '@milestones/protocol';
+import { type AlreadyInvited, LiveSearchQuery, PlayerIndex } from '@milestones/protocol';
 import { z } from 'zod';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
@@ -371,10 +371,12 @@ function withCookie(response: Response, setCookie: string | null): Response {
 
 const forbidden = () => new Response('Forbidden', { status: 403 });
 
-/** `?seat=` names one player of a group; anything else names nobody. */
-function seatParam(url: URL): number | undefined {
+/** `?seat=` names one player of a group; null when it is no seat at all. */
+function seatParam(url: URL): z.infer<typeof PlayerIndex> | null | undefined {
   const seat = url.searchParams.get('seat');
-  return seat === null ? undefined : Number(seat);
+  if (seat === null) return undefined;
+  const parsed = PlayerIndex.safeParse(/^\d$/.test(seat) ? Number(seat) : null);
+  return parsed.success ? parsed.data : null;
 }
 
 export default {
@@ -476,11 +478,12 @@ export default {
     }
     const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
     if (friendOfGame !== undefined && request.method === 'POST') {
-      return forPlayer(request, env, (player) =>
-        sameOrigin(request, env)
-          ? postGameFriend(env, friendOfGame, player, ctx, seatParam(new URL(request.url)))
-          : forbidden(),
-      );
+      const seat = seatParam(new URL(request.url));
+      return forPlayer(request, env, (player) => {
+        if (!sameOrigin(request, env)) return forbidden();
+        if (seat === null) return Response.json({ error: 'invalid-seat' }, { status: 400 });
+        return postGameFriend(env, friendOfGame, player, ctx, seat);
+      });
     }
     if (request.method === 'GET' && pathname === '/api/me/friends') {
       return forPlayer(request, env, (player) => getMyFriends(env, player));

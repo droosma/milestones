@@ -103,8 +103,11 @@ app counts seats from yours: 0 is you, 1 and up the others in the order of play.
 - A rematch opens a new waiting room; only who asked goes there.
 
 The fake scenes `group-3`, `group-4`, `group-6`, `group-flip-6`,
-`group-3-hand-end`, `group-6-hand-end`, `group-3-win` and `group-6-win` show a
-group on `#/table` and `#/result`. Starting a group in the app is not there yet.
+`group-6-ready`, `group-flip-6-ready`, `group-3-hand-end`, `group-6-hand-end`,
+`group-3-win` and `group-6-win` show a
+group on `#/table` and `#/result`. `e2e/group-layout.spec.ts` checks the two
+`-ready` scenes at 360 x 640 in a browser. Starting a group in the app is not
+there yet.
 
 ### Waiting
 

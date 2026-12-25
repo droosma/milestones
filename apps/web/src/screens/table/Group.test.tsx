@@ -144,7 +144,7 @@ describe('the table of a group', () => {
     const claim = vi.spyOn(client, 'claimTimeout');
     renderTable(client);
 
-    expect(screen.getByText('Ben has not played for a while')).toBeDefined();
+    expect(screen.getByText('Ben has not played for a while · you are next')).toBeDefined();
     await user.click(screen.getByRole('button', { name: 'Go on without Ben' }));
     expect(
       screen.getByText('Go on without Ben? Ben is out, with a loss and a strike.'),
@@ -162,6 +162,25 @@ describe('the table of a group', () => {
 
     expect(screen.getByText('Mira K. blocked you')).toBeDefined();
     expect(screen.getByText('Ben is playing · you are next')).toBeDefined();
+  });
+
+  it('still says who plays and who comes next after your lay down in a race', () => {
+    const client = createFakeGameClient('group-3');
+    const view = client.view();
+    const done = {
+      race: true as const,
+      step: 'done' as const,
+      turn: 2 as const,
+      you: { ...view.you, laidDown: true },
+    };
+    renderTable(withView(client, done));
+    expect(screen.getByRole('status').textContent).toContain(
+      'Ben is playing · you are next. You are done.',
+    );
+
+    cleanup();
+    renderTable(withView(client, { ...done, deadline: 0 }));
+    expect(screen.getByText('Ben has not played for a while · you are next')).toBeDefined();
   });
 
   it('lists everybody after a hand, by place', () => {

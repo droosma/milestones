@@ -111,7 +111,11 @@ export function finalMove(before: Picture, after: TableView): Motion[] {
   if (target === undefined) {
     return [];
   }
-  // Of a group, only your own cards can be followed to the end.
+  // Of a group, only your own cards can be followed to the end: `theirs` holds
+  // the hand of the one opponent shown in Flip, who may not be who went out.
+  if (before.view.opponents.length > 1 && summary.wentOut !== 0) {
+    return [];
+  }
   const keys =
     summary.wentOut === 0
       ? before.view.you.hand.map((card) => `card-${card.id}`)

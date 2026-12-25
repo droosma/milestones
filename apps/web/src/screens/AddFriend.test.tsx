@@ -121,6 +121,31 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
   });
 });
 
+describe('Add friend that comes back', () => {
+  it('keeps the answer when it is shown again', async () => {
+    const client = {
+      ...createFakeStatsClient(),
+      askFriend: async () => ({ ok: true as const, friend: 'asked' as const }),
+    };
+    const view = (
+      <PlayerProvider client={createFakePlayerClient()}>
+        <StatsProvider client={client}>
+          <AddFriend gameId="done" seat={2} status="none" opponent="Ben" />
+        </StatsProvider>
+      </PlayerProvider>
+    );
+    const first = render(view);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Ben' }));
+    await screen.findByText('Request sent');
+    first.unmount();
+
+    render(view);
+
+    expect(screen.getByText('Request sent')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Add Ben' })).toBeNull();
+  });
+});
+
 describe('Add friend after a failed ask', () => {
   it.each(['asked', 'friend'] as const)(
     'drops the message once a refresh says %s',

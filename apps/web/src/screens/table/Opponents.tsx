@@ -83,7 +83,7 @@ function Tile(props: {
     opponent.laidDown && 'laid down',
     opponent.blocked && 'blocked',
     opponent.out && 'out',
-  ].filter((flag) => flag !== false && flag !== undefined);
+  ].filter((flag) => typeof flag === 'string');
   const label = [
     opponent.name,
     cards(opponent.handCount),
@@ -121,9 +121,12 @@ function Tile(props: {
         {cards(opponent.handCount)}
         {!race && ` · ${opponent.points} pts`}
       </span>
-      <span className={styles.numbers}>
+      <span className={`${styles.numbers} ${styles.status}`}>
         M{opponent.milestone}
-        {flags.length > 0 && <span className={styles.flags}> · {flags.join(' · ')}</span>}
+        {/* 'blocked' and 'out' first: they matter most on a narrow tile. */}
+        {flags.length > 0 && (
+          <span className={styles.flags}> · {flags.toReversed().join(' · ')}</span>
+        )}
       </span>
     </>
   );
