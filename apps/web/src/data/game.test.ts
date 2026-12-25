@@ -101,6 +101,7 @@ describe('createFakeGameClient', () => {
       'group-6',
       'group-6-full',
       'group-6-hand-end',
+      'group-6-long',
       'group-6-ready',
       'group-6-win',
       'group-flip-6',

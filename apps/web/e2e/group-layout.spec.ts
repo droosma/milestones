@@ -81,6 +81,38 @@ for (const [width, height] of [
   }
 }
 
+test('a long group overlaps and stays in its column', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play as Ana' }).click();
+  await expect(page.getByRole('button', { name: /^Express/ })).toBeVisible();
+  await page.goto('/#/table?scene=group-6-long');
+  const areas = page.locator('[data-zone="melds"][role="group"]');
+  await expect(areas).toHaveCount(6);
+  const found = await areas.evaluateAll((columns) =>
+    columns.map((column) => {
+      const bounds = column.parentElement!.getBoundingClientRect();
+      const long = [...column.firstElementChild!.querySelectorAll('[data-card]')].map((card) =>
+        card.getBoundingClientRect(),
+      );
+      return {
+        cards: long.length,
+        lines: new Set(long.map((card) => card.top)).size,
+        overlaps: long[1]!.left < long[0]!.right,
+        outside: [...column.querySelectorAll('[data-card]')].filter((card) => {
+          const box = card.getBoundingClientRect();
+          return box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5;
+        }).length,
+      };
+    }),
+  );
+  // Your own groups stand beside the piles, which has room for all 12 cards.
+  const opponents = found.filter((_, at) => at < 5);
+  expect(opponents).toEqual(Array(5).fill({ cards: 12, lines: 1, overlaps: true, outside: 0 }));
+  expect(found[5]).toMatchObject({ cards: 12, lines: 1, outside: 0 });
+  await page.screenshot({ path: test.info().outputPath('long.png') });
+});
+
 for (const scene of ['group-6', 'group-flip-6']) {
   test(`${scene} keeps the hand and the buttons in view`, async ({ page }) => {
     await page.goto('/');

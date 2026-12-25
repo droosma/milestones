@@ -543,6 +543,33 @@ function groupFull(players: number): SceneData {
   };
 }
 
+/** The full groups, but the first group of everybody is a run of 12 cards: it
+ *  does not fit in a column of a wide window without overlap. */
+function groupLong(players: number): SceneData {
+  const base = groupFull(players);
+  const pick = makePicker(createDeck('classic'));
+  const faces = Array.from({ length: 12 }, (_, at) =>
+    pick('color', (face) => face.kind === 'number' && face.value === at + 1),
+  );
+  const run = (seat: number) => {
+    const cards = faces.map((card, at) => ({ ...card, id: 2000 + seat * 20 + at }));
+    const meld = formMeld({ kind: 'run', size: 12 }, cards, 'color');
+    if (!meld.ok) {
+      throw new Error('scene: the cards do not form a run');
+    }
+    return meld.value;
+  };
+  const long = (melds: SceneData['you']['melds'], seat: number) => [run(seat), ...melds.slice(1)];
+  return {
+    ...base,
+    you: { ...base.you, melds: long(base.you.melds, 0) },
+    opponents: base.opponents.map((opponent, index) => ({
+      ...opponent,
+      melds: long(opponent.melds, index + 1),
+    })),
+  };
+}
+
 /** The result of a group: the first opponent won, the last one left. */
 function groupWin(players: number): SceneData {
   const base = group(players);
@@ -599,6 +626,7 @@ export const SCENES: Record<string, () => SceneData> = {
   'group-3-full': () => groupFull(3),
   'group-4-full': () => groupFull(4),
   'group-6-full': () => groupFull(6),
+  'group-6-long': () => groupLong(6),
   'group-3-win': () => groupWin(3),
   'group-6-win': () => groupWin(6),
 };

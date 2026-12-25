@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +40,7 @@ const discardBlock = async (user: ReturnType<typeof userEvent.setup>): Promise<v
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('the table of a group', () => {
@@ -101,6 +102,29 @@ describe('the table of a group', () => {
     await user.click(screen.getByRole('button', { name: `Hit ${name}'s meld 1` }));
 
     expect(hit.mock.calls[0]!.slice(1, 3)).toEqual([owner, 0]);
+  });
+
+  it('marks the edges of a column with more groups above or below', () => {
+    vi.stubGlobal('innerWidth', 1366);
+    // jsdom has no layout: 300 px of groups in a column of 100 px.
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(300);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    renderTable(createFakeGameClient('group-4'));
+    const area = screen.getByRole('group', { name: "Mira K.'s laid-down melds" }).parentElement!;
+    const edges = () => [
+      area.hasAttribute('data-more-above'),
+      area.hasAttribute('data-more-below'),
+    ];
+    const scrollTo = (top: number) => {
+      Object.defineProperty(area, 'scrollTop', { configurable: true, value: top });
+      fireEvent.scroll(area);
+    };
+
+    expect(edges()).toEqual([false, true]);
+    scrollTo(100);
+    expect(edges()).toEqual([true, true]);
+    scrollTo(200);
+    expect(edges()).toEqual([true, false]);
   });
 
   it('asks who loses a turn to a Block, and Cancel keeps the card', async () => {
