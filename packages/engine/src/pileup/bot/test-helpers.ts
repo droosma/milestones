@@ -43,16 +43,22 @@ function step(state: PileState, levels: readonly BotLevel[]): PileState {
   throw new Error('no bot moved');
 }
 
-export function winShare(strong: BotLevel, weak: BotLevel, players: number, hands: number): number {
+export function winShare(
+  strong: BotLevel,
+  weak: BotLevel,
+  players: number,
+  games: number,
+  { race = true }: PileGameOptions = {},
+): number {
   let wins = 0;
-  for (let hand = 0; hand < hands; hand++) {
+  for (let game = 0; game < games; game++) {
     const levels = Array.from({ length: players }, (_, seat) =>
-      (seat + hand) % 2 === 0 ? strong : weak,
+      (seat + game) % 2 === 0 ? strong : weak,
     );
-    const deal = Math.floor(hand / 2);
+    const deal = Math.floor(game / 2);
     const starter = (deal % players) as PlayerIndex;
-    const { winner } = playBots(`strength-${deal}`, levels, { race: true }, starter);
+    const { winner } = playBots(`strength-${deal}`, levels, { race }, starter);
     wins += levels[winner!] === strong ? 1 : 0;
   }
-  return wins / hands;
+  return wins / games;
 }

@@ -180,6 +180,27 @@ describe('the Hard bot', () => {
     expect(act(state, 'normal')).toMatchObject({ type: 'play' });
   });
 
+  it('plays a held back +2 or Turn instead of drawing when only a Wild else fits', () => {
+    const keeping = facing(
+      [
+        ['amber-plusTwo', 'wild', 'coral-1', 'coral-2'],
+        ['teal-1', 'teal-2', 'teal-3', 'teal-4'],
+        ['violet-1', 'violet-2'],
+      ],
+      'amber-5',
+    );
+    expect(played(keeping, 'hard')).toBe('amber-plusTwo');
+    const turning = facing(
+      [
+        ['amber-turn', 'wild', 'coral-1', 'coral-2'],
+        ['teal-1', 'teal-2', 'teal-3', 'teal-4'],
+        ['violet-1', 'violet-2', 'violet-3'],
+      ],
+      'amber-5',
+    );
+    expect(played(turning, 'hard')).toBe('amber-turn');
+  });
+
   it('always catches an exposed player', () => {
     const state = play(facing([['amber-1', 'coral-2'], ...spares(1)], 'amber-5'), 'amber-1').state;
     const seen = answers(state, 'hard', (turn) => act(turn, 'hard', 1)?.type);
