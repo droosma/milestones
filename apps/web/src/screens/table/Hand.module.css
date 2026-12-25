@@ -390,7 +390,7 @@
   }
 
   /* Your groups in a game of three and more: one line for each. */
-  .meldAreaFilled > [data-zone='melds'] {
+  [data-group] .meldAreaFilled > [data-zone='melds'] {
     flex: 1;
     min-width: 0;
   }
