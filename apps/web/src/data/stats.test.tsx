@@ -55,7 +55,7 @@ function renderWithClient<T>(hook: () => T, client: StatsClient = createStatsCli
 }
 
 describe.each([
-  ['useStats', useStats, '/api/me/stats', () => SAMPLE.stats(), undefined],
+  ['useStats', useStats, '/api/me/stats', () => SAMPLE.stats(), {}],
   [
     'useMyGames',
     useMyGames,
@@ -71,19 +71,22 @@ describe.each([
     await waitFor(() => {
       expect(seen.value).toEqual({ status: 'ready', data });
     });
-    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}${path}`, init);
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}${path}`, {
+      ...init,
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it.each([
-    ['a 500', () => new Response('Oops', { status: 500 })],
-    ['a network error', () => new TypeError('Failed to fetch')],
-    ['a reply that does not fit the schema', () => Response.json({ open: 'none' })],
-    ['a reply that is not JSON', () => new Response('<html>')],
-  ])('is failed on %s', async (_, answer) => {
+    ['a 500', () => new Response('Oops', { status: 500 }), false],
+    ['a network error', () => new TypeError('Failed to fetch'), true],
+    ['a reply that does not fit the schema', () => Response.json({ open: 'none' }), false],
+    ['a reply that is not JSON', () => new Response('<html>'), false],
+  ])('is failed on %s', async (_, answer, noConnection) => {
     stubFetch(answer);
     const { seen } = renderWithClient<unknown>(useHook);
     await waitFor(() => {
-      expect(seen.value).toEqual({ status: 'failed' });
+      expect(seen.value).toEqual({ status: 'failed', noConnection });
     });
   });
 
@@ -128,7 +131,9 @@ describe('the sign of life', () => {
 
     await createStatsClient().games();
 
-    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me/games`, undefined);
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me/games`, {
+      signal: expect.any(AbortSignal),
+    });
   });
 });
 

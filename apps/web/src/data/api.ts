@@ -27,10 +27,33 @@ export function forgetTestPlayer(): void {
   }
 }
 
+/** How long a request waits for the server before it counts as failed. */
+export const READ_LIMIT_MS = 10_000;
+export const CHANGE_LIMIT_MS = 15_000;
+
+/** The one way to the server's `/api/`: `fetch` with a time limit, which also
+ *  covers the body. A `signal` of the caller takes the place of the limit. */
+export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const limit = new AbortController();
+  const reads = (init?.method ?? 'GET') === 'GET';
+  setTimeout(
+    () => limit.abort(new DOMException('The server did not answer', 'TimeoutError')),
+    reads ? READ_LIMIT_MS : CHANGE_LIMIT_MS,
+  );
+  return fetch(apiUrl(path), { ...init, signal: init?.signal ?? limit.signal });
+}
+
+/** Whether a request failed because no answer came: a network error or a limit. */
+export const isNoAnswer = (error: unknown): boolean =>
+  error instanceof TypeError ||
+  (error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name));
+
+export const NO_CONNECTION = 'No connection';
+
 /** Whether the server allows the developer sign-in. Any failure means no. */
 export async function devSignInOffered(): Promise<boolean> {
   try {
-    const response = await fetch(apiUrl('/api/auth/config'));
+    const response = await apiFetch('/api/auth/config');
     return response.ok && ((await response.json()) as { dev?: unknown }).dev === true;
   } catch {
     return false;

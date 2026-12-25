@@ -3,7 +3,7 @@
 
 import { FriendAsked, FriendLimit, FriendState, type FriendStatus } from '@milestones/protocol';
 
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isSignedOut } from './api';
 
 export type AskResult =
   | { ok: true; friend: FriendAsked['friend'] }
@@ -17,7 +17,7 @@ export type AcceptFriendResult =
 
 export type RemoveResult = 'removed' | 'signed-out' | 'failed';
 
-const path = (id: string): string => apiUrl(`/api/me/friends/${id}`);
+const path = (id: string): string => `/api/me/friends/${id}`;
 
 /** Why a limit stopped a request or an accept. `name` is the other player. */
 export function limitText({ error, player }: FriendLimit, name: string): string {
@@ -30,7 +30,7 @@ export function limitText({ error, player }: FriendLimit, name: string): string 
 export async function askFriend(gameId: string, seat?: number): Promise<AskResult> {
   try {
     const query = seat === undefined ? '' : `?seat=${seat}`;
-    const response = await fetch(apiUrl(`/api/games/${gameId}/friend${query}`), { method: 'POST' });
+    const response = await apiFetch(`/api/games/${gameId}/friend${query}`, { method: 'POST' });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 409) {
       const body = (await response.json()) as { error?: unknown };
@@ -48,7 +48,7 @@ export async function askFriend(gameId: string, seat?: number): Promise<AskResul
  *  does not say: asking again changes nothing. */
 export async function friendStatus(gameId: string, seat: number): Promise<FriendStatus> {
   try {
-    const response = await fetch(apiUrl(`/api/games/${gameId}/friend?seat=${seat}`));
+    const response = await apiFetch(`/api/games/${gameId}/friend?seat=${seat}`);
     return response.ok ? FriendState.parse(await response.json()).friend : 'none';
   } catch {
     return 'none';
@@ -58,7 +58,7 @@ export async function friendStatus(gameId: string, seat: number): Promise<Friend
 /** Accepts the friend request `id`. */
 export async function acceptFriend(id: string): Promise<AcceptFriendResult> {
   try {
-    const response = await fetch(path(id), { method: 'POST' });
+    const response = await apiFetch(path(id), { method: 'POST' });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 404) return { ok: false, reason: 'over' };
     if (response.status === 409) {
@@ -74,7 +74,7 @@ export async function acceptFriend(id: string): Promise<AcceptFriendResult> {
  *  counts as removed. */
 export async function removeFriend(id: string): Promise<RemoveResult> {
   try {
-    const response = await fetch(path(id), { method: 'DELETE' });
+    const response = await apiFetch(path(id), { method: 'DELETE' });
     if (isSignedOut(response)) return 'signed-out';
     return response.ok || response.status === 404 ? 'removed' : 'failed';
   } catch {

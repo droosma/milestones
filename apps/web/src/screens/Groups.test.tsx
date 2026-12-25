@@ -235,7 +235,7 @@ describe('Play with friends', () => {
       () => {
         throw new TypeError('offline');
       },
-      'Could not create the game. Try again.',
+      'No connection. Could not create the game. Try again.',
     ],
   ])('says why no group was made after %s and can be used again', async (_case, answer, text) => {
     const request = vi.fn(async () => answer());

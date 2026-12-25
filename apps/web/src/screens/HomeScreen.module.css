@@ -287,6 +287,13 @@ label.levelButton {
   color: var(--color-card-coral);
 }
 
+.offline {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
 /* The wide layout (ui/useSizes.ts). */
 @media (min-width: 900px) and (min-height: 640px) {
   .screen {

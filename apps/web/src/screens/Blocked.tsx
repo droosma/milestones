@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 
 import type { BlockItem } from '@milestones/protocol';
 
 import { usePlayer } from '../data/player';
 import { forgetBlocked } from '../data/search';
-import { useStatsClient } from '../data/stats';
+import { useRetry, useStatsClient } from '../data/stats';
 import styles from './FriendsScreen.module.css';
 
 /** The blocked players on Friends, only when there is one. */
@@ -15,6 +15,12 @@ export function Blocked(): JSX.Element | null {
   const [blocks, setBlocks] = useState<BlockItem[] | 'failed'>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+
+  const [attempt, setAttempt] = useState(0);
+  const again = useCallback(() => {
+    setAttempt((count) => count + 1);
+  }, []);
+  useRetry(blocks === 'failed', again);
 
   useEffect(() => {
     let mounted = true;
@@ -32,7 +38,7 @@ export function Blocked(): JSX.Element | null {
       mounted = false;
     };
     // `expire` is new after each change of the player, which must not load again.
-  }, [client]);
+  }, [client, attempt]);
 
   async function unblock({ id, name }: BlockItem): Promise<void> {
     setBusy(id);

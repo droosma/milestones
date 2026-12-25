@@ -21,7 +21,7 @@ describe('acceptRematch', () => {
     const fetch = stubFetch(() => Response.json({ gameId: 'g2' }));
 
     expect(await acceptRematch('g1')).toEqual({ ok: true, gameId: 'g2' });
-    expect(fetch).toHaveBeenCalledWith(url, { method: 'POST' });
+    expect(fetch).toHaveBeenCalledWith(url, { signal: expect.any(AbortSignal), method: 'POST' });
   });
 
   it.each([
@@ -50,7 +50,7 @@ describe('declineRematch', () => {
     const fetch = stubFetch(() => new Response(null, { status }));
 
     expect(await declineRematch('g1')).toBe(result);
-    expect(fetch).toHaveBeenCalledWith(url, { method: 'DELETE' });
+    expect(fetch).toHaveBeenCalledWith(url, { signal: expect.any(AbortSignal), method: 'DELETE' });
   });
 });
 

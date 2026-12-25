@@ -50,9 +50,11 @@ export function useFriendLinks(playerId: string): {
     };
     const timer = setInterval(visible, FRIENDS_REFRESH_MS);
     document.addEventListener('visibilitychange', visible);
+    window.addEventListener('online', reload);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('online', reload);
     };
   }, [client, playerId, reload]);
 

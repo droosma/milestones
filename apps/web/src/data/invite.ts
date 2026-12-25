@@ -5,7 +5,7 @@
 import type { ProfileId } from '@milestones/engine';
 import { AlreadyInvited, type Pace } from '@milestones/protocol';
 
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isSignedOut } from './api';
 
 /** How long the server keeps an invite open (docs/server.md, Game invites). */
 export const INVITE_TTL_MS = 10 * 60 * 1000;
@@ -28,7 +28,7 @@ export async function sendInvite(
   race?: boolean,
 ): Promise<SendInviteResult> {
   try {
-    const response = await fetch(apiUrl('/api/games'), {
+    const response = await apiFetch('/api/games', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -60,7 +60,7 @@ export type EndInviteResult = 'ended' | 'gone' | 'signed-out' | 'failed';
  *  invite, because it is over or the friend joined. */
 export async function endInvite(gameId: string): Promise<EndInviteResult> {
   try {
-    const response = await fetch(apiUrl(`/api/games/${gameId}/invite`), { method: 'DELETE' });
+    const response = await apiFetch(`/api/games/${gameId}/invite`, { method: 'DELETE' });
     if (isSignedOut(response)) return 'signed-out';
     if (response.status === 404) return 'gone';
     return response.ok ? 'ended' : 'failed';

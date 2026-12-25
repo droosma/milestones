@@ -29,6 +29,7 @@ describe('askFriend', () => {
 
     expect(await askFriend('g1')).toEqual(result);
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games/g1/friend`, {
+      signal: expect.any(AbortSignal),
       method: 'POST',
     });
   });
@@ -45,7 +46,10 @@ describe('acceptFriend', () => {
     const fetch = answer(status, body);
 
     expect(await acceptFriend('f1')).toEqual(result);
-    expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/me/friends/f1`, { method: 'POST' });
+    expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/me/friends/f1`, {
+      signal: expect.any(AbortSignal),
+      method: 'POST',
+    });
   });
 });
 
@@ -60,6 +64,7 @@ describe('removeFriend', () => {
 
     expect(await removeFriend('f1')).toBe(result);
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/me/friends/f1`, {
+      signal: expect.any(AbortSignal),
       method: 'DELETE',
     });
   });
