@@ -391,7 +391,7 @@ test('two players find each other', async ({ context }, testInfo) => {
   await expect(gia.getByText(`Hal${run} is blocked`)).toBeVisible();
   await shots(gia, 'find-result', gia.getByRole('button', { name: `Rematch Hal${run}` }));
   await gia.getByRole('button', { name: 'Home' }).click();
-  await gia.getByRole('button', { name: 'Friends' }).click();
+  await gia.getByRole('button', { name: 'Friends', exact: true }).click();
   const unblock = gia.getByRole('button', { name: `Unblock Hal${run}` });
   await shots(gia, 'find-blocked', unblock);
   await unblock.click();
@@ -407,7 +407,7 @@ test('a friend is added by a link', async ({ context }, testInfo) => {
   const ana = await context.newPage();
   await ana.goto('/');
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
-  await ana.getByRole('button', { name: 'Friends' }).click();
+  await ana.getByRole('button', { name: 'Friends', exact: true }).click();
   await ana.getByRole('button', { name: 'Invite a friend' }).click();
   await expect(ana.getByText(/^Link copied/)).toBeVisible();
   const link = await ana.evaluate(() => navigator.clipboard.readText());
@@ -450,7 +450,7 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
     return page;
   };
   const mia = await open(me!);
-  await mia.getByRole('button', { name: 'Friends' }).click();
+  await mia.getByRole('button', { name: 'Friends', exact: true }).click();
   // Friends by a link, made without opening the app as them.
   await mia.evaluate(
     async ({ owner, others }) => {
@@ -505,14 +505,14 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
   await shots('stats');
 
   // Bo sees Mia too, until she turns it off.
-  await boPage.getByRole('button', { name: 'Friends' }).click();
+  await boPage.getByRole('button', { name: 'Friends', exact: true }).click();
   const miaRow = boPage.getByRole('listitem').filter({ hasText: me! });
   await expect(miaRow).toContainText('Online');
   await mia.getByRole('switch', { name: 'Show friends when I am online' }).click();
   await expect(miaRow).not.toContainText('Online', { timeout: 40_000 });
 
   // Bo closes the page: gone within about two minutes.
-  await mia.getByRole('button', { name: 'Friends' }).click();
+  await mia.getByRole('button', { name: 'Friends', exact: true }).click();
   await expect(row(bo!)).toContainText('Online');
   await boPage.close();
   await expect(row(bo!)).not.toContainText('Online', { timeout: 130_000 });
