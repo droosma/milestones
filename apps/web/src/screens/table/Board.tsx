@@ -5,7 +5,7 @@ import { type PlayerIndex, type Side, faceOf, getProfile } from '@milestones/eng
 import { Card, cardLabel } from '../../cards/Card';
 import { type OpponentView, GameContext, initials, useGameView, firstName } from '../../data/game';
 import { ReactionContext } from '../../data/reactions';
-import { YOUR_COLOR } from '../../data/serverGame';
+import { YOUR_COLOR } from '../../data/gameConnection';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
 import { isCompactTable, useSizes } from '../../ui/useSizes';

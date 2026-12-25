@@ -8,7 +8,7 @@ import { savedBotLevel } from '../data/friendGame';
 import { shareLink } from '../data/friendLink';
 import { initials } from '../data/game';
 import { listNames } from '../data/groupNames';
-import { OPPONENT_COLOR, type RoomIntent, type RoomMessage } from '../data/serverGame';
+import { OPPONENT_COLOR, type RoomIntent, type RoomMessage } from '../data/gameConnection';
 import { formatRoute, navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BotAvatar } from '../ui/BotAvatar';

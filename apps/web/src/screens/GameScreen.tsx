@@ -14,12 +14,8 @@ import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { BlockContext } from '../data/search';
-import {
-  OPPONENT_COLOR,
-  type RoomMessage,
-  type ServerGameClient,
-  createServerGameClient,
-} from '../data/serverGame';
+import { OPPONENT_COLOR, type RoomMessage } from '../data/gameConnection';
+import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
