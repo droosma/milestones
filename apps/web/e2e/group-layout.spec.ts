@@ -14,9 +14,11 @@ async function expectAllVisible(page: Page) {
   for (const name of [/^(Lay down|Change)$/, /^Discard(?! pile)/]) {
     await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   }
-  const cut = await page
-    .getByRole('list', { name: 'Opponents, in the order of play' })
-    .locator('li > * > span:last-child')
+  // The lines below the name: cards and points, then milestone and flags.
+  const tiles = page.getByRole('list', { name: 'Opponents, in the order of play' });
+  await expect(tiles.getByText(/^12 cards · 1\d\d pts$/)).toHaveCount(5);
+  const cut = await tiles
+    .locator('li > * > span:not(:first-child)')
     .evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth).length);
   expect(cut).toBe(0);
 }

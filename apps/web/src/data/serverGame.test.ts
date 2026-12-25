@@ -922,6 +922,66 @@ describe('a group', () => {
     expect(client.view().you.blockedBy).toBeUndefined();
   });
 
+  it('says who blocked whom among the others', () => {
+    const client = group();
+    socket().receive({
+      type: 'events',
+      events: [
+        { type: 'discarded', player: 0, cardId: 1 },
+        { type: 'blocked', player: 2 },
+        { type: 'turnSkipped', player: 2 },
+      ],
+    });
+
+    expect(client.view().lastEvent).toBe('Cy blocked Ben');
+  });
+
+  it('forgets who blocked you once it is your turn to draw', () => {
+    const client = group();
+    socket().receive({ type: 'events', events: [{ type: 'blocked', player: 1 }] });
+    socket().receive(state({ ...view(), current: 2 }, { seats }));
+
+    socket().receive(state({ ...view(), current: 1, step: 'draw' }, { seats }));
+
+    expect(client.view().you.blockedBy).toBeUndefined();
+  });
+
+  it('waits for the reconnection of who plays, not of who is out', () => {
+    const players = view().players.map((player, seat) =>
+      seat === 2 ? { ...player, out: true } : player,
+    );
+    const gone = seats.map((seat, index) => ({ ...seat, connected: index === 1 }));
+    const client = seated(state({ ...view(), players }, { seats: gone }));
+    socket().receive(state({ ...view(), players }, { seats: gone, deadline: NOW - 1 }));
+
+    expect(client.view().connection.opponents[0]).toBe('connected');
+  });
+
+  it('counts the seat of a reaction from yours', () => {
+    const client = group();
+    const heard = vi.fn();
+    client.onReaction(heard);
+
+    socket().receive({ type: 'reaction', from: 0, reaction: 'clap' });
+
+    expect(heard).toHaveBeenCalledWith({ from: 2, reaction: 'clap' });
+  });
+
+  it('tells on coming back what each of the others did', () => {
+    const client = seated(
+      state(view(), {
+        seats,
+        lastMoves: [
+          { type: 'discarded', player: 0, cardId: 1 },
+          { type: 'blocked', player: 1 },
+          { type: 'left', player: 2 },
+        ],
+      }),
+    );
+
+    expect(client.view().recap).toBe('Cy discarded a card, blocked you.\nBen left the game.');
+  });
+
   it('names the seat of the server to whom a Block goes', () => {
     const client = seated(state({ ...view(), current: 1, step: 'play' }, { seats }));
 

@@ -482,3 +482,33 @@ describe('a lay down that ends the hand of a race', () => {
     expect(labels()).toEqual(['Laid down']);
   });
 });
+
+describe('the moments of a group', () => {
+  const table = () => createFakeGameClient('group-3').view();
+
+  it('labels the tile of who laid down', () => {
+    const [mira, ben] = table().opponents;
+    const game = testClient({ ...table(), opponents: [mira!, { ...ben!, laidDown: false }] });
+    render(<Table client={game.client} />);
+
+    game.set({ opponents: [mira!, { ...ben!, laidDown: true }] });
+    wait(400);
+
+    expect(labels()).toEqual(['Laid down']);
+  });
+
+  it('shakes the tile of who is blocked', () => {
+    const shaken: (string | null)[] = [];
+    Element.prototype.animate = function (this: Element) {
+      shaken.push(this.getAttribute('data-anchor'));
+      return { onfinish: null, cancel: () => {} } as unknown as Animation;
+    };
+    const game = testClient(table());
+    render(<Table client={game.client} />);
+
+    game.set({ block: { at: 2, count: 1 } });
+    wait(400);
+
+    expect(shaken).toContain('seat-2');
+  });
+});

@@ -49,4 +49,13 @@ describe('momentsBetween', () => {
     expect(momentsBetween(view({ step: 'done' }), next)).toEqual([{ type: 'hand-end' }]);
     expect(momentsBetween(next, { ...next })).toEqual([]);
   });
+
+  it('names the seat of who laid down in a group', () => {
+    const before = createFakeGameClient('group-4').view();
+    const [mira, ben, noor] = before.opponents;
+
+    expect(
+      momentsBetween(before, { ...before, opponents: [mira!, ben!, { ...noor!, laidDown: true }] }),
+    ).toEqual([{ type: 'laid-down', who: 3 }]);
+  });
 });

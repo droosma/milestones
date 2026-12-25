@@ -851,6 +851,19 @@ describe('the rematch of a group', () => {
     expect(blocks).toMatchObject([{ name: 'Bo' }]);
   });
 
+  it('answers 404 when the account of the named player is gone', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const [ana, , cy] = table.who as [SignedIn, SignedIn, SignedIn];
+    // The room still holds the id of the account.
+    await deletePlayer(env.DB, cy.id);
+
+    const response = await SELF.fetch(`${ORIGIN}/api/games/${table.gameId}/friend?seat=2`, {
+      headers: { cookie: ana.cookie },
+    });
+
+    expect(response.status).toBe(404);
+  });
+
   it('withdraws the requests when the new room is taken back, and opens another', async () => {
     const table = await dealt(['Ana', 'Bo', 'Cy']);
     const [ana, , cy] = table.who as [SignedIn, SignedIn, SignedIn];

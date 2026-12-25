@@ -69,7 +69,7 @@ export async function getGameFriend(
   seat?: number,
 ): Promise<Response> {
   const opponentId = await opponentOf(env, gameId, player.id, seat);
-  if (!opponentId) return notFound();
+  if (!opponentId || !(await getPlayer(env.DB, opponentId))) return notFound();
   const friend = await friendStatus(env.DB, player.id, opponentId);
   return Response.json({ friend } satisfies FriendState);
 }

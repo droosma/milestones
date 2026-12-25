@@ -2,7 +2,13 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type GameClient, GameContext, createFakeGameClient, nextToPlay } from '../../data/game';
+import {
+  type GameClient,
+  type GameResult,
+  GameContext,
+  createFakeGameClient,
+  nextToPlay,
+} from '../../data/game';
 import { ResultView } from '../ResultScreen';
 import { TableBody } from './TableScreen';
 
@@ -239,5 +245,243 @@ describe('the table of a group', () => {
 
     expect(screen.queryByRole('list', { name: 'Opponents, in the order of play' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Groups on the table' })).toBeNull();
+  });
+});
+
+/** The table of a scene, which `set` changes as news of the game would. */
+function renderChanging(scene: string) {
+  const fake = createFakeGameClient(scene);
+  let client: GameClient = fake;
+  const table = () => (
+    <GameContext.Provider value={client}>
+      <TableBody />
+    </GameContext.Provider>
+  );
+  const { rerender } = render(table());
+  return (change: Partial<ReturnType<GameClient['view']>>): void => {
+    client = withView(client, change);
+    rerender(table());
+  };
+}
+
+const otherSide = (name: string): HTMLElement | null =>
+  screen.queryByRole('group', { name: `The other side of ${name}'s hand` });
+
+const tileOf = (name: string): HTMLElement =>
+  screen.getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')}, `) });
+
+const pressed = (name: string): string | null => tileOf(name).getAttribute('aria-pressed');
+
+describe.each([390, 1024])('the other side of a hand in a Flip group at %i px', (width) => {
+  const wide = width === 1024;
+
+  /** A wide window has it in the column of its player, a phone below the tiles. */
+  const expectShown = (name: string): void => {
+    const shown = screen.getAllByRole('group', { name: /^The other side of / });
+    expect(shown).toEqual([otherSide(name)]);
+    expect(tileOf(name).closest('li')!.contains(shown[0]!)).toBe(wide);
+    expect(screen.queryByText(/^You can see the other side of /) === null).toBe(wide);
+    expect(pressed(name)).toBe('true');
+  };
+
+  it('is that of the next player, and a tap on another tile shows theirs', async () => {
+    vi.stubGlobal('innerWidth', width);
+    const user = userEvent.setup();
+    renderTable(createFakeGameClient('group-flip-6'));
+    expectShown('Mira K.');
+    expect(pressed('Ben')).toBe('false');
+
+    await user.click(tileOf('Ben'));
+
+    expectShown('Ben');
+    expect(pressed('Mira K.')).toBe('false');
+  });
+
+  it('is that of the first one still playing once the picked one goes out', async () => {
+    vi.stubGlobal('innerWidth', width);
+    const user = userEvent.setup();
+    const set = renderChanging('group-flip-6');
+    const [mira, ben, ...rest] = createFakeGameClient('group-flip-6').view().opponents;
+    await user.click(tileOf('Ben'));
+
+    set({ opponents: [mira!, { ...ben!, out: true }, ...rest] });
+
+    expectShown('Mira K.');
+    // Who is out has no tile to tap.
+    expect(screen.queryByRole('button', { name: /^Ben, / })).toBeNull();
+
+    set({ opponents: [{ ...mira!, out: true }, { ...ben!, out: true }, ...rest] });
+    expectShown('Noor');
+  });
+});
+
+describe('what only a group shows', () => {
+  const three = () => createFakeGameClient('group-3').view();
+
+  it('tells you that you are out, and offers to leave in place of Resign', async () => {
+    const user = userEvent.setup();
+    const client = createFakeGameClient('group-3');
+    renderTable(withView(client, { step: 'done', you: { ...three().you, out: true } }));
+
+    expect(screen.getByRole('status').textContent).toBe('You are out. You can watch how it ends.');
+    await user.click(screen.getByRole('button', { name: 'Game menu' }));
+    expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Resign' })).toBeNull();
+  });
+
+  it('tells you that you lose your next turn, and that the others may go on', () => {
+    const client = createFakeGameClient('group-3');
+    renderTable(withView(client, { deadline: 0, you: { ...three().you, blocked: true } }));
+
+    expect(screen.getByText('You lose your next turn')).toBeDefined();
+    expect(screen.getByRole('status').textContent).toContain(
+      'the others may now go on without you',
+    );
+  });
+
+  it.each([
+    [
+      'a bot is on turn',
+      { opponents: three().opponents.map((o) => ({ ...o, bot: true as const })) },
+    ],
+    ['you are out', { you: { ...three().you, out: true as const } }],
+  ])('offers no going on when %s', (_, change) => {
+    const client = createFakeGameClient('group-3');
+    renderTable(withView(client, { step: 'done', turn: 2, deadline: 0, ...change }));
+
+    expect(screen.queryByRole('button', { name: /^Go on without/ })).toBeNull();
+  });
+
+  it('says in an Anytime game who can play now and that you are next', () => {
+    const client = createFakeGameClient('group-3');
+    renderTable(withView(client, { relaxed: true, step: 'done', turn: 2 }));
+
+    expect(screen.getByRole('status').textContent).toContain('Ben can play now · you are next');
+    expect(screen.getByRole('group', { name: "Ben's turn" })).toBeDefined();
+  });
+
+  it('drops the question about going on once the turn moves to another player', async () => {
+    const user = userEvent.setup();
+    const set = renderChanging('group-3');
+    set({ step: 'done', turn: 2, deadline: 0 });
+    await user.click(screen.getByRole('button', { name: 'Go on without Ben' }));
+
+    set({ turn: 1 });
+
+    expect(screen.queryByRole('button', { name: 'Keep waiting' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Go on without Mira' })).toBeDefined();
+  });
+
+  it('names everybody who lost the connection', () => {
+    const client = createFakeGameClient('group-4');
+    renderTable(
+      withView(client, {
+        connection: {
+          you: 'connected',
+          opponents: ['reconnecting', 'connected', 'reconnecting'],
+        },
+      }),
+    );
+
+    expect(screen.getByText('Mira K., Noor disconnected')).toBeDefined();
+  });
+
+  it.each([390, 1024])('shows the recap once, at %i px', (width) => {
+    vi.stubGlobal('innerWidth', width);
+    renderTable(withView(createFakeGameClient('group-3'), { recap: 'Ben drew a card.' }));
+
+    const recap = screen.getByText('Ben drew a card.');
+    const groups = screen.queryByRole('region', { name: 'Groups on the table' });
+    expect(groups?.contains(recap) ?? false).toBe(width === 390);
+  });
+
+  it('heads the table with your points only', () => {
+    renderTable(createFakeGameClient('group-3'));
+
+    expect(screen.getByText('You 20 pts')).toBeDefined();
+    expect(screen.queryByText(/· Mira \d+ pts/)).toBeNull();
+  });
+
+  it('asks who loses a turn also for a Block dropped on the pile, and Escape keeps it', async () => {
+    const user = userEvent.setup();
+    const client = createFakeGameClient('group-3');
+    const discard = vi.spyOn(client, 'discard');
+    renderTable(client);
+
+    await user.click(screen.getAllByRole('button', { name: 'block' })[0]!);
+    await user.click(screen.getByRole('button', { name: /discard the selected card here/ }));
+    expect(screen.getByRole('dialog', { name: 'Who loses a turn?' })).toBeDefined();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('takes the question of a Block away when your turn ends', async () => {
+    const user = userEvent.setup();
+    const set = renderChanging('group-3');
+    await discardBlock(user);
+
+    set({ step: 'done', turn: 1 });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks nothing for a Block that is your last card', async () => {
+    const user = userEvent.setup();
+    const client = createFakeGameClient('group-3');
+    const block = three().you.hand.find((card) => card.front.kind === 'block')!;
+    const patched = withView(client, { you: { ...three().you, hand: [block] } });
+    const discard = vi.spyOn(patched, 'discard').mockImplementation(() => undefined);
+    renderTable(patched);
+
+    await discardBlock(user);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(discard).toHaveBeenCalledWith(block.id);
+  });
+
+  it('says on the sheet that everybody laid down, who is tied and who starts', () => {
+    const client = createFakeGameClient('group-3-hand-end');
+    const summary = client.view().handSummary!;
+    renderTable(
+      withView(client, {
+        handSummary: { ...summary, bothLaidDown: true, suddenDeath: true, starter: 2 },
+      }),
+    );
+
+    expect(screen.getByText('Everybody laid down')).toBeDefined();
+    expect(
+      screen.getByText('Sudden death: those who are tied play the last milestone.'),
+    ).toBeDefined();
+    expect(screen.getByText('Ben starts the next hand.')).toBeDefined();
+  });
+
+  it.each<[string, Partial<GameResult>, string]>([
+    [
+      'who asks',
+      { rematchAsked: { you: false, opponents: [false, true] } },
+      'Ben asks for a rematch',
+    ],
+    [
+      'who declined',
+      { rematchRefused: { reason: 'declined', player: 2 } },
+      'Ben does not want a rematch now',
+    ],
+  ])('names %s on the result', (_, change, text) => {
+    const client = createFakeGameClient('group-3-win');
+    const result = { ...client.result()!, ...change };
+    render(<ResultView client={{ ...client, result: () => result }} />);
+
+    expect(screen.getByText(text)).toBeDefined();
+  });
+
+  it('waits for nobody after you asked for a rematch', () => {
+    const client = createFakeGameClient('group-3-win');
+    const result = { ...client.result()!, rematchAsked: { you: true, opponents: [false, false] } };
+    render(<ResultView client={{ ...client, result: () => result }} />);
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch' }).disabled).toBe(false);
+    expect(screen.queryByText(/sees your request/)).toBeNull();
   });
 });

@@ -390,7 +390,8 @@ const AVATARS = ['#3A2E5C', '#5B3A6E', '#23456B', '#6B4A23', '#2F5B45'];
  *  opponent has a set of 7s down, you hold two Blocks and the cards for your
  *  own milestone. In Flip the wild side is not in play and each opponent shows
  *  the other side of their hand. */
-/** `ready`: the hand holds the milestone, and the sheet can arrange it. */
+/** `ready`: the hand holds the milestone, and the sheet can arrange it; the
+ *  others hold two-digit card counts and three-digit points. */
 function group(players: number, mode: 'standard' | 'flip' = 'standard', ready = false): SceneData {
   const flip = mode === 'flip';
   const pick = makePicker(createDeck(flip ? 'flip' : 'classic'));
@@ -412,20 +413,26 @@ function group(players: number, mode: 'standard' | 'flip' = 'standard', ready = 
     }
     return meld.value;
   };
+  // The deck has too few cards for five long hands: the cards past the seventh
+  // are copies with ids of their own, as the server's other sides have.
+  const otherSideOf = (index: number): Card[] => {
+    const seven = Array.from({ length: 7 }, (_, card) =>
+      pick('wild', isNumber(((card + index) % 12) + 1, null)),
+    );
+    const copies = seven.slice(0, ready ? 5 : 0);
+    return [...seven, ...copies.map((card, at) => ({ ...card, id: -1 - index * 5 - at }))];
+  };
   const opponents = NAMES.slice(0, players - 1).map((name, index) => ({
     name,
     avatarColor: AVATARS[index]!,
     rating: null,
-    points: 10 * index,
+    // The ready scenes hold the longest numbers a tile must show.
+    points: (ready ? 100 : 0) + 10 * index,
     milestone: 2,
-    handCount: 7,
+    handCount: ready ? 12 : 7,
     melds: index === players - 2 ? [] : [set(index + 2), set(index + 7)],
     laidDown: index !== players - 2,
-    otherSide: flip
-      ? Array.from({ length: 7 }, (_, card) =>
-          pick('wild', isNumber(((card + index) % 12) + 1, null)),
-        )
-      : [],
+    otherSide: flip ? otherSideOf(index) : [],
   }));
   const hand = [
     number(9),

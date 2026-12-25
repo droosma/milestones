@@ -257,3 +257,18 @@ describe('the move that ended a hand of a Flip group', () => {
     expect(finalMove({ ...before, places }, after(0))).toHaveLength(1);
   });
 });
+
+it('brings a card that somebody of a group played from their tile', () => {
+  const view = { ...createFakeGameClient('group-3').view(), turn: 2 as const };
+  const seat = { left: 40, top: 0, width: 24, height: 24 };
+  const onPile = { left: 50, top: 100, width: 8, height: 12 };
+  const before: Picture = { view, places: new Map([['seat-2', { zone: 'seat', rect: seat }]]) };
+  const after: Picture = {
+    view: { ...view, discardCount: view.discardCount + 1 },
+    places: new Map([['card-77', { zone: 'discard', rect: onPile }]]),
+  };
+
+  expect(motionsBetween(before, after, false)).toMatchObject([
+    { type: 'fly', key: 'card-77', from: seat, back: null },
+  ]);
+});

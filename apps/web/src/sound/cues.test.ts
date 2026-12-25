@@ -155,3 +155,21 @@ it('keeps every sound short and soft', () => {
     for (const voice of SOUNDS[name]) expect(voice.peak).toBeLessThanOrEqual(0.15);
   }
 });
+
+describe('the sounds of a group', () => {
+  const table = createFakeGameClient('group-3').view();
+  const [mira, ben] = table.opponents;
+
+  it('hears the draw of any of the others', () => {
+    const drew = { ...table, opponents: [mira!, { ...ben!, handCount: ben!.handCount + 1 }] };
+    expect(names(table, drew)).toEqual(['soft draw']);
+  });
+
+  it.each([
+    [0, 'block'],
+    [1, 'soft block'],
+  ] as const)('plays the block of seat %i as %s', (turn, sound) => {
+    const was = { ...table, turn };
+    expect(names(was, { ...was, block: { at: 2, count: 1 } })).toEqual([sound]);
+  });
+});
