@@ -1,3 +1,4 @@
+import { type Color } from '../cards.js';
 import { seedRng, shuffle } from '../rng.js';
 import { MIN_PLAYERS, type PlayerIndex, nextActive } from '../state.js';
 import { type PileCard, createPileDeck } from './cards.js';
@@ -50,6 +51,9 @@ export function drawCards(
     drawn.push(table.drawPile.pop()!);
   }
   table.players[player]!.hand.push(...drawn);
+  if (reason !== 'turn' && drawn.length > 0) {
+    delete table.players[player]!.lacks;
+  }
   events.push({
     type: 'drewCards',
     player,
@@ -58,6 +62,23 @@ export function drawCards(
     cardIds: drawn.map((card) => card.id),
   });
   return drawn;
+}
+
+export function noteLack(table: PileState, player: PlayerIndex, color: Color | null): void {
+  const seat = table.players[player]!;
+  if (color !== null && !seat.lacks?.includes(color)) {
+    seat.lacks = [...(seat.lacks ?? []), color];
+  }
+}
+
+export function noteHolds(table: PileState, player: PlayerIndex, color: Color): void {
+  const seat = table.players[player]!;
+  const lacks = seat.lacks?.filter((lacked) => lacked !== color) ?? [];
+  if (lacks.length === 0) {
+    delete seat.lacks;
+  } else {
+    seat.lacks = lacks;
+  }
 }
 
 export function endTurn(table: PileState, events: PileEvent[], skip = false): void {
@@ -98,6 +119,7 @@ export function dealPile(table: PileState, starter: PlayerIndex, events: PileEve
   table.emptyDraws = 0;
   for (const player of table.players) {
     player.hand = [];
+    delete player.lacks;
   }
   const active = pileActiveSeats(table);
   const first = active.indexOf(starter);

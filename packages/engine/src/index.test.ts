@@ -84,6 +84,7 @@ describe('the package entry point', () => {
       'pileActiveSeats',
       'allPileCardIds',
       'simulatePileGame',
+      'choosePileAction',
     ] as const;
     expect(Object.keys(engine).sort()).toEqual([...documented].sort());
   });
