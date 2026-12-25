@@ -384,6 +384,11 @@ Live games:
   keeps its 60 seconds, and they can come back at any time while the game
   exists. A disconnect alone never ends a game. A connection lost because of a
   deploy gives the player on turn 60 new seconds.
+- **Decided** (Chief of Staff, 2026-12-25): a page notices a connection that is
+  dead without a close: it pings a quiet server and lets a socket go that does
+  not answer. It never stops trying to come back while it is open, and tries at
+  once when the network or the page is back. A move that did not arrive is never
+  sent again by itself: the player is told to play it again.
 - **Decided**: A game without any move for 24 hours ends without a result: it is
   not saved, counts for nobody and frees the place of both players.
 

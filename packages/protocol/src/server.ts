@@ -214,6 +214,8 @@ export const Joined = z.object({
   relaxed: z.literal(true).optional(),
   /** A race: the first through all milestones wins, without penalty points. */
   race: z.literal(true).optional(),
+  /** The server answers `PING` with `PONG`. */
+  pings: z.literal(true).optional(),
 });
 
 /** The game as the viewer sees it now. `deadline` is when the time of the

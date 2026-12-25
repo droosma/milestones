@@ -33,7 +33,13 @@ describe('GET /api/games/:id', () => {
     const { gameId, host, stub } = await createRoom();
     const creator = await connectAs(gameId, host);
     creator.join();
-    expect(await creator.next()).toEqual({ type: 'joined', seat: 0, gameId, opponentName: null });
+    expect(await creator.next()).toEqual({
+      type: 'joined',
+      seat: 0,
+      gameId,
+      opponentName: null,
+      pings: true,
+    });
     const waiting = await readStorage(stub);
     expect(waiting.game).toBeUndefined();
     expect(waiting.alarm).not.toBeNull();

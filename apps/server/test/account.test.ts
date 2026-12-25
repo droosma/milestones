@@ -72,7 +72,13 @@ describe('a join by a signed-in player', () => {
 
     const second = await joinAs(gameId, ana);
 
-    expect(await second.next()).toEqual({ type: 'joined', seat: 0, gameId, opponentName: null });
+    expect(await second.next()).toEqual({
+      type: 'joined',
+      seat: 0,
+      gameId,
+      opponentName: null,
+      pings: true,
+    });
     expect(await first.closed).toBe(4000);
     const { room, game } = await readStorage(stub);
     expect(room.seats[1]).toMatchObject({ playerId: null, name: null });

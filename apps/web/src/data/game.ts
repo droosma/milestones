@@ -247,6 +247,9 @@ export type GameResult = {
  *  players connected. */
 export type ConnectionState = {
   you: 'connected' | 'reconnecting';
+  /** When your connection was lost, in epoch milliseconds: how long it has
+   *  been lost is the time since then. Absent while it is not being lost. */
+  lostSince?: number;
   opponents: ('connected' | 'reconnecting' | 'gone')[];
 };
 

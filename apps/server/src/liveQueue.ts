@@ -17,6 +17,7 @@ import {
   openGamesOf,
   removeOpenGame,
 } from './openGames.js';
+import { answerPings } from './pings.js';
 import { type Player, getPlayer } from './players.js';
 import type { InitBody, JoinCheck } from './room.js';
 import { isStruck, rememberStrangers } from './searches.js';
@@ -68,9 +69,16 @@ function refuse(ws: WebSocket, code: Refusal): void {
   ws.close(REFUSED_CLOSE_CODE, code);
 }
 
+const searching = (askedAt: number): LiveSearchMessage => ({
+  type: 'searching',
+  waitedMs: Date.now() - askedAt,
+  pings: true,
+});
+
 const matched = ({ gameId, level }: Match): LiveSearchMessage => ({
   type: 'matched',
   gameId,
+  pings: true,
   ...(level ? { bot: true, level } : { bot: false }),
 });
 
@@ -89,7 +97,9 @@ export class LiveQueue {
   constructor(
     private readonly ctx: DurableObjectState,
     private readonly env: Env,
-  ) {}
+  ) {
+    answerPings(ctx);
+  }
 
   /** The WebSocket upgrade of a search, forwarded by the Worker. */
   async connect(request: Request): Promise<Response> {
@@ -134,7 +144,7 @@ export class LiveQueue {
       if (ws.readyState === WebSocket.READY_STATE_OPEN) refuse(ws, 'replaced');
     }
     if (entry.gameId === undefined) {
-      send(server, { type: 'searching', waitedMs: Date.now() - askedAt });
+      send(server, searching(askedAt));
     } else {
       const match = await this.ctx.storage.get<Match>(matchKey(entry.gameId));
       send(server, matched(match!));
@@ -392,7 +402,7 @@ export class LiveQueue {
       if (!started && joined.includes(playerId)) {
         delete entry.gameId;
         await this.ctx.storage.put(searchKey(playerId), entry);
-        if (ws) send(ws, { type: 'searching', waitedMs: Date.now() - entry.askedAt });
+        if (ws) send(ws, searching(entry.askedAt));
       } else if (!started) {
         await this.end(entry, 'not-joined');
       } else {

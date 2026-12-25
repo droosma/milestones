@@ -8,10 +8,11 @@ import { FakeSocket } from './test-socket';
 const NOW = new Date('2026-12-22T12:00:00Z').getTime();
 
 let sockets: FakeSocket[];
+const games: { close(): void }[] = [];
 const socket = (): FakeSocket => sockets[sockets.length - 1]!;
 
 function start(checkSession: () => Promise<boolean> = async () => true) {
-  return createGameConnection(
+  const created = createGameConnection(
     'g1',
     checkSession,
     () => ({
@@ -26,6 +27,8 @@ function start(checkSession: () => Promise<boolean> = async () => true) {
       return socket() as unknown as WebSocket;
     },
   );
+  games.push(created.connection);
+  return created;
 }
 
 const joined: ServerMessage = { type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Ben' };
@@ -58,6 +61,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Also removes the listeners of the page.
+  for (const game of games.splice(0)) game.close();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -107,30 +113,6 @@ describe('retry', () => {
   });
 });
 
-describe('giving up', () => {
-  it('stops a minute after the drop and says so', () => {
-    const { connection } = seated();
-    socket().drop();
-    vi.advanceTimersByTime(60_000);
-    expect(connection.error()).toBe('Connection lost');
-
-    const opened = sockets.length;
-    socket().drop();
-    vi.advanceTimersByTime(60_000);
-    expect(sockets).toHaveLength(opened);
-  });
-
-  it('keeps trying before the deal', () => {
-    const { connection } = start();
-    socket().open();
-    socket().receive(joined);
-    socket().drop();
-    vi.advanceTimersByTime(120_000);
-    expect(connection.error()).toBeNull();
-    expect(sockets.length).toBeGreaterThan(1);
-  });
-});
-
 describe('a replaced socket', () => {
   it('stays closed and says why', () => {
     const { connection } = seated();
@@ -164,5 +146,234 @@ describe('session check', () => {
     seated(checkSession);
     await drop(4);
     expect(checkSession).toHaveBeenCalledTimes(2);
+  });
+});
+
+const withPings: ServerMessage = { ...joined, pings: true };
+
+/** A joined connection to a server that answers pings. */
+function pinged() {
+  const game = start();
+  socket().open();
+  socket().receive(withPings);
+  socket().receive(state);
+  return game;
+}
+
+const pings = (of: FakeSocket): number => of.sent.filter((data) => data === 'ping').length;
+
+/** The answer of the server to a ping: no JSON. */
+const pong = (): void => {
+  socket().dispatchEvent(new MessageEvent('message', { data: 'pong' }));
+};
+
+/** Takes the next socket of a lost connection to its first state. */
+function comeBack(next: ServerMessage = state): void {
+  socket().open();
+  socket().receive(withPings);
+  socket().receive(next);
+}
+
+function show(visibility: DocumentVisibilityState): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility);
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+describe('a dead socket', () => {
+  it('is asked after 10 quiet seconds and stays when it answers', () => {
+    const { connection } = pinged();
+    vi.advanceTimersByTime(9999);
+    expect(pings(socket())).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(pings(socket())).toBe(1);
+    pong();
+    vi.advanceTimersByTime(10_000);
+    expect(pings(socket())).toBe(2);
+    expect(sockets).toHaveLength(1);
+    expect(connection.connection().you).toBe('connected');
+  });
+
+  it('is let go 5 seconds after a ping without an answer', () => {
+    const { connection } = pinged();
+    const dead = socket();
+    vi.advanceTimersByTime(14_999);
+    expect(connection.connection().you).toBe('connected');
+    vi.advanceTimersByTime(1);
+    expect(connection.connection()).toMatchObject({ you: 'reconnecting', lostSince: NOW + 15_000 });
+    expect(dead.readyState).toBe(3);
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+    comeBack();
+    expect(connection.connection()).toEqual({ you: 'connected', opponents: ['connected'] });
+  });
+
+  it('is asked 3 seconds after a move without an answer', () => {
+    const { connection } = pinged();
+    connection.send({ type: 'draw', source: 'pile' });
+    vi.advanceTimersByTime(3000);
+    expect(pings(socket())).toBe(1);
+    vi.advanceTimersByTime(5000);
+    expect(connection.connection().you).toBe('reconnecting');
+  });
+
+  it('is let go when it is not joined 8 seconds after it was made', () => {
+    start();
+    vi.advanceTimersByTime(7999);
+    expect(socket().readyState).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(sockets[0]!.readyState).toBe(3);
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('is let go at once when the browser goes offline', () => {
+    const { connection } = pinged();
+    window.dispatchEvent(new Event('offline'));
+    expect(socket().readyState).toBe(3);
+    expect(connection.connection().you).toBe('reconnecting');
+  });
+
+  it('is ignored when it sends a late message or closes late', () => {
+    const { connection, table } = pinged();
+    const dead = socket();
+    window.dispatchEvent(new Event('offline'));
+    vi.advanceTimersByTime(500);
+    comeBack();
+    vi.mocked(table.state).mockClear();
+    dead.receive(state);
+    dead.drop(4000);
+    expect(table.state).not.toHaveBeenCalled();
+    expect(connection.connection().you).toBe('connected');
+    expect(connection.error()).toBeNull();
+  });
+
+  it('is never asked when the server does not answer pings', () => {
+    const { connection } = seated();
+    connection.send({ type: 'draw', source: 'pile' });
+    window.dispatchEvent(new Event('online'));
+    vi.advanceTimersByTime(120_000);
+    expect(pings(socket())).toBe(0);
+    expect(sockets).toHaveLength(1);
+  });
+});
+
+describe('a lost connection', () => {
+  it('comes back after 10 minutes, with an attempt every 15 seconds', () => {
+    const { connection } = pinged();
+    socket().drop();
+    vi.advanceTimersByTime(600_000);
+    expect(connection.error()).toBeNull();
+    const made = sockets.length;
+    vi.advanceTimersByTime(15_000);
+    expect(sockets).toHaveLength(made + 1);
+    comeBack();
+    expect(connection.connection()).toEqual({ you: 'connected', opponents: ['connected'] });
+  });
+
+  it.each(['online', 'pageshow', 'visible', 'retryNow'])('is tried at once on %s', (cause) => {
+    const { connection } = pinged();
+    socket().drop();
+    vi.advanceTimersByTime(300_000);
+    socket().drop();
+    const made = sockets.length;
+    if (cause === 'visible') show('visible');
+    else if (cause === 'retryNow') connection.retryNow();
+    else window.dispatchEvent(new Event(cause));
+    expect(sockets).toHaveLength(made + 1);
+    // The waits start again.
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(made + 2);
+  });
+
+  it('replaces a socket that hangs while connecting when the network is back', () => {
+    pinged();
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    const hung = socket();
+    window.dispatchEvent(new Event('online'));
+    expect(hung.readyState).toBe(3);
+    expect(sockets).toHaveLength(3);
+  });
+
+  it('keeps the first socket when the page is shown while it connects', () => {
+    start();
+    window.dispatchEvent(new Event('pageshow'));
+    expect(sockets).toHaveLength(1);
+  });
+
+  it('is tried once a minute by a hidden page, which does not ping', () => {
+    pinged();
+    show('hidden');
+    vi.advanceTimersByTime(60_000);
+    expect(pings(socket())).toBe(0);
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+    socket().drop();
+    vi.advanceTimersByTime(59_999);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(3);
+  });
+
+  it('asks the socket of a page that is visible again, and leaves a dead one', () => {
+    const { connection } = pinged();
+    show('hidden');
+    vi.advanceTimersByTime(300_000);
+    show('visible');
+    expect(pings(socket())).toBe(1);
+    vi.advanceTimersByTime(5500);
+    expect(sockets).toHaveLength(2);
+    comeBack();
+    expect(connection.connection().you).toBe('connected');
+  });
+});
+
+describe('a move without an answer', () => {
+  const LOST = 'You are back. Your last move did not arrive, play it again.';
+
+  /** Draws into a socket that then dies, and connects again. */
+  function drawAndLose() {
+    const game = pinged();
+    game.connection.send({ type: 'draw', source: 'pile' });
+    vi.advanceTimersByTime(8500);
+    return game;
+  }
+
+  it('is told of when the state shows that it did not arrive, and is not sent again', () => {
+    const { connection } = drawAndLose();
+    comeBack();
+    expect(connection.error()).toBe(LOST);
+    expect(socket().sent).toEqual([{ type: 'join' }]);
+  });
+
+  it('is not told of when the state shows that it arrived', () => {
+    const { connection } = drawAndLose();
+    const moved = state.type === 'state' && {
+      ...state,
+      view: { ...state.view, drawCount: state.view.drawCount - 1 },
+    };
+    comeBack(moved as ServerMessage);
+    expect(connection.error()).toBeNull();
+  });
+
+  it('is still told of after a state that only tells of the other seat', () => {
+    const { connection } = pinged();
+    connection.send({ type: 'draw', source: 'pile' });
+    socket().receive(state);
+    vi.advanceTimersByTime(15_500);
+    comeBack();
+    expect(connection.error()).toBe(LOST);
+  });
+
+  it('is not told of after the server answered it', () => {
+    const { connection } = pinged();
+    connection.send({ type: 'draw', source: 'pile' });
+    socket().receive({ type: 'events', events: [] });
+    socket().drop();
+    vi.advanceTimersByTime(500);
+    comeBack();
+    expect(connection.error()).toBeNull();
   });
 });

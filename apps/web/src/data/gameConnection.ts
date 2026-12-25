@@ -6,6 +6,7 @@
 import { type PlayerIndex, type PlayerView, otherSeats } from '@milestones/engine';
 import {
   type ClientMessage,
+  type Intent,
   type ReactionId,
   type ServerMessage,
   parseServerMessage,
@@ -14,6 +15,7 @@ import {
 import { wsUrl } from './api';
 import { TOO_MANY_GAMES, isBotGame, rememberBotGame } from './friendGame';
 import type { ConnectionState } from './game';
+import { createLiveSocket } from './liveSocket';
 import type { Reaction } from './reactions';
 
 export type StateMessage = Extract<ServerMessage, { type: 'state' }>;
@@ -24,17 +26,25 @@ export type RoomMessage = Extract<ServerMessage, { type: 'room' }>;
 export type RoomIntent = Extract<ClientMessage, { type: 'start' | 'addBot' | 'removeSeat' }>;
 type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 
-/** The wait before each reconnect attempt; the last one repeats. */
-const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
-/** How long after a drop the client stops trying to reconnect. */
-const GIVE_UP_MS = 60_000;
 /** How long the other player is gone before the table says so: a page that
  *  changes its socket, as at the start of a game, is back sooner. */
 const AWAY_AFTER_MS = 1000;
-/** After this many closes without a new `joined`, the session may have ended:
- *  a refused socket carries no status to tell. Each later close asks again
- *  until the server answers. */
+/** After this many lost sockets without a new `joined`, the session may have
+ *  ended: a refused socket carries no status to tell. Each later loss asks
+ *  again until the server answers. */
 const CLOSES_BEFORE_SESSION_CHECK = 3;
+/** The line after a connection that was lost before the server had a move. */
+const MOVE_LOST_TEXT = 'You are back. Your last move did not arrive, play it again.';
+/** The messages that are moves of the game, which change the view. */
+const MOVES: ReadonlySet<ClientMessage['type']> = new Set<Intent['type']>([
+  'draw',
+  'layDown',
+  'takeBack',
+  'changeLayDown',
+  'hit',
+  'discard',
+  'resign',
+]);
 /** The close code of a socket that another socket of the same seat replaced:
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
@@ -48,9 +58,6 @@ const FATAL_ERRORS: readonly ErrorCode[] = [
   'left',
   'removed',
 ];
-/** `WebSocket.OPEN`, also for a fake socket in a test. */
-const OPEN = 1;
-
 /** No avatar colour is stored for a player: each side has a fixed one. */
 export const YOUR_COLOR = '#1F4A47';
 export const OPPONENT_COLOR = '#5B3A6E';
@@ -125,6 +132,8 @@ export type ConnectedGame = {
   rematch(): void;
   /** Sends a quick reaction; while disconnected it is lost. */
   react(reaction: ReactionId): void;
+  /** Connects at once after a loss, without the rest of the wait. */
+  retryNow(): void;
   /** Tells of every reaction of either player that arrives. */
   onReaction(listener: (reaction: Reaction) => void): () => void;
   close(): void;
@@ -175,14 +184,14 @@ export function createGameConnection<Part extends TablePart>(
   const listeners = new Set<() => void>();
   const reactionListeners = new Set<(reaction: Reaction) => void>();
 
-  let socket: WebSocket;
   let joined = false; // the current socket holds a seat
   let everJoined = false; // some socket of this client did
   let stopped = false; // closed for good: no more reconnects
-  let retries = 0;
+  let losses = 0; // sockets lost since the last `joined`
+  let lostSince: number | null = null;
   let sessionChecked = false; // in this outage: asked, or about to be answered
-  let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The view when a move was sent that has no answer yet. */
+  let unanswered: string | null = null;
   let awayTimer: ReturnType<typeof setTimeout> | undefined;
   let away = false; // the other player is gone for `AWAY_AFTER_MS`
 
@@ -209,8 +218,9 @@ export function createGameConnection<Part extends TablePart>(
   }
 
   function connectionState(): ConnectionState {
+    const mine = { you, ...(lostSince !== null && { lostSince }) };
     if (latest === null) {
-      return { you, opponents: ['connected'] };
+      return { ...mine, opponents: ['connected'] };
     }
     const { view: game, seats } = latest;
     // In a relaxed game nobody has to be there.
@@ -221,21 +231,24 @@ export function createGameConnection<Part extends TablePart>(
       }
       return over?.endReason === 'abandon' ? 'gone' : 'reconnecting';
     });
-    return { you, opponents };
+    return { ...mine, opponents };
   }
 
   function send(message: ClientMessage): boolean {
-    if (!joined || socket.readyState !== OPEN) {
+    if (!joined || !socket.send(JSON.stringify(message))) {
       return false;
     }
     errorText = null;
-    socket.send(JSON.stringify(message));
+    if (MOVES.has(message.type) && latest !== null) {
+      unanswered = JSON.stringify(latest.view);
+    }
+    socket.moved();
     return true;
   }
 
   /** A relaxed game notifies a player who does not see it. */
   function sayVisibility(): void {
-    if (relaxed && joined && socket.readyState === OPEN) {
+    if (relaxed && joined) {
       const hidden = document.visibilityState === 'hidden';
       socket.send(JSON.stringify({ type: 'visibility', hidden } satisfies ClientMessage));
     }
@@ -246,9 +259,7 @@ export function createGameConnection<Part extends TablePart>(
     stopped = true;
     joined = false;
     you = 'reconnecting'; // the seam has no other state for "not connected"
-    clearTimeout(retryTimer);
-    clearTimeout(giveUpTimer);
-    giveUpTimer = undefined;
+    lostSince = null; // nothing tries to come back
     clearTimeout(awayTimer);
     awayTimer = undefined;
     socket.close();
@@ -269,12 +280,12 @@ export function createGameConnection<Part extends TablePart>(
           bot = true;
           rememberBotGame(gameId);
         }
+        socket.joined(message.pings === true);
         // A new socket counts as visible until it says otherwise.
         if (document.visibilityState === 'hidden') sayVisibility();
-        retries = 0;
+        losses = 0;
+        lostSince = null;
         sessionChecked = false;
-        clearTimeout(giveUpTimer);
-        giveUpTimer = undefined;
         you = 'connected';
         errorText = null;
         break;
@@ -303,16 +314,24 @@ export function createGameConnection<Part extends TablePart>(
         }
         sawPlay ||= message.view.status === 'playing';
         errorText = null;
+        // A state can also tell of the other seats only, with the same view.
+        if (unanswered !== null) {
+          const same = JSON.stringify(message.view) === unanswered;
+          if (rejoined && same) errorText = MOVE_LOST_TEXT;
+          if (rejoined || !same) unanswered = null;
+        }
         kept.seedHash ??= message.seedHash;
         writeStored(keptKey, JSON.stringify(kept));
         table.state(message, previous, rejoined);
         break;
       }
       case 'events':
+        unanswered = null;
         errorText = null;
         table.events(message);
         break;
       case 'error':
+        unanswered = null;
         errorText = message.code === 'too-many-games' ? TOO_MANY_GAMES : message.message;
         if (message.code === 'expired') {
           table.expired();
@@ -332,6 +351,7 @@ export function createGameConnection<Part extends TablePart>(
         return; // the table itself does not change
       }
       case 'gameOver': {
+        unanswered = null;
         table.gameOver(message);
         if (latest === null) {
           return; // the server sends the final state first
@@ -343,54 +363,27 @@ export function createGameConnection<Part extends TablePart>(
     notify();
   }
 
-  function connect(): void {
-    const current = socketFactory(wsUrl(`/api/games/${gameId}`));
-    socket = current;
-    awaitingState = true;
-    current.addEventListener('open', () => {
-      current.send(JSON.stringify({ type: 'join' } satisfies ClientMessage));
-    });
-    current.addEventListener('message', (event) => {
-      const message = parseServerMessage(String(event.data));
-      if (current === socket && !stopped && message.ok) {
-        receive(message.value);
-      }
-    });
-    current.addEventListener('close', (event) => {
-      if (current !== socket || stopped) {
-        return;
-      }
-      joined = false;
-      if (event.code === REPLACED_CLOSE_CODE) {
-        stop();
-        errorText = 'This game is open somewhere else';
-        notify();
-        return;
-      }
-      you = 'reconnecting';
-      // Before the deal nothing is lost by being away, so keep trying. Only a
-      // seat without a state tells that: a client that never joined, say after
-      // a reload, may be missing from a running game.
-      if (!everJoined || latest !== null) {
-        giveUpTimer ??= setTimeout(() => {
-          errorText = 'Connection lost';
-          stop();
-          notify();
-        }, GIVE_UP_MS);
-      }
-      const delay = RETRY_DELAYS_MS[Math.min(retries, RETRY_DELAYS_MS.length - 1)]!;
-      retries += 1;
-      if (retries >= CLOSES_BEFORE_SESSION_CHECK && !sessionChecked) {
-        sessionChecked = true;
-        void checkSession().then((answered) => {
-          if (!answered) {
-            sessionChecked = false;
-          }
-        });
-      }
-      retryTimer = setTimeout(connect, delay);
+  function lost(code?: number): void {
+    joined = false;
+    if (code === REPLACED_CLOSE_CODE) {
+      stop();
+      errorText = 'This game is open somewhere else';
       notify();
-    });
+      return;
+    }
+    you = 'reconnecting';
+    lostSince ??= Date.now();
+    awaitingState = true;
+    losses += 1;
+    if (losses >= CLOSES_BEFORE_SESSION_CHECK && !sessionChecked) {
+      sessionChecked = true;
+      void checkSession().then((answered) => {
+        if (!answered) {
+          sessionChecked = false;
+        }
+      });
+    }
+    notify();
   }
 
   const connection: GameConnection = {
@@ -449,9 +442,13 @@ export function createGameConnection<Part extends TablePart>(
 
     // Not through `send`, which also clears the error line: it is no move.
     react(reaction) {
-      if (joined && socket.readyState === OPEN) {
+      if (joined) {
         socket.send(JSON.stringify({ type: 'react', reaction } satisfies ClientMessage));
       }
+    },
+
+    retryNow() {
+      socket.retryNow();
     },
 
     onReaction(listener) {
@@ -466,6 +463,19 @@ export function createGameConnection<Part extends TablePart>(
 
   const table = tableOf(connection);
   document.addEventListener('visibilitychange', sayVisibility);
-  connect();
+  const socket = createLiveSocket({
+    url: wsUrl(`/api/games/${gameId}`),
+    socketFactory,
+    open: (opened) => {
+      opened.send(JSON.stringify({ type: 'join' } satisfies ClientMessage));
+    },
+    message: (data) => {
+      const message = parseServerMessage(data);
+      if (!stopped && message.ok) {
+        receive(message.value);
+      }
+    },
+    lost,
+  });
   return { connection, table };
 }

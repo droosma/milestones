@@ -282,11 +282,11 @@ It needs a signed-in player (`401`) and follows the [origin rule](#origin-rule)
 with code `1000`, `1001` or without a code ends the search. The server sends, as `LiveSearchMessage` of
 `packages/protocol`:
 
-| Message     | Fields                    | When                                                                                              |
-| ----------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| `searching` | `waitedMs`                | the search waits: on connect, and again when a match did not start because the other did not join |
-| `matched`   | `gameId`, `bot`, `level`? | join the game within 15 seconds; `bot` says whether the opponent is the bot                       |
-| `refused`   | `code`                    | the search ended; the socket closes with code `4000`                                              |
+| Message     | Fields                              | When                                                                                              |
+| ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `searching` | `waitedMs`, `pings`?                | the search waits: on connect, and again when a match did not start because the other did not join |
+| `matched`   | `gameId`, `bot`, `level`?, `pings`? | join the game within 15 seconds; `bot` says whether the opponent is the bot                       |
+| `refused`   | `code`                              | the search ended; the socket closes with code `4000`                                              |
 
 The codes of `refused` are `too-many-games` (5 open games), `replaced` (a newer
 search of the player), `not-joined` (the player did not join the matched game in
@@ -1316,6 +1316,14 @@ is not a drop.
 A socket lost to a deploy (the seat last joined an older `CF_VERSION.id`) is not
 logged as a drop, and gives the player on turn 60 new seconds.
 
+A connection can die without a `close`. So a client may send the text `ping`,
+which the room and the live queue answer with `pong` through
+`setWebSocketAutoResponse`: a sleeping object does not wake, and nothing changes
+and nothing is logged. A `ping` is no message of the protocol and no move.
+`joined`, `searching` and `matched` say `pings: true`, so that a client never
+sends `ping` to a server that cannot answer it. See [Lost
+connections](web/data.md#lost-connections) for when the web app does so.
+
 ## Alarms
 
 A Durable Object has one alarm. The room sets it to the earliest time that is
@@ -1414,6 +1422,7 @@ Sent once after a join.
 | `opponentBot`? | `true`         |
 | `relaxed`?     | `true`         |
 | `race`?        | `true`         |
+| `pings`?       | `true`         |
 
 `opponentName` is the name of the other seat, and null while that seat is empty.
 `relaxed` marks a [relaxed game](#relaxed-games) between two players.

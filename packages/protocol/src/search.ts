@@ -19,7 +19,12 @@ export type LiveSearchQuery = z.infer<typeof LiveSearchQuery>;
 export const LiveSearchMessage = z.discriminatedUnion('type', [
   /** The search waits, for `waitedMs` already. Sent on connect, and again when
    *  a match did not start because the other player did not join. */
-  z.object({ type: z.literal('searching'), waitedMs: z.number().int().nonnegative() }),
+  z.object({
+    type: z.literal('searching'),
+    waitedMs: z.number().int().nonnegative(),
+    /** The server answers `PING` with `PONG`. */
+    pings: z.literal(true).optional(),
+  }),
   /** A game to join within 15 seconds. `bot` says whether the opponent is the
    *  bot, at `level`, and not a person. */
   z.object({
@@ -27,6 +32,7 @@ export const LiveSearchMessage = z.discriminatedUnion('type', [
     gameId: z.string(),
     bot: z.boolean(),
     level: BotLevel.optional(),
+    pings: z.literal(true).optional(),
   }),
   /** The search ended without a game; the socket closes. */
   z.object({
