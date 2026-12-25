@@ -21,6 +21,7 @@ import { applyMotionSwitch } from './motion/preference';
 import { registerServiceWorker } from './pwa/install';
 import { parseRoute } from './router';
 import { listenForTap } from './sound/speaker';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -41,10 +42,12 @@ registerServiceWorker(import.meta.env.PROD);
 
 createRoot(rootElement).render(
   <StrictMode>
-    <PlayerProvider client={playerClient}>
-      <StatsProvider client={statsClient}>
-        <App />
-      </StatsProvider>
-    </PlayerProvider>
+    <ErrorBoundary>
+      <PlayerProvider client={playerClient}>
+        <StatsProvider client={statsClient}>
+          <App />
+        </StatsProvider>
+      </PlayerProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

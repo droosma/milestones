@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStor
 
 import type { GameClient, TableView } from '../data/game';
 import { createCelebrations } from './celebrate';
+import { guarded } from './guard';
 import { momentsBetween } from './moments';
 import { motionAllowed } from './preference';
 import styles from './motion.module.css';
@@ -281,71 +282,93 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
   useEffect(
     () =>
       client.subscribe(() => {
-        before.current = root.current !== null && motionAllowed() ? look(root.current, true) : null;
+        before.current = null;
+        guarded(() => {
+          if (root.current !== null && motionAllowed()) {
+            before.current = look(root.current, true);
+          }
+        });
       }),
     [client, root],
   );
 
   useLayoutEffect(() => {
     const was = shown.current?.client === client ? shown.current : null;
-    if (root.current === null) {
+    const celebrate = (run: () => void): void => {
+      guarded(run, () => {
+        party.current!.remove();
+      });
+    };
+    const table = root.current;
+    if (table === null) {
       // The result took the place of the table: the last move still lands.
       if (was !== null) {
-        party.current!.clear();
-        const result = client.result();
-        // A game that was over when this device opened it is no news.
-        if (result?.winner === 0 && result.replay !== true && motionAllowed()) {
-          party.current!.win();
-        }
+        celebrate(() => {
+          party.current!.clear();
+          const result = client.result();
+          // A game that was over when this device opened it is no news.
+          if (result?.winner === 0 && result.replay !== true && motionAllowed()) {
+            party.current!.win();
+          }
+        });
       }
       shown.current = null;
       return;
     }
     if (was !== null && was.view !== view) {
-      party.current!.prune();
-      if (motionAllowed()) {
-        party.current!.play(momentsBetween(was.view, view), root.current);
-      } else {
-        party.current!.clear();
-      }
+      celebrate(() => {
+        party.current!.prune();
+        if (motionAllowed()) {
+          party.current!.play(momentsBetween(was.view, view), table);
+        } else {
+          party.current!.clear();
+        }
+      });
     }
     const cards = cardsOf(view);
     if (was !== null && was.cards === cards) {
       shown.current = { ...was, view };
       return;
     }
-    stage.current!.stop();
     // A new hand is not seen while the sheet of the last one covers it.
     const covered = was !== null && was.hand !== view.handNumber && view.handSummary !== null;
     shown.current = { client, view, cards, hand: covered ? was.hand : view.handNumber };
     const old = before.current;
     before.current = null;
-    if (old !== null) {
-      old.places = withHeld(old.places);
-    } else {
-      held.clear();
-    }
-    if (was === null || old === null || !motionAllowed()) {
-      return;
-    }
-    if (covered) {
-      // Only the change that ended the hand: what follows lies under the sheet.
-      if (view.handSummary?.handNumber === was.view.handNumber) {
-        stage.current!.run(
-          finalMove({ view: was.view, places: old.places, targets: old.targets }, view),
-          old,
-          null,
+    guarded(
+      () => {
+        stage.current!.stop();
+        if (old !== null) {
+          old.places = withHeld(old.places);
+        } else {
+          held.clear();
+        }
+        if (was === null || old === null || !motionAllowed()) {
+          return;
+        }
+        if (covered) {
+          // Only the change that ended the hand: what follows lies under the sheet.
+          if (view.handSummary?.handNumber === was.view.handNumber) {
+            stage.current!.run(
+              finalMove({ view: was.view, places: old.places, targets: old.targets }, view),
+              old,
+              null,
+            );
+          }
+          return;
+        }
+        const now = look(table, false);
+        const motions = motionsBetween(
+          { view: was.view, places: old.places },
+          { view, places: now.places },
+          was.hand !== view.handNumber,
         );
-      }
-      return;
-    }
-    const now = look(root.current, false);
-    const motions = motionsBetween(
-      { view: was.view, places: old.places },
-      { view, places: now.places },
-      was.hand !== view.handNumber,
+        stage.current!.run(motions, old, now);
+      },
+      () => {
+        stage.current!.remove();
+      },
     );
-    stage.current!.run(motions, old, now);
   }, [client, root, view]);
 
   useEffect(() => {
