@@ -5,9 +5,9 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 
 ## 1. Product
 
-- **Decided**: Name is _Milestones_. A two-player, rummy-style card game in which
-  players race through a list of milestones (melds).
-- **Decided**: Online only: two players on two devices.
+- **Decided**: Name is _Milestones_. A rummy-style card game for 2 to 6 players
+  who race through a list of milestones (melds).
+- **Decided**: Online only: each player on their own device.
 - **Decided**: Two ways to find an opponent: **matchmaking** with a stranger, or
   a direct challenge to a **buddy**.
 - **Decided**: Two paces: **live** (realtime, with a turn timer) and **async**
@@ -361,8 +361,9 @@ Async games between friends:
 - **Decided** (Chief of Staff, 2026-12-24): on screen an async game is
   "Anytime" ("Play when it suits you. Up to 3 days per turn.") and a live one
   "Live" ("You are both here. 60 seconds per turn.", and "Everybody is here. 60
-  seconds per turn." with more than two). **Play with friends** always offers both, also to a player without friends, and the device remembers the
-  last choice.
+  seconds per turn." with more than two). **Play with friends** always offers
+  both, also to a player without friends, and the device remembers the last
+  choice.
 - **Decided** (Chief of Staff, 2026-12-24): "Anytime" is a tag with a small
   calendar mark and a color of its own, wherever a game is named, for example
   "Express · Anytime", also in notifications. A live game and a game against the

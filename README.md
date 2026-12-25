@@ -1,6 +1,6 @@
 # Milestones
 
-A two-player card game for mobile phones. Players race through ten milestones,
+A card game for 2 to 6 players on mobile phones. Players race through ten milestones,
 each one a combination of sets and runs to lay down.
 
 ## Game modes

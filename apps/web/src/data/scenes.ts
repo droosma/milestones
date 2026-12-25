@@ -506,9 +506,9 @@ function groupHandEnd(players: number): SceneData {
 /** A group where everybody, you too, has two sets of six down, each with two
  *  Wilds: the longest groups a table must show. The cards are copies with ids of
  *  their own, as the deck has too few for six players. */
-function groupFull(players: number): SceneData {
-  const base = group(players);
-  const pick = makePicker(createDeck('classic'));
+function groupFull(players: number, mode: 'standard' | 'flip' = 'standard'): SceneData {
+  const base = group(players, mode);
+  const pick = makePicker(createDeck(mode === 'flip' ? 'flip' : 'classic'));
   const faces = [
     ...Array.from({ length: 4 }, () =>
       pick('color', (face) => face.kind === 'number' && face.value === 10),
@@ -626,6 +626,7 @@ export const SCENES: Record<string, () => SceneData> = {
   'group-3-full': () => groupFull(3),
   'group-4-full': () => groupFull(4),
   'group-6-full': () => groupFull(6),
+  'group-flip-6-full': () => groupFull(6, 'flip'),
   'group-6-long': () => groupLong(6),
   'group-3-win': () => groupWin(3),
   'group-6-win': () => groupWin(6),

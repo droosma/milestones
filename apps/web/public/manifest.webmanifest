@@ -1,7 +1,7 @@
 {
   "name": "Milestones",
   "short_name": "Milestones",
-  "description": "A card game for two: race your opponent through a list of milestones.",
+  "description": "A card game for 2 to 6 players: race the others through a list of milestones.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

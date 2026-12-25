@@ -81,6 +81,34 @@ for (const [width, height] of [
   }
 }
 
+// In Flip each column also holds the row with the other side of a hand.
+for (const [width, height] of [
+  [1366, 650],
+  [1440, 900],
+] as const) {
+  test(`full Flip groups are in view at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play as Ana' }).click();
+    await expect(page.getByRole('button', { name: /^Express/ })).toBeVisible();
+    await page.goto('/#/table?scene=group-flip-6-full');
+    const tiles = page
+      .getByRole('list', { name: 'Opponents, in the order of play' })
+      .getByRole('button');
+    await expect(tiles).toHaveCount(5);
+    const lines = page.locator('[data-zone="melds"][role="group"] > *');
+    await expect(lines).toHaveCount(12);
+    for (const [at, tile] of (await tiles.all()).entries()) {
+      await tile.click();
+      await expect(tile).toHaveAttribute('aria-pressed', 'true');
+      for (const line of await lines.all()) {
+        await expect(line).toBeInViewport({ ratio: 1 });
+      }
+      await page.screenshot({ path: test.info().outputPath(`flip-full-${at}.png`) });
+    }
+  });
+}
+
 test('a long group overlaps and stays in its column', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/');
