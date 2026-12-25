@@ -503,6 +503,46 @@ function groupHandEnd(players: number): SceneData {
   };
 }
 
+/** A group where everybody, you too, has two sets of six down, each with two
+ *  Wilds: the longest groups a table must show. The cards are copies with ids of
+ *  their own, as the deck has too few for six players. */
+function groupFull(players: number): SceneData {
+  const base = group(players);
+  const pick = makePicker(createDeck('classic'));
+  const faces = [
+    ...Array.from({ length: 4 }, () =>
+      pick('color', (face) => face.kind === 'number' && face.value === 10),
+    ),
+    pick('color', (face) => face.kind === 'wild'),
+    pick('color', (face) => face.kind === 'wild'),
+  ];
+  const melds = (seat: number) =>
+    [0, 1].map((place) => {
+      const cards = faces.map((card, at) => ({ ...card, id: 1000 + seat * 20 + place * 6 + at }));
+      const meld = formMeld({ kind: 'set', size: 6 }, cards, 'color');
+      if (!meld.ok) {
+        throw new Error('scene: the cards do not form a set');
+      }
+      return meld.value;
+    });
+  return {
+    ...base,
+    // Your Wild fits every group.
+    you: {
+      ...base.you,
+      hand: [...base.you.hand.slice(0, 6), { ...faces[4]!, id: 999 }],
+      melds: melds(0),
+      laidDown: true,
+    },
+    opponents: base.opponents.map((opponent, index) => ({
+      ...opponent,
+      ...(index === 0 && { bot: true as const }),
+      melds: melds(index + 1),
+      laidDown: true,
+    })),
+  };
+}
+
 /** The result of a group: the first opponent won, the last one left. */
 function groupWin(players: number): SceneData {
   const base = group(players);
@@ -556,6 +596,9 @@ export const SCENES: Record<string, () => SceneData> = {
   'group-flip-6-ready': () => group(6, 'flip', true),
   'group-3-hand-end': () => groupHandEnd(3),
   'group-6-hand-end': () => groupHandEnd(6),
+  'group-3-full': () => groupFull(3),
+  'group-4-full': () => groupFull(4),
+  'group-6-full': () => groupFull(6),
   'group-3-win': () => groupWin(3),
   'group-6-win': () => groupWin(6),
 };

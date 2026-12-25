@@ -107,7 +107,12 @@ export function FriendChoice(props: {
         <h2 id={TITLE_ID} className={styles.title}>
           Play {modeName(props.mode, props.race)} with friends
         </h2>
-        <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
+        <PaceChoice
+          pace={pace}
+          disabled={busy}
+          group={chosen.length > 1 || players > MIN_PLAYERS}
+          onChange={setPace}
+        />
         {friends === 'failed' ? (
           <p className={styles.note}>Your friends did not load.</p>
         ) : friends.length === 0 ? (

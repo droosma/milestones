@@ -2,7 +2,7 @@
 // component in two sizes: small tiles above the piles on a phone, columns with
 // each player's own groups on a wide window.
 
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import type { PlayerIndex } from '@milestones/engine';
 
@@ -25,7 +25,7 @@ export function Opponents(props: {
   under?: ((seat: PlayerIndex) => ReactNode) | undefined;
 }): JSX.Element {
   const view = useGameView();
-  const { wide } = useSizes();
+  const { wide, groupMeld } = useSizes();
   const next = nextToPlay(view);
 
   return (
@@ -51,8 +51,10 @@ export function Opponents(props: {
             />
             {wide && props.under?.(seat)}
             {wide && opponent.melds.length > 0 && (
-              <div className={styles.melds}>
+              <ScrollArea>
                 <LaidCards
+                  grouped
+                  width={groupMeld}
                   seat={seat}
                   melds={opponent.melds}
                   side={view.side}
@@ -60,12 +62,49 @@ export function Opponents(props: {
                   label={`${opponent.name}'s laid-down melds`}
                   hitting={props.hitting?.(seat)}
                 />
-              </div>
+              </ScrollArea>
             )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** The groups of one column, which scroll. A soft edge at the top or the bottom
+ *  shows that there is more. */
+function ScrollArea(props: { children: ReactNode }): JSX.Element {
+  const area = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ above: false, below: false });
+  const measure = (): void => {
+    const element = area.current!;
+    const above = element.scrollTop > 0;
+    // A rounded scroll position can stop a fraction short of the end.
+    const below = element.scrollHeight - element.clientHeight - element.scrollTop > 1;
+    setMore((last) => (last.above === above && last.below === below ? last : { above, below }));
+  };
+  // After every render, and when the room or the groups change size without one.
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    // jsdom has no ResizeObserver.
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(area.current!);
+    observer.observe(area.current!.firstElementChild!);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div
+      ref={area}
+      className={styles.melds}
+      data-more-above={more.above || undefined}
+      data-more-below={more.below || undefined}
+      onScroll={measure}
+    >
+      {props.children}
+    </div>
   );
 }
 

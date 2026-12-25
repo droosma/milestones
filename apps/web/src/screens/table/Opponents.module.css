@@ -111,7 +111,7 @@ button.tile {
   .wide .tile {
     flex-shrink: 0;
     height: auto;
-    padding: 6px 10px;
+    padding: 3px 10px;
   }
 
   .wide .name {
@@ -122,9 +122,54 @@ button.tile {
     font-size: 14px;
   }
 
+  /* The mark of a bot sits at the lower right of the avatar, as on the table
+     of two, and leaves the letter and the name free. */
+  .wide .anchor [aria-label='Bot'] {
+    right: -4px;
+    bottom: -3px;
+    width: 12px;
+    height: 12px;
+  }
+
+  .wide .anchor [aria-label='Bot'] > svg {
+    width: 8px;
+    height: 8px;
+  }
+
+  .wide .head {
+    gap: 8px;
+  }
+
   .melds {
+    --fade-top: 0px;
+    --fade-bottom: 0px;
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .melds[data-more-above] {
+    --fade-top: 24px;
+  }
+
+  .melds[data-more-below] {
+    --fade-bottom: 24px;
+  }
+
+  .melds[data-more-above],
+  .melds[data-more-below] {
+    mask-image: linear-gradient(
+      transparent,
+      black var(--fade-top),
+      black calc(100% - var(--fade-bottom)),
+      transparent
+    );
+  }
+
+  /* One line for each group. */
+  .melds > [data-zone='melds'] {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
   }
 }

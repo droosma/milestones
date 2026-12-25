@@ -256,6 +256,37 @@
   gap: 3px;
 }
 
+/* Three and more: each group is a box of its own with a clear gap to the next,
+   and its cards never wrap. */
+.grouped {
+  gap: 8px 14px;
+}
+
+.grouped .meldGroup {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+/* The cards of one group. They overlap when there is no room, as in the hand,
+   and keep at least the number in the corner of each. 100cqi is their width. */
+.stack {
+  display: flex;
+  flex: 0 1 auto;
+  width: calc(var(--meld-width) * var(--meld-count) + 3px * (var(--meld-count) - 1));
+  min-width: calc(var(--meld-width) + 11px * (var(--meld-count) - 1));
+  container-type: inline-size;
+}
+
+.stack > * + * {
+  margin-left: min(3px, (100cqi - var(--meld-width) * var(--meld-count)) / (var(--meld-count) - 1));
+}
+
+/* The next card covers the middle: the number of a wild moves to the left. */
+.stack [data-stands] {
+  left: 1px;
+  transform: none;
+}
+
 /* The gold highlight of a hit target. */
 .hitTarget {
   padding: 2px;
@@ -891,6 +922,32 @@
 .groupLine > .melds {
   flex: 1;
   min-width: 0;
+}
+
+/* Your groups beside the piles of a wide window: one line for each. */
+@media (min-width: 900px) and (min-height: 640px) {
+  /* Height for the groups: the hint of the draw pile beside its label. */
+  [data-group] .pileColumn:has(.pileHint) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    justify-items: center;
+    column-gap: 8px;
+  }
+
+  [data-group] .pileColumn:has(.pileHint) > button {
+    grid-column: 1 / -1;
+  }
+
+  [data-group] .beside [data-anchor='melds'] {
+    padding-block: 8px;
+  }
+
+  .beside .grouped {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
 }
 
 /* The recap of a group has a line for each player. */

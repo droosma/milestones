@@ -80,6 +80,15 @@
   --other-width: 28px;
   --other-count: 10;
 
+  /* The width of a card of one group and their number, which LaidCards.tsx sets
+     (screens/table/Table.module.css) */
+  --meld-width: 30px;
+  --meld-count: 3;
+
+  /* The soft edges of a column of groups that scrolls (Opponents.module.css) */
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+
   /* The least height of the laid cards of the opponent, which Table.module.css
      raises where they must give up height */
   --side-min: 0px;

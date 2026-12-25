@@ -93,10 +93,13 @@ describe('createFakeGameClient', () => {
     expect(Object.keys(SCENES).sort()).toEqual([
       'flip-wild',
       'group-3',
+      'group-3-full',
       'group-3-hand-end',
       'group-3-win',
       'group-4',
+      'group-4-full',
       'group-6',
+      'group-6-full',
       'group-6-hand-end',
       'group-6-ready',
       'group-6-win',

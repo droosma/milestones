@@ -13,6 +13,9 @@ export const PACE_LINE: Record<Pace, string> = {
   relaxed: 'Play when it suits you. Up to 3 days per turn.',
 };
 
+/** The line of a live game of more than two. */
+export const GROUP_LIVE_LINE = 'Everybody is here. 60 seconds per turn.';
+
 /** A relaxed game with a person; the game against the bot has no turn time. */
 export const isAnytime = (game: OpenGameItem): boolean => game.pace === 'relaxed' && !game.bot;
 

@@ -23,6 +23,64 @@ async function expectAllVisible(page: Page) {
   expect(cut).toBe(0);
 }
 
+/** Every group of the scene is one line, and takes your Wild by a tap and by a
+ *  drag. On a wide window all of them are fully in view. */
+for (const [width, height] of [
+  [360, 640],
+  [390, 664],
+  [1366, 650],
+  [1440, 900],
+] as const) {
+  for (const players of [3, 4, 6]) {
+    test(`${players} players with full groups at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Play as Ana' }).click();
+      await expect(page.getByRole('button', { name: /^Express/ })).toBeVisible();
+      await page.goto(`/#/table?scene=group-${players}-full`);
+      const lines = page.locator('[data-zone="melds"][role="group"] > *');
+      await expect(lines).toHaveCount(2 * players);
+      // One line: the cards of a group all stand at the same height.
+      const wrapped = await lines.evaluateAll(
+        (groups) =>
+          groups.filter(
+            (group) =>
+              new Set(
+                [...group.querySelectorAll('[data-card]')].map(
+                  (card) => card.getBoundingClientRect().top,
+                ),
+              ).size !== 1,
+          ).length,
+      );
+      expect(wrapped).toBe(0);
+      if (width >= 900) {
+        for (const line of await lines.all()) {
+          await expect(line).toBeInViewport({ ratio: 1 });
+        }
+      }
+
+      const wild = hand(page).getByRole('button', { name: 'wild' });
+      await wild.click();
+      const targets = page.getByRole('button', { name: /^Hit / });
+      await expect(targets).toHaveCount(2 * players);
+      // A tap and a drag both find each target under the pointer.
+      for (const target of await targets.all()) {
+        await target.click({ trial: true });
+      }
+      const last = targets.last();
+      await last.scrollIntoViewIfNeeded();
+      const from = (await wild.boundingBox())!;
+      const to = (await last.boundingBox())!;
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await expect(wild).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath('full.png') });
+    });
+  }
+}
+
 for (const scene of ['group-6', 'group-flip-6']) {
   test(`${scene} keeps the hand and the buttons in view`, async ({ page }) => {
     await page.goto('/');
