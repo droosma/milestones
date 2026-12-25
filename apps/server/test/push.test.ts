@@ -219,6 +219,18 @@ describe('the published test values', () => {
   });
 });
 
+/** The seat on turn after each deal from here on. The coin toss is fixed, and
+ *  the seed too, as a Block as first discard would skip the starter. */
+function startWith(seat: number) {
+  const random = crypto.getRandomValues.bind(crypto);
+  vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+    const bytes = random(array as Uint8Array<ArrayBuffer>);
+    if (bytes.length === 1) bytes[0] = seat;
+    if (bytes.length === 32) bytes.fill(1);
+    return array;
+  });
+}
+
 describe('each kind of message', () => {
   it('tells of the start of an Anytime group only who is away', async () => {
     setClock(START);
@@ -255,15 +267,8 @@ describe('each kind of message', () => {
     for (const friend of [bo, cy]) {
       expect((await call('POST', `/api/games/${gameId}/invite`, friend)).status).toBe(200);
     }
-    // The coin toss picks Bo, who is away, to start.
-    const random = crypto.getRandomValues.bind(crypto);
-    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
-      if (array instanceof Uint8Array && array.length === 1) {
-        array[0] = 1;
-        return array;
-      }
-      return random(array as Uint8Array) as typeof array;
-    });
+    // Bo, who is away, starts.
+    startWith(1);
     sent.length = 0;
 
     expect((await call('POST', `/api/games/${gameId}/invite`, di)).status).toBe(200);
@@ -808,18 +813,6 @@ describe('your turn', () => {
   });
 
   describe('at the deal of a rematch', () => {
-    /** The seat on turn after each deal from here on: 0 is Ana. The seed is
-     *  fixed too, as a Block as first discard would skip the starter. */
-    function startWith(seat: 0 | 1) {
-      const random = crypto.getRandomValues.bind(crypto);
-      vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
-        const bytes = random(array as Uint8Array<ArrayBuffer>);
-        if (bytes.length === 1) bytes[0] = seat;
-        if (bytes.length === 32) bytes.fill(1);
-        return array;
-      });
-    }
-
     /** Ana resigns and asks for a rematch; Bo is away. */
     async function asked(starter: 0 | 1) {
       const game = await relaxed();
