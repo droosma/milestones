@@ -267,6 +267,67 @@ describe('the moments', () => {
   });
 });
 
+describe('a celebration that fails', () => {
+  const layers = (): number => document.querySelectorAll('body > [aria-hidden][inert]').length;
+
+  /** From now on the animation of an element that matches `selector` throws. */
+  const breakAnimation = (selector: string): void => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (this: Element, ...args) {
+      if (this.matches(selector)) {
+        throw new TypeError('no animation');
+      }
+      return animate.apply(this, args);
+    };
+  };
+
+  it('keeps the table, and takes away what was on show and what waits', () => {
+    // Not your draw yet, so that the next change can begin your turn.
+    const game = testClient({ ...notLaidDown(), step: 'play' });
+    render(<Table client={game.client} />);
+    game.set({ block: { at: 0, count: 1 } });
+    wait(400);
+    expect(labels()).toHaveLength(1);
+    breakAnimation('[data-anchor="turn"]');
+
+    // The lay down waits for its label when the turn ring fails.
+    game.set({
+      step: 'draw',
+      opponents: [{ ...game.client.view().opponents[0]!, laidDown: true }],
+    });
+
+    expect(layers()).toBe(0);
+    wait();
+    expect(layers()).toBe(0);
+    expect(screen.getByRole('group', { name: 'Your hand' })).toBeDefined();
+  });
+
+  it('takes away a label that a delayed step left half made', () => {
+    const game = testClient();
+    render(<Table client={game.client} />);
+    breakAnimation('b');
+
+    game.set({ block: { at: 0, count: 1 } });
+    wait();
+
+    expect(layers()).toBe(0);
+    expect(screen.getByRole('group', { name: 'Your hand' })).toBeDefined();
+  });
+
+  it('keeps the result, and takes away a burst that a win left half made', () => {
+    const game = testClient();
+    render(<Table client={game.client} />);
+    breakAnimation('i');
+
+    game.end(0);
+    wait();
+
+    expect(layers()).toBe(0);
+    expect(screen.getByText('Result')).toBeDefined();
+  });
+});
+
 describe('a page that moves', () => {
   it.each(['scroll', 'resize'] as const)('keeps what still waits after a %s', (type) => {
     const game = testClient(notLaidDown());
