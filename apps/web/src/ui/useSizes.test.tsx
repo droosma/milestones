@@ -14,6 +14,7 @@ const PHONE = {
   hand: 52,
   pile: 64,
   meld: 30,
+  groupMeld: 30,
   back: 18,
   otherSide: 28,
   timer: 92,

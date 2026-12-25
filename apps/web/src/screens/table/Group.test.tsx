@@ -230,14 +230,27 @@ describe('the table of a group', () => {
     expect(rows[1]!.textContent).toContain('1. Mira');
   });
 
-  it('lists everybody on the result, with place, parts of the points and who is out', () => {
+  it('lists everybody on the result, with place, total points and who is out', () => {
     render(<ResultView client={createFakeGameClient('group-3-win')} />);
 
     const players = screen.getByRole('region', { name: 'Players' });
     expect(within(players).getByText('1.')).toBeDefined();
-    expect(within(players).getByText('15 + 5')).toBeDefined();
+    // With three and more, only the total: no points of each hand.
+    expect(within(players).queryByText('15 + 5')).toBeNull();
+    expect(within(players).getByText('30')).toBeDefined();
     expect(within(players).getByText('Ben · Out')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Play again' })).toBeDefined();
+  });
+
+  it('keeps each group in a box of its own', () => {
+    renderTable(createFakeGameClient('group-6-full'));
+
+    for (const name of ['Your', "Mira K.'s", "Lena's"]) {
+      const groups = screen.getByRole('group', { name: `${name} laid-down melds` }).children;
+      expect([...groups].map((group) => within(group as HTMLElement).getAllByRole('img').length))
+        // The Bot mark is not in the groups.
+        .toEqual([6, 6]);
+    }
   });
 
   it('leaves a game of two without the tiles', () => {

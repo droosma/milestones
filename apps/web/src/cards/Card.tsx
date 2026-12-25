@@ -276,6 +276,7 @@ export function Card(props: CardProps): JSX.Element {
     standsFor === undefined ? null : (
       <span
         className={styles.standsFor}
+        data-stands
         aria-hidden="true"
         style={{ fontSize: Math.max(10, Math.round(width * 0.24)) }}
       >

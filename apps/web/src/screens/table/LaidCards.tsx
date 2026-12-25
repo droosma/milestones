@@ -1,4 +1,4 @@
-import { type JSX } from 'react';
+import { type CSSProperties, type JSX, type ReactNode } from 'react';
 
 import {
   type Card as EngineCard,
@@ -47,7 +47,9 @@ function pairText({ value, withWild }: PairHit): string {
  *  melds hold, in display order. With `hitting`, every meld the card may join
  *  is highlighted and tappable; `owner` names the melds' player in the names
  *  of those targets. A run of pairs also has a target at each end where a
- *  pair of the next number joins. */
+ *  pair of the next number joins. With `grouped`, in a game of three and
+ *  more, each meld is a box of its own that never wraps: its cards overlap
+ *  when there is no room. */
 export function LaidCards(props: {
   /** The seat of the melds' player, counted from yours. */
   seat: PlayerIndex;
@@ -56,19 +58,23 @@ export function LaidCards(props: {
   owner: string;
   label?: string;
   hitting?: Hitting;
+  grouped?: boolean;
+  /** The width of a card, else the meld width of the window. */
+  width?: number;
 }): JSX.Element {
-  const { side, owner, hitting } = props;
-  const { meld: width } = useSizes();
+  const { side, owner, hitting, grouped = false } = props;
+  const sizes = useSizes();
+  const width = props.width ?? sizes.meld;
   return (
     <div
-      className={styles.melds}
+      className={grouped ? `${styles.melds} ${styles.grouped}` : styles.melds}
       data-zone="melds"
       data-owner={props.seat}
       role="group"
       aria-label={props.label ?? 'Laid-down melds'}
     >
       {props.melds.map((meld, meldIndex) => {
-        const cards = meld.cards.map((card, index) => {
+        const faces = meld.cards.map((card, index) => {
           const face = faceOf(card, side);
           return (
             <Card
@@ -85,8 +91,28 @@ export function LaidCards(props: {
         const pairs = hitting === undefined ? [] : pairHits(meld, hitting.card, hitting.hand, side);
         const key = meld.cards.map((card) => card.id).join();
         const name = `${owner} meld ${meldIndex + 1}`;
+        const cards: ReactNode = grouped ? (
+          // The style sheet makes the overlap from the card width and count.
+          <span
+            key="cards"
+            className={styles.stack}
+            style={
+              { '--meld-width': `${width}px`, '--meld-count': meld.cards.length } as CSSProperties
+            }
+          >
+            {faces}
+          </span>
+        ) : (
+          faces
+        );
         if (hitting === undefined || (ends.length === 0 && pairs.length === 0)) {
-          return cards;
+          return grouped ? (
+            <span key={key} className={styles.meldGroup}>
+              {cards}
+            </span>
+          ) : (
+            cards
+          );
         }
         // The meld itself as a target for the selected card alone.
         const meldButton = (): JSX.Element => {

@@ -127,6 +127,8 @@ function OtherSide({
 }): JSX.Element | null {
   const view = useGameView();
   const sizes = useSizes();
+  // In a column of a wide window it is as small as the groups below it.
+  const width = narrow && sizes.wide ? sizes.groupMeld : sizes.otherSide;
   const otherFaces = opponent.otherSide.map((card) => faceOf(card, flippedSide(view.side)));
   // The ids of this row only count places, so motion follows a card by its face.
   const otherKeys = otherFaces.map((face) => JSON.stringify(face));
@@ -148,7 +150,7 @@ function OtherSide({
         // The style sheet makes the overlap from the width and the count.
         style={
           {
-            '--other-width': `${sizes.otherSide}px`,
+            '--other-width': `${width}px`,
             '--other-count': opponent.otherSide.length,
           } as CSSProperties
         }
@@ -158,7 +160,7 @@ function OtherSide({
             key={card.id}
             face={otherFaces[index]!}
             side={flippedSide(view.side)}
-            width={sizes.otherSide}
+            width={width}
             motion={`theirs-${otherKeys[index]}-${
               otherKeys.slice(0, index).filter((key) => key === otherKeys[index]).length
             }`}
@@ -204,7 +206,7 @@ export function Board(props: Props): JSX.Element {
   const shown = active.find(({ seat }) => seat === picked) ?? active[0];
 
   return (
-    <div className={styles.board}>
+    <div className={styles.board} data-group={group || undefined}>
       <header className={styles.header}>
         {/* The room left of the titles balances the menu button, so they stay
             centred; with reactions their button takes it. */}

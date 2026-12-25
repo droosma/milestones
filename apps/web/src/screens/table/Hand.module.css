@@ -374,6 +374,27 @@
     font-size: 15px;
   }
 
+  /* In a game of three and more the sort button stands beside the step line,
+     which leaves its row to the groups. */
+  .instruction {
+    justify-content: center;
+  }
+
+  .instruction > p {
+    flex: 0 1 auto;
+  }
+
+  .instruction > .sort {
+    min-height: 32px;
+    max-width: none;
+  }
+
+  /* Your groups in a game of three and more: one line for each. */
+  .meldAreaFilled > [data-zone='melds'] {
+    flex: 1;
+    min-width: 0;
+  }
+
   .hand {
     flex: 0 0 auto;
     padding-top: 14px;

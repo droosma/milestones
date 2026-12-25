@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 
 import { PACE_TEXT, Pace } from '@milestones/protocol';
 
-import { PACE_LINE } from '../data/relaxed';
+import { GROUP_LIVE_LINE, PACE_LINE } from '../data/relaxed';
 import { AnytimeTag } from './GameName';
 import styles from './PaceChoice.module.css';
 
@@ -11,6 +11,8 @@ import styles from './PaceChoice.module.css';
 export function PaceChoice(props: {
   pace: Pace;
   disabled: boolean;
+  /** True when more than two may play: the live line then says so. */
+  group?: boolean;
   onChange: (pace: Pace) => void;
 }): JSX.Element {
   const id = useId();
@@ -33,7 +35,7 @@ export function PaceChoice(props: {
             {pace === 'relaxed' ? <AnytimeTag /> : PACE_TEXT[pace]}
           </span>
           <span id={`${id}-${pace}-line`} className={styles.line}>
-            {PACE_LINE[pace]}
+            {pace === 'live' && props.group ? GROUP_LIVE_LINE : PACE_LINE[pace]}
           </span>
         </button>
       ))}

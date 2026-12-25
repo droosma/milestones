@@ -89,7 +89,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
   const view = useGameView();
   const client = useContext(GameContext);
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
-  const { wide } = useSizes();
+  const { wide, groupMeld } = useSizes();
   const [order, setOrder] = useHandOrder();
   const [hitError, setHitError] = useState<HitErrorName | null>(null);
   // Taps on a hand card before the draw, counted for the step line.
@@ -168,6 +168,8 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
         owner="your"
         label="Your laid-down melds"
         hitting={hitting(0)}
+        grouped={group}
+        width={wide && group ? groupMeld : undefined}
       />
     </div>
   ) : (
@@ -226,7 +228,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
       {/* On a phone this part stays at the bottom of the window. */}
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
-          {wide ? (
+          {wide && !group ? (
             stepLine
           ) : (
             <div className={handStyles.instruction}>
@@ -241,7 +243,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
               {HIT_ERROR_TEXT[hitError]}
             </div>
           )}
-          {wide && sort}
+          {wide && !group && sort}
           <Hand
             cards={sortHand(view.you.hand, view.side, order)}
             side={view.side}

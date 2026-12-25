@@ -360,8 +360,8 @@ Async games between friends:
 
 - **Decided** (Chief of Staff, 2026-12-24): on screen an async game is
   "Anytime" ("Play when it suits you. Up to 3 days per turn.") and a live one
-  "Live" ("You are both here. 60 seconds per turn."). **Play with friends** always
-  offers both, also to a player without friends, and the device remembers the
+  "Live" ("You are both here. 60 seconds per turn.", and "Everybody is here. 60
+  seconds per turn." with more than two). **Play with friends** always offers both, also to a player without friends, and the device remembers the
   last choice.
 - **Decided** (Chief of Staff, 2026-12-24): "Anytime" is a tag with a small
   calendar mark and a color of its own, wherever a game is named, for example

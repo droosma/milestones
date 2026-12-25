@@ -15,6 +15,9 @@ export type Sizes = {
   hand: number;
   pile: number;
   meld: number;
+  /** The cards of the groups in the columns of a group on a wide window, small
+   *  enough that two groups fit below each other. */
+  groupMeld: number;
   back: number;
   otherSide: number;
   timer: number;
@@ -29,6 +32,7 @@ const PHONE: Sizes = {
   hand: 52,
   pile: 64,
   meld: 30,
+  groupMeld: 30,
   back: 18,
   otherSide: 28,
   timer: 92,
@@ -70,6 +74,7 @@ export function sizesFor(width: number, height: number): Sizes {
     hand: Math.min(between(72, 112), Math.floor((width - TABLE_PADDING) / TWELVE_CARDS)),
     pile: between(68, 108),
     meld: between(36, 50),
+    groupMeld: between(28, 40),
     back: between(26, 36),
     otherSide: between(36, 46),
     timer: between(96, 132),

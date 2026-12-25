@@ -238,10 +238,6 @@ function Result({
   // You are the first row of the players. A group is listed by place.
   const rows = result.players.map((player, seat) => ({ player, seat }));
   if (group) rows.sort((a, b) => (a.player.place ?? 0) - (b.player.place ?? 0));
-  /** The points of each hand, which the total is made of. */
-  const partsOf = (seat: number): string =>
-    result.hands.map((hand) => (seat === 0 ? hand.you : hand.opponents[seat - 1]!)).join(' + ');
-
   return (
     <div className={styles.screen}>
       {games !== undefined && <RematchRequests games={games} invitesOnly />}
@@ -299,9 +295,6 @@ function Result({
               <div className={styles.playerMilestones}>
                 {player.milestonesDone} of {milestoneTotal} milestones
               </div>
-              {group && !view.race && result.hands.length > 0 && (
-                <div className={styles.playerMilestones}>{partsOf(seat)}</div>
-              )}
             </div>
             {!view.race && (
               <div className={styles.playerPoints}>

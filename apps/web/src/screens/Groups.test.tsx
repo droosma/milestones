@@ -191,6 +191,22 @@ describe('Play with friends', () => {
     expect(posted).toEqual([]);
   });
 
+  it('says who is here for a live game of more than two', async () => {
+    await sheet(/^Standard/);
+    const two = 'You are both here. 60 seconds per turn.';
+    const more = 'Everybody is here. 60 seconds per turn.';
+    await check('Ben');
+    expect(screen.getByText(two)).toBeDefined();
+
+    await check('Mia');
+    expect(screen.getByText(more)).toBeDefined();
+    await check('Mia');
+    expect(screen.getByText(two)).toBeDefined();
+
+    await choose('Players by link', '3');
+    expect(screen.getByText(more)).toBeDefined();
+  });
+
   it('invites several to a group with a seat for each that the mode takes', async () => {
     await sheet(/^Standard/);
     await check('Ben');

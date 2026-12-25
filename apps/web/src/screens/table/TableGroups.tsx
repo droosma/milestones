@@ -36,6 +36,7 @@ export function TableGroups(props: {
           >
             <span className={styles.groupName}>{name}</span>
             <LaidCards
+              grouped
               seat={seat}
               melds={melds}
               side={view.side}
