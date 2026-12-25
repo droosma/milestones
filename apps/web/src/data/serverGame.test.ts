@@ -912,6 +912,16 @@ describe('a group', () => {
     expect(client.view().block).toEqual({ at: 0, count: 1 });
   });
 
+  it('forgets who blocked you when the next hand starts', () => {
+    const client = group();
+    socket().receive({ type: 'events', events: [{ type: 'blocked', player: 1 }] });
+    socket().receive(state({ ...view(), current: 2 }, { seats }));
+
+    socket().receive(state({ ...view(), current: 2, handNumber: 2 }, { seats }));
+
+    expect(client.view().you.blockedBy).toBeUndefined();
+  });
+
   it('names the seat of the server to whom a Block goes', () => {
     const client = seated(state({ ...view(), current: 1, step: 'play' }, { seats }));
 

@@ -19,12 +19,12 @@ function stepText(view: TableView, timeIsUp: boolean): string {
   if (view.step === 'done') {
     const opponent = seatName(view, Math.max(view.turn, 1));
     const next = group && nextToPlay(view) === 0 ? ' · you are next' : '';
-    if (timeIsUp) return `${opponent} has not played for a while`;
+    if (timeIsUp) return `${opponent} has not played for a while${next}`;
     // A race has nothing left to win after your lay down. On your own turn the
     // line still says how to end it.
     if (view.race && view.you.laidDown) {
       const done = group
-        ? 'You are done. The hand ends when everybody has laid down, or when somebody has no cards left.'
+        ? `${opponent} ${view.relaxed ? 'can play now' : 'is playing'}${next}. You are done. The hand ends when everybody has laid down, or when somebody has no cards left.`
         : `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
       return view.relaxed ? `${done} You can leave, your game waits here.` : done;
     }

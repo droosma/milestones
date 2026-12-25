@@ -390,11 +390,17 @@ const AVATARS = ['#3A2E5C', '#5B3A6E', '#23456B', '#6B4A23', '#2F5B45'];
  *  opponent has a set of 7s down, you hold two Blocks and the cards for your
  *  own milestone. In Flip the wild side is not in play and each opponent shows
  *  the other side of their hand. */
-function group(players: number, mode: 'standard' | 'flip' = 'standard'): SceneData {
+/** `ready`: the hand holds the milestone, and the sheet can arrange it. */
+function group(players: number, mode: 'standard' | 'flip' = 'standard', ready = false): SceneData {
   const flip = mode === 'flip';
   const pick = makePicker(createDeck(flip ? 'flip' : 'classic'));
   const number = (value: number): Card =>
     pick('color', (face) => face.kind === 'number' && face.value === value);
+  const coral = (value: number): Card =>
+    pick(
+      'color',
+      (face) => face.kind === 'number' && face.value === value && face.color === 'coral',
+    );
   const set = (value: number) => {
     const meld = formMeld(
       { kind: 'set', size: 3 },
@@ -427,11 +433,24 @@ function group(players: number, mode: 'standard' | 'flip' = 'standard'): SceneDa
     number(11),
     number(11),
     number(11),
-    number(2),
-    number(3),
-    number(12),
-    ...(flip ? [number(5), number(6)] : [pick('color', isBlock), pick('color', isBlock)]),
+    ...(ready && flip ? [coral(2), coral(3)] : [number(2), number(3)]),
+    number(ready ? 9 : 12),
+    ...(ready && flip
+      ? [coral(5), coral(6)]
+      : flip
+        ? [number(5), number(6)]
+        : [pick('color', isBlock), pick('color', isBlock)]),
   ];
+  // The places in the hand of the two groups: two color runs in Flip, else two sets.
+  const groups = flip
+    ? [
+        [5, 6],
+        [8, 9],
+      ]
+    : [
+        [0, 1, 7],
+        [2, 3, 4],
+      ];
   return {
     mode,
     handNumber: 3,
@@ -450,7 +469,7 @@ function group(players: number, mode: 'standard' | 'flip' = 'standard'): SceneDa
     drawnCardId: null,
     lastEvent: null,
     result: null,
-    arrangement: null,
+    arrangement: ready ? groups.map((places) => places.map((place) => hand[place]!.id)) : null,
   };
 }
 
@@ -526,6 +545,8 @@ export const SCENES: Record<string, () => SceneData> = {
   'group-4': () => group(4),
   'group-6': () => group(6),
   'group-flip-6': () => group(6, 'flip'),
+  'group-6-ready': () => group(6, 'standard', true),
+  'group-flip-6-ready': () => group(6, 'flip', true),
   'group-3-hand-end': () => groupHandEnd(3),
   'group-6-hand-end': () => groupHandEnd(6),
   'group-3-win': () => groupWin(3),

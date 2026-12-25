@@ -783,6 +783,9 @@ describe('the rematch of a group', () => {
 
     expect((await post(ana, path)).status).toBe(404);
     expect((await post(ana, `${path}?seat=0`)).status).toBe(404);
+    for (const seat of ['', 'abc', '-1', '1.0', '9']) {
+      expect((await post(ana, `${path}?seat=${seat}`)).status).toBe(400);
+    }
     expect(await (await post(ana, `${path}?seat=2`)).json()).toEqual({ friend: 'asked' });
     const blocked = await post(ana, '/api/me/blocks', { gameId: table.gameId, seat: 1 });
     expect(blocked.status).toBe(204);

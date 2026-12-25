@@ -7,6 +7,7 @@ import {
   type Place,
   type Zone,
   cardsOf,
+  finalMove,
   motionsBetween,
 } from './motions';
 
@@ -227,5 +228,32 @@ it('takes a draw from the draw pile when a reshuffle shrinks the discard pile', 
   );
   expect(motions.find((motion) => motion.key === 'theirs-3')).toMatchObject({
     from: { left: 0, top: 100 },
+  });
+});
+
+describe('the move that ended a hand of a Flip group', () => {
+  const view = createFakeGameClient('group-flip-6').view();
+  const rect = { left: 0, top: 0, width: 8, height: 12 };
+  const before: Picture = {
+    view,
+    places: new Map([['theirs-0', { zone: 'theirs', rect }]]),
+    targets: new Map([['discard', rect]]),
+  };
+  const after = (wentOut: 0 | 3): TableView => ({
+    ...view,
+    handSummary: {
+      ...createFakeGameClient('group-6-hand-end').view().handSummary!,
+      wentOut,
+    },
+  });
+
+  it('flies no hand of the shown opponent when somebody else may have gone out', () => {
+    expect(finalMove(before, after(3))).toEqual([]);
+  });
+
+  it('still follows your own cards', () => {
+    const own = view.you.hand[0]!;
+    const places = new Map([[`card-${own.id}`, { zone: 'hand' as const, rect }]]);
+    expect(finalMove({ ...before, places }, after(0))).toHaveLength(1);
   });
 });

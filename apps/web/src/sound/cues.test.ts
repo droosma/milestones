@@ -80,7 +80,6 @@ describe('the sound of each change', () => {
       ['soft add'],
     ],
     ['your block', { block: { at: 1, count: 1 } }, ['block']],
-    ['the block of the opponent', { block: { at: 0, count: 1 } }, ['soft block']],
     ['your turn', { step: 'draw' }, ['your-turn']],
     ['the end of a hand', { handNumber: base.handNumber + 1, handSummary: summary }, ['hand-end']],
     ['a new hand', { handNumber: base.handNumber + 1 }, ['deal']],
@@ -93,6 +92,15 @@ describe('the sound of each change', () => {
 
   it('deals when the sheet of the last hand closes', () => {
     expect(names(view({ handSummary: summary }), view())).toEqual(['deal']);
+  });
+
+  it.each([
+    ['the block of the opponent', 0],
+    ['the block of one opponent against another', 2],
+  ] as const)('plays %s softer', (_, at) => {
+    expect(names(view({ turn: 1 }), view({ turn: 1, block: { at, count: 1 } }))).toEqual([
+      'soft block',
+    ]);
   });
 
   it('leaves out the discard sound for a block', () => {

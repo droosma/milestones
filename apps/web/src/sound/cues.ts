@@ -61,8 +61,8 @@ function moveCues(was: TableView, view: TableView): Cue[] {
     cues.push(cue('discard', played));
   }
   for (const moment of moments) {
-    // The block of the opponent hits you.
-    if (moment.type === 'blocked') cues.push(cue('block', moment.who !== 0));
+    // Your own block plays at full level, one of an opponent softer.
+    if (moment.type === 'blocked') cues.push(cue('block', was.turn === 0));
   }
   return cues;
 }

@@ -88,6 +88,11 @@ button.tile {
   color: var(--color-text-muted);
 }
 
+/* The flags wrap on a narrow tile, so none is cut off. */
+.status {
+  white-space: normal;
+}
+
 .flags {
   color: var(--color-gold);
   font-weight: 600;
