@@ -1,4 +1,4 @@
-import type { MyGames } from '@milestones/protocol';
+import type { FriendLinkItem, MyGames } from '@milestones/protocol';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -38,6 +38,7 @@ let down: boolean;
 let games: MyGames;
 let posts: string[];
 let friends: { id: string; name: string }[];
+let links: FriendLinkItem[];
 /** How the list of games answers, when not at once. */
 let listStatus: number;
 let listDelay: number;
@@ -63,7 +64,7 @@ async function server(url: string | URL | Request, init?: RequestInit): Promise<
     return Response.json({ friends, requests: [] });
   }
   if (path === '/api/me/blocks') return Response.json({ blocks: [] });
-  if (path === '/api/me/friend-links') return Response.json({ links: [] });
+  if (path === '/api/me/friend-links') return Response.json({ links });
   return Response.json({ gameId: 'next' });
 }
 
@@ -73,6 +74,7 @@ beforeEach(() => {
   games = NONE;
   posts = [];
   friends = [{ id: 'f1', name: 'Noor' }];
+  links = [];
   listStatus = 200;
   listDelay = 0;
   localStorage.setItem('milestones.botLevel', 'easy');
@@ -247,6 +249,18 @@ describe('a start of a game whose answer got lost', () => {
     expect(posts).toEqual(['/api/games']);
     expect(button('Play the bot').disabled).toBe(false);
   });
+
+  it('says so before a live search opens', async () => {
+    await lose();
+    games = { ...NONE, open: [BOT_GAME] };
+    await press('Find an opponent');
+    await press('Search');
+    expect(screen.getByRole('dialog').textContent).toContain(MAY_HAVE_MADE);
+    expect(window.location.hash).not.toContain('#/search');
+
+    await press('Search');
+    expect(window.location.hash).toContain('#/search');
+  });
 });
 
 const waitingSearch = { mode: 'express' as const, endsAt: 9 };
@@ -294,6 +308,47 @@ describe('a search whose answer got lost', () => {
     await press('Search');
     expect(screen.getByRole('dialog').textContent).toContain(MAY_HAVE_MADE);
     expect(posts).toEqual(['/api/games']);
+  });
+});
+
+describe('an invite that arrived, with its answer lost', () => {
+  const invited: MyGames['open'][number] = {
+    gameId: 'invited',
+    mode: 'standard',
+    openedAt: 1,
+    pace: 'live',
+    yourTurn: false,
+    endsAt: 9,
+    opponent: null,
+    waits: 'invite',
+  };
+
+  async function loseInvite(): Promise<void> {
+    friends = [
+      { id: 'f1', name: 'Noor' },
+      { id: 'f2', name: 'Ben' },
+    ];
+    down = false;
+    await show(<HomeScreen />);
+    await press('Play with friends');
+    down = true;
+    await press('Invite Noor');
+    await wait(CHANGE_LIMIT_MS);
+    down = false;
+    games = { ...NONE, open: [invited] };
+  }
+
+  it.each([
+    ['Play the bot', ['Cancel', 'Play the bot']],
+    ['an invite to another friend', ['Invite Ben']],
+  ])('says so before %s', async (_, steps) => {
+    await loseInvite();
+    for (const step of steps) await press(step);
+    expect(screen.getByRole('alert').textContent).toBe(MAY_HAVE_MADE);
+    expect(posts).toEqual(['/api/games']);
+
+    await press(steps.at(-1)!);
+    expect(posts).toEqual(['/api/games', '/api/games']);
   });
 });
 
@@ -345,5 +400,19 @@ describe.each([
     await comeBack();
     if (failure !== null) expect(screen.queryByText(failure)).toBeNull();
     if (filled !== null) expect(screen.getByText(filled)).toBeDefined();
+  });
+});
+
+describe('Friends without a connection', () => {
+  it('loads the friend links again when the browser is online again', async () => {
+    links = [
+      { id: 'l1', name: 'Chess club', madeAt: 1, endsAt: Date.now() + 86_400_000, joins: 0 },
+    ];
+    await show(<FriendsScreen />);
+    await wait(READ_LIMIT_MS);
+    expect(screen.queryByText('Chess club')).toBeNull();
+
+    await comeBack();
+    expect(screen.getByText('Chess club')).toBeDefined();
   });
 });

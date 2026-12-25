@@ -35,10 +35,14 @@ first loads the games again:
   only when no answer came.
 - Otherwise the start runs.
 
+A sent invite that nobody answered is an open game in the list, so the same
+check stops the next start after a lost invite.
+
 The list and that start share one limit of 15 seconds. This state is kept in
 memory only; after a reload the list of games shows what there is.
 
-A live search has no request. A new socket that gets no message of the server
+A live search has no request. Before **Search** opens it, `guardedStart` does
+the same check of the list, so that a match does not add to a lost start. A new socket that gets no message of the server
 within 10 seconds (`ANSWER_LIMIT_MS` of `src/data/liveSearch.ts`) counts as
 lost: the page says that the connection dropped, and connects again.
 
