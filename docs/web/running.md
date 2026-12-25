@@ -174,12 +174,32 @@ The modules of the app shell:
 - `src/ui/useCountdown.ts` — the hook that counts the seconds to a deadline.
 - `src/styles/tokens.css` — the design tokens: the palette, fonts, radii and
   spacing of `DESIGN.md` section 11, and the card, sheet and marker colours of
-  the design files.
+  the design files. It also draws the page behind the app. See
+  [Page background](#page-background).
 - `scripts/screenshots.ts` — the Playwright screenshot script. See
   [Screenshots](testing.md#screenshots).
 - `e2e/two-tabs.spec.ts` and `playwright.config.ts` — the two-tab test. See
   [End-to-end test](testing.md#end-to-end-test).
 - `vite.config.ts` — Vite with the React plugin; unit tests run in jsdom.
+
+## Page background
+
+The page is dark at every moment, also where a phone has not drawn a part of it
+yet:
+
+- `html` has the solid color `--color-table` and `color-scheme: dark`.
+- The gradient of the table is `html::before`, a fixed layer behind the content.
+  The print of the card shapes is `body::before`, above it. Do not use a `fixed`
+  background attachment: the browser then paints the background again while the
+  page scrolls, and shows blank blocks.
+- `body` has `color-scheme: light`. Only the browser's base and its own bars
+  are dark. Buttons, form controls, focus rings and scroll bars inside the page
+  keep their light defaults, which the screens are drawn for.
+- Before the style sheets load, `index.html` has the `color-scheme` meta tag and
+  the `bgcolor` of the table, because the CSP allows no inline style. `body` has
+  `background: none`, so that `bgcolor` does not cover the two layers.
+- `public/privacy.css` repeats the color and the scheme for `privacy.html` and
+  `404.html`.
 
 ## Routes
 

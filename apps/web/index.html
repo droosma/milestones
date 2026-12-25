@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Milestones</title>
+    <!-- The page is dark before a style sheet loads, and without one. -->
+    <meta name="color-scheme" content="dark" />
     <!-- Before the bundle and the style sheets: it hears when one of them does not load. -->
     <script vite-ignore src="/recover.js"></script>
     <!-- The installed app (docs/web/install.md). The color is `--color-table`. -->
@@ -14,7 +16,8 @@
     <link rel="stylesheet" href="/src/styles/tokens.css" />
     <link rel="stylesheet" href="/src/styles/boot.css" />
   </head>
-  <body>
+  <!-- `bgcolor` is `--color-table`: the CSP allows no inline style. -->
+  <body bgcolor="#0f1b2a">
     <div id="root">
       <!-- Shows until the script runs; LoadingScreen takes its place.
            recover.js writes "Loading…" into it after 3 seconds. -->
