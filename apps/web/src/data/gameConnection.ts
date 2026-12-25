@@ -190,8 +190,10 @@ export function createGameConnection<Part extends TablePart>(
   let losses = 0; // sockets lost since the last `joined`
   let lostSince: number | null = null;
   let sessionChecked = false; // in this outage: asked, or about to be answered
-  /** The view when a move was sent that has no answer yet. */
-  let unanswered: string | null = null;
+  /** The move that was sent and has no answer yet, with the view it was sent on. */
+  let unanswered: { view: string; resign: boolean } | null = null;
+  /** The view on which the player reads that a move did not arrive. */
+  let lostMoveView: string | null = null;
   let awayTimer: ReturnType<typeof setTimeout> | undefined;
   let away = false; // the other player is gone for `AWAY_AFTER_MS`
 
@@ -239,8 +241,9 @@ export function createGameConnection<Part extends TablePart>(
       return false;
     }
     errorText = null;
+    lostMoveView = null;
     if (MOVES.has(message.type) && latest !== null) {
-      unanswered = JSON.stringify(latest.view);
+      unanswered = { view: JSON.stringify(latest.view), resign: message.type === 'resign' };
     }
     socket.moved();
     return true;
@@ -315,10 +318,16 @@ export function createGameConnection<Part extends TablePart>(
         sawPlay ||= message.view.status === 'playing';
         errorText = null;
         // A state can also tell of the other seats only, with the same view.
+        const view = JSON.stringify(message.view);
+        if (view !== lostMoveView) lostMoveView = null;
         if (unanswered !== null) {
-          const same = JSON.stringify(message.view) === unanswered;
-          if (rejoined && same) errorText = MOVE_LOST_TEXT;
-          if (rejoined || !same) unanswered = null;
+          // One can resign out of turn, so the others can change the view first.
+          const { players, status, you: seat } = message.view;
+          const arrived = unanswered.resign
+            ? status !== 'playing' || players[seat]!.out
+            : view !== unanswered.view;
+          if (rejoined && !arrived) lostMoveView = view;
+          if (rejoined || arrived) unanswered = null;
         }
         kept.seedHash ??= message.seedHash;
         writeStored(keptKey, JSON.stringify(kept));
@@ -326,12 +335,15 @@ export function createGameConnection<Part extends TablePart>(
         break;
       }
       case 'events':
-        unanswered = null;
+        // The events of another player say nothing about a resignation.
+        if (!unanswered?.resign) unanswered = null;
+        lostMoveView = null;
         errorText = null;
         table.events(message);
         break;
       case 'error':
         unanswered = null;
+        lostMoveView = null;
         errorText = message.code === 'too-many-games' ? TOO_MANY_GAMES : message.message;
         if (message.code === 'expired') {
           table.expired();
@@ -360,6 +372,7 @@ export function createGameConnection<Part extends TablePart>(
         break;
       }
     }
+    if (unanswered === null) socket.answered();
     notify();
   }
 
@@ -400,7 +413,7 @@ export function createGameConnection<Part extends TablePart>(
     deadline: () => latest?.deadline ?? null,
     seats: () => latest?.seats ?? [],
     connection: connectionState,
-    error: () => errorText,
+    error: () => errorText ?? (lostMoveView === null ? null : MOVE_LOST_TEXT),
     joins: () => joins,
     sawPlay: () => sawPlay,
     endedAway: () => endedAway,

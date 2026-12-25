@@ -267,7 +267,9 @@ visible and `retryNow()`, it tries at once and the waits start again.
 While your connection is lost, `connection.lostSince` holds when that began.
 When a move had no answer before the loss and the first state after it has the
 same view, the line says "You are back. Your last move did not arrive, play it
-again." The page never sends a move again by itself.
+again." For a resignation, the line shows when you are still in the running game.
+The line stays until your view changes or you send again. The page never sends a
+move again by itself.
 
 ### Shared table context
 

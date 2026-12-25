@@ -35,6 +35,8 @@ export type LiveSocket = {
   joined(pings: boolean): void;
   /** A move was sent, which the server answers. */
   moved(): void;
+  /** No move waits for an answer. */
+  answered(): void;
   /** Connects at once, or asks an open socket whether it works, and starts the
    *  waits again. */
   retryNow(): void;
@@ -67,11 +69,22 @@ export function createLiveSocket(options: {
   let pongTimer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function quiet(): void {
+  /** Stops the wait for a message: one has arrived, or none counts now. */
+  function settle(): void {
     clearTimeout(idleTimer);
-    clearTimeout(moveTimer);
     clearTimeout(pongTimer);
     pongTimer = undefined;
+  }
+
+  /** Stops the wait for the answer to a move. */
+  function answered(): void {
+    clearTimeout(moveTimer);
+    moveTimer = undefined;
+  }
+
+  function quiet(): void {
+    settle();
+    answered();
   }
 
   /** Lets the socket go without waiting for its `close`, which can take
@@ -112,7 +125,7 @@ export function createLiveSocket(options: {
   }
 
   function heard(): void {
-    quiet();
+    settle();
     if (pings && !hidden()) idleTimer = setTimeout(ping, IDLE_MS);
   }
 
@@ -186,10 +199,14 @@ export function createLiveSocket(options: {
       }
     },
     moved() {
-      if (!pings) return;
-      clearTimeout(moveTimer);
-      moveTimer = setTimeout(ping, MOVE_MS);
+      // A wait that runs is not started again: it counts from the first move.
+      if (!pings || moveTimer !== undefined) return;
+      moveTimer = setTimeout(() => {
+        moveTimer = undefined;
+        ping();
+      }, MOVE_MS);
     },
+    answered,
     retryNow,
     close(code) {
       closed = true;
