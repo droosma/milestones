@@ -163,22 +163,27 @@ export async function removeOpenGameOf(
 }
 
 /** Brings the rows of a game up to its move at `movedAt`: whose turn it is and
- *  until when. It also keeps them from getting too old. A write that comes after
+ *  until when, and the bots of a group, which have no row, as the list names them. It also keeps them from getting too old. A write that comes after
  *  that of a later move changes nothing. With `changedOnly`, only the rows of
  *  who had and who has the turn are written. */
 export async function followOpenGame(
   db: D1Database,
   gameId: string,
-  { movedAt, turnOf, endsAt }: { movedAt: number; turnOf: string | null; endsAt: number | null },
+  {
+    movedAt,
+    turnOf,
+    endsAt,
+    bots = null,
+  }: { movedAt: number; turnOf: string | null; endsAt: number | null; bots?: string | null },
   changedOnly = false,
 ): Promise<void> {
   await db
     .prepare(
-      `UPDATE open_games SET moved_at = ?2, turn = (player_id = ?3), ends_at = ?4
+      `UPDATE open_games SET moved_at = ?2, turn = (player_id = ?3), ends_at = ?4, bots = ?6
        WHERE game_id = ?1 AND (moved_at IS NULL OR moved_at <= ?2)
          AND (?5 = 0 OR turn IS NULL OR turn = 1 OR player_id = ?3)`,
     )
-    .bind(gameId, movedAt, turnOf, endsAt, changedOnly ? 1 : 0)
+    .bind(gameId, movedAt, turnOf, endsAt, changedOnly ? 1 : 0, bots)
     .run();
 }
 
@@ -204,7 +209,7 @@ export async function listOpenGames(
 }
 
 /** The games of `listOpenGames`, newest first, with the name of the opponent,
- *  or those of all the others in a group. */
+ *  or those of all the others in a group, the bots of a dealt one last. */
 export async function listOpenGameItems(
   db: D1Database,
   playerId: string,
@@ -213,11 +218,16 @@ export async function listOpenGameItems(
   const { results } = await db
     .prepare(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
-         CASE mine.bot WHEN 1 THEN ?5 ELSE group_concat(players.name, ', ') END AS opponent,
+         CASE mine.bot WHEN 1 THEN ?5
+           ELSE COALESCE(group_concat(players.name, ', ') || ', ' || mine.bots,
+             group_concat(players.name, ', '), mine.bots)
+         END AS opponent,
          mine.bot, mine.level,
          mine.relaxed, mine.race, mine.turn, mine.ends_at AS endsAt,
          CASE
-           WHEN mine.bot = 1 OR theirs.player_id IS NOT NULL THEN NULL
+           -- A dealt game has a move time, also when the others are out. Two
+           -- people who sit before the deal do not wait either.
+           WHEN mine.bot = 1 OR mine.moved_at IS NOT NULL OR theirs.player_id IS NOT NULL THEN NULL
            WHEN EXISTS (SELECT 1 FROM game_invites WHERE game_id = mine.game_id) THEN 'invite'
            ELSE 'link'
          END AS waits

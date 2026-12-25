@@ -117,6 +117,7 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
         ...state,
         players,
         suddenDeath,
+        ...(suddenDeath && { deciding: state.deciding ?? [...playing] }),
         handNumber: state.handNumber + 1,
         ...(playing.length < active.length && { active: [...playing] }),
       },

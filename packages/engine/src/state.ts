@@ -53,6 +53,10 @@ export type GameState = {
   // The seats that still play, in the order of play. Absent while every seat
   // plays, so always in a game of two.
   active?: PlayerIndex[];
+  // The seats that were dealt the first sudden-death hand: they completed the
+  // final milestone, also one that left after. Absent without one, and in games
+  // stored before this field.
+  deciding?: PlayerIndex[];
   // The seats that lose their next turn. Absent when there is none.
   blocked?: PlayerIndex[];
   // First through all milestones wins, without penalty points (DESIGN.md 4).

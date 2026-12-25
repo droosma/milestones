@@ -355,12 +355,13 @@ The games of the signed-in player. Answers:
     `invites`.
   - `open`: `{ "gameId", "mode", "openedAt", "opponent", "pace", "yourTurn",
 "endsAt", "waits"? }` for each [open game](#open-games), newest first. `opponent` is
-    null while nobody else has a seat. `pace` is `live` or `relaxed`. `yourTurn`
+    null while nobody else has a seat. In a [group](#groups) it names all the
+    others who still play, and in a dealt one the bots last, as `Milo (bot)`. `pace` is `live` or `relaxed`. `yourTurn`
     is false before the deal, and always true against the [bot](#the-bot), which
     plays at once. `endsAt` is when the time of the turn is over, which can be
     past; before the deal of an invite or of a [relaxed link](#relaxed-games) it
-    is when that ends; else null. `waits` is there while a game with a person has
-    no second player: `link` when it waits for whoever opens its link, `invite`
+    is when that ends; else null. `waits` is there while a game with a person is not
+    dealt and has no second player: `link` when it waits for whoever opens its link, `invite`
     when it waits for the invited friend.
   - `finished`:
     `{ "gameId", "mode", "startedAt", "endedAt", "won", "endReason", "opponent", "friend" }`
@@ -718,7 +719,7 @@ Players, sessions, friendships, game invites, open games and finished games live
 | `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`, `last_stranger_id`                                                                       | one row per player                                                                 |
 | `identities`         | `provider`, `subject`, `player_id`                                                                                                                            | who signs in as a player; `provider` is `google` or `dev`                          |
 | `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                                            | one row per [session](#sessions)                                                   |
-| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`                                                 | one row per seated player of an [open game](#open-games)                           |
+| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`, `bots`                                         | one row per seated player of an [open game](#open-games)                           |
 | `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level`, `race`, `players` | one row per finished game; `log` is the event log as gzip-compressed JSON          |
 | `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                                                  | one row per seat of a finished game; `player_id` is NULL when the account is gone  |
 | `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `race`                                                                                                 | one row per open [rematch request](#rematch-requests)                              |
