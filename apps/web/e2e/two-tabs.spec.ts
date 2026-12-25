@@ -205,7 +205,6 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   await ana.getByRole('button', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play with friends' }).click();
   const choice = ana.getByRole('dialog');
-  await choice.getByRole('checkbox', { name: /^Ben/ }).check();
   await expect(choice.getByRole('button', { name: 'Invite Ben' })).toBeVisible();
   const shots = async (page: Page, name: string) => {
     for (const width of [320, 390, 1440]) {

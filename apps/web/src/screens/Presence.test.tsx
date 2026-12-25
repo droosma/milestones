@@ -138,11 +138,11 @@ describe('who is online in Play with friends', () => {
     const load = vi.fn(async () => away);
     await show(sheet(friends), { friends: load });
 
-    expect(rows()).toEqual(['CasIn a game', 'EveOnline', 'Ben']);
+    expect(rows()).toEqual(['CasIn a gameInvite', 'EveOnlineInvite', 'BenInvite']);
     expect(load).not.toHaveBeenCalled();
 
     await settle(FRIENDS_REFRESH_MS);
-    expect(rows()).toEqual(['Ben']);
+    expect(rows()).toEqual(['BenInvite']);
   });
 
   it('shows the friends when a load succeeds after they did not load', async () => {
@@ -150,7 +150,7 @@ describe('who is online in Play with friends', () => {
     await show(sheet('failed'), { friends: load });
 
     expect(screen.queryByText('Your friends did not load.')).toBeNull();
-    expect(rows()).toEqual(['CasIn a game', 'EveOnline', 'Ben']);
+    expect(rows()).toEqual(['CasIn a gameInvite', 'EveOnlineInvite', 'BenInvite']);
   });
 
   it('keeps saying that the friends did not load while loading fails', async () => {

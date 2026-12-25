@@ -55,7 +55,7 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
   remove somebody and add or remove a bot. A blocked player cannot join a group
   with somebody who blocked them, and hears only that the game is full.
 - **Decided** (Chief of Staff, 2026-12-24): **Play with friends** checks one or
-  more friends; one friend makes a game of two, more make a group with a seat
+  more friends, or invites one with one tap; one friend makes a game of two, more make a group with a seat
   for every player the mode takes. A link asks for the number of players and
   **Play the bot** for the number of bots. The bots of a group are Milo, Luna,
   Otto, Pip and Fern. A group game is named "Ben, Mia and 2 more".

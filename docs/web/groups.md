@@ -10,8 +10,10 @@ The server is in [server.md](../server.md#groups).
 A live group sends no `pace`.
 
 - **Play with friends** (`src/screens/FriendChoice.tsx`) has a check for each
-  friend and one button. With one friend checked it reads "Invite Ben" and
-  makes a game of two, as before. With more it reads "Invite 3 friends" and
+  friend. While nobody is checked, each friend also has **Invite**, which makes
+  a game of two with one tap, as before. After a check one button replaces them.
+  With one friend checked it reads "Invite Ben" and
+  makes a game of two. With more it reads "Invite 3 friends" and
   makes a group with a seat for each player the mode takes, so that bots and the
   link can fill the rest. Express lets no more than 2 friends be checked and
   says "Express is for 2 or 3 players".
@@ -32,7 +34,8 @@ The one who made the game has:
   Luna, Otto, Pip and Fern (`nextBotName` of `@milestones/protocol`);
 - **Share the link**;
 - **Start**, from 2 seated players or bots. While somebody is still invited it
-  asks "Start without waiting for Ben and Mia?" first;
+  asks "Start without waiting for Ben and Mia?" first. The question closes when
+  nobody is invited anymore;
 - **Cancel**, which asks first and ends the game.
 
 The others read "Ana starts the game" and have **Leave**. A player who is
