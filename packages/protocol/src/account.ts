@@ -179,6 +179,10 @@ export const MyFriends = z.object({
 });
 export type MyFriends = z.infer<typeof MyFriends>;
 
+/** The reply of `GET /api/games/:id/friend`. */
+export const FriendState = z.object({ friend: FriendStatus });
+export type FriendState = z.infer<typeof FriendState>;
+
 /** The reply of `POST /api/games/:id/friend`. */
 export const FriendAsked = z.object({ friend: FriendStatus.exclude(['none']) });
 export type FriendAsked = z.infer<typeof FriendAsked>;

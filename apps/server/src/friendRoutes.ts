@@ -1,10 +1,10 @@
 // The friend routes: asking the other player of a game, and the friends and
 // requests of the signed-in player. No reply holds the id of another player.
 
-import type { FriendAsked, MyFriends } from '@milestones/protocol';
+import type { FriendAsked, FriendState, MyFriends } from '@milestones/protocol';
 
 import type { Env } from './env.js';
-import { acceptFriend, askFriend, listFriends, removeFriend } from './friends.js';
+import { acceptFriend, askFriend, friendStatus, listFriends, removeFriend } from './friends.js';
 import { savedOpponent } from './games.js';
 import { type Player, getPlayer } from './players.js';
 import { friendPresence } from './presence.js';
@@ -59,6 +59,19 @@ export async function postGameFriend(
   return typeof result === 'string'
     ? Response.json({ friend: result } satisfies FriendAsked)
     : Response.json(result, { status: 409 });
+}
+
+/** `GET /api/games/:id/friend`: what the player and the other one are. */
+export async function getGameFriend(
+  env: Env,
+  gameId: string,
+  player: Player,
+  seat?: number,
+): Promise<Response> {
+  const opponentId = await opponentOf(env, gameId, player.id, seat);
+  if (!opponentId) return notFound();
+  const friend = await friendStatus(env.DB, player.id, opponentId);
+  return Response.json({ friend } satisfies FriendState);
 }
 
 /** `GET /api/me/friends`. */

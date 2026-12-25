@@ -17,6 +17,7 @@ import { askFriend } from '../src/friends.js';
 import { listOpenGames } from '../src/openGames.js';
 import { deletePlayer } from '../src/players.js';
 import { isStruck } from '../src/searches.js';
+import { getGame, putGame } from '../src/storage.js';
 import {
   ORIGIN,
   START,
@@ -648,6 +649,52 @@ describe('a player who leaves or does not respond', () => {
   });
 });
 
+/** Gives the player on turn a Block in place of a card, ready to discard it. */
+const giveBlock = (stub: Group['stub']) =>
+  runInDurableObject(stub, async (_room, { storage }) => {
+    const game = (await getGame(storage))!;
+    const { state } = game;
+    const drawn = state.drawPile.findIndex((card) => card.front.kind === 'block');
+    const [first, ...hand] = state.players[state.current]!.hand;
+    const drawPile = state.drawPile.with(drawn, first!);
+    const players = state.players.with(state.current, {
+      ...state.players[state.current]!,
+      hand: [state.drawPile[drawn]!, ...hand],
+    });
+    await putGame(storage, { ...game, state: { ...state, players, drawPile, step: 'play' } });
+    return state.drawPile[drawn]!.id;
+  });
+
+describe('the recap of an Anytime game after a Block', () => {
+  it.each([
+    [
+      ['Ana', 'Bo', 'Cy'],
+      ['discarded', 'blocked'],
+    ],
+    [['Ana', 'Bo'], ['discarded']],
+  ])('of %j tells the blocked player %j', async (names, types) => {
+    const table = await dealt(names, { pace: 'relaxed' });
+    const { current } = (await readStorage(table.stub)).game!.state;
+    const blocked = (current + 1) % names.length;
+    const cardId = await giveBlock(table.stub);
+    send(table.clients[current]!, {
+      type: 'discard',
+      cardId,
+      ...(names.length > 2 && { target: blocked }),
+    });
+    await until(table.clients[current]!, 'state');
+    table.clients[blocked]!.close();
+
+    const back = await join(table, table.who[blocked]!);
+    const { lastMoves } = await until(back, 'state');
+
+    expect(lastMoves!.map(({ type }) => type)).toEqual(types);
+    if (names.length > 2) {
+      expect(lastMoves![1]).toMatchObject({ player: blocked });
+    }
+  });
+});
+
 describe('the list of games of a running group', () => {
   /** A dealt group of these people with bots behind the first of them. */
   async function withBots(names: string[], bots: string[]) {
@@ -786,7 +833,16 @@ describe('the rematch of a group', () => {
     for (const seat of ['', 'abc', '-1', '1.0', '9']) {
       expect((await post(ana, `${path}?seat=${seat}`)).status).toBe(400);
     }
+    expect(await get(ana, `${path}?seat=2`)).toEqual({ friend: 'none' });
     expect(await (await post(ana, `${path}?seat=2`)).json()).toEqual({ friend: 'asked' });
+    expect(await get(ana, `${path}?seat=2`)).toEqual({ friend: 'asked' });
+    const cy = table.who[2]!;
+    expect(await get(cy, `${path}?seat=0`)).toEqual({ friend: 'none' });
+    await post(cy, `${path}?seat=0`);
+    expect(await get(ana, `${path}?seat=2`)).toEqual({ friend: 'friend' });
+    expect(
+      (await SELF.fetch(`${ORIGIN}${path}?seat=0`, { headers: { cookie: ana.cookie } })).status,
+    ).toBe(404);
     const blocked = await post(ana, '/api/me/blocks', { gameId: table.gameId, seat: 1 });
     expect(blocked.status).toBe(204);
     const { blocks } = await get(ana, '/api/me/blocks').then(

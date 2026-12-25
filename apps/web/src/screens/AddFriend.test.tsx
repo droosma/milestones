@@ -122,27 +122,39 @@ describe.each(SCREENS)('Add friend on %s', (_, Screen) => {
 });
 
 describe('Add friend that comes back', () => {
-  it('keeps the answer when it is shown again', async () => {
-    const client = {
-      ...createFakeStatsClient(),
-      askFriend: async () => ({ ok: true as const, friend: 'asked' as const }),
-    };
-    const view = (
-      <PlayerProvider client={createFakePlayerClient()}>
-        <StatsProvider client={client}>
-          <AddFriend gameId="done" seat={2} status="none" opponent="Ben" />
-        </StatsProvider>
-      </PlayerProvider>
-    );
-    const first = render(view);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Ben' }));
+  const shown = (client: StatsClient, seat?: number) => (
+    <PlayerProvider client={createFakePlayerClient()}>
+      <StatsProvider client={client}>
+        <AddFriend gameId="done" seat={seat} status="none" opponent="Ben" />
+      </StatsProvider>
+    </PlayerProvider>
+  );
+
+  it.each([
+    ['none', 'Add Ben', 'button'],
+    ['asked', 'Request sent', 'paragraph'],
+    ['friend', 'Friends', 'paragraph'],
+  ] as const)('shows of a group what the server says: %s', async (friend, text, role) => {
+    const friendStatus = vi.fn(async () => friend);
+    render(shown({ ...createFakeStatsClient(), friendStatus }, 2));
+
+    const found = await screen.findByText(text);
+
+    expect(found.tagName).toBe(role === 'button' ? 'BUTTON' : 'P');
+    expect(friendStatus).toHaveBeenCalledWith('done', 2);
+  });
+
+  it('shows of a game of two the newer status, not the answer to an earlier tap', async () => {
+    const client = createFakeStatsClient();
+    const first = render(shown(client));
+    await userEvent.click(await addButton());
     await screen.findByText('Request sent');
     first.unmount();
 
-    render(view);
+    render(shown(client));
 
-    expect(screen.getByText('Request sent')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Add Ben' })).toBeNull();
+    expect(await addButton()).toBeDefined();
+    expect(screen.queryByText('Request sent')).toBeNull();
   });
 });
 

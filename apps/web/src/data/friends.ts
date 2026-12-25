@@ -1,7 +1,7 @@
 // Friends: asking the other player of a game, answering a request and ending a
 // friendship.
 
-import { FriendAsked, FriendLimit } from '@milestones/protocol';
+import { FriendAsked, FriendLimit, FriendState, type FriendStatus } from '@milestones/protocol';
 
 import { apiUrl, isSignedOut } from './api';
 
@@ -41,6 +41,17 @@ export async function askFriend(gameId: string, seat?: number): Promise<AskResul
     return { ok: true, friend: FriendAsked.parse(await response.json()).friend };
   } catch {
     return { ok: false, reason: 'failed' };
+  }
+}
+
+/** What the player and the one at `seat` of a group are. `none` when the server
+ *  does not say: asking again changes nothing. */
+export async function friendStatus(gameId: string, seat: number): Promise<FriendStatus> {
+  try {
+    const response = await fetch(apiUrl(`/api/games/${gameId}/friend?seat=${seat}`));
+    return response.ok ? FriendState.parse(await response.json()).friend : 'none';
+  } catch {
+    return 'none';
   }
 }
 
