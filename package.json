@@ -18,7 +18,8 @@
     "test": "vitest run",
     "e2e": "npm run e2e -w apps/web",
     "build": "npm run build --workspaces --if-present && npm run deploy:check",
-    "deploy:check": "npm run build -w apps/web && node apps/server/scripts/deploy-config.mjs --check && wrangler deploy --dry-run -c apps/server/wrangler.deploy.toml"
+    "deploy:check": "npm run build -w apps/web && node apps/server/scripts/deploy-config.mjs --check && wrangler deploy --dry-run -c apps/server/wrangler.deploy.toml",
+    "bot:strength": "tsx scripts/bot-strength.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -26,6 +27,7 @@
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

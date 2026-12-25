@@ -7,6 +7,9 @@ import { type Card, createDeck, faceOf, formMeld } from '@milestones/engine';
 import { type GameClient, GameContext, createFakeGameClient } from '../../data/game';
 import { SCENES } from '../../data/scenes';
 import { TableBody } from './TableScreen';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 /** The table in the play step, laid down, with Mira's run of pairs 9, 9, 10,
  *  10 and a hand of the given numbers; null is a wild. */

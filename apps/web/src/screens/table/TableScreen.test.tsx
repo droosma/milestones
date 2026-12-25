@@ -7,6 +7,9 @@ import { ActionBar } from './ActionBar';
 import { Board } from './Board';
 import { TableScreen } from './TableScreen';
 import { TimerRing } from './TimerRing';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 /** Renders a Board on top of the fake client of one scene. */
 function renderBoard(scene: string): void {
