@@ -322,8 +322,9 @@ describe.each([
 
     down = false;
     // The friend has joined: the invite is not open anymore.
-    const { bot: _bot, ...human } = BOT_GAME;
-    games = { ...NONE, open: [{ ...human, gameId: 'joined' }] };
+    const joined = { ...BOT_GAME, gameId: 'joined' };
+    delete joined.bot;
+    games = { ...NONE, open: [joined] };
     await press(send);
     expect(screen.getByRole('alert').textContent).toBe(MAY_HAVE_MADE);
     expect(posts).toEqual(['/api/games']);
