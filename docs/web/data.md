@@ -89,7 +89,8 @@ the Challenge sheet.
 table screen reads one `GameClient`. It has two implementations: the fake
 client, driven by the scripted scenes of `src/data/scenes.ts`, behind
 `#/table` and `#/result`, and the server client of `src/data/serverGame.ts`,
-behind `#/game/<id>`.
+behind `#/game/<id>`. The server client is the table of the milestone modes on
+top of the [connection](#game-connection).
 
 ### GameClient
 
@@ -116,9 +117,8 @@ unknown scene id throws.
 ### createServerGameClient
 
 `createServerGameClient(gameId, playerId, name, checkSession, socketFactory?)` builds the client of one
-game on the server. It opens a WebSocket to `/api/games/<gameId>` and speaks
-the messages of `@milestones/protocol` (see [server.md](../server.md)). A test
-passes a fake socket as `socketFactory`. The server is authoritative:
+game on the server, over `createGameConnection`. A test passes a fake socket as
+`socketFactory`. The server is authoritative:
 
 - `draw`, `discard`, `layDown`, `hit` and `resign` send a message. The view
   changes when the server sends the new state.
@@ -143,8 +143,8 @@ passes a fake socket as `socketFactory`. The server is authoritative:
   by `formatTurnTime`), **Milestones**, **Hits** and **Blocks played**.
 
 `ServerGameClient` adds what only a real game has: `dealt()`, true once the
-first state arrived, `rematch()` and `close()`, which closes the socket for
-good.
+first state arrived, and the `ConnectedGame` of the connection, such as the
+waiting room, the reactions and `close()`, which closes the socket for good.
 
 The rules of the seam, for both clients:
 
@@ -158,6 +158,49 @@ The rules of the seam, for both clients:
   `unknown-milestone`, `wrong-group-count`, `too-many-groups`). `hit` answers a
   refusal too, with the engine's `HitError`, `wrong-step`,
   `must-lay-down-first` or `unknown-card`.
+
+### Game connection
+
+`src/data/gameConnection.ts` is the part of a game on the server that knows no
+table. `createGameConnection(gameId, checkSession, tableOf, socketFactory?)`
+opens a WebSocket to `/api/games/<gameId>`, speaks the messages of
+`@milestones/protocol` (see [server.md](../server.md)) and answers the
+`connection` and the table part that `tableOf(connection)` built.
+
+The connection holds:
+
+- the socket, the reconnects, the check of the session and the end of a
+  replaced socket;
+- `joined`, the waiting room, the refusal and the seats;
+- the connection state of all players and the deadline of the turn;
+- the claim, the resignation, the rematch and the reactions;
+- the hash of the shuffle and what the tab keeps of the game over a reload
+  (`kept` and `keep`).
+
+A table part (`TablePart`) gets:
+
+| Method                           | When                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| `state(message, previous, join)` | for each `state`; `join` is true for the first one of a socket               |
+| `events(message)`                | for each `events`, before the state they lead to                             |
+| `gameOver(message)`              | for `gameOver`                                                               |
+| `expired()`                      | when the room of the game is gone                                            |
+| `changed()`                      | when something changed: it draws its view anew before the listeners are told |
+
+To add a mode with another table, write a table part for it, and give
+`GameScreen.tsx` its component in `TABLES`, the one place where the mode picks
+the table.
+
+### Shared table context
+
+`src/data/tableContext.ts` holds `TableContext`, the client of the running game
+as the parts that know no milestones see it: the `SharedView` and the
+`resign` and `claimTimeout` calls. The table menu, the turn timer, the claim
+and the connection banner read it, so another table can use them.
+`GameContext` is the same context, typed as a `GameClient`. The other shared
+parts take what they need as props or from their own context: the reactions
+(`ReactionContext`), the next game and, for the menu, the `help` on how the
+game counts.
 
 ### TableView, GameContext and useGameView
 

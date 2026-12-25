@@ -175,7 +175,6 @@ export function createGameConnection<Part extends TablePart>(
   const listeners = new Set<() => void>();
   const reactionListeners = new Set<(reaction: Reaction) => void>();
 
-  let table: Part;
   let socket: WebSocket;
   let joined = false; // the current socket holds a seat
   let everJoined = false; // some socket of this client did
@@ -465,7 +464,7 @@ export function createGameConnection<Part extends TablePart>(
     close: stop,
   };
 
-  table = tableOf(connection);
+  const table = tableOf(connection);
   document.addEventListener('visibilitychange', sayVisibility);
   connect();
   return { connection, table };

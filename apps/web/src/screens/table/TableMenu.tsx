@@ -1,15 +1,23 @@
-import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
+import {
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
-import { GameContext, firstName } from '../../data/game';
+import { firstName } from '../../data/game';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { BlockContext } from '../../data/search';
+import { TableContext } from '../../data/tableContext';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
 import { BlockButton, BlockSheet, useBlocked } from '../Block';
 import { AddFriend } from '../AddFriend';
 import { AnytimeTag } from '../GameName';
-import { PointsHelp } from './points';
 import styles from './TableMenu.module.css';
 
 const TITLE_ID = 'resign-sheet-title';
@@ -66,8 +74,10 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
 export function TableMenu(props: {
   leavable?: boolean | undefined;
   severalDays?: boolean | undefined;
+  /** How the table's game counts, where it counts. */
+  help?: ReactNode;
 }): JSX.Element {
-  const client = useContext(GameContext);
+  const client = useContext(TableContext);
   const reactions = useContext(ReactionContext) !== null;
   const reactionsHidden = useReactionsHidden();
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
@@ -77,8 +87,6 @@ export function TableMenu(props: {
   const group = (table?.opponents.length ?? 1) > 1;
   const out = table?.you.out === true;
   const name = firstName(table?.opponents[0]?.name ?? '');
-  // A race has no points.
-  const pointsMode = client === null || client.view().race ? null : client.view().mode;
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const close = (): void => {
@@ -132,7 +140,7 @@ export function TableMenu(props: {
               </button>
             </>
           )}
-          {pointsMode !== null && <PointsHelp mode={pointsMode} className={styles.points} />}
+          {props.help}
           <SoundSwitch className={`${styles.menuItem} ${styles.switch}`} track={styles.track!} />
           {reactions && (
             <button

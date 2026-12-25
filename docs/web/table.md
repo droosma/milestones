@@ -4,9 +4,11 @@
 
 The two screens of a running game: the table and the result. On `#/table` and
 `#/result`, `TableScreen` and `ResultScreen` build one fake client per scene;
-on `#/game/<id>`, `GameScreen` uses the server client. Either way the client
-sits in a `GameContext.Provider` for the table, and every part reads the view
-with `useGameView()`. Both table routes draw `AppFrame` without the tab bar.
+on `#/game/<id>`, `GameScreen` uses the server client and, inside the shared
+frame, the `MilestoneTable` of `src/screens/table/MilestoneTable.tsx`. Either way
+the client sits in a `GameContext.Provider` for the table, and the parts of the
+milestone table read the view with `useGameView()`. The parts that know no
+milestones read the [shared table context](data.md#shared-table-context). Both table routes draw `AppFrame` without the tab bar.
 
 ### TableScreen
 
