@@ -85,6 +85,11 @@ function game() {
         client.draw('pile');
       });
     },
+    discard: () => {
+      act(() => {
+        client.discard(client.view().you.hand[0]!.id);
+      });
+    },
   };
 }
 
@@ -117,6 +122,20 @@ it('plays only "your turn" on a hidden page', () => {
   visibility = 'hidden';
   draw();
   expect(started).toBe(0);
+});
+
+it('still plays the next move after a sound fails', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { draw, discard } = game();
+  tap();
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementationOnce(() => {
+    throw new TypeError('no page');
+  });
+  draw();
+  expect(warn).toHaveBeenCalledOnce();
+  expect(started).toBe(0);
+  discard();
+  expect(started).toBeGreaterThan(0);
 });
 
 it('goes on without Web Audio', () => {

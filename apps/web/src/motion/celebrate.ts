@@ -135,7 +135,8 @@ export function createCelebrations() {
     };
     const timer = setTimeout(() => {
       running.delete(stop);
-      guarded(run);
+      // A step that fails can leave a part that nothing tracks yet.
+      guarded(run, remove);
     }, ms);
     running.add(stop);
   };
@@ -291,6 +292,12 @@ export function createCelebrations() {
     }
   };
 
+  const remove = (): void => {
+    clear();
+    layer?.remove();
+    layer = null;
+  };
+
   /** A label stays where it was put, so it goes when the page moves under it.
    *  What waits measures its place when it fires, and goes on. */
   const clearLabels = (): void => {
@@ -423,10 +430,6 @@ export function createCelebrations() {
       }
     },
 
-    remove(): void {
-      clear();
-      layer?.remove();
-      layer = null;
-    },
+    remove,
   };
 }
