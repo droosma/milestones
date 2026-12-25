@@ -776,6 +776,22 @@ describe('the rematch of a group', () => {
     expect((await myGames(ana)).rematches).toEqual([]);
   });
 
+  it('befriends and blocks one player of a group, by seat', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const [ana] = table.who as [SignedIn, SignedIn, SignedIn];
+    const path = `/api/games/${table.gameId}/friend`;
+
+    expect((await post(ana, path)).status).toBe(404);
+    expect((await post(ana, `${path}?seat=0`)).status).toBe(404);
+    expect(await (await post(ana, `${path}?seat=2`)).json()).toEqual({ friend: 'asked' });
+    const blocked = await post(ana, '/api/me/blocks', { gameId: table.gameId, seat: 1 });
+    expect(blocked.status).toBe(204);
+    const { blocks } = await get(ana, '/api/me/blocks').then(
+      (body) => body as { blocks: object[] },
+    );
+    expect(blocks).toMatchObject([{ name: 'Bo' }]);
+  });
+
   it('withdraws the requests when the new room is taken back, and opens another', async () => {
     const table = await dealt(['Ana', 'Bo', 'Cy']);
     const [ana, , cy] = table.who as [SignedIn, SignedIn, SignedIn];

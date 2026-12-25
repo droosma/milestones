@@ -150,8 +150,8 @@ export function TableMenu(props: {
             blockGameId !== null &&
             table!.opponents
               .filter((opponent) => !opponent.bot)
-              .map((opponent) => (
-                <div key={opponent.serverSeat} className={styles.player}>
+              .map((opponent, index) => (
+                <div key={opponent.serverSeat ?? index} className={styles.player}>
                   <AddFriend
                     gameId={blockGameId}
                     seat={opponent.serverSeat}

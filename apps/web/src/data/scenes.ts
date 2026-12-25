@@ -383,6 +383,136 @@ function standardHandLost(): SceneData {
   };
 }
 
+const NAMES = ['Mira K.', 'Ben', 'Noor', 'Sam', 'Lena'];
+const AVATARS = ['#3A2E5C', '#5B3A6E', '#23456B', '#6B4A23', '#2F5B45'];
+
+/** A table of `players` in the play step of your turn. Everybody but the last
+ *  opponent has a set of 7s down, you hold two Blocks and the cards for your
+ *  own milestone. In Flip the wild side is not in play and each opponent shows
+ *  the other side of their hand. */
+function group(players: number, mode: 'standard' | 'flip' = 'standard'): SceneData {
+  const flip = mode === 'flip';
+  const pick = makePicker(createDeck(flip ? 'flip' : 'classic'));
+  const number = (value: number): Card =>
+    pick('color', (face) => face.kind === 'number' && face.value === value);
+  const set = (value: number) => {
+    const meld = formMeld(
+      { kind: 'set', size: 3 },
+      [number(value), number(value), number(value)],
+      'color',
+    );
+    if (!meld.ok) {
+      throw new Error('scene: the cards do not form a set');
+    }
+    return meld.value;
+  };
+  const opponents = NAMES.slice(0, players - 1).map((name, index) => ({
+    name,
+    avatarColor: AVATARS[index]!,
+    rating: null,
+    points: 10 * index,
+    milestone: 2,
+    handCount: 7,
+    melds: index === players - 2 ? [] : [set(index + 2), set(index + 7)],
+    laidDown: index !== players - 2,
+    otherSide: flip
+      ? Array.from({ length: 7 }, (_, card) =>
+          pick('wild', isNumber(((card + index) % 12) + 1, null)),
+        )
+      : [],
+  }));
+  const hand = [
+    number(9),
+    number(9),
+    number(11),
+    number(11),
+    number(11),
+    number(2),
+    number(3),
+    number(12),
+    ...(flip ? [number(5), number(6)] : [pick('color', isBlock), pick('color', isBlock)]),
+  ];
+  return {
+    mode,
+    handNumber: 3,
+    step: 'play',
+    secondsLeft: 40,
+    secondsTotal: 60,
+    deadline: null,
+    paused: false,
+    side: 'color',
+    you: { name: 'You', points: 20, milestone: 1, hand, melds: [], laidDown: false },
+    opponents,
+    drawCount: 40,
+    drawTopOtherSide: flip ? faceOf(pick('wild', isNumber(4, null)), 'wild') : null,
+    scriptedDraws: [],
+    discardPile: [number(4)],
+    drawnCardId: null,
+    lastEvent: null,
+    result: null,
+    arrangement: null,
+  };
+}
+
+/** The end of a hand of a group: the second player went out. */
+function groupHandEnd(players: number): SceneData {
+  const score = (index: number) => ({
+    points: index === 1 ? 0 : 15 + index,
+    total: 20 + index,
+    milestone: 2,
+    advanced: index % 2 === 0,
+    parts: index === 1 ? [] : [{ kind: 'low' as const, count: 3 + index, value: 5 }],
+  });
+  return {
+    ...group(players),
+    handSummary: {
+      handNumber: 2,
+      wentOut: 2,
+      byDiscard: true,
+      you: score(0),
+      opponents: Array.from({ length: players - 1 }, (_, index) => score(index + 1)),
+      starter: 1,
+      suddenDeath: false,
+    },
+  };
+}
+
+/** The result of a group: the first opponent won, the last one left. */
+function groupWin(players: number): SceneData {
+  const base = group(players);
+  const last = players - 1;
+  return {
+    ...base,
+    step: 'done',
+    opponents: base.opponents.map((opponent, index) =>
+      index === last - 1 ? { ...opponent, out: true as const } : opponent,
+    ),
+    result: {
+      winner: 1,
+      endReason: 'completed',
+      rematchAsked: { you: false, opponents: base.opponents.map(() => false) },
+      rematchGameId: null,
+      hands: [
+        { you: 15, opponents: base.opponents.map((_, index) => index * 5) },
+        { you: 5, opponents: base.opponents.map(() => 0) },
+      ],
+      minutes: 24,
+      players: ['You', ...base.opponents.map(({ name }) => name)].map((name, seat) => ({
+        name,
+        initials: name.slice(0, 2).toUpperCase(),
+        avatarColor: seat === 0 ? '#1F4A47' : AVATARS[seat - 1]!,
+        milestonesDone: seat === 1 ? 10 : 8 - seat,
+        points: 20 + 5 * seat,
+        place: seat === 1 ? 1 : seat === 0 ? 2 : seat + 1,
+        ...(seat === last && { out: true as const }),
+      })),
+      rating: null,
+      kpis: [],
+      fairShuffle: SAMPLE_SHUFFLE,
+    },
+  };
+}
+
 /** Every scene the fake client knows, by id. */
 export const SCENES: Record<string, () => SceneData> = {
   'standard-hand3': standardHand3,
@@ -392,4 +522,12 @@ export const SCENES: Record<string, () => SceneData> = {
   'standard-waiting': standardWaiting,
   'standard-hand-won': standardHandWon,
   'standard-hand-lost': standardHandLost,
+  'group-3': () => group(3),
+  'group-4': () => group(4),
+  'group-6': () => group(6),
+  'group-flip-6': () => group(6, 'flip'),
+  'group-3-hand-end': () => groupHandEnd(3),
+  'group-6-hand-end': () => groupHandEnd(6),
+  'group-3-win': () => groupWin(3),
+  'group-6-win': () => groupWin(6),
 };

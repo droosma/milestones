@@ -320,8 +320,9 @@ function Result({
         group &&
         view.opponents
           .filter((other) => !other.bot)
-          .map((other) => (
-            <div className={styles.opponent} key={other.serverSeat}>
+          .map((other, index) => (
+            // Two players may have the same name; the list never reorders.
+            <div className={styles.opponent} key={other.serverSeat ?? index}>
               <AddFriend
                 gameId={gameId}
                 seat={other.serverSeat}

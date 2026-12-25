@@ -92,6 +92,14 @@ describe('createFakeGameClient', () => {
   it('knows the scenes', () => {
     expect(Object.keys(SCENES).sort()).toEqual([
       'flip-wild',
+      'group-3',
+      'group-3-hand-end',
+      'group-3-win',
+      'group-4',
+      'group-6',
+      'group-6-hand-end',
+      'group-6-win',
+      'group-flip-6',
       'standard-hand-lost',
       'standard-hand-won',
       'standard-hand3',
@@ -658,7 +666,7 @@ describe('view().connection and the turn deadline', () => {
       const view = createFakeGameClient(sceneId).view();
       expect(view.connection).toEqual({
         you: 'connected',
-        opponents: ['connected'],
+        opponents: view.opponents.map(() => 'connected'),
       });
     }
   });

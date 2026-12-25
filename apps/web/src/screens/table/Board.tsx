@@ -117,7 +117,14 @@ function Duel(props: { hitting: Props['hitting'] }): JSX.Element {
 }
 
 /** Flip: the other side of one opponent's hand. */
-function OtherSide({ opponent }: { opponent: OpponentView }): JSX.Element | null {
+function OtherSide({
+  opponent,
+  narrow,
+}: {
+  opponent: OpponentView;
+  /** In a column of a group: one overlapping row without the caption. */
+  narrow?: boolean;
+}): JSX.Element | null {
   const view = useGameView();
   const sizes = useSizes();
   const otherFaces = opponent.otherSide.map((card) => faceOf(card, flippedSide(view.side)));
@@ -126,11 +133,15 @@ function OtherSide({ opponent }: { opponent: OpponentView }): JSX.Element | null
   if (opponent.otherSide.length === 0) return null;
   return (
     <>
-      <div className={styles.otherSideCaption}>
-        You can see the other side of {firstName(opponent.name)}'s hand
-      </div>
+      {!narrow && (
+        <div className={styles.otherSideCaption}>
+          You can see the other side of {firstName(opponent.name)}'s hand
+        </div>
+      )}
       <div
-        className={styles.otherSideRow}
+        className={
+          narrow ? `${styles.otherSideRow} ${styles.otherSideNarrow}` : styles.otherSideRow
+        }
         data-zone="theirs"
         role="group"
         aria-label={`The other side of ${opponent.name}'s hand`}
@@ -230,8 +241,9 @@ export function Board(props: Props): JSX.Element {
             hitting={props.hitting}
             shown={flip ? shown?.seat : undefined}
             onShow={flip ? setPicked : undefined}
+            under={(seat) => seat === shown?.seat && <OtherSide opponent={shown.opponent} narrow />}
           />
-          {flip && shown !== undefined && <OtherSide opponent={shown.opponent} />}
+          {!sizes.wide && flip && shown !== undefined && <OtherSide opponent={shown.opponent} />}
         </>
       ) : (
         <Duel hitting={props.hitting} />

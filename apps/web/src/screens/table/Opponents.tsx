@@ -2,7 +2,7 @@
 // component in two sizes: small tiles above the piles on a phone, columns with
 // each player's own groups on a wide window.
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { PlayerIndex } from '@milestones/engine';
 
@@ -21,6 +21,8 @@ export function Opponents(props: {
   hitting?: ((seat: PlayerIndex) => Hitting | undefined) | undefined;
   shown?: PlayerIndex | undefined;
   onShow?: ((seat: PlayerIndex) => void) | undefined;
+  /** What a column of a wide window holds between the tile and the groups. */
+  under?: ((seat: PlayerIndex) => ReactNode) | undefined;
 }): JSX.Element {
   const view = useGameView();
   const { wide } = useSizes();
@@ -47,6 +49,7 @@ export function Opponents(props: {
               shown={props.shown === seat}
               onShow={opponent.out ? undefined : props.onShow}
             />
+            {wide && props.under?.(seat)}
             {wide && opponent.melds.length > 0 && (
               <div className={styles.melds}>
                 <LaidCards
@@ -115,10 +118,13 @@ function Tile(props: {
         )}
       </span>
       <span className={styles.numbers}>
-        {cards(opponent.handCount)} · M{opponent.milestone}
+        {cards(opponent.handCount)}
         {!race && ` · ${opponent.points} pts`}
       </span>
-      {flags.length > 0 && <span className={styles.flags}>{flags.join(' · ')}</span>}
+      <span className={styles.numbers}>
+        M{opponent.milestone}
+        {flags.length > 0 && <span className={styles.flags}> · {flags.join(' · ')}</span>}
+      </span>
     </>
   );
   const shared = {

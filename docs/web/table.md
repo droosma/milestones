@@ -71,6 +71,41 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   shows a calm mark of the same size in place of the ring: "Your turn" or "Milo
   is playing". Under the piles, the `lastEvent` text.
 
+### Groups
+
+With one opponent the table is as above. With two and more (DESIGN.md 4) the
+app counts seats from yours: 0 is you, 1 and up the others in the order of play.
+
+- `Opponents.tsx` shows one tile each: avatar, name, number of cards, points
+  (none in a race), milestone, "laid down", "blocked" and "out". The one who
+  plays has the gold edge, and an arrow marks who comes next (`nextToPlay`).
+  The header then has only your points.
+- On a phone the tiles stand in one or two rows above the piles, and
+  `TableGroups.tsx` lists below them the groups of everybody who laid down, one
+  line per player. That area scrolls; the hand and the buttons stay.
+- On a wide window the tiles stand side by side, each above its own groups.
+- A hit goes to a group of any player.
+- A discarded Block asks "Who loses a turn?" (`BlockChoice.tsx`) with those who
+  are not blocked or out; **Cancel** keeps the card. With one choice, or with
+  your last card, there is no question.
+- Flip: the other side of one opponent's hand shows, the next player's at
+  first; a tap on another tile shows theirs.
+- The step line names who plays, adds "you are next", and says who blocked you
+  until your turn starts. Once the time of a turn is over, **Go on without
+  <name>** asks once. It is not there for a bot or when you are out.
+- The hand-end sheet and the result list everybody with their place
+  (`rankPlaces` of the engine, on the result the places of the server), and
+  "Out" for who left. The result shows the points of each hand.
+- The game menu and the result have **Add <name>** and **Block <name>** for
+  each person.
+- The recap of an Anytime game has one line for each player who moved
+  (`describeGroupMoves`).
+- A rematch opens a new waiting room; only who asked goes there.
+
+The fake scenes `group-3`, `group-4`, `group-6`, `group-flip-6`,
+`group-3-hand-end`, `group-6-hand-end`, `group-3-win` and `group-6-win` show a
+group on `#/table` and `#/result`. Starting a group in the app is not there yet.
+
 ### Waiting
 
 A live turn has 60 seconds (DESIGN.md 6). When the view's `deadline` passes,

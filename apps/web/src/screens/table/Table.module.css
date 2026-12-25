@@ -579,13 +579,15 @@
 
 /* The other side of the opponent's hand in one row, overlapping when there is
    no room. 100cqi is the width of the row. */
-[data-phone] .otherSideRow {
+[data-phone] .otherSideRow,
+.otherSideRow.otherSideNarrow {
   container-type: inline-size;
   flex-wrap: nowrap;
   gap: 0;
 }
 
-[data-phone] .otherSideRow > * + * {
+[data-phone] .otherSideRow > * + *,
+.otherSideNarrow > * + * {
   margin-left: min(
     4px,
     (100cqi - var(--other-width) * var(--other-count)) / (var(--other-count) - 1)
@@ -859,6 +861,11 @@
   flex: 1 1 0;
   min-height: 48px;
   overflow-y: auto;
+}
+
+/* In a column of a group the row keeps its height. */
+.otherSideNarrow {
+  flex-shrink: 0;
 }
 
 .tableGroups > * {

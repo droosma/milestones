@@ -977,8 +977,9 @@ In the running game:
   second apart.
 - `gameOver` has `places` by seat: the winner first, then by milestones, then by
   points; equal seats share a place.
-- `POST /api/games/:id/friend` and blocking answer `404` for three and more:
-  there is no one opponent.
+- With three and more there is no one opponent: `POST /api/games/:id/friend`
+  takes `?seat=` and `POST /api/me/blocks` takes `seat` in its body. Without
+  one, or with your own seat, they answer `404`.
 
 **Rematch:** the first `rematch` of a group opens a new waiting room with the
 same mode, pace, race, size and bots. The sender is its host, and everybody else
