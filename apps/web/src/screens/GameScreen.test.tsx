@@ -131,7 +131,7 @@ afterEach(() => {
   history.replaceState(null, '', '/');
 });
 
-describe('Play a friend', () => {
+describe('Play with friends', () => {
   it('stretches the waiting screen to the frame, so its content is centered', () => {
     // jsdom computes no layout, so the test reads the stylesheet: a
     // percentage height does not resolve inside AppFrame's flex column.
@@ -174,7 +174,7 @@ describe('Play a friend', () => {
       </PlayerProvider>,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Play a friend' }));
+    await user.click(await screen.findByRole('button', { name: 'Play with friends' }));
     await user.click(await screen.findByRole('button', { name: 'Share a link' }));
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
       method: 'POST',

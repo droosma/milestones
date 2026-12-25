@@ -53,6 +53,37 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 42px;
+  cursor: pointer;
+}
+
+.check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-gold);
+}
+
+.players {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.select {
+  min-width: 72px;
+  height: 42px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 16px;
 }
 
 .name {
@@ -71,7 +102,7 @@
 
 .invite {
   flex-shrink: 0;
-  height: 42px;
+  min-height: 46px;
   padding: 0 18px;
   border: none;
   border-radius: var(--radius-md);

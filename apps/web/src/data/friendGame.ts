@@ -2,7 +2,7 @@
 // creates a game on the server.
 
 import { BOT_LEVELS, type BotLevel, type ProfileId } from '@milestones/engine';
-import { type Pace, PlayerName } from '@milestones/protocol';
+import { AlreadyInvited, type Pace, PlayerName } from '@milestones/protocol';
 
 import type { LinkWords } from '../router';
 import { apiUrl, isSignedOut } from './api';
@@ -119,6 +119,71 @@ export async function createGame(
     } else {
       rememberLinkWords(gameId, { mode, pace: pace ?? 'live', ...(race && { race: true }) });
     }
+    return { ok: true, gameId };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+/** A game for a group: `seats` of 3 or more. */
+export type GroupChoice = {
+  mode: ProfileId;
+  seats: number;
+  friendshipIds?: string[];
+  bots?: BotLevel[];
+  pace?: Pace | undefined;
+  race?: boolean | undefined;
+};
+
+export type GroupResult =
+  | { ok: true; gameId: string }
+  | {
+      ok: false;
+      reason: 'signed-out' | 'too-many-games' | 'not-a-friend' | 'already-invited' | 'failed';
+    };
+
+/** What the player reads when no group was made. */
+export const GROUP_FAILED: Record<Exclude<GroupResult, { ok: true }>['reason'], string> = {
+  'signed-out': '',
+  'too-many-games': TOO_MANY_GAMES,
+  'not-a-friend': 'One of them is not your friend anymore',
+  'already-invited':
+    'You have an open invite with one of them already. Answer or cancel that one first.',
+  failed: 'Could not create the game. Try again.',
+};
+
+/** Creates the waiting room of a group with the signed-in player as the one who
+ *  starts it. When bots take every other seat, the game is dealt at once. */
+export async function createGroup({
+  mode,
+  seats,
+  friendshipIds,
+  bots,
+  pace,
+  race,
+}: GroupChoice): Promise<GroupResult> {
+  try {
+    const response = await fetch(apiUrl('/api/games'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode,
+        seats,
+        friendshipIds,
+        bots,
+        ...(pace === 'relaxed' && { pace }),
+        ...(race && { race }),
+      }),
+    });
+    if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
+    if (response.status === 404) return { ok: false, reason: 'not-a-friend' };
+    if (response.status === 409) {
+      const invited = AlreadyInvited.safeParse(await response.json().catch(() => null));
+      return { ok: false, reason: invited.success ? 'already-invited' : 'too-many-games' };
+    }
+    if (!response.ok) return { ok: false, reason: 'failed' };
+    const { gameId } = (await response.json()) as { gameId: string };
+    if (bots?.length === seats - 1) rememberBotGame(gameId);
     return { ok: true, gameId };
   } catch {
     return { ok: false, reason: 'failed' };

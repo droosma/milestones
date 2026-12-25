@@ -8,10 +8,10 @@ const BOT_COLOR = 'var(--color-bot)';
 
 /** The avatar of the bot: its initial on its own colour, with a small mark of
  *  a robot head that names it a bot. */
-export function BotAvatar(props: { size: AvatarSize }): JSX.Element {
+export function BotAvatar(props: { size: AvatarSize; initial?: string }): JSX.Element {
   return (
     <span className={styles.bot}>
-      <Avatar initials="M" color={BOT_COLOR} size={props.size} ariaHidden />
+      <Avatar initials={props.initial ?? 'M'} color={BOT_COLOR} size={props.size} ariaHidden />
       <span className={styles.mark} role="img" aria-label="Bot">
         <svg
           width="11"

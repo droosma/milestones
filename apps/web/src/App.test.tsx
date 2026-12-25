@@ -382,7 +382,7 @@ describe('App, session ended during an action', () => {
     user.click(await screen.findByRole('button', { name }));
 
   it.each([
-    ['creating a game', '/#/', ['Play a friend', 'Share a link']],
+    ['creating a game', '/#/', ['Play with friends', 'Share a link']],
     ['renaming', '/#/profile', ['Change name', 'Continue']],
     ['deleting the account', '/#/profile', ['Delete account', 'Delete my account']],
   ])('shows the sign-in screen on a 401 from %s', async (_, route, buttons) => {

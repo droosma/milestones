@@ -63,6 +63,20 @@ export const PlayerStats = z.object({
 });
 export type PlayerStats = z.infer<typeof PlayerStats>;
 
+/** The names of the bots of a group, in the order in which they are given out. */
+export const BOT_NAMES = ['Milo', 'Luna', 'Otto', 'Pip', 'Fern'] as const;
+
+/** The name of the next bot of a group: the first that nobody on a seat has. */
+export function nextBotName(taken: readonly (string | null)[]): string {
+  // More bots than names cannot sit, but a player may have taken one.
+  for (let number = 1; ; number++) {
+    const name = BOT_NAMES.map((bot) => (number === 1 ? bot : `${bot} ${number}`)).find(
+      (bot) => !taken.includes(bot),
+    );
+    if (name !== undefined) return name;
+  }
+}
+
 /** `relaxed` has turns of days, or no turn timer against the bot. */
 export const Pace = z.enum(['live', 'relaxed']);
 export type Pace = z.infer<typeof Pace>;
@@ -80,6 +94,11 @@ export const OpenGameItem = z.object({
   openedAt: z.number(),
   /** Null while nobody else has a seat, or when their account is gone. */
   opponent: z.string().nullable(),
+  /** In a group with two or more others who sit: their names, the bots of a
+   *  dealt game last. */
+  others: z.array(z.string()).optional(),
+  /** In such a group, the name of the person on turn when that is another one. */
+  turnName: z.string().optional(),
   /** The opponent is the bot, not a person. */
   bot: z.literal(true).optional(),
   /** The level of the bot, when the opponent is the bot. */
@@ -145,7 +164,11 @@ export type RematchItem = z.infer<typeof RematchItem>;
 /** An invite to a game that waits for this player, as `GET /api/me/games`
  *  lists it: the shape of a rematch request, with the waiting game and its
  *  pace. */
-export const InviteItem = RematchItem.extend({ pace: Pace });
+export const InviteItem = RematchItem.extend({
+  pace: Pace,
+  /** In a group: who else is asked or sits already. */
+  others: z.array(z.string()).optional(),
+});
 export type InviteItem = z.infer<typeof InviteItem>;
 
 /** The reply with status 409 of `POST /api/games` when the two players have an

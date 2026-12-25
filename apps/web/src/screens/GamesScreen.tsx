@@ -5,6 +5,7 @@ import type { FinishedGameItem, MyGames, OpenGameItem } from '@milestones/protoc
 
 import { formatEndedAt, strikeText } from '../data/format';
 import { firstName, initials } from '../data/game';
+import { gameName, groupName, turnText } from '../data/groupNames';
 import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
@@ -33,6 +34,12 @@ function endText({ endReason, won, opponent }: FinishedGameItem): string | null 
     case 'abandon':
       return strikeText(won, opponent === null ? 'Your opponent' : firstName(opponent));
   }
+}
+
+/** Whom a finished game was with. */
+function finishedName({ opponent, players }: FinishedGameItem): string {
+  if (players === undefined) return opponent ?? 'Deleted player';
+  return opponent === null ? `${players - 1} others` : groupName(opponent.split(', '), players - 1);
 }
 
 /** Real games carry no avatar color. */
@@ -94,19 +101,21 @@ function OpenGames({
                     <BotAvatar size={36} />
                   ) : (
                     <Avatar
-                      initials={game.opponent === null ? '?' : initials(game.opponent)}
+                      initials={
+                        game.opponent === null ? '?' : initials(game.others?.[0] ?? game.opponent)
+                      }
                       color={AVATAR_COLOR}
                       size={36}
                     />
                   )
                 }
-                title={game.opponent ?? 'Waiting for a friend'}
+                title={gameName(game) ?? 'Waiting for a friend'}
                 // The bot plays at once while nobody watches, so a game that
                 // is listed waits for you.
                 subtitle={
                   game.bot
                     ? `${modeName(game.mode, game.race)} · ${LEVELS[game.level ?? 'normal'].name} · Your turn`
-                    : modeName(game.mode, game.race)
+                    : [modeName(game.mode, game.race), turnText(game)].filter(Boolean).join(' · ')
                 }
               />
             </button>
@@ -140,7 +149,7 @@ function RelaxedGames({
       <ul className={styles.gameList}>
         {games.map((game) => {
           // Before the friend accepted, only this browser knows their name.
-          const name = game.opponent ?? sentInvite(playerId, game.gameId)?.name ?? null;
+          const name = gameName(game) ?? sentInvite(playerId, game.gameId)?.name ?? null;
           return (
             <li className={styles.openItem} key={game.gameId}>
               <button
@@ -153,13 +162,18 @@ function RelaxedGames({
                 <ListRow
                   avatar={
                     <Avatar
-                      initials={name === null ? '?' : initials(name)}
+                      initials={name === null ? '?' : initials(game.others?.[0] ?? name)}
                       color={AVATAR_COLOR}
                       size={36}
                     />
                   }
                   title={name ?? (yourTurn ? 'Deleted player' : 'Waiting for a friend')}
-                  subtitle={<GameName mode={game.mode} race={game.race} anytime />}
+                  subtitle={
+                    <>
+                      <GameName mode={game.mode} race={game.race} anytime />
+                      {!yourTurn && turnText(game) !== null && ` · ${turnText(game)}`}
+                    </>
+                  }
                   trailing={
                     game.endsAt !== null && (
                       <span className={styles.waitTime}>{formatTimeLeft(game.endsAt, now)}</span>
@@ -187,13 +201,13 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }): JSX.Element {
           return (
             <li className={styles.finishedRow} key={game.gameId}>
               <span className={styles.finishedText}>
-                {game.won ? 'Won against' : 'Lost against'} {game.opponent ?? 'Deleted player'} ·{' '}
+                {game.won ? 'Won against' : 'Lost against'} {finishedName(game)} ·{' '}
                 <GameName mode={game.mode} race={game.race} anytime={game.pace === 'relaxed'} />
                 {game.bot && ` · ${LEVELS[game.level ?? 'normal'].name}`}
                 {reason !== null && ` · ${reason}`}
               </span>
               <span className={styles.waitTime}>{formatEndedAt(game.endedAt, now)}</span>
-              {game.opponent !== null && !game.bot && (
+              {game.opponent !== null && !game.bot && game.players === undefined && (
                 <div className={styles.finishedFriend}>
                   <AddFriend gameId={game.gameId} status={game.friend} opponent={game.opponent} />
                 </div>

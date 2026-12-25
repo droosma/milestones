@@ -279,6 +279,13 @@ function Profile({ onRetry }: { onRetry: () => void }): JSX.Element {
             </p>
           )}
 
+          {stats.status === 'ready' && stats.data.group.games > 0 && (
+            <p className={styles.bot}>
+              With 3 or more players: {gameCount(stats.data.group.games)} · {stats.data.group.wins}{' '}
+              {stats.data.group.wins === 1 ? 'win' : 'wins'}
+            </p>
+          )}
+
           {!wide && statList}
 
           <SoundSwitch className={styles.motion!} track={styles.motionTrack!} />

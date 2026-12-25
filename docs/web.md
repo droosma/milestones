@@ -18,6 +18,7 @@ A task changes only the file of its part.
 - [web/hand.md](web/hand.md): the hand, dragging and the lay-down sheet.
 - [web/motion.md](web/motion.md): card motion, celebrations and sounds.
 - [web/result.md](web/result.md): the result screen.
+- [web/groups.md](web/groups.md): games of 3 players or more: making one, the waiting room, names and playing again.
 - [web/account.md](web/account.md): Profile, Buddies, the Challenge sheet, My games and the tab bar routes.
 - [web/windows.md](web/windows.md): low phone windows and the wide window.
 - [web/cards.md](web/cards.md): the card component, its label and the shapes.

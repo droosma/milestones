@@ -29,7 +29,7 @@ function renderApp(hash: string): void {
   );
 }
 
-const startButton = () => screen.findByRole('button', { name: 'Play a friend' });
+const startButton = () => screen.findByRole('button', { name: 'Play with friends' });
 
 afterEach(() => {
   cleanup();

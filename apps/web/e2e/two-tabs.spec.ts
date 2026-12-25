@@ -22,7 +22,7 @@ async function startGame(context: BrowserContext) {
   await ana.goto('/');
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
   await ana.getByRole('button', { name: /^Express/ }).click();
-  await ana.getByRole('button', { name: 'Play a friend' }).click();
+  await ana.getByRole('button', { name: 'Play with friends' }).click();
   await ana.getByRole('button', { name: 'Live' }).click();
   await ana.getByRole('button', { name: 'Share a link' }).click();
   await expect(ana.getByRole('heading', { name: 'Waiting for your friend' })).toBeVisible();
@@ -203,8 +203,9 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
   }
 
   await ana.getByRole('button', { name: /^Express/ }).click();
-  await ana.getByRole('button', { name: 'Play a friend' }).click();
+  await ana.getByRole('button', { name: 'Play with friends' }).click();
   const choice = ana.getByRole('dialog');
+  await choice.getByRole('checkbox', { name: /^Ben/ }).check();
   await expect(choice.getByRole('button', { name: 'Invite Ben' })).toBeVisible();
   const shots = async (page: Page, name: string) => {
     for (const width of [320, 390, 1440]) {
@@ -265,7 +266,7 @@ test('an Anytime game is played by link', async ({ context }, testInfo) => {
 
   const ana = await open(`Ada${run}`);
   await ana.getByRole('button', { name: /^Express/ }).click();
-  await ana.getByRole('button', { name: 'Play a friend' }).click();
+  await ana.getByRole('button', { name: 'Play with friends' }).click();
   await ana.getByRole('button', { name: 'Anytime' }).click();
   await expect(ana.getByText(/^No friends yet/)).toBeVisible();
   await shots(ana, 'sheet-without-friends');
@@ -316,7 +317,7 @@ test('Home of a small phone has the race switch and all buttons in view', async 
     page.getByRole('button', { name: /^Standard/ }),
     page.getByRole('switch', { name: 'Race' }),
     page.getByRole('button', { name: 'Find an opponent' }),
-    page.getByRole('button', { name: 'Play a friend' }),
+    page.getByRole('button', { name: 'Play with friends' }),
     page.getByRole('button', { name: 'Play the bot' }),
   ]) {
     await expect(control).toBeInViewport({ ratio: 1 });
@@ -469,7 +470,7 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
   const boPage = await open(bo!);
   const casPage = await open(cas!);
   await casPage.getByRole('button', { name: /^Express/ }).click();
-  await casPage.getByRole('button', { name: 'Play a friend' }).click();
+  await casPage.getByRole('button', { name: 'Play with friends' }).click();
   await casPage.getByRole('button', { name: 'Share a link' }).click();
   const link = await casPage.getByText(/#\/game\//).innerText();
   const eliPage = await open(eli!, link);
@@ -493,7 +494,7 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
   };
   await shots('friends');
   await mia.getByRole('button', { name: 'Play', exact: true }).click();
-  await mia.getByRole('button', { name: 'Play a friend' }).click();
+  await mia.getByRole('button', { name: 'Play with friends' }).click();
   await expect(mia.getByRole('dialog')).toContainText('In a game');
   await shots('play-a-friend');
   await mia.getByRole('button', { name: 'Cancel' }).click();
@@ -586,4 +587,79 @@ test('two players find each other for a live game, and one alone gets the bot', 
   await kim.screenshot({ path: testInfo.outputPath('live-bot-1440.png') });
   await expect(heading(kim, 'Express · Hand 1')).toBeVisible();
   await resign(kim);
+});
+
+test('three players make a group, play, one leaves and the game goes on', async ({
+  context,
+}, testInfo) => {
+  // New names each run: below the limit of open games.
+  const run = Date.now() % 1_000_000;
+  const open = async (name: string) => {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.evaluate((player) => sessionStorage.setItem('milestones.dev', player), name);
+    await page.reload();
+    return page;
+  };
+  const host = `Gia${run}`;
+  const ana = await open(host);
+  await ana.getByRole('button', { name: /^Express/ }).click();
+  await ana.getByRole('button', { name: 'Play with friends' }).click();
+  await ana.getByRole('button', { name: 'Live' }).click();
+  await ana.getByRole('combobox', { name: 'Players by link' }).selectOption('3');
+  await ana.getByRole('button', { name: 'Share a link' }).click();
+  await expect(ana.getByRole('heading', { name: 'Waiting room' })).toBeVisible();
+
+  const ben = await open(`Hal${run}`);
+  await ben.goto(ana.url());
+  await expect(ben.getByText(`${host} starts the game`)).toBeVisible();
+  await expect(ana.getByText(`Hal${run}`)).toBeVisible();
+  await ben.screenshot({ path: testInfo.outputPath('room-guest.png') });
+  await ana.screenshot({ path: testInfo.outputPath('room-host.png') });
+  const cas = await open(`Ivo${run}`);
+  await cas.goto(ana.url());
+
+  // The last seat starts the game by itself.
+  const pages = [ana, ben, cas];
+  for (const page of pages) {
+    await expect(page.getByRole('heading', { name: 'Express · Hand 1' })).toBeVisible();
+    await expect(hand(page)).toHaveCount(5);
+  }
+
+  const onTurn = async (players: Page[]) => {
+    await expect
+      .poll(async () => {
+        const enabled = await Promise.all(players.map((page) => drawPile(page).isEnabled()));
+        return enabled.filter(Boolean).length;
+      })
+      .toBe(1);
+    for (const page of players) {
+      if (await drawPile(page).isEnabled()) return page;
+    }
+    throw new Error('nobody is on turn');
+  };
+  const playTurn = async (players: Page[]) => {
+    const page = await onTurn(players);
+    await drawPile(page).click();
+    await expect(hand(page)).toHaveCount(6);
+    // Not a block, which would ask who loses a turn.
+    const card = hand(page).and(page.locator(':not([aria-label^="block"])')).first();
+    const label = await cardName(card);
+    await card.click({ position: { x: 8, y: 20 } });
+    await page.getByRole('button', { name: `Discard ${label}`, exact: true }).click();
+    await expect(drawPile(page)).toBeDisabled();
+  };
+  for (let turn = 0; turn < 3; turn += 1) {
+    await playTurn(pages);
+  }
+
+  await resign(cas);
+  for (let turn = 0; turn < 3; turn += 1) {
+    await playTurn([ana, ben]);
+  }
+
+  // Leave no game open.
+  await resign(ben);
+  await expect(ana.getByRole('heading', { name: 'You win!' })).toBeVisible();
+  await expect(ana.getByRole('button', { name: 'Play again' })).toBeVisible();
 });

@@ -46,6 +46,9 @@ import {
 import type { Reaction } from './reactions';
 
 type StateMessage = Extract<ServerMessage, { type: 'state' }>;
+export type RoomMessage = Extract<ServerMessage, { type: 'room' }>;
+/** What the one who made a waiting room does there. */
+export type RoomIntent = Extract<ClientMessage, { type: 'start' | 'addBot' | 'removeSeat' }>;
 type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
 type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 
@@ -71,6 +74,7 @@ const FATAL_ERRORS: readonly ErrorCode[] = [
   'invite-declined',
   'invite-expired',
   'left',
+  'removed',
 ];
 /** `WebSocket.OPEN`, also for a fake socket in a test. */
 const OPEN = 1;
@@ -281,6 +285,10 @@ export type ServerGameClient = GameClient & {
   severalDays(): boolean;
   /** True for a race, once the server said so. */
   race(): boolean;
+  /** The waiting room of a group as the server sent it last, or null. */
+  room(): RoomMessage | null;
+  /** Starts the game or changes the seats of the waiting room. */
+  manage(intent: RoomIntent): void;
   /** The error that turned this client away for good, or null. */
   refusal(): ErrorCode | null;
   /** Sends a quick reaction; while disconnected it is lost. */
@@ -319,6 +327,7 @@ export function createServerGameClient(
   let away = false; // the other player is gone for `AWAY_AFTER_MS`
 
   let latest: StateMessage | null = null;
+  let room: RoomMessage | null = null; // of a group, before the deal
   let opponentName: string | null = null; // from `joined`
   let bot = isBotGame(gameId); // confirmed by `joined`
   let relaxed = false; // said by `joined`
@@ -544,6 +553,9 @@ export function createServerGameClient(
 
   function receive(message: ServerMessage): void {
     switch (message.type) {
+      case 'room':
+        room = message;
+        break;
       case 'joined':
         joined = true;
         everJoined = true;
@@ -937,6 +949,10 @@ export function createServerGameClient(
     joined: () => everJoined,
     severalDays: () => relaxed,
     race: () => race,
+    room: () => room,
+    manage(intent) {
+      if (send(intent)) notify();
+    },
     refusal: () => refusal,
 
     rematch() {

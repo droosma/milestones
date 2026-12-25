@@ -7,7 +7,14 @@ import { previewsEnabled } from './previews';
 
 /** What a game link says about its game, only to show it to who opens the link:
  *  the game itself decides. */
-export type LinkWords = { mode?: ProfileId; pace?: Pace; race?: true };
+export type LinkWords = {
+  mode?: ProfileId;
+  pace?: Pace;
+  race?: true;
+  /** Of a group: who made it, and who else was asked when the link was shared. */
+  from?: string;
+  with?: string[];
+};
 
 /** Every screen of the app has its own address, so testers and the screenshot
  *  script can open it directly. A route is data, not code. */
@@ -73,7 +80,15 @@ export function parseRoute(hash: string): Route {
 function linkWords(params: URLSearchParams): LinkWords | undefined {
   const mode = params.get('mode');
   const pace = params.get('pace');
+  // Anybody can write a link: no more than a name and a group can be.
+  const from = params.get('from')?.slice(0, 20);
+  const others = params
+    .getAll('with')
+    .slice(0, 5)
+    .map((name) => name.slice(0, 20));
   const words: LinkWords = {
+    ...(from && { from }),
+    ...(others.length > 0 && { with: others }),
     ...(mode !== null && isProfileId(mode) && { mode }),
     ...((pace === 'live' || pace === 'relaxed') && { pace }),
     ...(params.get('race') === '1' && { race: true }),
@@ -148,7 +163,7 @@ function parseAnyRoute(hash: string): Route {
   }
 }
 
-function withQuery(path: string, params: Record<string, string>): string {
+function withQuery(path: string, params: Record<string, string> | [string, string][]): string {
   return `#${path}?${new URLSearchParams(params).toString()}`;
 }
 
@@ -196,12 +211,16 @@ export function formatRoute(route: Route): string {
       if (route.words === undefined) {
         return `#/game/${route.gameId}`;
       }
-      const { mode, pace, race } = route.words;
-      return withQuery(`/game/${route.gameId}`, {
-        ...(mode && { mode }),
-        ...(pace && { pace }),
-        ...(race && { race: '1' }),
-      });
+      const { mode, pace, race, from } = route.words;
+      return withQuery(`/game/${route.gameId}`, [
+        ...Object.entries({
+          ...(mode && { mode }),
+          ...(pace && { pace }),
+          ...(race && { race: '1' }),
+          ...(from && { from }),
+        }),
+        ...(route.words.with ?? []).map((name): [string, string] => ['with', name]),
+      ]);
     }
   }
 }

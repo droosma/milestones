@@ -85,6 +85,13 @@ const press = async (name: string | RegExp) => {
   await pass();
 };
 
+/** Checks Ben, unless he is checked already, and invites him. */
+const inviteBen = async () => {
+  const box = screen.getByRole<HTMLInputElement>('checkbox', { name: /^Ben/ });
+  if (!box.checked) fireEvent.click(box);
+  await press('Invite Ben');
+};
+
 /** A dealt game in which it is the turn of the player, or of the other one. */
 function state(yourTurn: boolean, deadline: number, more: object = {}): ServerMessage {
   const game = newGame('express', 'seed', 0);
@@ -182,12 +189,12 @@ describe.each([
       friends: async () => ({ friends: [{ id: 'f1', name: 'Ben' }], requests: [] }),
       sendInvite,
     });
-    await press('Play a friend');
+    await press('Play with friends');
 
     await press(label);
     expect(screen.getByRole('button', { name: 'Share a link' })).toBeDefined();
     const sentAt = Date.now();
-    await press('Invite Ben');
+    await inviteBen();
 
     expect(sendInvite).toHaveBeenCalledWith('express', 'f1', pace, false);
     expect(sentInvite(PLAYER, 'g1')).toMatchObject({ pace, endsAt: sentAt + ttl });

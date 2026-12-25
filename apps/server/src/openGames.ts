@@ -215,9 +215,13 @@ export async function listOpenGameItems(
   playerId: string,
   now: number,
 ): Promise<OpenGameItem[]> {
+  // A name holds no control character that a player can type.
+  const SEPARATOR = '\u001f';
   const { results } = await db
     .prepare(
       `SELECT mine.game_id AS gameId, mine.mode, mine.opened_at AS openedAt,
+         group_concat(players.name, char(31)) AS people, mine.bots,
+         max(CASE WHEN theirs.turn = 1 THEN players.name END) AS turnName,
          CASE mine.bot WHEN 1 THEN ?5
            ELSE COALESCE(group_concat(players.name, ', ') || ', ' || mine.bots,
              group_concat(players.name, ', '), mine.bots)
@@ -241,7 +245,13 @@ export async function listOpenGameItems(
     )
     .bind(playerId, ...oldest(now), BOT_NAME)
     .all<
-      Omit<OpenGameItem, 'bot' | 'level' | 'race' | 'pace' | 'yourTurn' | 'waits'> & {
+      Omit<
+        OpenGameItem,
+        'bot' | 'level' | 'race' | 'pace' | 'yourTurn' | 'waits' | 'others' | 'turnName'
+      > & {
+        people: string | null;
+        bots: string | null;
+        turnName: string | null;
         level: BotLevel | null;
         bot: number;
         relaxed: number;
@@ -250,13 +260,20 @@ export async function listOpenGameItems(
         waits: 'link' | 'invite' | null;
       }
     >();
-  return results.map(({ bot, level, relaxed, race, turn, waits, ...item }) => ({
-    ...item,
-    ...(race === 1 && { race: true as const }),
-    pace: bot === 1 || relaxed === 1 ? 'relaxed' : 'live',
-    // The bot plays its turn at once, so its rows do not follow the turns.
-    yourTurn: bot === 1 || turn === 1,
-    ...(waits !== null && { waits }),
-    ...(bot === 1 && { bot: true as const, level: level ?? 'normal' }),
-  }));
+  return results.map(
+    ({ bot, level, relaxed, race, turn, waits, people, bots, turnName, ...item }) => {
+      const others = [...(people?.split(SEPARATOR) ?? []), ...(bots?.split(', ') ?? [])];
+      return {
+        ...item,
+        ...(others.length > 1 && { others }),
+        ...(others.length > 1 && turnName !== null && turn !== 1 && { turnName }),
+        ...(race === 1 && { race: true as const }),
+        pace: bot === 1 || relaxed === 1 ? 'relaxed' : 'live',
+        // The bot plays its turn at once, so its rows do not follow the turns.
+        yourTurn: bot === 1 || turn === 1,
+        ...(waits !== null && { waits }),
+        ...(bot === 1 && { bot: true as const, level: level ?? 'normal' }),
+      };
+    },
+  );
 }

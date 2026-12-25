@@ -75,7 +75,7 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
 - **Find an opponent** asks first how to play, then searches for a stranger.
   See _Find an opponent_.
 - **Challenge a buddy** opens Buddies, a preview.
-- **Play a friend** always opens the choice of the pace and the friends to
+- **Play with friends** always opens the choice of the pace and the friends to
   [invite](friends.md#invites). **Share a link** creates a game of the selected mode and
   pace on the server and opens it.
 - **Play the bot**, beside it, does the same for a game against the bot. See
@@ -87,6 +87,7 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
 
 The first time, **Play the bot** opens a sheet, `src/screens/LevelSheet.tsx`,
 that asks for the level: Easy, Normal or Hard. The device remembers the choice.
+**Bots:** sets how many, 1 at first; more make a [group](groups.md).
 After that one tap starts the game, and **Bot level: <level> · Change** below
 the button opens the sheet again; a change there starts no game. The app sends
 `POST /api/games` with `mode`, `"opponent": "bot"` and `level` and opens
@@ -94,7 +95,7 @@ the button opens the sheet again; a change there starts no game. The app sends
 [server.md](../server.md)), so there is no waiting screen: until the first state
 arrives, the screen says "Opening your game…". The tab remembers that the game
 is one against the bot for this. A refused start shows the same message on Home
-as for **Play a friend**.
+as for **Play with friends**.
 
 The seat of the bot, Milo, is marked `bot` in the server's messages, and the
 view has `opponent.bot` and `opponent.level`. Everything that differs follows
@@ -119,7 +120,7 @@ from them:
   there is such a game. The other
   numbers count games against people only.
 
-### Play a friend
+### Play with friends
 
 `src/data/friendGame.ts` holds the create request of the link. It sends
 `POST /api/games` with the mode, and `"pace": "relaxed"` for a game over several
@@ -156,7 +157,7 @@ the name of the account; a player without a seat joins as the second player.
 A search for a stranger (DESIGN.md section 8), of the selected mode and with
 the switch **Race**. The sheet of `src/screens/FindOpponent.tsx` first asks the
 way to play, **Live** or **Anytime**, with the last choice marked. It is the
-choice of **Play a friend** (`milestones.pace`), so Live at first. The sheet
+choice of **Play with friends** (`milestones.pace`), so Live at first. The sheet
 says what happens, with **Search** and **Cancel**.
 
 #### Live games

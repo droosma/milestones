@@ -6,6 +6,7 @@ import type { MyGames, Pace } from '@milestones/protocol';
 
 import { MAX_OPEN_GAMES, TOO_MANY_GAMES } from '../data/friendGame';
 import { limitText } from '../data/friends';
+import { listNames } from '../data/groupNames';
 import { usePlayer } from '../data/player';
 import { PUSH_OFFERED_KEY } from '../data/push';
 import { type AcceptResult, readyRematches } from '../data/rematch';
@@ -232,7 +233,9 @@ export function RematchRequests({
       {invites.map((invite) => (
         <Request
           key={invite.gameId}
-          text={`${invite.opponent} invites you`}
+          text={`${invite.opponent} invites you${
+            invite.others ? ` to play with ${listNames(invite.others)}` : ''
+          }`}
           mode={invite.mode}
           race={invite.race}
           pace={invite.pace}

@@ -133,7 +133,7 @@ describe('HomeScreen', () => {
   ])('shows dashes and can start a game while the numbers %s', async (_, reply) => {
     await renderHome(statsClient({ stats: reply, games: reply }));
     expect(values()).toEqual(['–', '–', '–']);
-    const start = screen.getByRole('button', { name: 'Play a friend' }) as HTMLButtonElement;
+    const start = screen.getByRole('button', { name: 'Play with friends' }) as HTMLButtonElement;
     expect(start.disabled).toBe(false);
   });
 
@@ -210,7 +210,7 @@ describe.each([
     await renderHome();
 
     const buttons = screen.getAllByRole('button');
-    const friend = buttons.indexOf(screen.getByRole('button', { name: 'Play a friend' }));
+    const friend = buttons.indexOf(screen.getByRole('button', { name: 'Play with friends' }));
     for (const name of [/^Express/, /^Flip/, /^Standard/]) {
       const mode = buttons.indexOf(screen.getByRole('button', { name }));
       expect(mode < friend).toBe(modesFirst);
