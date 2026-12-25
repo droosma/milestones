@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 
 import type { GameClient } from '../data/game';
+import { guarded } from '../motion/guard';
 import { type Cue, cuesBetween, resultCues } from './cues';
 import { soundSwitch } from './preference';
 import { play } from './speaker';
@@ -29,7 +30,7 @@ export function useGameSounds(client: GameClient): void {
     return client.subscribe(() => {
       const next = client.view();
       const ended = client.result();
-      sound([...cuesBetween(view, next), ...resultCues(result, ended)]);
+      guarded(() => sound([...cuesBetween(view, next), ...resultCues(result, ended)]));
       view = next;
       result = ended;
     });

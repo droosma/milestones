@@ -30,8 +30,8 @@ afterEach(() => {
 });
 
 /** The fake client of a scene, with `set` to show another view. */
-function testClient() {
-  const fake = createFakeGameClient('standard-hand3');
+function testClient(scene = 'standard-hand3') {
+  const fake = createFakeGameClient(scene);
   let view = fake.view();
   const listeners = new Set<() => void>();
   const notify = (): void => listeners.forEach((listener) => listener());
@@ -189,6 +189,44 @@ it('shows the old discard until the new card lands', () => {
   expect(document.querySelectorAll('[aria-hidden][inert] > span')).toHaveLength(1);
   act(land);
   expect(document.querySelectorAll('[aria-hidden][inert] > *')).toHaveLength(0);
+});
+
+describe.each([3, 6])('a Flip group of %i', (players) => {
+  it('flips in both directions, and no tile moves', () => {
+    const warn = vi.spyOn(console, 'warn');
+    const { client, set } = testClient('group-flip-6');
+    set({ opponents: client.view().opponents.slice(0, players - 1) });
+    render(<Table client={client} />);
+    const side = client.view().side;
+    const other = side === 'color' ? 'wild' : 'color';
+
+    for (const next of [other, side] as const) {
+      animations = [];
+      set({ side: next, discardCount: client.view().discardCount + 1 });
+      expect(animations.length).toBeGreaterThan(0);
+      for (const { element } of animations) {
+        expect(element.closest('[data-seat-place]')).toBeNull();
+      }
+    }
+    expect(warn).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: 'Your hand' })).toBeDefined();
+  });
+});
+
+it('keeps the table when a motion fails, and leaves nothing behind', () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  Element.prototype.animate = () => {
+    throw new TypeError('no animation');
+  };
+  const { client } = testClient();
+  render(<Table client={client} />);
+  const cards = client.view().you.hand.length;
+
+  act(() => client.draw('pile'));
+
+  expect(client.view().you.hand).toHaveLength(cards + 1);
+  expect(screen.getByRole('group', { name: 'Your hand' })).toBeDefined();
+  expect(document.querySelectorAll('[aria-hidden][inert]')).toHaveLength(0);
 });
 
 describe('without motion', () => {

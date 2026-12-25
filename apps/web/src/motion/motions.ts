@@ -174,6 +174,10 @@ function moves(before: Picture, after: Picture): Motion[] {
   };
 
   for (const [key, now] of after.places) {
+    // The tile of a player of a group has no card: it is only a source.
+    if (now.zone === 'seat') {
+      continue;
+    }
     const was = before.places.get(key);
     if (key !== 'draw' && was !== undefined && was.zone !== now.zone) {
       // Seen elsewhere: it travels from there, also from the discard pile.

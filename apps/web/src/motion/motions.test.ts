@@ -272,3 +272,21 @@ it('brings a card that somebody of a group played from their tile', () => {
     { type: 'fly', key: 'card-77', from: seat, back: null },
   ]);
 });
+
+it('gives the tiles of a group no motion when the table flips', () => {
+  const view = createFakeGameClient('group-flip-6').view();
+  const rect = { left: 0, top: 0, width: 8, height: 12 };
+  const places: Picture['places'] = new Map([
+    ['seat-1', { zone: 'seat', rect }],
+    ['card-1', { zone: 'hand', rect }],
+  ]);
+  const flipped = { ...view, side: view.side === 'color' ? ('wild' as const) : ('color' as const) };
+
+  for (const [from, to] of [
+    [view, flipped],
+    [flipped, view],
+  ] as const) {
+    const motions = motionsBetween({ view: from, places }, { view: to, places }, false);
+    expect(motions.map((motion) => motion.key)).toEqual(['card-1']);
+  }
+});

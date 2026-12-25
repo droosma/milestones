@@ -4,6 +4,7 @@
 import { LIFT } from '../cards/Card';
 import styles from './celebrate.module.css';
 import type { PlayerIndex } from '@milestones/engine';
+import { guarded } from './guard';
 import type { Moment } from './moments';
 
 export type Box = { left: number; top: number; width: number; height: number };
@@ -134,7 +135,7 @@ export function createCelebrations() {
     };
     const timer = setTimeout(() => {
       running.delete(stop);
-      run();
+      guarded(run);
     }, ms);
     running.add(stop);
   };
