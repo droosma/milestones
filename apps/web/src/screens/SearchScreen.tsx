@@ -14,7 +14,7 @@ import {
   createLiveSearch,
 } from '../data/liveSearch';
 import { usePlayer } from '../data/player';
-import { OPPONENT_COLOR } from '../data/serverGame';
+import { OPPONENT_COLOR } from '../data/gameConnection';
 import { motionSwitch } from '../motion/preference';
 import { redirect } from '../router';
 import { soundSwitch } from '../sound/preference';
