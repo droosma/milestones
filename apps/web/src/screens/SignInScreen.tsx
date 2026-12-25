@@ -37,7 +37,7 @@ export function SignInScreen(props: { returnTo: string; failed: boolean }): JSX.
         <BrandMark size={64} />
         <h1 className={styles.brandName}>Milestones</h1>
         <p className={styles.tagline}>
-          A card game for two: race your opponent through a list of milestones.
+          A card game for 2 to 6 players: race the others through a list of milestones.
         </p>
       </div>
       <div className={styles.actions}>
