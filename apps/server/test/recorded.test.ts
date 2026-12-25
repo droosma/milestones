@@ -71,8 +71,8 @@ it('sends the recorded messages', async () => {
 
   expect([await digest(creator, gameId), await digest(guest, gameId)]).toMatchInlineSnapshot(`
     [
-      "47 frames, 11c345f7135148a569c90d96e2bbb67f217d1aabae52975cde20d6c2993c6794",
-      "47 frames, 83523f87b611ed500ddc01e2d35d25e7155106f54b7fef5e86ff9113be2db55f",
+      "47 frames, f8130d18555dd9fc3d96e5b2982e9bc77c26880d2e7370f7d17907a28750b54f",
+      "47 frames, ad6bc1b5e9c604c0c0bb1fd3519310a0b19743c52026c6dba1b63184e851d2b5",
     ]
   `);
 });

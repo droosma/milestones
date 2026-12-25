@@ -61,6 +61,7 @@ import {
   removeOpenGame,
   removeOpenGameOf,
 } from './openGames.js';
+import { answerPings } from './pings.js';
 import { applyIntent } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
@@ -479,6 +480,11 @@ export class GameRoom extends DurableObject<Env> {
   /** Set by a change that the rows of the open games must follow, until
    *  `followChange` takes it. */
   private unlisted = false;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    answerPings(ctx);
+  }
 
   override async fetch(request: Request): Promise<Response> {
     // The Worker forwards only WebSocket upgrades of `GET /api/games/:id` here.
@@ -1128,6 +1134,7 @@ export class GameRoom extends DurableObject<Env> {
       ...(opponent?.bot && { opponentBot: true as const }),
       ...(relaxed && { relaxed: true as const }),
       ...(room.race && { race: room.race }),
+      pings: true,
     });
   }
 

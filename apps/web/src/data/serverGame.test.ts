@@ -560,41 +560,13 @@ describe('reconnect', () => {
     expect(sockets).toHaveLength(count);
   });
 
-  it('gives up after 60 seconds', () => {
-    const client = seated();
-    socket().drop();
-    for (let second = 0; second < 60; second++) {
-      vi.advanceTimersByTime(1000);
-      if (socket().readyState === 0) {
-        socket().drop();
-      }
-    }
-    const count = sockets.length;
-    vi.advanceTimersByTime(60_000);
-    expect(sockets).toHaveLength(count);
-    expect(client.view().lastEvent).toBe('Connection lost');
-  });
-
-  it('gives up after 60 seconds when it never joined, as the game may be running', () => {
+  it('keeps trying after more than a minute, also when it never joined', () => {
     const client = start();
     socket().drop();
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(600_000);
     const count = sockets.length;
-    vi.advanceTimersByTime(60_000);
-    expect(sockets).toHaveLength(count);
-    expect(client.view().lastEvent).toBe('Connection lost');
-  });
-
-  it('keeps trying before the deal, where being away costs nothing', () => {
-    const client = start();
-    socket().open();
-    socket().receive(joined);
-    socket().drop();
-    vi.advanceTimersByTime(60_000);
-    const count = sockets.length;
-    socket().drop();
-    vi.advanceTimersByTime(5000);
-    expect(sockets).toHaveLength(count + 1);
+    vi.advanceTimersByTime(15_000);
+    expect(sockets.length).toBeGreaterThan(count);
     expect(client.view().lastEvent).toBeNull();
   });
 

@@ -42,9 +42,9 @@ The list and that start share one limit of 15 seconds. This state is kept in
 memory only; after a reload the list of games shows what there is.
 
 A live search has no request. Before **Search** opens it, `guardedStart` does
-the same check of the list, so that a match does not add to a lost start. A new socket that gets no message of the server
-within 10 seconds (`ANSWER_LIMIT_MS` of `src/data/liveSearch.ts`) counts as
-lost: the page says that the connection dropped, and connects again.
+the same check of the list, so that a match does not add to a lost start. The
+socket of the search notices a dead connection as the socket of a game does (see
+[Lost connections](#lost-connections)).
 
 ## Stats client
 
@@ -215,8 +215,8 @@ opens a WebSocket to `/api/games/<gameId>`, speaks the messages of
 
 The connection holds:
 
-- the socket, the reconnects, the check of the session and the end of a
-  replaced socket;
+- the socket (see [Lost connections](#lost-connections)), the check of the
+  session and the end of a replaced socket;
 - `joined`, the waiting room, the refusal and the seats;
 - the connection state of all players and the deadline of the turn;
 - the claim, the resignation, the rematch and the reactions;
@@ -236,6 +236,38 @@ A table part (`TablePart`) gets:
 To add a mode with another table, write a table part for it, and give
 `GameScreen.tsx` its component in `TABLES`, the one place where the mode picks
 the table.
+
+### Lost connections
+
+`src/data/liveSocket.ts` is the socket of a game and of a live search. A
+connection can die without a `close`, for example when a phone goes from Wi-Fi
+to mobile data, so the page asks the server with the text `ping`. It does so
+only when the server said `pings`.
+
+| When                                                  | What the page does |
+| ----------------------------------------------------- | ------------------ |
+| 10 seconds without a message                          | sends `ping`       |
+| a move without an answer for 3 seconds                | sends `ping`       |
+| the page becomes visible, `pageshow` or `online`      | sends `ping`       |
+| no message of any kind for 5 seconds after a `ping`   | lets the socket go |
+| a new socket is not joined 8 seconds after it is made | lets the socket go |
+| the browser says `offline`                            | lets the socket go |
+
+A socket that is let go closes with the code `4001`. The page does not wait for
+its `close` event and ignores what it still sends. A live search counts as
+joined with its first message. A hidden page sends no `ping`.
+
+The page never stops trying to connect while the game or the search is open. It
+stops only after an error that no retry can fix and after a socket that another
+one replaced. It tries after 0.5, 1, 2 and 4 seconds, then every 5 seconds in
+the first minute of the loss and every 15 seconds after that. A hidden page
+tries at most once a minute. On `online`, `pageshow`, a page that becomes
+visible and `retryNow()`, it tries at once and the waits start again.
+
+While your connection is lost, `connection.lostSince` holds when that began.
+When a move had no answer before the loss and the first state after it has the
+same view, the line says "You are back. Your last move did not arrive, play it
+again." The page never sends a move again by itself.
 
 ### Shared table context
 

@@ -9,6 +9,7 @@ import { type LiveSearchMessage, parseLiveSearchMessage } from '@milestones/prot
 import { wsUrl } from './api';
 import { rememberFound } from './found';
 import { rememberBotGame } from './friendGame';
+import { type LiveSocket, createLiveSocket } from './liveSocket';
 import { type ServerGameClient, createServerGameClient } from './serverGame';
 
 /** How long a search waits for a stranger before the server gives it the bot. */
@@ -17,20 +18,18 @@ export const LIVE_BOT_AFTER_MS = 60_000;
  *  drops the game of a player who did not join within 15 seconds. */
 export const BOT_START_MS = 3000;
 
-/** The wait before each reconnect attempt; the last one repeats. */
-const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
+/** The wait before each attempt to say goodbye; the last one repeats. */
+const GOODBYE_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
 /** After this many lost sockets in a row, the session may have ended: a refused
  *  socket carries no status to tell. */
 const CLOSES_BEFORE_SESSION_CHECK = 3;
-/** How long a new socket waits for the first word of the server. */
-export const ANSWER_LIMIT_MS = 10_000;
 /** A bot game that was left counts as open until the server drops it, so a new
  *  search can be refused for this long. */
 const LEFT_GAME_MS = 20_000;
 const LEFT_GAME_RETRY_MS = 3000;
 
-const retryDelay = (attempt: number): number =>
-  RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length) - 1]!;
+const goodbyeDelay = (attempt: number): number =>
+  GOODBYE_DELAYS_MS[Math.min(attempt, GOODBYE_DELAYS_MS.length) - 1]!;
 
 export type Refusal = Extract<LiveSearchMessage, { type: 'refused' }>['code'];
 
@@ -63,6 +62,8 @@ export type LiveSearch = {
   waits: () => boolean;
   /** Starts over, with a new minute. */
   again: () => void;
+  /** Connects at once after a loss, without the rest of the wait. */
+  retryNow: () => void;
   stop: () => void;
 };
 
@@ -95,7 +96,7 @@ function sayGoodbye(url: string, socketFactory: (url: string) => WebSocket): voi
       if (current !== socket) return;
       socket = null;
       attempts += 1;
-      if (Date.now() < until) timer = setTimeout(attempt, retryDelay(attempts));
+      if (Date.now() < until) timer = setTimeout(attempt, goodbyeDelay(attempts));
     });
   };
 
@@ -129,12 +130,11 @@ export function createLiveSearch(options: {
     refused: null,
   });
   let state = fresh();
-  let socket: WebSocket | null = null;
+  let socket: LiveSocket | null = null;
   let game: ServerGameClient | null = null;
-  let retries = 0;
+  let losses = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let botTimer: ReturnType<typeof setTimeout> | undefined;
-  let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   /** True while the server may still hold a search that it lost touch with. */
   let unheard = false;
@@ -144,14 +144,12 @@ export function createLiveSearch(options: {
     for (const listener of listeners) listener();
   }
 
-  /** Closes the search socket. A normal close ends the search on the server,
-   *  another code keeps it. */
-  function hangUp(code = 1000): void {
+  /** Closes the search socket, which ends the search on the server. */
+  function hangUp(): void {
     clearTimeout(retryTimer);
-    clearTimeout(answerTimer);
     const current = socket;
     socket = null;
-    current?.close(code);
+    current?.close(1000);
   }
 
   function letGo(): void {
@@ -182,7 +180,7 @@ export function createLiveSearch(options: {
     if (left.has(gameId)) {
       // Asked again before the server heard that the search stopped.
       hangUp();
-      retryTimer = setTimeout(connect, RETRY_DELAYS_MS[0]);
+      retryTimer = setTimeout(connect, GOODBYE_DELAYS_MS[0]);
       return;
     }
     if (state.match?.gameId === gameId) {
@@ -205,8 +203,9 @@ export function createLiveSearch(options: {
   }
 
   function receive(message: LiveSearchMessage): void {
-    retries = 0;
+    losses = 0;
     unheard = false;
+    if (message.type !== 'refused') socket?.joined(message.pings === true);
     switch (message.type) {
       case 'searching': {
         // After a match: the other player did not join it.
@@ -231,40 +230,22 @@ export function createLiveSearch(options: {
   }
 
   function lost(): void {
-    clearTimeout(answerTimer);
-    socket = null;
-    retries += 1;
-    if (retries === CLOSES_BEFORE_SESSION_CHECK) void checkSession();
+    losses += 1;
+    if (losses === CLOSES_BEFORE_SESSION_CHECK) void checkSession();
     unheard = true;
-    retryTimer = setTimeout(connect, retryDelay(retries));
     update({ offline: true });
   }
 
   function connect(): void {
-    const current = socketFactory(url);
-    socket = current;
-    current.addEventListener('message', (event) => {
-      const message = parseLiveSearchMessage(String((event as MessageEvent).data));
-      if (current !== socket || !message.ok) return;
-      clearTimeout(answerTimer);
-      receive(message.value);
+    socket = createLiveSocket({
+      url,
+      socketFactory,
+      message: (data) => {
+        const message = parseLiveSearchMessage(data);
+        if (message.ok) receive(message.value);
+      },
+      lost,
     });
-    current.addEventListener('close', () => {
-      // Every close that this side did not ask for and no message explained.
-      if (current === socket) lost();
-    });
-    // A dead network can leave a socket connecting for minutes.
-    answerTimer = setTimeout(() => {
-      hangUp(4001);
-      lost();
-    }, ANSWER_LIMIT_MS);
-  }
-
-  /** A browser that knows it is offline may keep a dead socket for long. */
-  function offline(): void {
-    if (socket === null) return;
-    hangUp(4001);
-    lost();
   }
 
   function waits(): boolean {
@@ -273,7 +254,6 @@ export function createLiveSearch(options: {
 
   // A new search takes the place of the old one on the server by itself.
   endGoodbye?.();
-  window.addEventListener('offline', offline);
   connect();
 
   return {
@@ -292,14 +272,16 @@ export function createLiveSearch(options: {
       }
       hangUp();
       letGo();
-      retries = 0;
+      losses = 0;
       update(fresh());
       connect();
+    },
+    retryNow() {
+      socket?.retryNow();
     },
     stop() {
       const untold = unheard && waits();
       stopped = true;
-      window.removeEventListener('offline', offline);
       hangUp();
       letGo();
       if (untold) sayGoodbye(url, socketFactory);

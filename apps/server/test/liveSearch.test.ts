@@ -112,7 +112,7 @@ async function pair(names = ['Ana', 'Bo']) {
   const first = await waits(ana!);
   const second = await waits(bo!);
   const { gameId } = await matched(first);
-  expect(await matched(second)).toEqual({ type: 'matched', gameId, bot: false });
+  expect(await matched(second)).toEqual({ type: 'matched', gameId, bot: false, pings: true });
   return { ana: ana!, bo: bo!, first, second, gameId };
 }
 
@@ -398,7 +398,7 @@ describe('a search alone', () => {
     advance(10_000);
     const again = await search(ana!);
 
-    expect(await again.next()).toEqual({ type: 'searching', waitedMs: 10_001 });
+    expect(await again.next()).toEqual({ type: 'searching', waitedMs: 10_001, pings: true });
   });
 
   it('that closes just before a match gives no game', async () => {
@@ -441,7 +441,7 @@ describe('a match that does not start', () => {
     await lose(ana);
     const again = await search(ana);
 
-    expect(await matched(again)).toEqual({ type: 'matched', gameId, bot: false });
+    expect(await matched(again)).toEqual({ type: 'matched', gameId, bot: false, pings: true });
     expect(await openIds(ana)).toEqual([gameId]);
   });
 
@@ -477,7 +477,7 @@ describe('a match that does not start', () => {
     advance(15_000);
     await alarm();
 
-    expect(await a.next()).toEqual({ type: 'searching', waitedMs: 20_002 });
+    expect(await a.next()).toEqual({ type: 'searching', waitedMs: 20_002, pings: true });
     expect(await b.next()).toEqual({ type: 'refused', code: 'not-joined' });
     expect(await nextOf(client, 'error')).toMatchObject({ code: 'expired' });
     expect([await openIds(ana!), await openIds(bo!)]).toEqual([[], []]);
@@ -516,11 +516,11 @@ describe('one search per player', () => {
 
     const laptop = await search(ana!);
 
-    expect(await laptop.next()).toEqual({ type: 'searching', waitedMs: 10_001 });
+    expect(await laptop.next()).toEqual({ type: 'searching', waitedMs: 10_001, pings: true });
     expect(await phone.next()).toEqual({ type: 'refused', code: 'replaced' });
     expect(await phone.closed).toBe(4000);
     const other = await search(ana!, 'mode=flip');
-    expect(await other.next()).toEqual({ type: 'searching', waitedMs: 0 });
+    expect(await other.next()).toEqual({ type: 'searching', waitedMs: 0, pings: true });
     expect((await stored()).keys).toEqual([`search:${ana!.id}`]);
     expect(await openIds(ana!)).toEqual([]);
   });
@@ -592,7 +592,7 @@ describe('a restart', () => {
     const b = await waits(bo!, 'mode=flip');
     const again = await search(ana!);
 
-    expect(await again.next()).toEqual({ type: 'searching', waitedMs: 30_002 });
+    expect(await again.next()).toEqual({ type: 'searching', waitedMs: 30_002, pings: true });
     expect(b.inbox).toEqual([]);
   });
 
@@ -617,7 +617,7 @@ describe('a restart', () => {
 
     const again = await search(ana);
 
-    expect(await matched(again)).toEqual({ type: 'matched', gameId, bot: false });
+    expect(await matched(again)).toEqual({ type: 'matched', gameId, bot: false, pings: true });
   });
 });
 
