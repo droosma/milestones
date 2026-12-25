@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GameClient, GameContext, createFakeGameClient } from '../../data/game';
 import { useCardMotion } from '../../motion/useCardMotion';
 import { TableBody } from './TableScreen';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 /** What lies under the pointer when it lets go. */
 let under: Element | null;

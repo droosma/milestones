@@ -11,6 +11,9 @@ import {
 } from '../../data/game';
 import { Board } from './Board';
 import { ClaimTimeout } from './ClaimTimeout';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 afterEach(() => {
   cleanup();

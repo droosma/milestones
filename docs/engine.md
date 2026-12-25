@@ -693,8 +693,12 @@ In races:
 | Express  | 89.8%               | 64.8%               |
 | Flip     | 81.5%               | 57.0%               |
 
-`npm test` plays a small version (`bot/strength.test.ts`). The full measurement:
-`BOT_GAMES=400 npx vitest run packages/engine/src/bot/strength.test.ts`.
+**Measure with every change of the bot:** run `npm run bot:strength`
+(`scripts/bot-strength.ts`), put its table in the pull request and in the tables
+above. It takes many minutes and fails when Normal wins less than 65% against
+Easy or Hard less than 55% against Normal. `npm test` does not measure the
+strength: `bot/strength.test.ts` plays a few games with fixed seeds and compares
+their exact results, so that a change of the bot is noticed.
 
 The heuristics of Normal, each decided by one module:
 

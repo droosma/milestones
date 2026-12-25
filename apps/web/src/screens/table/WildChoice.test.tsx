@@ -12,6 +12,9 @@ import { SCENES } from '../../data/scenes';
 import { LayDownSheet } from './LayDownSheet';
 import styles from './LayDownSheet.module.css';
 import { TableBody, TableScreen } from './TableScreen';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 const deck = createDeck('express');
 

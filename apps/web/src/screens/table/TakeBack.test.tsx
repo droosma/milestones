@@ -14,6 +14,9 @@ import {
 import { momentsBetween } from '../../motion/moments';
 import { LayDownSheet } from './LayDownSheet';
 import { TableBody } from './TableScreen';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 function Table({ client }: { client: GameClient }): JSX.Element {
   const [open, setOpen] = useState(false);

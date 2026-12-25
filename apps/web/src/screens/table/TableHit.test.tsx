@@ -7,6 +7,9 @@ import { type Card, createDeck, err, faceOf, formMeld } from '@milestones/engine
 import { type GameClient, GameContext, createFakeGameClient } from '../../data/game';
 import { SCENES } from '../../data/scenes';
 import { TableBody } from './TableScreen';
+import { warmUpTable } from './test-warm-up';
+
+warmUpTable();
 
 /** Renders the table on a fake client. */
 function renderTable(client: GameClient): void {
