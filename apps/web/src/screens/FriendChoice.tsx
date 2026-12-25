@@ -6,9 +6,10 @@ import type { ListedFriend, Pace } from '@milestones/protocol';
 
 import { NO_CONNECTION } from '../data/api';
 import { createGroup, GROUP_FAILED } from '../data/friendGame';
+import { MAY_HAVE_MADE, guardedStart } from '../data/lostStart';
 import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
-import { useFriends } from '../data/stats';
+import { useFriends, useStatsClient } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { navigate } from '../router';
 import dialog from '../ui/Dialog.module.css';
@@ -39,6 +40,7 @@ export function FriendChoice(props: {
 }): JSX.Element {
   const { invite, busy: inviting, message, clearMessage } = useInvite();
   const { expire } = usePlayer();
+  const client = useStatsClient();
   const [grouping, setGrouping] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
@@ -82,18 +84,20 @@ export function FriendChoice(props: {
     }
     clearMessage();
     setGrouping(true);
-    const made = await createGroup({
-      mode: props.mode,
-      seats: max,
-      friendshipIds: chosen.map(({ id }) => id),
-      pace,
-      race: props.race,
-    });
+    const made = await guardedStart(client, () =>
+      createGroup({
+        mode: props.mode,
+        seats: max,
+        friendshipIds: chosen.map(({ id }) => id),
+        pace,
+        race: props.race,
+      }),
+    );
     if (!mounted.current) return;
     if (made.ok) return navigate({ screen: 'game', gameId: made.gameId });
     if (made.reason === 'signed-out') return expire();
     setGrouping(false);
-    setFailure(GROUP_FAILED[made.reason]);
+    setFailure(made.reason === 'may-have-made' ? MAY_HAVE_MADE : GROUP_FAILED[made.reason]);
   };
 
   return (

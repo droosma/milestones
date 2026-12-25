@@ -38,7 +38,7 @@ export function useSearch(): {
   async function search(mode: ProfileId, race: boolean, onWaiting: () => void): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await guardedStart(client, () => client.search(mode, race));
+    const result = await guardedStart(client, () => client.search(mode, race), { mode, race });
     // Remembered also after the player left: the search waits all the same.
     if (result.ok) {
       if (result.reply.state === 'waiting') {

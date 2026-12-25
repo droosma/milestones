@@ -22,6 +22,8 @@ const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 5000];
 /** After this many lost sockets in a row, the session may have ended: a refused
  *  socket carries no status to tell. */
 const CLOSES_BEFORE_SESSION_CHECK = 3;
+/** How long a new socket waits for the first word of the server. */
+export const ANSWER_LIMIT_MS = 10_000;
 /** A bot game that was left counts as open until the server drops it, so a new
  *  search can be refused for this long. */
 const LEFT_GAME_MS = 20_000;
@@ -132,6 +134,7 @@ export function createLiveSearch(options: {
   let retries = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let botTimer: ReturnType<typeof setTimeout> | undefined;
+  let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   /** True while the server may still hold a search that it lost touch with. */
   let unheard = false;
@@ -145,6 +148,7 @@ export function createLiveSearch(options: {
    *  another code keeps it. */
   function hangUp(code = 1000): void {
     clearTimeout(retryTimer);
+    clearTimeout(answerTimer);
     const current = socket;
     socket = null;
     current?.close(code);
@@ -227,6 +231,7 @@ export function createLiveSearch(options: {
   }
 
   function lost(): void {
+    clearTimeout(answerTimer);
     socket = null;
     retries += 1;
     if (retries === CLOSES_BEFORE_SESSION_CHECK) void checkSession();
@@ -240,12 +245,19 @@ export function createLiveSearch(options: {
     socket = current;
     current.addEventListener('message', (event) => {
       const message = parseLiveSearchMessage(String((event as MessageEvent).data));
-      if (current === socket && message.ok) receive(message.value);
+      if (current !== socket || !message.ok) return;
+      clearTimeout(answerTimer);
+      receive(message.value);
     });
     current.addEventListener('close', () => {
       // Every close that this side did not ask for and no message explained.
       if (current === socket) lost();
     });
+    // A dead network can leave a socket connecting for minutes.
+    answerTimer = setTimeout(() => {
+      hangUp(4001);
+      lost();
+    }, ANSWER_LIMIT_MS);
   }
 
   /** A browser that knows it is offline may keep a dead socket for long. */

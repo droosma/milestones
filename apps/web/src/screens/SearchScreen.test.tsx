@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App, LEFT_NOTICE_MS } from '../App';
 import { TOO_MANY_GAMES, isBotGame, rememberBotLevel } from '../data/friendGame';
-import { BOT_START_MS } from '../data/liveSearch';
+import { ANSWER_LIMIT_MS, BOT_START_MS } from '../data/liveSearch';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, StatsProvider } from '../data/stats';
 import { motionSwitch, setMotionSwitch } from '../motion/preference';
@@ -156,6 +156,21 @@ describe('the search for a live game', () => {
     search().receive({ type: 'searching', waitedMs: 0 });
     await pass(23_300);
     expect(screen.getByRole('timer').textContent).toBe('0:23');
+  });
+
+  it('says that the connection dropped when the server does not answer', async () => {
+    await open();
+    const first = search();
+    await pass(ANSWER_LIMIT_MS);
+    expect(first.closedWith).toBe(4001);
+    expect(text()).toContain('The connection dropped. We connect again.');
+    expect(button('Cancel')).not.toBeNull();
+    await pass(500);
+    search().receive({ type: 'searching', waitedMs: 0 });
+    expect(text()).not.toContain('The connection dropped');
+    const answered = search();
+    await pass(ANSWER_LIMIT_MS);
+    expect(answered.closedWith).toBeUndefined();
   });
 
   it('shows the match for a moment, with a vibration, then opens the table', async () => {

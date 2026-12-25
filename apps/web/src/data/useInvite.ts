@@ -7,8 +7,10 @@ import type { ProfileId } from '@milestones/engine';
 import type { FriendItem, Pace } from '@milestones/protocol';
 
 import { navigate } from '../router';
+import { NO_CONNECTION } from './api';
 import { TOO_MANY_GAMES } from './friendGame';
 import { inviteTtlMs, rememberInvite, sentInvite } from './invite';
+import { MAY_HAVE_MADE, guardedStart } from './lostStart';
 import { usePlayer } from './player';
 import { useStatsClient } from './stats';
 
@@ -112,7 +114,9 @@ export function useInvite(): {
   ): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await client.sendInvite(mode, friend.id, pace, race);
+    const result = await guardedStart(client, () =>
+      client.sendInvite(mode, friend.id, pace, race),
+    );
     // Remembered also after the player left: the friend has the invite, and the
     // waiting page of the game must name them and offer Cancel.
     if (result.ok) {
@@ -129,7 +133,11 @@ export function useInvite(): {
         ? TOO_MANY_GAMES
         : result.reason === 'not-a-friend'
           ? `${friend.name} is not your friend anymore`
-          : NOT_SENT,
+          : result.reason === 'may-have-made'
+            ? MAY_HAVE_MADE
+            : result.reason === 'no-answer'
+              ? `${NO_CONNECTION}. ${NOT_SENT}`
+              : NOT_SENT,
     );
   }
 

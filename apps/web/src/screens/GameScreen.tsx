@@ -13,6 +13,7 @@ import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
 import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
+import { noteOpened } from '../data/lostStart';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { BlockContext } from '../data/search';
 import { OPPONENT_COLOR, type RoomMessage } from '../data/gameConnection';
@@ -87,6 +88,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   useEffect(() => {
     if (dealt && playerId !== null) {
       rememberOpened(playerId, gameId);
+      noteOpened(gameId);
       forgetInvite(playerId, gameId);
     }
   }, [dealt, playerId, gameId]);
