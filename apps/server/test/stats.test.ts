@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { SELF } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { PlayerStats } from '@milestones/protocol';
-import { type StatsRow, computeStats } from '../src/stats.js';
+import { ORIGIN, signIn } from './helpers.js';
+import { type StatsRow, computeStats, listStatsRows } from './referenceStats.js';
+import { randomHistory, saveMany, saveRows, statsGame } from './statsGames.js';
 
 type Game = Partial<Omit<StatsRow, 'summary'>> & Partial<StatsRow['summary']>;
 
@@ -36,6 +40,19 @@ function game(changes: Game = {}): StatsRow {
   };
 }
 
+/** What the API answers for a new player with these games, oldest first. */
+async function served(rows: readonly StatsRow[]): Promise<PlayerStats> {
+  const player = await signIn();
+  await saveRows(rows.map((row, at) => statsGame(player.id, row, at)));
+  return statsFor(player);
+}
+
+async function statsFor({ cookie }: { cookie: string }): Promise<PlayerStats> {
+  const response = await SELF.fetch(`${ORIGIN}/api/me/stats`, { headers: { cookie } });
+  expect(response.status).toBe(200);
+  return response.json<PlayerStats>();
+}
+
 const win = game({ won: true });
 const loss = game();
 
@@ -44,16 +61,16 @@ type Case<Field extends keyof PlayerStats> = [string, StatsRow[], PlayerStats[Fi
 /** One table of games and hand-written values for one field. */
 function field<Field extends keyof PlayerStats>(name: Field, cases: Case<Field>[]) {
   describe(name, () => {
-    it.each(cases)('%s', (_, rows, expected) => {
-      expect(computeStats(rows)[name]).toEqual(expected);
+    it.each(cases)('%s', async (_, rows, expected) => {
+      expect((await served(rows))[name]).toEqual(expected);
     });
   });
 }
 
-describe('computeStats', () => {
-  it('has only zeros and nulls without games', () => {
+describe('GET /api/me/stats', () => {
+  it('has only zeros and nulls without games', async () => {
     const none = { games: 0, wins: 0, losses: 0 };
-    expect(computeStats([])).toEqual({
+    expect(await served([])).toEqual({
       total: none,
       bot: none,
       botLevels: { easy: none, normal: none, hard: none },
@@ -138,11 +155,11 @@ describe('computeStats', () => {
     ['adds up the games', [game({ reconnects: 1 }), game({ reconnects: 3 })], 4],
   ]);
 
-  it('leaves relaxed games out of the median turn time only', () => {
+  it('leaves relaxed games out of the median turn time only', async () => {
     const live = game({ turnMs: [1000] });
     const relaxed = { ...game({ turnMs: [90_000_000] }), relaxed: true };
 
-    expect(computeStats([live, relaxed])).toMatchObject({
+    expect(await served([live, relaxed])).toMatchObject({
       medianTurnMs: 1000,
       total: { games: 2 },
     });
@@ -222,3 +239,43 @@ describe('computeStats', () => {
     ['is null when the player always started', [game({ startedFirst: true })], null],
   ]);
 });
+
+describe('GET /api/me/stats and the reference', () => {
+  it('match for 200 random histories in one table, also for the other players', async () => {
+    const players = await Promise.all(Array.from({ length: 200 }, () => signIn()));
+    const ids = players.map((player) => player.id);
+    await saveRows(ids.flatMap((id, seed) => randomHistory(seed, id, ids[(seed + 1) % 200]!)));
+
+    for (const [seed, player] of players.entries()) {
+      const expected = computeStats(await listStatsRows(env.DB, player.id));
+      expect(await statsFor(player), `seed ${seed}`).toEqual(expected);
+    }
+  }, 60_000);
+
+  it('gives the Worker as many rows for 10,000 games as for 100', async () => {
+    const few = await signIn();
+    const many = await signIn();
+    await saveMany(few.id, 100);
+    await saveMany(many.id, 10_000);
+
+    const small = await readBy(few);
+    const large = await readBy(many);
+
+    expect(large.stats.total.games).toBeGreaterThan(50 * small.stats.total.games);
+    expect(large.rows).toEqual(small.rows);
+    expect(large.bytes).toBeLessThan(small.bytes * 1.2);
+    expect(large.stats).toEqual(computeStats(await listStatsRows(env.DB, many.id)));
+  }, 60_000);
+});
+
+/** The stats of the player, with what the database gave the Worker for them. */
+async function readBy(player: { cookie: string }) {
+  const batch = vi.spyOn(env.DB, 'batch');
+  const stats = await statsFor(player);
+  expect(batch).toHaveBeenCalledOnce();
+  const results: D1Result[] = await batch.mock.results[0]!.value;
+  batch.mockRestore();
+  const rows = results.map((result) => result.results.length);
+  const bytes = JSON.stringify(results.map((result) => result.results)).length;
+  return { stats, rows, bytes };
+}

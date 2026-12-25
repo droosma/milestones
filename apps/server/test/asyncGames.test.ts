@@ -8,7 +8,6 @@ import { MyGames } from '@milestones/protocol';
 
 import { RELAXED_IDLE_GAME_MS, RELAXED_INVITE_TTL_MS, RELAXED_TURN_MS } from '../src/clock.js';
 import { askFriend } from '../src/friends.js';
-import { listStatsRows } from '../src/games.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import type { GameRoom } from '../src/room.js';
 import { getGame, putGame } from '../src/storage.js';
@@ -27,6 +26,7 @@ import {
   setClock,
   signIn,
 } from './helpers.js';
+import { listStatsRows } from './referenceStats.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 

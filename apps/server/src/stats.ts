@@ -1,41 +1,48 @@
 // The stats of one player, all derived from the saved games (DESIGN.md
 // section 9). Pure: no I/O.
 
-import {
-  BOT_LEVELS,
-  type BotLevel,
-  type GameState,
-  PROFILES,
-  type ProfileId,
-} from '@milestones/engine';
+import { BOT_LEVELS, type BotLevel, PROFILES, type ProfileId } from '@milestones/engine';
 import type { PlayerStats, SeatSummary } from '@milestones/protocol';
 
-type EndReason = NonNullable<GameState['endReason']>;
+type Summed = Exclude<keyof SeatSummary, 'turnMs' | 'timeouts'>;
 
-/** One saved game, seen from the player. */
-export type StatsRow = {
+export type StatsTotal = Record<Summed, number> & {
   mode: ProfileId;
   won: boolean;
-  endReason: EndReason;
-  startedFirst: boolean;
-  summary: SeatSummary;
   bot: boolean;
-  level?: BotLevel;
-  relaxed?: boolean;
-  race?: boolean;
-  players?: number;
+  level: BotLevel | null;
+  race: boolean;
+  grouped: boolean;
+  startedFirst: boolean;
+  games: number;
+  forfeits: number;
+  timedOut: number;
 };
 
-const PACE_GAMES = 20;
+export type StatsCounts = {
+  totals: StatsTotal[];
+  streak: PlayerStats['streak'];
+  longestWinStreak: number;
+  turnMs: number[];
+};
+
+type Total = (row: StatsTotal) => number;
+
+const sum = (rows: readonly StatsTotal[], of: Total) =>
+  rows.reduce((total, row) => total + of(row), 0);
 
 const ratio = (part: number, whole: number) => (whole === 0 ? null : part / whole);
 
-function record(rows: readonly StatsRow[]): PlayerStats['total'] {
-  const wins = rows.filter((row) => row.won).length;
-  return { games: rows.length, wins, losses: rows.length - wins };
+function record(rows: readonly StatsTotal[]): PlayerStats['total'] {
+  const games = sum(rows, (row) => row.games);
+  const wins = sum(rows, (row) => (row.won ? row.games : 0));
+  return { games, wins, losses: games - wins };
 }
 
-const winRate = (rows: readonly StatsRow[]) => ratio(record(rows).wins, rows.length);
+function winRate(rows: readonly StatsTotal[]) {
+  const { games, wins } = record(rows);
+  return ratio(wins, games);
+}
 
 function median(values: readonly number[]): number | null {
   if (values.length === 0) {
@@ -46,75 +53,50 @@ function median(values: readonly number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
-/** `all` are the games of one player, oldest first. The games against the bot
- *  count in `bot` only, and those of three and more players in `group` and,
- *  for a strike, in `strikes` only. */
-export function computeStats(all: readonly StatsRow[]): PlayerStats {
-  const people = all.filter((row) => !row.bot);
-  const rows = people.filter((row) => (row.players ?? 2) <= 2);
-  const groups = people.filter((row) => (row.players ?? 2) > 2);
+/** The games against the bot count in `bot` only, and those of three and more
+ *  players in `group` and, for a strike, in `strikes` only. */
+export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCounts): PlayerStats {
+  const bots = totals.filter((row) => row.bot);
+  const rows = totals.filter((row) => !row.bot && !row.grouped);
+  const groups = totals.filter((row) => !row.bot && row.grouped);
   const modes = Object.fromEntries(
     Object.keys(PROFILES).map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
-
-  // A cast, or TypeScript narrows the start value to `null` in the loop.
-  let streak = null as PlayerStats['streak'];
-  let longestWinStreak = 0;
-  for (const { won } of rows) {
-    streak = { won, length: streak?.won === won ? streak.length + 1 : 1 };
-    if (won) {
-      longestWinStreak = Math.max(longestWinStreak, streak.length);
-    }
-  }
-
-  const sum = (of: (summary: SeatSummary) => number) =>
-    rows.reduce((total, row) => total + of(row.summary), 0);
-  const hands = sum((summary) => summary.hands);
+  const total = record(rows);
+  const hands = sum(rows, (row) => row.hands);
   // A race counts no penalty points, so its hands stay out of their average.
   const scored = rows.filter((row) => !row.race);
-  const strikes =
-    rows.filter(
-      (row) => !row.won && (row.endReason === 'timeout-forfeit' || row.endReason === 'abandon'),
-    ).length + groups.filter((row) => row.summary.timeouts > 0).length;
 
   return {
-    total: record(rows),
-    bot: record(all.filter((row) => row.bot)),
+    total,
+    bot: record(bots),
     botLevels: Object.fromEntries(
-      BOT_LEVELS.map((level) => [
-        level,
-        record(all.filter((row) => row.bot && (row.level ?? 'normal') === level)),
-      ]),
+      BOT_LEVELS.map((level) => [level, record(bots.filter((row) => row.level === level))]),
     ) as PlayerStats['botLevels'],
     modes,
     group: record(groups),
     winRate: winRate(rows),
     streak,
     longestWinStreak,
-    strikes,
-    drops: sum((summary) => summary.drops),
-    reconnects: sum((summary) => summary.reconnects),
+    strikes: sum(rows, (row) => (row.won ? 0 : row.forfeits)) + sum(groups, (row) => row.timedOut),
+    drops: sum(rows, (row) => row.drops),
+    reconnects: sum(rows, (row) => row.reconnects),
     // Live games only: a turn of a relaxed game can take days.
-    medianTurnMs: median(
-      rows
-        .filter((row) => !row.relaxed)
-        .slice(-PACE_GAMES)
-        .flatMap((row) => row.summary.turnMs),
-    ),
+    medianTurnMs: median(turnMs),
     milestonesPerHand: ratio(
-      sum((summary) => summary.milestones),
+      sum(rows, (row) => row.milestones),
       hands,
     ),
     penaltyPerHand: ratio(
-      scored.reduce((total, row) => total + row.summary.penalty, 0),
-      scored.reduce((total, row) => total + row.summary.hands, 0),
+      sum(scored, (row) => row.penalty),
+      sum(scored, (row) => row.hands),
     ),
     hitsPerGame: ratio(
-      sum((summary) => summary.hits),
-      rows.length,
+      sum(rows, (row) => row.hits),
+      total.games,
     ),
-    blocksPlayed: sum((summary) => summary.blocksPlayed),
-    blocksReceived: sum((summary) => summary.blocksReceived),
+    blocksPlayed: sum(rows, (row) => row.blocksPlayed),
+    blocksReceived: sum(rows, (row) => row.blocksReceived),
     winRateStarting: winRate(rows.filter((row) => row.startedFirst)),
     winRateSecond: winRate(rows.filter((row) => !row.startedFirst)),
   };
