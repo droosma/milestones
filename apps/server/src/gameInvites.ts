@@ -36,8 +36,16 @@ export async function addGameInvite(
   return added!.meta.changes > 0 ? null : open!.results[0]!.gameId;
 }
 
-export async function removeGameInvite(db: D1Database, gameId: string): Promise<void> {
-  await db.prepare('DELETE FROM game_invites WHERE game_id = ?').bind(gameId).run();
+/** Removes the invites to the game, or only that of one player. */
+export async function removeGameInvite(
+  db: D1Database,
+  gameId: string,
+  askedId: string | null = null,
+): Promise<void> {
+  await db
+    .prepare('DELETE FROM game_invites WHERE game_id = ?1 AND (?2 IS NULL OR asked_id = ?2)')
+    .bind(gameId, askedId)
+    .run();
 }
 
 /** The games that the player is invited to, also those whose time is over. */

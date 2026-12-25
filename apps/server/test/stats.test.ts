@@ -57,6 +57,7 @@ describe('computeStats', () => {
       total: none,
       bot: none,
       botLevels: { easy: none, normal: none, hard: none },
+      group: none,
       modes: { standard: none, express: none, flip: none },
       winRate: null,
       streak: null,

@@ -23,6 +23,7 @@ export type StatsRow = {
   level?: BotLevel;
   relaxed?: boolean;
   race?: boolean;
+  players?: number;
 };
 
 const PACE_GAMES = 20;
@@ -46,9 +47,12 @@ function median(values: readonly number[]): number | null {
 }
 
 /** `all` are the games of one player, oldest first. The games against the bot
- *  count in `bot` only. */
+ *  count in `bot` only, and those of three and more players in `group` and,
+ *  for a strike, in `strikes` only. */
 export function computeStats(all: readonly StatsRow[]): PlayerStats {
-  const rows = all.filter((row) => !row.bot);
+  const people = all.filter((row) => !row.bot);
+  const rows = people.filter((row) => (row.players ?? 2) <= 2);
+  const groups = people.filter((row) => (row.players ?? 2) > 2);
   const modes = Object.fromEntries(
     Object.keys(PROFILES).map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
@@ -68,9 +72,10 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
   const hands = sum((summary) => summary.hands);
   // A race counts no penalty points, so its hands stay out of their average.
   const scored = rows.filter((row) => !row.race);
-  const strikes = rows.filter(
-    (row) => !row.won && (row.endReason === 'timeout-forfeit' || row.endReason === 'abandon'),
-  ).length;
+  const strikes =
+    rows.filter(
+      (row) => !row.won && (row.endReason === 'timeout-forfeit' || row.endReason === 'abandon'),
+    ).length + groups.filter((row) => row.summary.timeouts > 0).length;
 
   return {
     total: record(rows),
@@ -82,6 +87,7 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
       ]),
     ) as PlayerStats['botLevels'],
     modes,
+    group: record(groups),
     winRate: winRate(rows),
     streak,
     longestWinStreak,

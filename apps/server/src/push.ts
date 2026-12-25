@@ -127,6 +127,8 @@ export type Request =
       pace?: 'relaxed';
     }
   | { kind: 'match'; from: string; mode: ProfileId; race?: boolean | undefined; gameId: string }
+  // An Anytime game of a group was dealt.
+  | { kind: 'start'; from: string; mode: ProfileId; race?: boolean | undefined; gameId: string }
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
@@ -160,6 +162,10 @@ function messageOf(request: Request, now: number): { message: PushMessage; ttl: 
     // A search only ever finds an Anytime game.
     const body = `Opponent found: a game of ${gameName(request.mode, request.race, true)} against ${from}`;
     return { message: { body, tag: `match:${gameId}` }, ttl: MATCH_TTL_S };
+  }
+  if (kind === 'start') {
+    const body = `Your game has started: ${gameName(request.mode, request.race, true)} with ${from}`;
+    return { message: { body, tag: `start:${gameId}` }, ttl: MATCH_TTL_S };
   }
   const game = gameName(request.mode, request.race, request.pace === 'relaxed');
   const length = request.kind === 'invite' ? inviteTtlMs(request.pace) : REMATCH_TTL_MS;

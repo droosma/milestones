@@ -3,6 +3,8 @@
 
 import { type ProfileId, getProfile } from '@milestones/engine';
 
+import { botsOnly } from './seats.js';
+import { inLobby, lobbyDue } from './lobby.js';
 import type { Room, StoredGame } from './storage.js';
 
 /** How long a room waits for the deal before it expires. The wait starts again
@@ -66,11 +68,11 @@ export const REMIND_BEFORE_MS = 12 * 60 * 60 * 1000;
 export const BOT_DELAY_MS = 1000;
 
 /** How long the running game of the room is kept without a move. */
-export const idleMs = ({ pace, seats }: Room) => {
-  if (seats[1]!.bot) {
+export const idleMs = (room: Room) => {
+  if (botsOnly(room)) {
     return BOT_IDLE_GAME_MS;
   }
-  return pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
+  return room.pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
 };
 
 /** The least time between a move and a claim of the other player, so that a
@@ -150,11 +152,13 @@ export function nextAlarm(room: Room, game: StoredGame | null, now: number): num
           game.rowDue?.at ?? null,
           game.remindAt ?? null,
         ]
-      : [
-          room.invitedId !== undefined && !room.seats[1]!.playerId
-            ? room.createdAt + inviteTtlMs(room.pace)
-            : waitEndsAt(room),
-        ];
+      : inLobby(room)
+        ? [lobbyDue(room)]
+        : [
+            room.invitedId !== undefined && !room.seats[1]!.playerId
+              ? room.createdAt + inviteTtlMs(room.pace)
+              : waitEndsAt(room),
+          ];
   const due = times.filter((time) => time !== null);
   return due.length > 0 ? Math.max(now, Math.min(...due)) : null;
 }

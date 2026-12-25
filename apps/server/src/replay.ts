@@ -54,7 +54,10 @@ export function replay(
   if (first?.type !== 'deal') {
     return err({ index: 0, error: 'no-deal' });
   }
-  let state = newGame(mode, seed, first.starter, { race: first.race });
+  let state = newGame(mode, seed, first.starter, {
+    race: first.race,
+    ...(first.players && { players: first.players }),
+  });
   for (const [i, entry] of rest.entries()) {
     // A lost or restored connection does not change the game.
     if (entry.type === 'drop' || entry.type === 'rejoin') {

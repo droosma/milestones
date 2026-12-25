@@ -242,6 +242,10 @@ describe('ServerMessage types', () => {
       | 'claim-own-turn'
       | 'expired'
       | 'unavailable'
+      | 'removed'
+      | 'not-host'
+      | 'too-few-players'
+      | 'no-free-seat'
     >();
     expectTypeOf<Message<'gameOver'>['endReason']>().toEqualTypeOf<
       NonNullable<GameState['endReason']>

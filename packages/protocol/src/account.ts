@@ -38,6 +38,9 @@ export const PlayerStats = z.object({
   /** The same games, by the level of the bot. */
   botLevels: z.record(BotLevel, Record3),
   modes: z.record(Mode, Record3),
+  /** The games of three and more players, which count in no other number here
+   *  but `strikes`. */
+  group: Record3,
   winRate: z.number().nullable(),
   /** The current run of equal results. */
   streak: z.object({ won: z.boolean(), length: z.number() }).nullable(),
@@ -117,6 +120,9 @@ export const FinishedGameItem = z.object({
   /** Set for a relaxed game between two players. */
   pace: z.literal('relaxed').optional(),
   race: z.literal(true).optional(),
+  /** How many seats a game of three or more had; `opponent` then names all
+   *  the others who have an account. */
+  players: z.number().optional(),
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 

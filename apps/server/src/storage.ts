@@ -3,7 +3,7 @@
 // SQL table `events`. A change to it must keep the rooms that are already
 // written readable.
 
-import type { BotLevel, GameState, ProfileId } from '@milestones/engine';
+import type { BotLevel, GameState, PlayerIndex, ProfileId } from '@milestones/engine';
 import type { SeatSummary } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
@@ -19,6 +19,19 @@ export type Seat = {
   version?: string;
   lostToDeploy?: true; // a deploy, not the player, caused the last drop
   bot?: true; // the bot: no player and no socket, and always `connected`
+  level?: BotLevel; // of a bot in a group
+};
+
+/** A game made for a number of seats (DESIGN.md section 7). Before the deal the
+ *  room is its waiting room: `seats` of the room holds who sits. */
+export type Group = {
+  size: number;
+  hostId: string; // who made the game
+  invited: { playerId: string; name: string }[]; // their seats are kept
+  removed: string[]; // by the host: they cannot sit again
+  pace?: 'relaxed'; // as chosen; `Room.pace` is also set for a game of bots
+  startsAt?: number; // a live game that was started waits for its players
+  dealt?: true;
 };
 
 export type Room = {
@@ -38,6 +51,8 @@ export type Room = {
   // field: it counts from `createdAt`.
   waitingSince?: number;
   seats: Seat[];
+  // Absent in a game made for two.
+  group?: Group;
   // The friend who the second seat is kept for; absent in a game by link.
   invitedId?: string;
   rematchOf: string | null;
@@ -92,6 +107,9 @@ export type StoredGame = {
   rowDue?: { at: number; attempts: number };
   // When to remind the player on turn of a relaxed game; absent once due.
   remindAt?: number;
+  // The seats that resigned or that the others went on without, in a game of
+  // three or more. Absent until one did.
+  left?: PlayerIndex[];
 };
 
 export type LoggedEntry = {

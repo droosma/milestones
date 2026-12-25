@@ -43,8 +43,8 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
   const insertGame = db
     .prepare(
       `INSERT INTO games (id, mode, started_at, ended_at, starter, winner, end_reason, hands,
-         seed, rematch_of, log, bot, relaxed, level, race)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         seed, rematch_of, log, bot, relaxed, level, race, players)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
     )
     .bind(
@@ -63,6 +63,7 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
       game.relaxed ? 1 : 0,
       game.level ?? null,
       game.race ? 1 : 0,
+      game.playerIds.length,
     );
   const insertPlayer = db.prepare(
     `INSERT INTO game_players (game_id, seat, player_id, ended_at, won, summary)
@@ -91,7 +92,7 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
     .prepare(
       `SELECT games.mode, mine.won, games.end_reason AS endReason,
          mine.seat = games.starter AS startedFirst, mine.summary, games.bot, games.relaxed,
-         games.level, games.race
+         games.level, games.race, games.players
        FROM game_players mine JOIN games ON games.id = mine.game_id
        WHERE mine.player_id = ? ORDER BY mine.ended_at, mine.game_id`,
     )
@@ -106,6 +107,7 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
       relaxed: number;
       level: BotLevel | null;
       race: number;
+      players: number;
     }>();
   return results.map(({ level, ...row }) => ({
     ...row,
@@ -121,8 +123,9 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
 
 const LISTED_GAMES = 50;
 
-/** The last finished games of the player, newest first. They are duels: the
- *  list names one opponent. */
+/** The last finished games of the player, newest first. A game of three or
+ *  more names all the other players who have an account, and offers no friend
+ *  request. */
 export async function listFinishedGames(
   db: D1Database,
   playerId: string,
@@ -132,8 +135,10 @@ export async function listFinishedGames(
       `SELECT games.id AS gameId, games.mode, games.started_at AS startedAt,
          mine.ended_at AS endedAt, mine.won,
          games.end_reason AS endReason, games.bot, games.level, games.relaxed, games.race,
-         CASE games.bot WHEN 1 THEN ?3 ELSE players.name END AS opponent,
+         games.players AS seats,
+         CASE games.bot WHEN 1 THEN ?3 ELSE group_concat(players.name, ', ') END AS opponent,
          CASE
+           WHEN games.players > 2 THEN 'none'
            WHEN friendships.state = 'friends' THEN 'friend'
            WHEN friendships.asker_id = mine.player_id THEN 'asked'
            ELSE 'none'
@@ -145,7 +150,9 @@ export async function listFinishedGames(
        LEFT JOIN friendships
          ON min(friendships.asker_id, friendships.asked_id) = min(mine.player_id, theirs.player_id)
          AND max(friendships.asker_id, friendships.asked_id) = max(mine.player_id, theirs.player_id)
-       WHERE mine.player_id = ?1 ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?2`,
+       WHERE mine.player_id = ?1
+       GROUP BY mine.game_id
+       ORDER BY mine.ended_at DESC, mine.game_id DESC LIMIT ?2`,
     )
     .bind(playerId, LISTED_GAMES, BOT_NAME)
     .all<
@@ -155,10 +162,12 @@ export async function listFinishedGames(
         relaxed: number;
         level: BotLevel | null;
         race: number;
+        seats: number;
       }
     >();
-  return results.map(({ bot, level, relaxed, race, ...row }) => ({
+  return results.map(({ bot, level, relaxed, race, seats, ...row }) => ({
     ...row,
+    ...(seats > 2 && { players: seats }),
     won: row.won === 1,
     ...(race === 1 && { race: true as const }),
     // A game against the bot has no turn time either, but is not Anytime.
@@ -179,7 +188,7 @@ export async function savedOpponent(
     .prepare(
       `SELECT theirs.player_id AS id FROM game_players mine
        JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
-       JOIN games ON games.id = mine.game_id AND games.bot = 0
+       JOIN games ON games.id = mine.game_id AND games.bot = 0 AND games.players = 2
        WHERE mine.game_id = ? AND mine.player_id = ?`,
     )
     .bind(gameId, playerId)
