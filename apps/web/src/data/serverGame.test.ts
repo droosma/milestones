@@ -948,7 +948,7 @@ describe('a group', () => {
 
   it('waits for the reconnection of who plays, not of who is out', () => {
     const players = view().players.map((player, seat) =>
-      seat === 2 ? { ...player, out: true } : player,
+      seat === 2 ? { ...player, out: true as const } : player,
     );
     const gone = seats.map((seat, index) => ({ ...seat, connected: index === 1 }));
     const client = seated(state({ ...view(), players }, { seats: gone }));
