@@ -164,4 +164,38 @@ describe('leaving', () => {
     state = apply(state, 1, { type: 'leave' }).state;
     expect(state).toMatchObject({ status: 'finished', winner: 0 });
   });
+
+  it('leaves nobody to catch when the exposed player leaves', () => {
+    const open = play(
+      table({ hands: [['amber-1', 'amber-2'], ...spares(2)], top: 'amber-5' }),
+      'amber-1',
+    ).state;
+    expect(open.exposed).toBe(0);
+    const next = apply(open, 0, { type: 'leave' }).state;
+    expect(next.exposed).toBeNull();
+    expect(applyPileAction(next, 1, { type: 'catch' })).toEqual({
+      ok: false,
+      error: 'nobody-to-catch',
+    });
+    expect(hands(next)).toEqual([0, 2, 2]);
+  });
+
+  it('makes a Turn work as a Block when only two are left', () => {
+    const state = table({
+      hands: [['amber-turn', 'amber-1', 'amber-2'], ...spares(2)],
+      top: 'amber-5',
+    });
+    const { state: next, events } = play(apply(state, 2, { type: 'leave' }).state, 'amber-turn');
+    expect(next).toMatchObject({ current: 0, direction: 1 });
+    expect(events).toContainEqual({ type: 'turnSkipped', player: 1 });
+    expect(events).not.toContainEqual(expect.objectContaining({ type: 'directionTurned' }));
+  });
+
+  it('deals the next hand to those left and skips the leaver as starter', () => {
+    const state = table({ hands: [['amber-1'], ...spares(3)], top: 'amber-5' });
+    const { state: next, events } = play(apply(state, 1, { type: 'leave' }).state, 'amber-1');
+    expect(events).toContainEqual({ type: 'handStarted', handNumber: 2, starter: 2 });
+    expect(next).toMatchObject({ active: [0, 2, 3], handStarter: 2 });
+    expect(hands(next)).toEqual([7, 0, 7, 7]);
+  });
 });
