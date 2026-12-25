@@ -50,6 +50,11 @@ export type GameState = {
   wentOut: PlayerIndex | null; // who went out this hand
   reshufflesThisHand: number;
   suddenDeath: boolean;
+  // The seats that still play, in the order of play. Absent while every seat
+  // plays, so always in a game of two.
+  active?: PlayerIndex[];
+  // The seats that lose their next turn. Absent when there is none.
+  blocked?: PlayerIndex[];
   // First through all milestones wins, without penalty points (DESIGN.md 4).
   // Absent in a normal game, so also in games stored before this field.
   race?: true;
@@ -64,6 +69,16 @@ export type GameOptions = { race?: boolean | undefined; players?: number };
 /** The seat that plays after `seat` at a table of `players` seats. */
 export function nextSeat(seat: PlayerIndex, players: number): PlayerIndex {
   return ((seat + 1) % players) as PlayerIndex;
+}
+
+/** The seats that still play, in the order of play. */
+export function activeSeats(state: GameState): readonly PlayerIndex[] {
+  return state.active ?? state.players.map((_, seat) => seat as PlayerIndex);
+}
+
+/** The seat of `active` that plays after `seat`, which may have left. */
+export function nextActive(seat: PlayerIndex, active: readonly PlayerIndex[]): PlayerIndex {
+  return active.find((other) => other > seat) ?? active[0]!;
 }
 
 /** Every seat but `seat`, in the order of play from it. */
@@ -108,21 +123,22 @@ export function allCardIds(state: GameState): CardId[] {
 /** Deals a hand into `state`: used by newGame now and by the next hand later.
  *
  *  Shuffles the profile's deck with the state's rng, deals `handSize` cards
- *  to each player one at a time, alternating, the starter first, from the end
- *  of the shuffled array (the top), and flips the next card to the discard
- *  pile. The rest is the draw pile. Per-hand fields reset; the milestone,
- *  penalty and timeout counters carry over, so the next hand keeps the
- *  players' progress.
+ *  to each active player one at a time, in the order of play, the starter
+ *  first, from the end of the shuffled array (the top), and flips the next card
+ *  to the discard pile. The rest is the draw pile. Per-hand fields reset; the
+ *  milestone, penalty and timeout counters carry over, so the next hand keeps
+ *  the players' progress. A seat that no longer plays gets no cards.
  */
 export function dealHand(state: GameState, starter: PlayerIndex): GameState {
   const profile = getProfile(state.profileId);
   const [shuffled, rng] = shuffle(createDeck(profile.deck), state.rng);
   const rest = shuffled;
 
-  const seats = state.players.length;
+  const active = activeSeats(state);
+  const first = active.indexOf(starter);
   const hands: Card[][] = state.players.map(() => []);
-  for (let dealt = 0; dealt < profile.handSize * seats; dealt++) {
-    hands[(starter + dealt) % seats]!.push(rest.pop()!);
+  for (let dealt = 0; dealt < profile.handSize * active.length; dealt++) {
+    hands[active[(first + dealt) % active.length]!]!.push(rest.pop()!);
   }
   const discardPile: Card[] = [rest.pop()!];
 
@@ -130,9 +146,9 @@ export function dealHand(state: GameState, starter: PlayerIndex): GameState {
 
   // A Block as the first discard makes the starter lose the first turn.
   const current: PlayerIndex =
-    faceOf(discardPile[0]!, 'color').kind === 'block' ? nextSeat(starter, seats) : starter;
+    faceOf(discardPile[0]!, 'color').kind === 'block' ? nextActive(starter, active) : starter;
 
-  return {
+  const next: GameState = {
     ...state,
     rng,
     players,
@@ -146,6 +162,8 @@ export function dealHand(state: GameState, starter: PlayerIndex): GameState {
     wentOut: null,
     reshufflesThisHand: 0,
   };
+  delete next.blocked;
+  return next;
 }
 
 function dealPlayer(player: PlayerState, hand: Card[]): PlayerState {
@@ -166,9 +184,11 @@ export function newGame(
   starter: PlayerIndex,
   { race = false, players = MIN_PLAYERS }: GameOptions = {},
 ): GameState {
-  // The rules for more players are not there yet.
-  if (players !== 2) {
-    throw new Error(`a game has 2 players, not ${players}`);
+  const { maxPlayers } = getProfile(profileId);
+  if (!Number.isInteger(players) || players < MIN_PLAYERS || players > maxPlayers) {
+    throw new Error(
+      `a ${profileId} game has ${MIN_PLAYERS} to ${maxPlayers} players, not ${players}`,
+    );
   }
   const base: GameState = {
     profileId,

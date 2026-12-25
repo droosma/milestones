@@ -53,6 +53,9 @@ const PublicPlayer = z.object({
   laidDown: z.boolean(),
   melds: z.array(ViewMeld),
   penalty: z.number(),
+  blocked: z.literal(true).optional(),
+  out: z.literal(true).optional(),
+  otherSide: z.array(Face).optional(),
 });
 
 const TakeBack = z.object({
@@ -66,7 +69,7 @@ export const PlayerView = z.object({
   you: PlayerIndex,
   side: Side,
   hand: z.array(VisibleCard),
-  // It holds one hand, so it is for a duel.
+  // At a table of two; a bigger one has `otherSide` per player.
   opponentOtherSide: z.array(Face).nullable(),
   drawTopOtherSide: Face.nullable(),
   players: perSeat(PublicPlayer),
@@ -120,6 +123,7 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     parts: perSeat(PointParts).optional(),
   }),
   z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
+  z.object({ type: z.literal('left'), player: PlayerIndex }),
   z.object({ type: z.literal('timedOut'), player: PlayerIndex, count: z.number() }),
   z.object({ type: z.literal('gameEnded'), winner: PlayerIndex }),
 ]);
@@ -143,6 +147,9 @@ export const ErrorCode = z.enum([
   'must-lay-down-first',
   'no-such-meld',
   'nothing-to-take-back',
+  'block-target-missing',
+  'block-target-not-allowed',
+  'player-out',
   // MeldError
   'too-few-cards',
   'contains-block',

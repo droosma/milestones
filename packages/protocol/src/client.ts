@@ -60,6 +60,8 @@ export const Hit = z.object({
 export const Discard = z.object({
   type: z.literal('discard'),
   cardId: z.number(),
+  /** Who loses a turn to a Block, while more than two play. */
+  target: PlayerIndex.optional(),
 });
 
 /** Concedes the game. */

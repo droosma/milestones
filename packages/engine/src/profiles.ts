@@ -9,6 +9,7 @@ export type GameProfile = {
   id: ProfileId;
   deck: DeckId;
   handSize: number;
+  maxPlayers: number; // at least 2 play
   milestones: Milestone[];
   scoring: ScoringTable;
   turnSeconds: number; // live games; async deadlines are a server setting
@@ -185,6 +186,7 @@ export const PROFILES: Record<ProfileId, GameProfile> = {
     id: 'standard',
     deck: 'classic',
     handSize: 10,
+    maxPlayers: 6,
     milestones: STANDARD_MILESTONES,
     scoring: STANDARD_AND_EXPRESS_SCORING,
     turnSeconds: 60,
@@ -193,6 +195,7 @@ export const PROFILES: Record<ProfileId, GameProfile> = {
     id: 'express',
     deck: 'express',
     handSize: 5,
+    maxPlayers: 3,
     milestones: EXPRESS_MILESTONES,
     scoring: STANDARD_AND_EXPRESS_SCORING,
     turnSeconds: 60,
@@ -201,6 +204,7 @@ export const PROFILES: Record<ProfileId, GameProfile> = {
     id: 'flip',
     deck: 'flip',
     handSize: 10,
+    maxPlayers: 6,
     milestones: FLIP_MILESTONES,
     scoring: FLIP_SCORING,
     turnSeconds: 60,

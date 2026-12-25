@@ -147,6 +147,8 @@ function describeEvent(
       return `Hand ${event.handNumber} ended`;
     case 'handStarted':
       return `Hand ${event.handNumber} started`;
+    case 'left':
+      return event.player === me ? 'You left the game' : `${nameOf(event.player)} left the game`;
     case 'timedOut':
       return `${who(event.player)} did not respond`;
     case 'gameEnded':

@@ -4,7 +4,7 @@
 // is made of one module for each decision: the draw, the play and the discard.
 // Easy and Hard build on them.
 
-import { type Action } from '../actions.js';
+import { type Action, type PlayerAction } from '../actions.js';
 import { type PlayerView } from '../view.js';
 import { chooseDiscard } from './discard.js';
 import { chooseDraw } from './draw.js';
@@ -12,6 +12,7 @@ import { chooseEasy } from './easy.js';
 import { chooseHard } from './hard.js';
 import { type BotLevel, type BotMemory, NO_MEMORY } from './level.js';
 import { choosePlay } from './play.js';
+import { blockTarget } from './table.js';
 
 // The hand planner is part of the public API too: a caller that shows how far
 // a hand is from its milestone reads the plan instead of working the fitting
@@ -38,7 +39,19 @@ export function chooseAction(
   view: PlayerView,
   level: BotLevel = 'normal',
   memory: BotMemory = NO_MEMORY,
-): Action {
+): PlayerAction {
+  // No decision ever resigns or leaves.
+  const action = chooseAt(view, level, memory) as PlayerAction;
+  // Every level blocks the same player.
+  if (action.type !== 'discard') {
+    return action;
+  }
+  const card = view.hand.find((held) => held.id === action.cardId);
+  const target = card?.face.kind === 'block' ? blockTarget(view) : undefined;
+  return target === undefined ? action : { ...action, target };
+}
+
+function chooseAt(view: PlayerView, level: BotLevel, memory: BotMemory): Action {
   if (level === 'easy') {
     return chooseEasy(view, memory);
   }

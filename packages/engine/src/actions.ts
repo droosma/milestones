@@ -15,9 +15,9 @@ import {
   type GameState,
   type PlayerIndex,
   type PlayerState,
+  activeSeats,
   duelOpponent,
-  nextSeat,
-  otherSeats,
+  nextActive,
 } from './state.js';
 
 /** One group of cards laid down at once: a set, or a run with an optional start. */
@@ -36,8 +36,13 @@ export type Action =
       meldIndex: number;
       end?: RunEnd;
     }
-  | { type: 'discard'; cardId: CardId }
-  | { type: 'resign' };
+  // `target`: who loses a turn to a Block. Needed while more than two play.
+  | { type: 'discard'; cardId: CardId; target?: PlayerIndex }
+  | { type: 'resign' }
+  | { type: 'leave' }; // the others go on without this player
+
+/** The actions a player can ask for. `leave` is for whoever runs the table. */
+export type PlayerAction = Exclude<Action, { type: 'leave' }>;
 
 /** Why a hand ended. `both-laid-down` and `last-milestone` happen in a race
  *  only: the second lay down, and the lay down that wins the game. */
@@ -73,6 +78,7 @@ export type GameEvent =
       parts?: PointPart[][];
     }
   | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }
+  | { type: 'left'; player: PlayerIndex } // out of the game, at a table of more than two
   | { type: 'timedOut'; player: PlayerIndex; count: number } // timeouts this player has in a row
   | { type: 'gameEnded'; winner: PlayerIndex };
 
@@ -90,15 +96,19 @@ export type ActionError =
   | 'must-lay-down-first'
   | 'nothing-to-take-back'
   | 'no-such-meld'
+  | 'block-target-missing'
+  | 'block-target-not-allowed'
+  | 'player-out'
   | MeldError
   | HitError;
 
 /** Applies `action` for `player` to `state`. Returns the new state and the
  *  events that describe what happened, or the first rule the action breaks.
  *
- *  `resign` is allowed at any time by either player, also when it is not
- *  their turn and also between hands: the game ends and the other player
- *  wins (DESIGN.md section 6).
+ *  `resign` and `leave` are allowed at any time for any player who still
+ *  plays, also when it is not their turn and also between hands: the player is
+ *  out, and when one player is left, that one wins (DESIGN.md sections 4
+ *  and 6).
  *  Any valid move clears that player's streak of timeouts in a row: the
  *  lay-down, the hit or the discard clears it, also when it goes out and
  *  ends the hand. The draw is no streak-breaking move — every turn opens
@@ -112,10 +122,11 @@ export function applyAction(
   if (state.status === 'finished') {
     return err('game-over');
   }
-  // Resign is allowed at any time, also between hands while the game is
-  // still 'playing': only a finished game refuses it (DESIGN.md section 6).
-  if (action.type === 'resign') {
-    return ok(endByResign(state, player));
+  // Resign and leave are allowed at any time, also between hands while the
+  // game is still 'playing': only a finished game refuses them (DESIGN.md
+  // section 6).
+  if (action.type === 'resign' || action.type === 'leave') {
+    return removePlayer(state, player, 'resign');
   }
   if (state.step === 'hand-over') {
     return err('hand-over');
@@ -145,17 +156,17 @@ export function applyAction(
   });
 }
 
-/** Applies the turn actions; `resign` is handled by `applyAction` itself. */
+/** Applies the turn actions; `applyAction` handles `resign` and `leave`. */
 function applyToState(
   state: GameState,
   player: PlayerIndex,
-  action: Exclude<Action, { type: 'resign' }>,
+  action: Exclude<Action, { type: 'resign' | 'leave' }>,
 ): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
   switch (action.type) {
     case 'draw':
       return applyDraw(state, player, action.source);
     case 'discard':
-      return applyDiscard(state, player, action.cardId);
+      return applyDiscard(state, player, action.cardId, action.target);
     case 'layDown':
       return applyLayDown(state, player, action.groups);
     case 'hit':
@@ -167,22 +178,97 @@ function applyToState(
   }
 }
 
-/** Ends the game: `resigning` resigns and the other player wins. */
-function endByResign(
+/** Takes `leaver` out of the game. At a table of two the other player wins at
+ *  once and no card moves. At a bigger table the cards of the leaver's hand go
+ *  to the bottom of the draw pile, their melds stay until the hand ends and the
+ *  game goes on; the last player left wins. `endReason` is that of such a
+ *  win. */
+export function removePlayer(
   state: GameState,
-  resigning: PlayerIndex,
-): { state: GameState; events: GameEvent[] } {
-  const winner = duelOpponent(resigning, state.players.length);
-  return {
-    state: {
+  leaver: PlayerIndex,
+  endReason: 'resign' | 'timeout-forfeit',
+): Result<{ state: GameState; events: GameEvent[] }, 'player-out'> {
+  const won = (table: GameState, winner: PlayerIndex, events: GameEvent[]) =>
+    ok({
+      state: {
+        ...table,
+        status: 'finished' as const,
+        winner,
+        endReason,
+        step: 'hand-over' as const,
+      },
+      events: [...events, { type: 'gameEnded' as const, winner }],
+    });
+
+  if (state.players.length === 2) {
+    return won(state, duelOpponent(leaver, 2), []);
+  }
+  const active = activeSeats(state);
+  if (!active.includes(leaver)) {
+    return err('player-out');
+  }
+
+  const rest = active.filter((seat) => seat !== leaver);
+  const blocked = (state.blocked ?? []).filter((seat) => seat !== leaver);
+  const table = withBlocked(
+    {
       ...state,
-      status: 'finished',
-      winner,
-      endReason: 'resign',
-      step: 'hand-over',
+      active: rest,
+      players: withHand(state, leaver, []),
+      drawPile: [...state.players[leaver]!.hand, ...state.drawPile], // the bottom
     },
-    events: [{ type: 'gameEnded', winner }],
-  };
+    blocked,
+  );
+  const events: GameEvent[] = [{ type: 'left', player: leaver }];
+  if (rest.length === 1) {
+    return won(table, rest[0]!, events);
+  }
+  if (table.step === 'hand-over') {
+    return ok({ state: table, events });
+  }
+
+  let next = table;
+  if (state.current === leaver) {
+    const turn = passTurn(rest, leaver, blocked);
+    events.push(...turn.skipped);
+    next = withBlocked(
+      { ...withoutBeforeLayDown(table), current: turn.current, step: 'draw', drawnCardId: null },
+      turn.blocked,
+    );
+  }
+  // A race ends the hand when everybody has laid down: the leaver may have
+  // been the only one who had not.
+  if (next.race && rest.every((seat) => next.players[seat]!.laidDown)) {
+    return ok(finishHand({ ...next, step: 'hand-over' }, events));
+  }
+  return ok({ state: next, events });
+}
+
+/** Who plays after `player`: the next active seat that is not blocked. Each
+ *  blocked seat passed on the way has lost its turn. */
+function passTurn(
+  active: readonly PlayerIndex[],
+  player: PlayerIndex,
+  blocked: readonly PlayerIndex[],
+): { current: PlayerIndex; blocked: PlayerIndex[]; skipped: GameEvent[] } {
+  let current = nextActive(player, active);
+  let waiting = [...blocked];
+  const skipped: GameEvent[] = [];
+  while (waiting.includes(current)) {
+    skipped.push({ type: 'turnSkipped', player: current });
+    waiting = waiting.filter((seat) => seat !== current);
+    current = nextActive(current, active);
+  }
+  return { current, blocked: waiting, skipped };
+}
+
+/** `state` with these seats blocked; without the field when there are none. */
+function withBlocked(state: GameState, blocked: PlayerIndex[]): GameState {
+  const next = { ...state, blocked };
+  if (blocked.length === 0) {
+    delete (next as GameState).blocked;
+  }
+  return next;
 }
 
 /** The milestone the player must lay down this hand:
@@ -215,11 +301,11 @@ function applyDraw(
 
   if (source === 'pile') {
     if (drawPile.length === 0) {
-      // One reshuffle per hand at most (DESIGN.md 4, "Empty draw pile"): when
-      // the draw pile runs out a second time in the same hand, or the discard
-      // pile holds at most its top card, nothing can be drawn: the hand ends
+      // One reshuffle per hand for each player but one (DESIGN.md 4, "Empty
+      // draw pile"): when the draw pile runs out once more in the same hand, or
+      // the discard pile holds at most its top card, nothing can be drawn: the hand ends
       // with nobody going out and is scored as usual.
-      if (reshufflesThisHand >= 1 || discardPile.length <= 1) {
+      if (reshufflesThisHand >= activeSeats(state).length - 1 || discardPile.length <= 1) {
         return ok(finishHand(state, events));
       }
       // Keep the top discard; shuffle the rest into a new draw pile.
@@ -265,6 +351,7 @@ function applyDiscard(
   state: GameState,
   player: PlayerIndex,
   cardId: CardId,
+  target: PlayerIndex | undefined,
 ): Result<{ state: GameState; events: GameEvent[] }, ActionError> {
   if (state.step !== 'play') {
     return err('wrong-step');
@@ -279,6 +366,10 @@ function applyDiscard(
   const card = hand[index]!;
   const rest = hand.filter((_, i) => i !== index);
   const wentOut = rest.length === 0;
+  const face = faceOf(card, state.side);
+  if (face.kind !== 'block' && target !== undefined) {
+    return err('block-target-not-allowed');
+  }
 
   if (wentOut) {
     // The discard that goes out ends the hand like any other valid move and
@@ -300,12 +391,27 @@ function applyDiscard(
     );
   }
 
-  const face = faceOf(card, state.side);
-
-  // A Block that is not the last card makes the next player lose their next
-  // turn: with two players the same player takes another turn straight away.
-  const next = nextSeat(player, state.players.length);
-  const blocked = face.kind === 'block';
+  // A Block that is not the last card makes the chosen player lose their next
+  // turn. Between two the choice makes itself, and the same player takes
+  // another turn straight away. When nobody can be chosen, it is a plain
+  // discard.
+  const active = activeSeats(state);
+  let chosen: PlayerIndex | undefined;
+  if (face.kind === 'block') {
+    const open = active.filter((seat) => seat !== player && !state.blocked?.includes(seat));
+    if (target !== undefined && !open.includes(target)) {
+      return err('block-target-not-allowed');
+    }
+    if (target === undefined && open.length > 0 && active.length > 2) {
+      return err('block-target-missing');
+    }
+    chosen = target ?? open[0];
+  }
+  const turn = passTurn(
+    active,
+    player,
+    chosen === undefined ? (state.blocked ?? []) : [...(state.blocked ?? []), chosen],
+  );
 
   // Flip (DESIGN.md 5): a discarded card that shows a flip mark switches the
   // side in play and turns both piles over. The card just played ends up at
@@ -320,10 +426,10 @@ function applyDiscard(
   }
 
   const events: GameEvent[] = [{ type: 'discarded', player, cardId: card.id }];
-  if (blocked) {
-    events.push({ type: 'blocked', player: next });
-    events.push({ type: 'turnSkipped', player: next });
+  if (chosen !== undefined) {
+    events.push({ type: 'blocked', player: chosen });
   }
+  events.push(...turn.skipped);
   if (flips) {
     events.push({ type: 'flipped', player, side });
   }
@@ -331,16 +437,19 @@ function applyDiscard(
   // The discard ends the turn and clears the streak in `applyAction`
   // (DESIGN.md 6).
   return ok({
-    state: {
-      ...withoutBeforeLayDown(state),
-      players: withHand(state, player, rest),
-      discardPile,
-      drawPile: flips ? [...state.drawPile].reverse() : state.drawPile,
-      side,
-      step: 'draw',
-      current: blocked ? nextSeat(next, state.players.length) : next,
-      drawnCardId: null,
-    },
+    state: withBlocked(
+      {
+        ...withoutBeforeLayDown(state),
+        players: withHand(state, player, rest),
+        discardPile,
+        drawPile: flips ? [...state.drawPile].reverse() : state.drawPile,
+        side,
+        step: 'draw',
+        current: turn.current,
+        drawnCardId: null,
+      },
+      turn.blocked,
+    ),
     events,
   });
 }
@@ -432,13 +541,13 @@ function applyLayDown(
   });
 }
 
-/** True when the lay down of `player` ends the hand of a race: it is the
- *  second one, or it completes the last milestone. */
+/** True when the lay down of `player` ends the hand of a race: everybody else
+ *  has laid down, or it completes the last milestone. */
 function endsRace(state: GameState, player: PlayerIndex): boolean {
   const last = getProfile(state.profileId).milestones.length - 1;
   return (
     state.race === true &&
-    (otherSeats(player, state.players.length).some((seat) => state.players[seat]!.laidDown) ||
+    (activeSeats(state).every((seat) => seat === player || state.players[seat]!.laidDown) ||
       state.players[player]!.milestone === last)
   );
 }

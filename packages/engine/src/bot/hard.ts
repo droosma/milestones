@@ -8,13 +8,14 @@ import { type Card, type Color, type Face, createDeck, faceOf, penaltyPoints } f
 import { type RunEnd, canHit, hit, hitPair, pairHits } from '../hits.js';
 import { type LaidMeld } from '../melds.js';
 import { type Milestone, getProfile } from '../profiles.js';
-import { type PlayerIndex, nextSeat, otherSeats } from '../state.js';
+import { type PlayerIndex, otherSeats } from '../state.js';
 import { type PlayerView, type VisibleCard } from '../view.js';
 import { chooseDraw } from './draw.js';
 import { toCard, toLaidMeld } from './laid.js';
 import { type BotMemory } from './level.js';
 import { choosePlay } from './play.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
+import { nextPlayer } from './table.js';
 
 /** An opponent with this many cards or fewer is close to going out. */
 const FEW_CARDS = 4;
@@ -90,10 +91,10 @@ function drawableFaces(view: PlayerView, milestone: Milestone): { face: Face; co
   return [...faces.values()];
 }
 
-/** How much the opponent gains from `card` on top of the discard pile: 2 when
+/** How much the next player gains from `card` on top of the discard pile: 2 when
  *  they can hit it on the table, 1 when it goes with what they picked up. */
 function dangerOf(view: PlayerView, memory: BotMemory): (card: VisibleCard) => number {
-  const them = view.players[nextSeat(view.you, view.players.length)]!;
+  const them = view.players[nextPlayer(view)]!;
   const melds = view.players.flatMap((player) => player.melds).map(toLaidMeld);
   const { milestones } = getProfile(view.profileId);
   const milestone = milestones[them.milestone]!;
@@ -151,7 +152,7 @@ function goesWith(taken: Face, face: Face, milestone: Milestone): boolean {
  *  the opponent is about to score, or the extra turn can finish something. */
 function goodMomentForBlock(view: PlayerView): boolean {
   const me = view.players[view.you]!;
-  const them = view.players[nextSeat(view.you, view.players.length)]!;
+  const them = view.players[nextPlayer(view)]!;
   return (
     me.laidDown ||
     them.laidDown ||
