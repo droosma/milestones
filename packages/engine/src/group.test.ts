@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Action, type GameEvent, applyAction } from './actions.js';
-import { BOT_LEVELS, chooseAction } from './bot/index.js';
+import { BOT_LEVELS, chooseAction, recall } from './bot/index.js';
 import { block, n, wild, unwrap, sorted, deckIds, PROFILE_IDS } from './test-helpers.js';
 import { type Card, faceLabel, faceOf } from './cards.js';
 import { type ProfileId, PROFILES } from './profiles.js';
@@ -256,6 +256,59 @@ describe.each(TABLES)('%s with %i players', (mode, count) => {
     });
   });
 
+  it('skips a blocked seat when the player on turn leaves', () => {
+    const state: GameState = { ...table(mode, count), current: 0, blocked: [1] };
+    const left = act(state, 0, { type: 'leave' });
+
+    expect(left.events).toEqual([
+      { type: 'left', player: 0 },
+      { type: 'turnSkipped', player: 1 },
+    ]);
+    expect(left.state.current).toBe(2);
+    expect(left.state).not.toHaveProperty('blocked');
+  });
+
+  it('forgets the block of who leaves', () => {
+    const state: GameState = { ...table(mode, count), current: 0, blocked: [1, 2] };
+    const left = act(state, 1, { type: 'leave' });
+
+    expect(left.events).toEqual([{ type: 'left', player: 1 }]);
+    expect(left.state.blocked).toEqual([2]);
+  });
+
+  it('chooses the only opponent for a Block when two are left', () => {
+    let state = table(mode, count);
+    for (const seat of seats.slice(2)) {
+      state = act(state, seat, { type: 'leave' }).state;
+    }
+    const blocked = unwrap(discardBlock(state, 0));
+
+    expect(blocked.events.slice(1)).toEqual([
+      { type: 'blocked', player: 1 },
+      { type: 'turnSkipped', player: 1 },
+    ]);
+    expect(blocked.state.current).toBe(0);
+    expect(blocked.state).not.toHaveProperty('blocked');
+  });
+
+  it('keeps no lay down to take back when a leave out of turn ends a race', () => {
+    let state = table(mode, count, 0, true);
+    for (const seat of seats.slice(0, -1)) {
+      state = patch(state, seat, { laidDown: true });
+    }
+    state = {
+      ...state,
+      current: 0,
+      step: 'play',
+      beforeLayDown: { hand: [], melds: [], groups: [] },
+    };
+    const left = act(state, (count - 1) as PlayerIndex, { type: 'leave' });
+
+    expect(left.events[1]).toMatchObject({ type: 'handEnded', reason: 'both-laid-down' });
+    expect(left.state.handNumber).toBe(2);
+    expect(left.state).not.toHaveProperty('beforeLayDown');
+  });
+
   it('keeps the groups of who left until the hand ends, and deals them no more', () => {
     const meld = {
       kind: 'set' as const,
@@ -459,6 +512,28 @@ describe.each(SIZES)('whole games of %s with %i players', (mode, count) => {
       `[group] ${mode} ${count} players${race ? ' race' : ''}: ${GAMES} games, ` +
         `avg hands ${(hands / GAMES).toFixed(1)}, avg turns ${(turns / GAMES).toFixed(1)}`,
     );
+  });
+});
+
+describe('a player who leaves midway', () => {
+  it.each(TABLES)('lets the rest finish a %s game of %i', (mode, count) => {
+    let state = table(mode, count);
+    const leaver = (count - 1) as PlayerIndex;
+    for (let move = 0; state.status === 'playing'; move++) {
+      expect(move).toBeLessThan(100_000);
+      if (move === 40) {
+        state = act(state, leaver, { type: 'leave' }).state;
+        continue;
+      }
+      const player = state.current;
+      const view = viewFor(state, player);
+      const level = BOT_LEVELS[player % BOT_LEVELS.length]!;
+      state = act(state, player, chooseAction(view, level, recall(view, 'leave', []))).state;
+      expect(sorted(allCardIds(state))).toEqual(deckIds(mode));
+    }
+
+    expect(state.active).not.toContain(leaver);
+    expect(state.winner).not.toBe(leaver);
   });
 });
 

@@ -15,7 +15,7 @@ import { toCard, toLaidMeld } from './laid.js';
 import { type BotMemory } from './level.js';
 import { choosePlay } from './play.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
-import { nextPlayer } from './table.js';
+import { blockTarget, nextPlayer } from './table.js';
 
 /** An opponent with this many cards or fewer is close to going out. */
 const FEW_CARDS = 4;
@@ -152,7 +152,8 @@ function goesWith(taken: Face, face: Face, milestone: Milestone): boolean {
  *  the opponent is about to score, or the extra turn can finish something. */
 function goodMomentForBlock(view: PlayerView): boolean {
   const me = view.players[view.you]!;
-  const them = view.players[nextPlayer(view)]!;
+  // The player the Block would hit; between two, the opponent.
+  const them = view.players[blockTarget(view) ?? nextPlayer(view)]!;
   return (
     me.laidDown ||
     them.laidDown ||
