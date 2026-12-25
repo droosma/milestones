@@ -56,6 +56,10 @@ Flip deck (104 double-sided cards), 10-card hand. Ten milestones, in order:
 9. 1 color run of 2 + 1 set of 4
 10. 1 color run of 3 + 2 sets of 2
 
+Express is for 2 or 3 players, Standard and Flip for 2 to 6. The rules below
+are those of two players; [Three and more players](#three-and-more-players)
+says what differs for a group.
+
 ## Cards
 
 Each mode uses its own deck. Every card has a color — `amber`, `teal`,
@@ -270,6 +274,34 @@ The game ends when a player completes the final milestone:
 
 A win ends the game at once: no further hand is dealt and no further action is
 accepted, for either player.
+
+## Three and more players
+
+The seats play in a fixed order. The first starter is drawn by lot, then the
+next seat starts each hand. Cards can be added to the groups of every player.
+All other rules hold, except:
+
+- **Block**: whoever discards it chooses who loses their next turn. A player who
+  is blocked already cannot be chosen again before that turn has passed. When
+  nobody can be chosen, the Block is a plain discard. A Block as the first card
+  of the discard pile makes the starter lose the first turn.
+- **Draw pile**: the discard pile is shuffled into a new draw pile at most once
+  per hand for each player but one: with four players, three times.
+- **End of a hand**: the hand ends for all when somebody has no cards left.
+  Everybody who laid down goes on, everybody scores the cards left in hand.
+- **Winning**: when more than one player completes the last milestone in the same
+  hand, the lowest total wins. With equal lowest totals only those players play a
+  deciding hand; the others are out of it.
+- **Race**: a hand ends when everybody has laid down, or when somebody has no
+  cards left. The first to lay down the final milestone wins at once.
+- **Leaving**: a player who resigns, or whom the others go on without after
+  their turn time is over, is out: a loss. The cards of their hand go to the
+  bottom of the draw pile, their melds stay on the table until the hand ends, and
+  the game goes on with the next player. When one player is left, that one wins.
+
+A player sees of every opponent the melds, the number of cards, the milestone,
+whether they are blocked and whether they are out, and in Flip the other side of
+their hand.
 
 ## Race
 

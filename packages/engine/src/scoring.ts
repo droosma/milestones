@@ -6,7 +6,14 @@
 import { type GameEvent, type HandEndReason } from './actions.js';
 import { type PointPart, faceOf, penaltyParts } from './cards.js';
 import { getProfile } from './profiles.js';
-import { type GameState, type PlayerIndex, type PlayerState, dealHand, nextSeat } from './state.js';
+import {
+  type GameState,
+  type PlayerIndex,
+  type PlayerState,
+  activeSeats,
+  dealHand,
+  nextActive,
+} from './state.js';
 
 /** Ends the hand `state` is in and either deals the next one or ends the game:
  *
@@ -20,13 +27,13 @@ import { type GameState, type PlayerIndex, type PlayerState, dealHand, nextSeat 
  *  4. The game ends when a player completes the final milestone (DESIGN.md
  *     section 4 "Winning"):
  *     - One player completed the final milestone: that player wins.
- *     - More than one completed it: the player with the lower penalty total
- *       wins; with equal totals they play a sudden-death hand: `suddenDeath` becomes
- *       `true`, all players are set back to the final milestone and the next
- *       hand is dealt.
+ *     - More than one completed it: the player with the lowest penalty total
+ *       wins; those with an equal lowest total play a sudden-death hand:
+ *       `suddenDeath` becomes `true`, they are set back to the final milestone
+ *       and the next hand is dealt to them alone.
  *     - In a sudden-death hand the player who went out wins; when nobody went
  *       out, another sudden-death hand is dealt.
- *     A race scores no points, and its lay downs end the hand, so only one
+ *     A race scores no points, and a lay down of the final milestone ends the hand, so only one
  *     player can have completed the final milestone: there is no tie.
  *     A win sets `status` to `'finished'`, `winner`, `endReason` to
  *     `'completed'` and `step` to `'hand-over'`, emits a `gameEnded` event
@@ -53,20 +60,26 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
 
   const parts = state.players.map(handParts);
   const penalties = parts.map(handPoints);
-  const advanced = state.players.map((player) => player.laidDown);
+  const active = activeSeats(state);
+  // A player who left after laying down does not go on.
+  const advanced = state.players.map(
+    (player, seat) => player.laidDown && active.includes(seat as PlayerIndex),
+  );
 
   /** The players with the penalty points of this hand added and, when they
    *  laid down, the next milestone. */
   const scored: PlayerState[] = state.players.map((player, seat) => ({
     ...player,
     penalty: player.penalty + penalties[seat]!,
-    milestone: player.laidDown ? player.milestone + 1 : player.milestone,
+    milestone: advanced[seat] ? player.milestone + 1 : player.milestone,
   }));
 
-  /** Every player back on the final milestone, for a sudden-death hand. In a
-   *  duel both have completed it; who joins that hand with more than two
-   *  players is not decided. */
-  const onFinalMilestone = scored.map((player) => ({ ...player, milestone: last - 1 }));
+  /** `players` with those of `seats` back on the final milestone, for a
+   *  sudden-death hand. */
+  const onFinalMilestone = (seats: readonly PlayerIndex[]): PlayerState[] =>
+    scored.map((player, seat) =>
+      seats.includes(seat as PlayerIndex) ? { ...player, milestone: last - 1 } : player,
+    );
 
   const handEnded: GameEvent = {
     type: 'handEnded',
@@ -91,16 +104,23 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
     events: [handEnded, { type: 'gameEnded', winner }],
   });
 
-  /** Deals the next hand with `players` and `suddenDeath`, the next player
-   *  starting, paired with the `handEnded` event of the hand that ended and
+  /** Deals the next hand with `players` and `suddenDeath` to the seats of
+   *  `playing`, the next of them starting, paired with the `handEnded` event of the hand that ended and
    *  the `handStarted` event of the hand that begins. */
   const dealNextHand = (
     players: PlayerState[],
     suddenDeath: boolean,
+    playing: readonly PlayerIndex[] = active,
   ): { state: GameState; events: GameEvent[] } => {
     const next = dealHand(
-      { ...state, players, suddenDeath, handNumber: state.handNumber + 1 },
-      nextSeat(state.handStarter, state.players.length),
+      {
+        ...state,
+        players,
+        suddenDeath,
+        handNumber: state.handNumber + 1,
+        ...(playing.length < active.length && { active: [...playing] }),
+      },
+      nextActive(state.handStarter, playing),
     );
     return {
       state: next,
@@ -114,19 +134,21 @@ export function endHand(state: GameState): { state: GameState; events: GameEvent
   // A sudden-death hand on the final milestone: the player who went out wins;
   // when nobody went out, another sudden-death hand is dealt.
   if (state.suddenDeath) {
-    return state.wentOut === null ? dealNextHand(onFinalMilestone, true) : gameWon(state.wentOut);
+    return state.wentOut === null
+      ? dealNextHand(onFinalMilestone(active), true)
+      : gameWon(state.wentOut);
   }
 
   // The players who completed the final milestone this hand. When there are
-  // more than one, the lower penalty total wins; equal totals lead to a
-  // sudden-death hand.
-  const done = [...scored.entries()].filter(([, player]) => player.milestone >= last);
+  // more than one, the lowest penalty total wins; those with an equal lowest
+  // total play a sudden-death hand, without the others.
+  const done = active.filter((seat) => scored[seat]!.milestone >= last);
   if (done.length > 0) {
-    const lowest = Math.min(...done.map(([, player]) => player.penalty));
-    const winners = done.filter(([, player]) => player.penalty === lowest);
+    const lowest = Math.min(...done.map((seat) => scored[seat]!.penalty));
+    const winners = done.filter((seat) => scored[seat]!.penalty === lowest);
     return winners.length === 1
-      ? gameWon(winners[0]![0] as PlayerIndex)
-      : dealNextHand(onFinalMilestone, true);
+      ? gameWon(winners[0]!)
+      : dealNextHand(onFinalMilestone(winners), true, winners);
   }
 
   // Nobody completed the final milestone: deal the next hand.
@@ -140,10 +162,11 @@ function handEndReason(state: GameState, last: number): HandEndReason {
     return 'went-out';
   }
   if (state.race) {
-    if (state.players.some((player) => player.laidDown && player.milestone === last - 1)) {
+    const playing = activeSeats(state).map((seat) => state.players[seat]!);
+    if (playing.some((player) => player.laidDown && player.milestone === last - 1)) {
       return 'last-milestone';
     }
-    if (state.players.every((player) => player.laidDown)) {
+    if (playing.every((player) => player.laidDown)) {
       return 'both-laid-down';
     }
   }

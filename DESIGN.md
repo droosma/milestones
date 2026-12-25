@@ -142,6 +142,36 @@ color side in play.
   tie, they play a sudden-death hand on the final milestone, and the first player
   to go out wins.
 
+### Three and more players
+
+**Decided** (owner, 2026-12-24): a game can be played by a group, not only a
+pair: Express by 2 or 3 players, Standard and Flip by 2 to 6. A game of two
+keeps the rules above exactly.
+
+**Decided** (Chief of Staff, 2026-12-24): with three and more, the rules above
+hold, except:
+
+- The seats play in a fixed order. The first starter is drawn by lot, then the
+  next seat starts each hand.
+- **Block**: the player who discards it chooses who loses the next turn. Somebody
+  who is blocked already cannot be chosen again before that turn has passed. When
+  nobody can be chosen, the Block is a plain discard. With two players the choice
+  is made by itself. A Block as the first card of the discard pile makes the
+  starter lose the first turn.
+- Cards can be added to the groups of every player.
+- The hand ends for all when somebody has no cards left. Everybody who laid down
+  goes on, everybody scores the cards left in hand.
+- **Winning**: when more than one player completes the last milestone in the same
+  hand, the lowest total wins. With equal totals only those players play a
+  deciding hand.
+- The discard pile is shuffled into a new draw pile at most (players - 1) times
+  per hand, which is once for two.
+- **Race**: the hand ends when everybody has laid down, or when somebody has no
+  cards left. The first to lay down the last milestone wins at once.
+- **Leaving**: a player who resigns, or whom the others go on without, is out: a
+  loss. The cards of their hand go to the bottom of the draw pile, their groups
+  stay on the table until the hand ends. When one player is left, that one wins.
+
 ### Race
 
 **Decided** (owner, 2026-12-24): a game of any mode can be a **race**: whoever
@@ -176,6 +206,9 @@ profile, plus code only for a new special rule.
 **Decided** (owner, 2026-12-24): every mode can be played as a
 [race](#race). A race uses the profile of its mode; its scoring table is not
 used.
+
+**Decided** (owner, 2026-12-24): a profile says how many players it allows:
+Express 2 to 3, Standard and Flip 2 to 6.
 
 ### Standard
 

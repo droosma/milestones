@@ -26,8 +26,16 @@ describe('the seats', () => {
 });
 
 describe('newGame', () => {
-  it.each([1, 3, 6])('refuses %i players', (players) => {
-    expect(() => newGame('express', 'seats', 0, { players })).toThrow('a game has 2 players');
+  it.each([
+    ['express', 1],
+    ['express', 4],
+    ['express', 6],
+    ['standard', 1],
+    ['standard', 7],
+    ['flip', 7],
+    ['flip', 2.5],
+  ] as const)('%s refuses %s players', (mode, players) => {
+    expect(() => newGame(mode, 'seats', 0, { players })).toThrow(`a ${mode} game has 2 to`);
   });
 
   it.each(PROFILE_IDS)('%s deals handSize cards each, flips one discard, keeps the rest', (id) => {

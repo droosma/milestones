@@ -4,7 +4,7 @@
 // for the player, only replays the logs of games saved before. All functions
 // are pure: they return a new state and never mutate their input.
 
-import { type ActionError, type GameEvent, applyAction } from './actions.js';
+import { type ActionError, type GameEvent, applyAction, removePlayer } from './actions.js';
 import { type CardId } from './cards.js';
 import { type Result, err, ok } from './result.js';
 import { type GameState, type PlayerIndex, duelOpponent } from './state.js';
@@ -18,9 +18,10 @@ export const TIMEOUTS_TO_FORFEIT = 3;
  *  advance for a finished game. */
 export type TimeoutError = 'game-over' | { type: 'move-failed'; cause: ActionError };
 
-/** Ends a running game because the current player did not respond in time:
- *  the other player wins with end reason `timeout-forfeit`. No card moves. The
- *  caller decides when the time is over and who may ask. */
+/** The current player did not respond in time and is out. At a table of two
+ *  the other player wins with end reason `timeout-forfeit` and no card moves; at
+ *  a bigger one the others go on without them (`removePlayer`). The caller
+ *  decides when the time is over and who may ask. */
 export function applyTimeoutForfeit(
   state: GameState,
 ): Result<{ state: GameState; events: GameEvent[] }, 'game-over'> {
@@ -28,17 +29,9 @@ export function applyTimeoutForfeit(
     return err('game-over');
   }
 
-  const winner = duelOpponent(state.current, state.players.length);
-  return ok({
-    state: {
-      ...state,
-      status: 'finished',
-      winner,
-      endReason: 'timeout-forfeit',
-      step: 'hand-over',
-    },
-    events: [{ type: 'gameEnded', winner }],
-  });
+  const removed = removePlayer(state, state.current, 'timeout-forfeit');
+  // The player on turn always still plays.
+  return removed.ok ? ok(removed.value) : err('game-over');
 }
 
 /** Only for replaying old logs. The current player ran out of time: they draw from the pile and discard

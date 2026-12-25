@@ -1,4 +1,4 @@
-import { type Action } from '@milestones/engine';
+import { type PlayerAction } from '@milestones/engine';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { type Intent, PlayerName, parseClientMessage } from './index.js';
@@ -175,10 +175,11 @@ describe('react', () => {
 });
 
 describe('Intent', () => {
-  it('carries the same shapes as the engine Action', () => {
+  it('carries the same shapes as the engine PlayerAction', () => {
     // Type-level: fails "npm run typecheck" when an intent drifts from the
-    // engine Action. Equality, not only assignability, so that a variant or a
+    // engine PlayerAction, its Action without `leave`,
+    // which no client may send. Equality, not only assignability, so that a variant or a
     // field the engine gains is not silently refused or stripped.
-    expectTypeOf<Intent>().toEqualTypeOf<Action>();
+    expectTypeOf<Intent>().toEqualTypeOf<PlayerAction>();
   });
 });

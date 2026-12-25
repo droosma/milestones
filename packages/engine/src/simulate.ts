@@ -12,9 +12,10 @@ import {
   type GameOptions,
   type GameState,
   type PlayerIndex,
+  activeSeats,
   allCardIds,
   newGame,
-  nextSeat,
+  nextActive,
 } from './state.js';
 import { viewFor } from './view.js';
 
@@ -34,7 +35,7 @@ function starterFor(seed: string, players: number): PlayerIndex {
   return starter as PlayerIndex;
 }
 
-/** Plays a full game with `chooseAction` for both players, each at the level
+/** Plays a full game with `chooseAction` for every player, each at the level
  *  of its seat. Throws if an action is illegal, a card is lost, or the game
  *  passes `maxActions` without finishing. */
 export function simulateGame(
@@ -67,7 +68,7 @@ export function simulateGame(
 
     const player = state.current;
     const view = viewFor(state, player);
-    const memory = recall(view, seed, picked[nextSeat(player, players)]!);
+    const memory = recall(view, seed, picked[nextActive(player, activeSeats(state))]!);
     const action: Action = chooseAction(view, levels[player]!, memory);
     const result = applyAction(state, player, action);
     if (!result.ok) {

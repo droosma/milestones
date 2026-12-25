@@ -12,7 +12,13 @@
 import { type CardId, type Color, type Face, type Side, faceLabel, faceOf } from './cards.js';
 import { type LaidMeld } from './melds.js';
 import { type ProfileId, getProfile } from './profiles.js';
-import { type GameState, type PlayerIndex, type PlayerState, duelOpponent } from './state.js';
+import {
+  type GameState,
+  type PlayerIndex,
+  type PlayerState,
+  activeSeats,
+  duelOpponent,
+} from './state.js';
 
 /** A card the player may see: its id and its face. The face is the side in
  *  play for your hand and the discard top, and the face that lies up on the
@@ -43,6 +49,10 @@ export type PublicPlayer = {
   laidDown: boolean;
   melds: ViewMeld[];
   penalty: number;
+  blocked?: true; // loses their next turn
+  out?: true; // left, or not in the deciding hand
+  // Flip, at a table of more than two: the other side of an opponent's hand.
+  otherSide?: Face[];
 };
 
 /** The lay down of this turn that the player can still change: the card ids of
@@ -56,8 +66,8 @@ export type PlayerView = {
   you: PlayerIndex;
   side: Side;
   hand: VisibleCard[]; // your cards, side in play only
-  // Flip: the other side of the opponent's hand; else null. It holds one hand,
-  // so it is for a duel.
+  // Flip, at a table of two: the other side of the opponent's hand; else null.
+  // A bigger table has it per player, in `players`.
   opponentOtherSide: Face[] | null;
   drawTopOtherSide: Face | null; // Flip: the other side of the draw pile's top card; else null
   players: PublicPlayer[]; // by seat
@@ -150,13 +160,20 @@ export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
   const flip = getProfile(state.profileId).deck === 'flip';
   const seen = otherSide(state.side);
 
-  // Flip: the other side of the opponent's hand, faces only (no ids), in a
-  // fixed order that does not reveal the hand order.
-  const opponentOtherSide: Face[] | null = flip
-    ? state.players[duelOpponent(player, state.players.length)]!.hand.map((card) =>
-        faceOf(card, seen),
-      ).sort(byFaceLabel)
-    : null;
+  // Flip: the other side of a hand, faces only (no ids), in a fixed order that
+  // does not reveal the hand order.
+  const otherSideOf = (seat: number): Face[] =>
+    state.players[seat]!.hand.map((card) => faceOf(card, seen)).sort(byFaceLabel);
+  const duel = state.players.length === 2;
+  const opponentOtherSide: Face[] | null =
+    flip && duel ? otherSideOf(duelOpponent(player, 2)) : null;
+  const active = activeSeats(state);
+  const players = state.players.map((other, seat): PublicPlayer => ({
+    ...publicPlayer(other),
+    ...(state.blocked?.includes(seat as PlayerIndex) && { blocked: true as const }),
+    ...(!active.includes(seat as PlayerIndex) && { out: true as const }),
+    ...(flip && !duel && seat !== player && { otherSide: otherSideOf(seat) }),
+  }));
 
   // Flip: the other side of the draw pile's top card. The pile's order and
   // ids stay hidden; only this one face is shown, and only in Flip.
@@ -186,7 +203,7 @@ export function viewFor(state: GameState, player: PlayerIndex): PlayerView {
     })),
     opponentOtherSide,
     drawTopOtherSide,
-    players: state.players.map(publicPlayer),
+    players,
     discardTop,
     discardCount: state.discardPile.length,
     drawCount: state.drawPile.length,
