@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { play, spares, table } from './test-helpers.js';
+import { apply, play, spares, table } from './test-helpers.js';
 import { pileViewFor } from './view.js';
 
 describe.each([2, 3, 6])('the view with %i players', (players) => {
@@ -32,5 +32,17 @@ describe.each([2, 3, 6])('the view with %i players', (players) => {
       direction: 1,
       discardCount: expect.any(Number),
     });
+  });
+});
+
+describe('the view of a group that somebody left', () => {
+  it('marks only the leaver as out', () => {
+    const state = table({ hands: spares(3), top: 'amber-5' });
+    const view = pileViewFor(apply(state, 1, { type: 'leave' }).state, 0);
+    expect(view.players).toEqual([
+      { handCount: 2, points: 0 },
+      { handCount: 0, points: 0, out: true },
+      { handCount: 2, points: 0 },
+    ]);
   });
 });
