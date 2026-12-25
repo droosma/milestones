@@ -18,11 +18,20 @@ bars:
 
 On Profile, `src/pwa/InstallOffer.tsx` shows:
 
-| Browser                                        | What shows                                    |
-| ---------------------------------------------- | --------------------------------------------- |
-| offers to install (`beforeinstallprompt`)      | the button **Install on this phone**          |
-| Safari, Chrome or another browser on an iPhone | "To install: Share, then Add to Home Screen." |
-| the installed app, or a browser that cannot    | nothing                                       |
+| Browser                                                     | What shows                                                                                                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the installed app, or a page that saw `appinstalled`        | nothing                                                                                                                                              |
+| Brave on Android                                            | "Brave can only add a shortcut that opens in Brave. To install the app, open this site in Chrome." With an offer, also the button **Add a shortcut** |
+| offers to install (`beforeinstallprompt`)                   | the button **Install on this phone**                                                                                                                 |
+| Safari, Chrome or another browser on an iPhone              | "To install: Share, then Add to Home Screen."                                                                                                        |
+| another browser on Android without an offer                 | "To install: open the browser menu, then Install app or Add to Home screen."                                                                         |
+| a browser inside another app, or a desktop without an offer | nothing                                                                                                                                              |
+
+The first row that fits wins. Brave on Android has an open bug
+([brave/brave-browser#56133](https://github.com/brave/brave-browser/issues/56133)):
+it adds a home screen shortcut instead of a standalone app, also after an offer.
+After a player closes the dialog of the browser, the offer is gone and the hint
+for that browser shows.
 
 `src/pwa/install.ts` keeps the offer of the browser from the start of the page,
 because it comes before Profile is open.

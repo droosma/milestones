@@ -8,10 +8,13 @@ import { navigate } from '../router';
 type InstallPrompt = Event & { prompt(): Promise<unknown> };
 
 /** How this browser can install the app now: with a button, by hand on an
- *  iPhone, or not at all (also when it is installed). */
-export type InstallWay = 'prompt' | 'iphone' | 'none';
+ *  iPhone or on Android, not as an app (Brave on Android), or not at all (also
+ *  when it is installed). */
+export type InstallWay = 'prompt' | 'brave' | 'iphone' | 'android' | 'none';
 
 let offer: InstallPrompt | null = null;
+/** The app was installed while this page was open. */
+let added = false;
 const listeners = new Set<() => void>();
 
 function keep(next: InstallPrompt | null): void {
@@ -27,6 +30,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
   keep(event as InstallPrompt);
 });
 window.addEventListener('appinstalled', () => {
+  added = true;
   keep(null);
 });
 
@@ -45,11 +49,21 @@ export function installed(): boolean {
 export const iphoneBrowser = (): boolean =>
   /iPhone|iPod/.test(navigator.userAgent) && navigator.userAgent.includes('Safari/');
 
+/** The browser inside another app has `; wv)` in its user agent and cannot
+ *  install. */
+const androidBrowser = (): boolean =>
+  /Android/.test(navigator.userAgent) && !navigator.userAgent.includes('; wv)');
+
 function installWay(): InstallWay {
-  if (installed()) return 'none';
+  if (installed() || added) return 'none';
+  // Also with an offer: Brave adds a shortcut, not an app (brave/brave-browser#56133).
+  if (androidBrowser() && 'brave' in navigator) return 'brave';
   if (offer !== null) return 'prompt';
-  return iphoneBrowser() ? 'iphone' : 'none';
+  if (iphoneBrowser()) return 'iphone';
+  return androidBrowser() ? 'android' : 'none';
 }
+
+const offering = (): boolean => offer !== null;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -68,8 +82,13 @@ function install(): void {
   });
 }
 
-export function useInstall(): { way: InstallWay; install: () => void } {
-  return { way: useSyncExternalStore(subscribe, installWay), install };
+export function useInstall(): { way: InstallWay; offered: boolean; install: () => void } {
+  return {
+    way: useSyncExternalStore(subscribe, installWay),
+    // Apart from the way: in Brave the way stays when the offer goes.
+    offered: useSyncExternalStore(subscribe, offering),
+    install,
+  };
 }
 
 /** Registers `public/sw.js`, in a production build only. */
