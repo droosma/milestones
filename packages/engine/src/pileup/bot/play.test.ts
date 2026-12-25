@@ -9,6 +9,7 @@ import { playBots, winShare } from './test-helpers.js';
 
 const GAMES = 300;
 const HANDS = 8000;
+const POINTS_GAMES = 2000;
 
 describe('whole games of the bot', () => {
   it.each(BOT_LEVELS)(
@@ -79,4 +80,10 @@ describe('the levels of Pile-up', () => {
     },
     60_000,
   );
+
+  it('let hard win more points games than normal with 2 players', () => {
+    const share = winShare('hard', 'normal', 2, POINTS_GAMES, { race: false });
+    console.log(`hard against normal, points games: ${(share * 100).toFixed(1)}%`);
+    expect(share).toBeGreaterThan(0.67);
+  }, 60_000);
 });

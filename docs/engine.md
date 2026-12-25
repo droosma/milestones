@@ -842,7 +842,8 @@ answer. It returns a `PileAction`, or `null` when the seat has nothing to do.
 The levels are the `BOT_LEVELS`.
 
 Call it for the seat on turn. While a player is exposed, call it for every seat
-also: the answer is then `call` or `catch`.
+also: a seat out of turn answers `call`, `catch` or `null`, and the seat on turn
+can also answer with its turn action.
 
 "Half of the time" and "one of four" are worked out from public numbers: the
 hand number, the size of the draw pile, the seat and a card id.
@@ -862,13 +863,15 @@ hand number, the size of the draw pile, the seat and a card id.
   - keeps its only +2 or Wild +4 while somebody holds 2 cards or less, the next
     player holds more than 1 and something else fits;
   - does not turn the direction toward a player with fewer cards;
-  - draws instead of playing a Wild while it holds more than 3 cards and the
-    next player is not low;
+  - draws instead of playing a Wild while it holds more than 3 cards, the next
+    player is not low and no colored card fits;
   - always catches.
 
 `pileup/bot/play.test.ts` measures the levels with fixed seeds: hands of one
 race each, with the two levels in alternate seats. Each level must win more than
-51.5 % of the hands against the level below, with 2 and with 4 players.
+51.5 % of the hands against the level below, with 2 and with 4 players. It also
+plays points games with 2 players: Hard must win more than 67 % of them against
+Normal. This case fails without the rule about the most expensive card.
 
 ## Timeout and resigning
 

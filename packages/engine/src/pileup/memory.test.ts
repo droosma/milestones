@@ -34,4 +34,14 @@ describe('what everybody saw of the colors of a player', () => {
     dealt.players[1]!.lacks = ['amber'];
     expect(shown(play(dealt, 'amber-plusTwo').state, 1)).toBeUndefined();
   });
+
+  it('forgets it for every player at a new deal', () => {
+    const dealt = table({ hands: [['amber-1'], ...spares(2)], top: 'amber-5' });
+    for (const seat of dealt.players) {
+      seat.lacks = ['teal'];
+    }
+    const next = play(dealt, 'amber-1').state;
+    expect(next.handNumber).toBe(2);
+    expect(next.players.map((seat) => seat.lacks)).toEqual([undefined, undefined, undefined]);
+  });
 });

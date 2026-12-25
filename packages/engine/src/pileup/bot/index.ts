@@ -87,13 +87,20 @@ function chooseHard(
   if (!view.race && others(view).some((seat) => seat.handCount <= SOMEBODY_IS_CLOSE)) {
     return best(choices, (card) => pilePoints(card.face));
   }
-  const colored = choices.filter((card) => card.face.color !== null);
-  if (colored.length > 0) {
-    return best(colored, (card) => keepingValue(view, card));
+  const colored = bestColored(view, choices);
+  if (colored !== undefined) {
+    return colored;
   }
   const drawsInstead =
     view.step === 'play' && view.hand.length > WORTH_DRAWING_FOR && next.handCount > NEXT_IS_LOW;
-  return drawsInstead ? undefined : choices[0];
+  return drawsInstead ? bestColored(view, fitting) : choices[0];
+}
+
+function bestColored(view: PileView, cards: PileCard[]): PileCard | undefined {
+  return best(
+    cards.filter((card) => card.face.color !== null),
+    (card) => keepingValue(view, card),
+  );
 }
 
 function attack(choices: PileCard[]): PileCard | undefined {
