@@ -2,7 +2,7 @@
 // fake implementations, and the hooks that load them for a screen.
 
 import type { ProfileId } from '@milestones/engine';
-import { createContext, createElement, useContext, useEffect, useState } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   type FriendStatus,
@@ -14,7 +14,7 @@ import {
   PlayerStats,
 } from '@milestones/protocol';
 
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isNoAnswer, isSignedOut } from './api';
 import {
   type AcceptLinkResult,
   type LinkChangeResult,
@@ -39,6 +39,7 @@ import {
   removeFriend,
 } from './friends';
 import { type EndInviteResult, type SendInviteResult, endInvite, sendInvite } from './invite';
+import { rememberListed } from './lostStart';
 import { usePlayer } from './player';
 import { closeOverNotifications } from './push';
 import { splitOpenGames } from './relaxed';
@@ -95,7 +96,11 @@ export interface StatsClient {
   acceptFriendLink(code: string): Promise<AcceptLinkResult>;
 }
 
-export type Loaded<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: T };
+export type Loaded<T> =
+  | { status: 'loading' }
+  | { status: 'failed'; noConnection?: boolean }
+  /** `noConnection`: the last load again got no answer. */
+  | { status: 'ready'; data: T; noConnection?: boolean };
 
 /** The client of the server's `/api/me/stats` and `/api/me/games`. */
 export function createStatsClient(): StatsClient {
@@ -104,7 +109,7 @@ export function createStatsClient(): StatsClient {
     schema: { parse(body: unknown): T },
     init?: RequestInit,
   ): Promise<T | null> {
-    const response = await fetch(apiUrl(path), init);
+    const response = await apiFetch(path, init);
     if (isSignedOut(response)) return null;
     if (!response.ok) {
       throw new Error(`${path} answered HTTP ${response.status}`);
@@ -333,12 +338,47 @@ export function useStatsClient(): StatsClient {
   return client;
 }
 
-/** Loads on every mount, so that opening a screen shows fresh data. A session
- *  the server no longer knows signs the player out. */
+/** Calls `again` when the browser says that it is online. */
+function useOnline(again: () => void): void {
+  useEffect(() => {
+    window.addEventListener('online', again);
+    return () => {
+      window.removeEventListener('online', again);
+    };
+  }, [again]);
+}
+
+/** While `failed`, calls `again` when the browser is online again, when the
+ *  page becomes visible, and every `GAMES_REFRESH_MS` while it is visible. */
+export function useRetry(failed: boolean, again: () => void): void {
+  useEffect(() => {
+    if (!failed) return;
+    const visible = () => {
+      if (document.visibilityState !== 'hidden') again();
+    };
+    const timer = setInterval(visible, GAMES_REFRESH_MS);
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [failed, again]);
+}
+
+/** Loads on every mount, so that opening a screen shows fresh data, and again
+ *  after a failure (`useRetry`). A session the server no longer knows signs the
+ *  player out. */
 function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<T> {
   const client = useStatsClient();
   const { expire } = usePlayer();
   const [state, setState] = useState<Loaded<T>>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const again = useCallback(() => {
+    setAttempt((count) => count + 1);
+  }, []);
+  useRetry(state.status === 'failed', again);
 
   useEffect(() => {
     let mounted = true;
@@ -348,15 +388,15 @@ function useLoaded<T>(load: (client: StatsClient) => Promise<T | null>): Loaded<
         if (data === null) expire();
         else setState({ status: 'ready', data });
       },
-      () => {
-        if (mounted) setState({ status: 'failed' });
+      (error: unknown) => {
+        if (mounted) setState({ status: 'failed', noConnection: isNoAnswer(error) });
       },
     );
     return () => {
       mounted = false;
     };
     // `expire` is new after each change of the player, which must not load again.
-  }, [client, load]);
+  }, [client, load, attempt]);
 
   return state;
 }
@@ -382,6 +422,13 @@ export function useFriends(first?: MyFriends): Loaded<MyFriends> {
   const { expire } = usePlayer();
   const [state, setState] = useState<Loaded<MyFriends>>(
     first ? { status: 'ready', data: first } : { status: 'loading' },
+  );
+
+  const [online, setOnline] = useState(0);
+  useOnline(
+    useCallback(() => {
+      setOnline((count) => count + 1);
+    }, []),
   );
 
   useEffect(() => {
@@ -419,7 +466,7 @@ export function useFriends(first?: MyFriends): Loaded<MyFriends> {
       timer = setInterval(load, FRIENDS_REFRESH_MS);
     };
 
-    if (!first) load();
+    if (!first || online > 0) load();
     if (document.visibilityState !== 'hidden') timer = setInterval(load, FRIENDS_REFRESH_MS);
     document.addEventListener('visibilitychange', follow);
     return () => {
@@ -429,7 +476,7 @@ export function useFriends(first?: MyFriends): Loaded<MyFriends> {
     };
     // `expire` is new after each change of the player, and `first` only counts
     // on mount: neither must load again.
-  }, [client]);
+  }, [client, online]);
 
   return state;
 }
@@ -474,15 +521,22 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
           shown = request;
           if (data === null) expire();
           else {
+            rememberListed(client, data);
             document.title = tabTitle(data);
             void closeOverNotifications(data);
             setWaiting(splitOpenGames(data.open).yourTurn.length);
             setState({ status: 'ready', data });
           }
         },
-        () => {
+        (error: unknown) => {
           if (!newer()) return;
-          setState((current) => (current.status === 'ready' ? current : { status: 'failed' }));
+          shown = request;
+          const noConnection = isNoAnswer(error);
+          setState((current) =>
+            current.status === 'ready'
+              ? { ...current, noConnection }
+              : { status: 'failed', noConnection },
+          );
         },
       );
     };
@@ -496,10 +550,12 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
     setState((current) => (current.status === 'failed' ? { status: 'loading' } : current));
     follow();
     document.addEventListener('visibilitychange', follow);
+    window.addEventListener('online', load);
     return () => {
       mounted = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', follow);
+      window.removeEventListener('online', load);
     };
     // `expire` is new after each change of the player, which must not load again.
   }, [client, attempt]);

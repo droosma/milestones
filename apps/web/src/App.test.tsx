@@ -160,7 +160,9 @@ describe('App, signed out', () => {
     renderApp(createPlayerClient());
     await googleLink();
     await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/auth/config`);
+      expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/auth/config`, {
+        signal: expect.any(AbortSignal),
+      });
     });
     expect(screen.queryByRole('button', { name: /^Play as/ })).toBeNull();
   });

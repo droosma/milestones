@@ -5,7 +5,7 @@ import { type MyGames, PushConfig } from '@milestones/protocol';
 import { useCallback, useEffect, useState } from 'react';
 
 import { installed, iphoneBrowser } from '../pwa/install';
-import { apiUrl } from './api';
+import { apiFetch } from './api';
 
 /** The player who turned notifications on in this browser. */
 const PLAYER_KEY = 'milestones.push';
@@ -31,7 +31,7 @@ async function subscription(): Promise<PushSubscription | null> {
 }
 
 async function publicKey(): Promise<string | null> {
-  const response = await fetch(apiUrl('/api/push'));
+  const response = await apiFetch('/api/push');
   return response.ok ? PushConfig.parse(await response.json()).publicKey : null;
 }
 
@@ -54,7 +54,7 @@ const put = (made: PushSubscription, playerId: string): Promise<void> =>
   call('PUT', { ...made.toJSON(), turns: wantsTurns(playerId) });
 
 async function call(method: 'PUT' | 'DELETE', body: unknown): Promise<void> {
-  const response = await fetch(apiUrl('/api/me/push'), {
+  const response = await apiFetch('/api/me/push', {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

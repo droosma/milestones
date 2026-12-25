@@ -5,17 +5,20 @@ import { type BotLevel, getProfile, type ProfileId } from '@milestones/engine';
 import { type ListedFriend, type OpenGameItem, PACE_TEXT, type Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
+import { NO_CONNECTION, isNoAnswer } from '../data/api';
 import { formatRate, formatStreak } from '../data/format';
 import {
   type CreateResult,
   TOO_MANY_GAMES,
   createGame,
   createGroup,
+  type GroupResult,
   rememberBotLevel,
   savedBotLevel,
 } from '../data/friendGame';
 import { initials } from '../data/game';
 import { gameName, turnText } from '../data/groupNames';
+import { MAY_HAVE_MADE, guardedStart } from '../data/lostStart';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
 import { raceSwitch } from '../data/race';
@@ -112,10 +115,7 @@ export function HomeScreen(): JSX.Element {
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const race = raceSwitch.use();
   const [creating, setCreating] = useState(false);
-  const [failure, setFailure] = useState<Exclude<
-    Extract<CreateResult, { ok: false }>['reason'],
-    'signed-out'
-  > | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [level, setLevel] = useState(savedBotLevel);
   const [botCount, setBotCount] = useState(1);
   // Another mode may take fewer.
@@ -133,12 +133,17 @@ export function HomeScreen(): JSX.Element {
 
   // The friends to choose from; `failed` when they did not load.
   const [choice, setChoice] = useState<ListedFriend[] | 'failed' | null>(null);
+  const [choiceOffline, setChoiceOffline] = useState(false);
 
   /** Opens the choice behind Play with friends, also without any friends. */
   const playFriend = async (): Promise<void> => {
     setCreating(true);
     setFailure(null);
-    const loaded = await client.friends().catch(() => 'failed' as const);
+    setChoiceOffline(false);
+    const loaded = await client.friends().catch((error: unknown) => {
+      if (mounted.current) setChoiceOffline(isNoAnswer(error));
+      return 'failed' as const;
+    });
     if (!mounted.current) {
       return;
     }
@@ -157,16 +162,17 @@ export function HomeScreen(): JSX.Element {
     setCreating(true);
     setFailure(null);
     const seats = botLevel ? bots + 1 : players;
-    const created =
+    const created = await guardedStart(client, (): Promise<CreateResult | GroupResult> =>
       seats === 2
-        ? await createGame(selectedId, botLevel, pace, race)
-        : await createGroup({
+        ? createGame(selectedId, botLevel, pace, race)
+        : createGroup({
             mode: selectedId,
             seats,
             ...(botLevel && { bots: Array.from({ length: bots }, () => botLevel) }),
             pace,
             race,
-          });
+          }),
+    );
     if (!mounted.current) {
       return;
     }
@@ -176,18 +182,19 @@ export function HomeScreen(): JSX.Element {
         return;
       }
       setCreating(false);
-      setFailure(created.reason === 'too-many-games' ? created.reason : 'failed');
+      setFailure(
+        created.reason === 'too-many-games'
+          ? TOO_MANY_GAMES
+          : created.reason === 'may-have-made'
+            ? MAY_HAVE_MADE
+            : created.reason === 'no-answer'
+              ? `${NO_CONNECTION}. Could not create the game. Try again.`
+              : 'Could not create the game. Try again.',
+      );
       return;
     }
     navigate({ screen: 'game', gameId: created.gameId });
   };
-
-  const failureText =
-    failure === null
-      ? null
-      : failure === 'too-many-games'
-        ? TOO_MANY_GAMES
-        : 'Could not create the game. Try again.';
 
   const pickLevel = (picked: BotLevel): void => {
     rememberBotLevel(picked);
@@ -281,6 +288,12 @@ export function HomeScreen(): JSX.Element {
             </div>
           </dl>
         </section>
+
+        {myGames.status !== 'loading' && myGames.noConnection && (
+          <p className={styles.offline} role="status">
+            {NO_CONNECTION}
+          </p>
+        )}
 
         {!wide && modes}
 
@@ -392,9 +405,9 @@ export function HomeScreen(): JSX.Element {
               </button>
             )}
           </div>
-          {choice === null && failureText !== null && (
+          {choice === null && failure !== null && (
             <p className={styles.error} role="alert">
-              {failureText}
+              {failure}
             </p>
           )}
           {yourTurn.length > 0 && (
@@ -426,8 +439,9 @@ export function HomeScreen(): JSX.Element {
           mode={selectedId}
           race={race}
           friends={choice}
+          offline={choiceOffline}
           busy={creating}
-          error={failureText}
+          error={failure}
           onShareLink={(pace, players) => {
             void play(undefined, pace, players);
           }}

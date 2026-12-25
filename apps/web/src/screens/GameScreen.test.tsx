@@ -150,7 +150,7 @@ describe('Play with friends', () => {
       'You are at the limit of 5 open games and searches. Finish a game or stop a search first.',
     ],
     [500, 'Could not create the game. Try again.'],
-    ['a network error', 'Could not create the game. Try again.'],
+    ['a network error', 'No connection. Could not create the game. Try again.'],
   ])('posts only the mode and handles %s', async (status, text) => {
     const user = userEvent.setup();
     const fetch = vi.fn(async () => {
@@ -180,6 +180,7 @@ describe('Play with friends', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'express' }),
+      signal: expect.any(AbortSignal),
     });
     if (text === null) {
       await screen.findByRole('heading', { name: 'Waiting for your friend' });

@@ -73,6 +73,7 @@ describe('PlayerProvider', () => {
     await act(() => result.current.rename('Robin'));
     expect(result.current.state).toEqual({ status: 'signed-in', player: renamed });
     expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me`, {
+      signal: expect.any(AbortSignal),
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Robin' }),
@@ -82,6 +83,7 @@ describe('PlayerProvider', () => {
     await act(() => result.current.signOut());
     expect(result.current.state).toEqual({ status: 'signed-out' });
     expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/auth/signout?dev=Ana`, {
+      signal: expect.any(AbortSignal),
       method: 'POST',
     });
     expect(sessionStorage.getItem('milestones.dev')).toBeNull();
@@ -125,7 +127,10 @@ describe('PlayerProvider', () => {
       await expect(result.current.deleteAccount()).resolves.toBe('deleted');
     });
     expect(result.current.state).toEqual({ status: 'signed-out' });
-    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me`, { method: 'DELETE' });
+    expect(fetch).toHaveBeenLastCalledWith(`${location.origin}/api/me`, {
+      signal: expect.any(AbortSignal),
+      method: 'DELETE',
+    });
   });
 
   it('signs in the fake account player without a server', async () => {

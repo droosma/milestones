@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import { MIN_PLAYERS, getProfile, type ProfileId } from '@milestones/engine';
 import type { ListedFriend, Pace } from '@milestones/protocol';
 
+import { NO_CONNECTION } from '../data/api';
 import { createGroup, GROUP_FAILED } from '../data/friendGame';
 import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
@@ -27,6 +28,8 @@ export function FriendChoice(props: {
   mode: ProfileId;
   race: boolean;
   friends: ListedFriend[] | 'failed';
+  /** Why they did not load: no answer of the server. */
+  offline?: boolean;
   /** True while the game for the link is created. */
   busy: boolean;
   /** Why no game for the link was created. */
@@ -114,7 +117,9 @@ export function FriendChoice(props: {
           onChange={setPace}
         />
         {friends === 'failed' ? (
-          <p className={styles.note}>Your friends did not load.</p>
+          <p className={styles.note} role="alert">
+            {props.offline && `${NO_CONNECTION}. `}Your friends did not load.
+          </p>
         ) : friends.length === 0 ? (
           <>
             <p className={styles.note}>

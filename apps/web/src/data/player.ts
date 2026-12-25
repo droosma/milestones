@@ -14,7 +14,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { createFakeAccountClient } from './account';
-import { apiUrl, forgetTestPlayer, isSignedOut } from './api';
+import { apiFetch, forgetTestPlayer, isSignedOut } from './api';
 import { dropSubscription } from './push';
 import { refreshMotionSwitch } from '../motion/preference';
 import { refreshSoundSwitch } from '../sound/preference';
@@ -55,7 +55,7 @@ async function playerFrom(response: Response): Promise<SignedInPlayer> {
 /** The client of the server's `/api/me` and `/api/auth/signout`. */
 export function createPlayerClient(): PlayerClient {
   async function change(body: { name: string } | { showOnline: boolean }) {
-    const response = await fetch(apiUrl('/api/me'), {
+    const response = await apiFetch('/api/me', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -64,7 +64,7 @@ export function createPlayerClient(): PlayerClient {
   }
   return {
     async me() {
-      const response = await fetch(apiUrl('/api/me'), {
+      const response = await apiFetch('/api/me', {
         signal: AbortSignal.timeout(ME_TIMEOUT_MS),
       });
       return isSignedOut(response) ? null : playerFrom(response);
@@ -72,14 +72,14 @@ export function createPlayerClient(): PlayerClient {
     rename: (name) => change({ name }),
     setShowOnline: (showOnline) => change({ showOnline }),
     async signOut() {
-      const response = await fetch(apiUrl('/api/auth/signout'), { method: 'POST' });
+      const response = await apiFetch('/api/auth/signout', { method: 'POST' });
       if (!response.ok) {
         throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
       }
       forgetTestPlayer();
     },
     async deleteAccount() {
-      const response = await fetch(apiUrl('/api/me'), { method: 'DELETE' });
+      const response = await apiFetch('/api/me', { method: 'DELETE' });
       if (isSignedOut(response)) {
         return 'signed-out';
       }

@@ -1,5 +1,40 @@
 # Milestones web app: data clients
 
+## Requests and lost connections
+
+Each request to `/api/` goes through `apiFetch` of `src/data/api.ts`, and a test
+allows no other `fetch`. A request has a time limit, which also covers the body:
+10 seconds for reading (`READ_LIMIT_MS`) and 15 seconds for a change
+(`CHANGE_LIMIT_MS`). A request over its limit fails as a network error does.
+`me()` of the player brings its own limit. The WebSockets have no part in this.
+
+A page that loads by itself loads again after a failure:
+
+| What                  | Loads again                                                |
+| --------------------- | ---------------------------------------------------------- |
+| games, friends, links | on its own interval, and on `online`                       |
+| stats, blocks         | on `online`, when the page becomes visible, and every 10 s |
+
+`useMyGames()` and `useStats()` set `noConnection` when the last load got no
+answer. Home then shows **No connection** while this is true of the games, which
+it loads every 10 seconds.
+
+### A start of a game without an answer
+
+A change that was cut off may still have arrived. `createGame`, `createGroup`
+and `searchOpponent` answer `no-answer` then. `guardedStart` of
+`src/data/lostStart.ts` runs these starts. After a `no-answer`, the next start
+first loads the games again:
+
+- A game that was not listed before the lost start: nothing starts, and the
+  player reads that a game may have been made. The next tap starts one.
+- The list does not load: nothing starts.
+- Otherwise the start runs.
+
+Invites need no such check: the server keeps at most one open invite for two
+players. This state is kept in memory only; after a reload the list of games
+shows what there is.
+
 ## Stats client
 
 `src/data/stats.ts` is the seam to the numbers and the games of the signed-in

@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ProfileId } from '@milestones/engine';
 
+import { NO_CONNECTION } from '../data/api';
 import { rememberFound } from '../data/found';
 import { TOO_MANY_GAMES } from '../data/friendGame';
+import { MAY_HAVE_MADE, guardedStart } from '../data/lostStart';
 import { usePlayer } from '../data/player';
 import { forgetSearch, rememberSearch } from '../data/search';
 import { useStatsClient } from '../data/stats';
@@ -36,7 +38,7 @@ export function useSearch(): {
   async function search(mode: ProfileId, race: boolean, onWaiting: () => void): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await client.search(mode, race);
+    const result = await guardedStart(client, () => client.search(mode, race));
     // Remembered also after the player left: the search waits all the same.
     if (result.ok) {
       if (result.reply.state === 'waiting') {
@@ -51,7 +53,13 @@ export function useSearch(): {
       if (result.reason === 'signed-out') return expire();
       setBusy(false);
       setMessage(
-        result.reason === 'too-many-games' ? TOO_MANY_GAMES : 'Could not search. Try again.',
+        result.reason === 'too-many-games'
+          ? TOO_MANY_GAMES
+          : result.reason === 'may-have-made'
+            ? MAY_HAVE_MADE
+            : result.reason === 'no-answer'
+              ? `${NO_CONNECTION}. Could not search. Try again.`
+              : 'Could not search. Try again.',
       );
       return;
     }

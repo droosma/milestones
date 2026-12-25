@@ -15,7 +15,7 @@ import {
   SearchReply,
 } from '@milestones/protocol';
 
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isSignedOut } from './api';
 import { sentInvite } from './invite';
 import { hasOpened } from './rematch';
 
@@ -24,7 +24,7 @@ export const SEARCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type SearchResult =
   | { ok: true; reply: SearchReply }
-  | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
+  | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' | 'no-answer' };
 
 export type StopSearchResult = 'stopped' | 'gone' | 'signed-out' | 'failed';
 
@@ -45,20 +45,20 @@ const searchBody = (mode: ProfileId, race?: boolean) => ({ mode, ...(race && { r
 
 export async function searchOpponent(mode: ProfileId, race?: boolean): Promise<SearchResult> {
   try {
-    const response = await fetch(apiUrl('/api/search'), json('POST', searchBody(mode, race)));
+    const response = await apiFetch('/api/search', json('POST', searchBody(mode, race)));
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 409) return { ok: false, reason: 'too-many-games' };
     if (!response.ok) return { ok: false, reason: 'failed' };
     return { ok: true, reply: SearchReply.parse(await response.json()) };
   } catch {
-    return { ok: false, reason: 'failed' };
+    return { ok: false, reason: 'no-answer' };
   }
 }
 
 /** `gone`: there is no such search, also once it found a game. */
 export async function stopSearch(mode: ProfileId, race?: boolean): Promise<StopSearchResult> {
   try {
-    const response = await fetch(apiUrl('/api/search'), json('DELETE', searchBody(mode, race)));
+    const response = await apiFetch('/api/search', json('DELETE', searchBody(mode, race)));
     if (isSignedOut(response)) return 'signed-out';
     if (response.status === 404) return 'gone';
     return response.ok ? 'stopped' : 'failed';
@@ -71,7 +71,7 @@ export async function stopSearch(mode: ProfileId, race?: boolean): Promise<StopS
 export async function blockPlayer(gameId: string, seat?: number): Promise<BlockResult> {
   try {
     const body = BlockRequest.parse({ gameId, seat });
-    const response = await fetch(apiUrl('/api/me/blocks'), json('POST', body));
+    const response = await apiFetch('/api/me/blocks', json('POST', body));
     if (isSignedOut(response)) return 'signed-out';
     if (response.status === 409) {
       const { error } = (await response.json()) as { error?: unknown };
@@ -85,7 +85,7 @@ export async function blockPlayer(gameId: string, seat?: number): Promise<BlockR
 
 /** The blocked players; null when signed out, throws when it failed. */
 export async function loadBlocks(): Promise<MyBlocks | null> {
-  const response = await fetch(apiUrl('/api/me/blocks'));
+  const response = await apiFetch('/api/me/blocks');
   if (isSignedOut(response)) return null;
   if (!response.ok) throw new Error(`/api/me/blocks answered HTTP ${response.status}`);
   return MyBlocks.parse(await response.json());
@@ -94,7 +94,7 @@ export async function loadBlocks(): Promise<MyBlocks | null> {
 /** Takes back the block with that id. One that is gone already counts. */
 export async function unblockPlayer(id: string): Promise<UnblockResult> {
   try {
-    const response = await fetch(apiUrl(`/api/me/blocks/${id}`), { method: 'DELETE' });
+    const response = await apiFetch(`/api/me/blocks/${id}`, { method: 'DELETE' });
     if (isSignedOut(response)) return 'signed-out';
     return response.ok || response.status === 404 ? 'unblocked' : 'failed';
   } catch {

@@ -192,6 +192,7 @@ describe('Play the bot', () => {
     await user.click(screen.getByRole('button', { name: /^Hard/ }));
 
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
+      signal: expect.any(AbortSignal),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'express', opponent: 'bot', level: 'hard' }),

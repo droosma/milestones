@@ -22,6 +22,7 @@ describe('sendInvite', () => {
 
     expect(await sendInvite('flip', 'f1', 'live')).toEqual({ ok: true, gameId: 'g1' });
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games`, {
+      signal: expect.any(AbortSignal),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'flip', friendshipId: 'f1' }),
@@ -83,6 +84,7 @@ describe('endInvite', () => {
 
     expect(await endInvite('g1')).toBe(result);
     expect(fetch).toHaveBeenCalledWith(`${location.origin}/api/games/g1/invite`, {
+      signal: expect.any(AbortSignal),
       method: 'DELETE',
     });
   });

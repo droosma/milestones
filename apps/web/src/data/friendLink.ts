@@ -4,7 +4,7 @@
 import { FriendLimit, FriendLink, FriendLinkId, FriendLinkView } from '@milestones/protocol';
 
 import { formatRoute } from '../router';
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isSignedOut } from './api';
 
 export type MakeLinkResult =
   { ok: true; link: FriendLink } | { ok: false; reason: 'too-many' | 'signed-out' | 'failed' };
@@ -26,7 +26,7 @@ export type AcceptLinkResult =
 const OWN_LINKS = '/api/me/friend-links';
 
 const post = (path: string, body: object, method = 'POST'): Promise<Response> =>
-  fetch(apiUrl(path), {
+  apiFetch(path, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -34,7 +34,7 @@ const post = (path: string, body: object, method = 'POST'): Promise<Response> =>
 
 export async function makeFriendLink(): Promise<MakeLinkResult> {
   try {
-    const response = await fetch(apiUrl(OWN_LINKS), { method: 'POST' });
+    const response = await apiFetch(OWN_LINKS, { method: 'POST' });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 409) return { ok: false, reason: 'too-many' };
     if (!response.ok) return { ok: false, reason: 'failed' };
@@ -61,13 +61,13 @@ export const renameFriendLink = (id: string, name: string): Promise<LinkChangeRe
   change(() => post(linkPath(id), { name }, 'PATCH'));
 
 export const extendFriendLink = (id: string): Promise<LinkChangeResult> =>
-  change(() => fetch(apiUrl(`${linkPath(id)}/extend`), { method: 'POST' }));
+  change(() => apiFetch(`${linkPath(id)}/extend`, { method: 'POST' }));
 
 export const stopFriendLink = (id: string): Promise<LinkChangeResult> =>
-  change(() => fetch(apiUrl(linkPath(id)), { method: 'DELETE' }));
+  change(() => apiFetch(linkPath(id), { method: 'DELETE' }));
 
 export const stopFriendLinks = (): Promise<LinkChangeResult> =>
-  change(() => fetch(apiUrl(OWN_LINKS), { method: 'DELETE' }));
+  change(() => apiFetch(OWN_LINKS, { method: 'DELETE' }));
 
 /** The id of the own working link with that code; null when there is none.
  *  Throws when there is no answer. */

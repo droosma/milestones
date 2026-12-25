@@ -3,7 +3,7 @@
 
 import type { MyGames, OpenGameItem } from '@milestones/protocol';
 
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isSignedOut } from './api';
 
 export type AcceptResult =
   | { ok: true; gameId: string }
@@ -12,12 +12,12 @@ export type AcceptResult =
 
 export type DeclineResult = 'declined' | 'signed-out' | 'failed';
 
-const path = (gameId: string): string => apiUrl(`/api/games/${gameId}/rematch`);
+const path = (gameId: string): string => `/api/games/${gameId}/rematch`;
 
 /** Accepts the request of the finished game `gameId`. */
 export async function acceptRematch(gameId: string): Promise<AcceptResult> {
   try {
-    const response = await fetch(path(gameId), { method: 'POST' });
+    const response = await apiFetch(path(gameId), { method: 'POST' });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 404) return { ok: false, reason: 'over' };
     if (response.status === 409) {
@@ -38,7 +38,7 @@ export async function acceptRematch(gameId: string): Promise<AcceptResult> {
 /** Declines it. A request that is over already counts as declined. */
 export async function declineRematch(gameId: string): Promise<DeclineResult> {
   try {
-    const response = await fetch(path(gameId), { method: 'DELETE' });
+    const response = await apiFetch(path(gameId), { method: 'DELETE' });
     if (isSignedOut(response)) return 'signed-out';
     return response.ok || response.status === 404 ? 'declined' : 'failed';
   } catch {

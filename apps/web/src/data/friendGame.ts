@@ -5,7 +5,7 @@ import { BOT_LEVELS, type BotLevel, type ProfileId } from '@milestones/engine';
 import { AlreadyInvited, type Pace, PlayerName } from '@milestones/protocol';
 
 import type { LinkWords } from '../router';
-import { apiUrl, isSignedOut } from './api';
+import { apiFetch, isSignedOut, NO_CONNECTION } from './api';
 
 /** The limit of open games (DESIGN.md 2). */
 export const MAX_OPEN_GAMES = 5;
@@ -21,7 +21,8 @@ export function validName(name: string): string | null {
 }
 
 export type CreateResult =
-  { ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
+  | { ok: true; gameId: string }
+  | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' | 'no-answer' };
 
 const botKey = (gameId: string): string => `milestones.bot.${gameId}`;
 
@@ -96,7 +97,7 @@ export async function createGame(
 ): Promise<CreateResult> {
   const opponent = level && 'bot';
   try {
-    const response = await fetch(apiUrl('/api/games'), {
+    const response = await apiFetch('/api/games', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -121,7 +122,7 @@ export async function createGame(
     }
     return { ok: true, gameId };
   } catch {
-    return { ok: false, reason: 'failed' };
+    return { ok: false, reason: 'no-answer' };
   }
 }
 
@@ -139,7 +140,13 @@ export type GroupResult =
   | { ok: true; gameId: string }
   | {
       ok: false;
-      reason: 'signed-out' | 'too-many-games' | 'not-a-friend' | 'already-invited' | 'failed';
+      reason:
+        | 'signed-out'
+        | 'too-many-games'
+        | 'not-a-friend'
+        | 'already-invited'
+        | 'failed'
+        | 'no-answer';
     };
 
 /** What the player reads when no group was made. */
@@ -150,6 +157,7 @@ export const GROUP_FAILED: Record<Exclude<GroupResult, { ok: true }>['reason'], 
   'already-invited':
     'You have an open invite with one of them already. Answer or cancel that one first.',
   failed: 'Could not create the game. Try again.',
+  'no-answer': `${NO_CONNECTION}. Could not create the game. Try again.`,
 };
 
 /** Creates the waiting room of a group with the signed-in player as the one who
@@ -163,7 +171,7 @@ export async function createGroup({
   race,
 }: GroupChoice): Promise<GroupResult> {
   try {
-    const response = await fetch(apiUrl('/api/games'), {
+    const response = await apiFetch('/api/games', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -186,6 +194,6 @@ export async function createGroup({
     if (bots?.length === seats - 1) rememberBotGame(gameId);
     return { ok: true, gameId };
   } catch {
-    return { ok: false, reason: 'failed' };
+    return { ok: false, reason: 'no-answer' };
   }
 }
