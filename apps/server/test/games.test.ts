@@ -85,6 +85,7 @@ describe('the finished games', () => {
         relaxed: 0,
         level: null,
         race: 0,
+        players: 2,
         hands: game.hands,
         seed: game.seed,
         rematch_of: game.rematchOf,

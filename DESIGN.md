@@ -44,6 +44,21 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
   minutes.
 - **Decided**: A player cannot play against their own account.
 - **Decided**: A player has at most 5 open games.
+- **Decided** (owner, 2026-12-24): a game can be for a group (section 4). Whoever
+  makes it chooses the number of seats and can invite friends. The search for an
+  opponent stays for two.
+- **Decided** (Chief of Staff, 2026-12-24): a game for a group starts in a
+  **waiting room** that shows who made it, who joined and who is invited.
+  Everybody with the link can take a free seat; an invited friend has a seat of
+  their own. The one who made it starts it with at least 2 players; it starts by
+  itself when every seat is taken. Before the start they can take back an invite,
+  remove somebody and add or remove a bot. A blocked player cannot join a group
+  with somebody who blocked them, and hears only that the game is full.
+- **Decided** (Chief of Staff, 2026-12-24): the result of a group gives the place
+  of everybody, by milestones and then points. A rematch opens a new waiting room
+  with the same settings, where everybody of the last game can come back.
+- **Proposed**: A live waiting room ends 10 minutes after the last player sat
+  down, an Anytime one after 7 days. Who was removed cannot sit again.
 
 ## 3. Cards
 
@@ -307,6 +322,20 @@ Live games:
 - **Decided**: A game without any move for 24 hours ends without a result: it is
   not saved, counts for nobody and frees the place of both players.
 
+Groups of three and more:
+
+- **Decided** (Chief of Staff, 2026-12-24): in a live game the cards are dealt at
+  the start, for everybody who is connected. Somebody who is not there within 15
+  seconds loses nothing and is taken out before the deal. In an Anytime game
+  nobody has to be online.
+- **Decided** (Chief of Staff, 2026-12-24): when the time of a turn is over, 60
+  seconds or 3 days, any other player may "go on without" that player: out, with
+  a loss and a strike. Nothing happens by itself. A resign takes out that player
+  only; the others go on. An idle game ends as of two. The game takes one of the
+  5 places of every player in it until they are out.
+- **Proposed**: One person with bots plays as against the bot: no clock. A game
+  that no person plays any more ends at once.
+
 Games against the bot (Decided):
 
 - **Decided** (owner, 2026-12-23): a player can play against the bot, without a
@@ -408,6 +437,10 @@ Both:
   them (section 8), cannot invite them or ask to be friends, is no longer their
   friend and is not told: their request reads as asked, as after a No. A friend
   link does not work between the two. Games that run go on.
+- **Decided** (Chief of Staff, 2026-12-24): a game for a group can invite
+  several friends, each with a seat of their own, under the same rules.
+  Notifications of a group: your turn, an invite, and the start of an Anytime
+  game.
 - **Decided** (owner, 2026-12-24): a player sees which friends are online.
 - **Decided** (Chief of Staff, 2026-12-24): a friend is "Online" (Milestones is
   open and visible on one of their devices) or "In a game" (online, and
@@ -580,6 +613,13 @@ people only. Of the games against the bot, the profile gets the number played,
 won and lost, apart, and the same per level of the bot (section 8). A finished game is saved with a mark that it was against
 the bot. The server gives this record; the screens follow in #480.
 
+**Decided** (Chief of Staff, 2026-12-24): games of three and more players count
+apart, with their own games and wins: the winner has a win, the others a loss.
+They are not in the win rate, the streak or the other numbers of games of two. A
+strike counts as always.
+
+**Proposed**: A group with only one person counts as a game against the bot.
+
 Ratings and the reliability score come with matchmaking. Until then, neither is
 shown.
 
@@ -640,6 +680,10 @@ the shuffle seed and the event log.
   matches what waits when a player with strikes is open to everybody.
 - The live searches are held by another `Matchmaker`, one for all of them, with
   a hibernating WebSocket each.
+- The waiting room of a group is a state of its `GameRoom` before the deal. A
+  running game has one path for moves, for 2 to 6 players.
+- For 6 connected players the rows written by a Durable Object are the tightest
+  free limit, about 30 long games a day ([numbers](docs/server.md#free-plan-for-6-players)).
 - An async game is the same `GameRoom`, idle between turns. Its state lives in
   the Durable Object's SQLite storage; an alarm fires at the deadline.
 - Push notifications use the Web Push standard with VAPID: the private key is a

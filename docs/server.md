@@ -105,14 +105,17 @@ A new migration must also become `NEWEST_MIGRATION` in `health.ts`;
 
 Creates a game room with the caller in seat 0. The request body is JSON:
 
-| Field          | Type            | Rule                                                       |
-| -------------- | --------------- | ---------------------------------------------------------- |
-| `mode`         | string          | `standard`, `express` or `flip`                            |
-| `friendshipId` | string, absent  | the [friend](#friends) to [invite](#game-invites), by id   |
-| `opponent`     | string, absent  | `bot`: a game against the [bot](#the-bot)                  |
-| `level`        | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only |
-| `pace`         | string, absent  | `live` (default) or `relaxed`, not with `opponent`         |
-| `race`         | boolean, absent | `true`: a [race](#race), in any mode and with any opponent |
+| Field           | Type            | Rule                                                       |
+| --------------- | --------------- | ---------------------------------------------------------- |
+| `mode`          | string          | `standard`, `express` or `flip`                            |
+| `friendshipId`  | string, absent  | the [friend](#friends) to [invite](#game-invites), by id   |
+| `opponent`      | string, absent  | `bot`: a game against the [bot](#the-bot)                  |
+| `level`         | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only |
+| `pace`          | string, absent  | `live` (default) or `relaxed`, not with `opponent`         |
+| `race`          | boolean, absent | `true`: a [race](#race), in any mode and with any opponent |
+| `seats`         | number, absent  | 3 or more: a [group](#groups); at most what the mode takes |
+| `friendshipIds` | list, absent    | friends to invite to a group                               |
+| `bots`          | list, absent    | a level for each seat of a group that the bot takes        |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -124,6 +127,9 @@ Answers:
 - `201` with `{ "gameId": string }`, the id of the `GameRoom` Durable Object.
 - `400` when the body is not JSON or breaks a rule above, holds both
   `friendshipId` and `opponent`, holds `level` without `opponent`, or asks for `relaxed` with `opponent`.
+  With `seats` of 3 or more it takes neither `opponent`, `level` nor
+  `friendshipId`, and `friendshipIds` and `bots` are fewer than `seats` together.
+  Without it, or with 2, it takes neither `friendshipIds` nor `bots`.
 - `401` when nobody is signed in.
 - `403` when a signed-in caller breaks the [origin rule](#origin-rule).
 - `404` with `{ "error": "not-a-friend" }` when `friendshipId` is not a
@@ -330,7 +336,8 @@ The numbers of the signed-in player, computed from their saved games. Answers:
   and `null` for the streak, the rates, the median and the averages. `bot` holds
   the games, wins and losses against the [bot](#the-bot) and `botLevels` the
   same for each level; every other number
-  counts the games against people only.
+  counts the games against people only. Games of three and more count in `group`
+  (games, wins, losses) and, for a strike, in `strikes`, and nowhere else.
 - `401` when nobody is signed in.
 
 ### `GET /api/me/games`
@@ -706,21 +713,21 @@ expired one, so a session whose cookie never comes back does not stay.
 Players, sessions, friendships, game invites, open games and finished games live in the D1 database `milestones`, bound as `DB` in
 `apps/server/wrangler.toml`. `apps/server/src/players.ts` is the player store.
 
-| Table                | Columns                                                                                                                                            | Holds                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`, `last_stranger_id`                                                            | one row per player                                                                 |
-| `identities`         | `provider`, `subject`, `player_id`                                                                                                                 | who signs in as a player; `provider` is `google` or `dev`                          |
-| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                                 | one row per [session](#sessions)                                                   |
-| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`                                      | one row per seated player of an [open game](#open-games)                           |
-| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level`, `race` | one row per finished game; `log` is the event log as gzip-compressed JSON          |
-| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                                       | one row per seat of a finished game; `player_id` is NULL when the account is gone  |
-| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `race`                                                                                      | one row per open [rematch request](#rematch-requests)                              |
-| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`, `race`                                                                           | one row per open [invite](#game-invites)                                           |
-| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                                  | one row per pair of [friends or request](#friends)                                 |
-| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                              | one row per [friend link](#friend-link)                                            |
-| `searches`           | `player_id`, `mode`, `race`, `asked_at`, `struck`, `game_id`                                                                                       | one row per waiting [search](#searches); `game_id` is set only while it is matched |
-| `blocks`             | `id`, `blocker_id`, `blocked_id`, `created_at`                                                                                                     | one row per blocked player                                                         |
-| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                                     | the wrong codes of a player in the hour                                            |
+| Table                | Columns                                                                                                                                                       | Holds                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `players`            | `id`, `name`, `name_chosen`, `created_at`, `show_online`, `seen_at`, `last_stranger_id`                                                                       | one row per player                                                                 |
+| `identities`         | `provider`, `subject`, `player_id`                                                                                                                            | who signs in as a player; `provider` is `google` or `dev`                          |
+| `sessions`           | `token_hash`, `player_id`, `created_at`, `seen_at`                                                                                                            | one row per [session](#sessions)                                                   |
+| `open_games`         | `game_id`, `player_id`, `mode`, `opened_at`, `moved_at`, `bot`, `relaxed`, `turn`, `ends_at`, `level`, `race`                                                 | one row per seated player of an [open game](#open-games)                           |
+| `games`              | `id`, `mode`, `started_at`, `ended_at`, `starter`, `winner`, `end_reason`, `hands`, `seed`, `rematch_of`, `log`, `bot`, `relaxed`, `level`, `race`, `players` | one row per finished game; `log` is the event log as gzip-compressed JSON          |
+| `game_players`       | `game_id`, `seat`, `player_id`, `ended_at`, `won`, `summary`                                                                                                  | one row per seat of a finished game; `player_id` is NULL when the account is gone  |
+| `rematch_invites`    | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `race`                                                                                                 | one row per open [rematch request](#rematch-requests)                              |
+| `game_invites`       | `game_id`, `asker_id`, `asked_id`, `mode`, `asked_at`, `relaxed`, `race`                                                                                      | one row per open [invite](#game-invites)                                           |
+| `friendships`        | `id`, `asker_id`, `asked_id`, `asked_at`, `state`                                                                                                             | one row per pair of [friends or request](#friends)                                 |
+| `friend_links`       | `code_hash`, `player_id`, `ends_at`, `id`, `name`, `made_at`, `joins`                                                                                         | one row per [friend link](#friend-link)                                            |
+| `searches`           | `player_id`, `mode`, `race`, `asked_at`, `struck`, `game_id`                                                                                                  | one row per waiting [search](#searches); `game_id` is set only while it is matched |
+| `blocks`             | `id`, `blocker_id`, `blocked_id`, `created_at`                                                                                                                | one row per blocked player                                                         |
+| `friend_link_misses` | `player_id`, `misses`, `since`                                                                                                                                | the wrong codes of a player in the hour                                            |
 
 The schema is in the SQL files of `apps/server/migrations/`, applied in the
 order of their numbers. Cloudflare can restore
@@ -909,6 +916,90 @@ deletion of an account.
 - When D1 fails at that moment, the room stays. A `DELETE` gets `503`, and an
   overdue invite is tried again after 5 seconds. The friend gets no seat
   meanwhile.
+
+## Groups
+
+A game of 3 to 6 seats (`POST /api/games` with `seats`; Express takes 3 at
+most) first has a waiting room in its `GameRoom`. `apps/server/src/lobby.ts`
+holds what it decides, `room.ts` does it. A game of two is as before.
+
+Every `join` of a waiting room gets `joined`, with `opponentName` null, and the
+`room` message, which is sent again to everybody after each change:
+
+| Field      | Meaning                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `gameId`   | the game                                                           |
+| `mode`     | `standard`, `express` or `flip`                                    |
+| `pace`     | `live` or `relaxed`, as chosen                                     |
+| `race`?    | `true`                                                             |
+| `size`     | the number of seats; `size - seats.length` are free                |
+| `you`      | the index of the receiver in `seats`                               |
+| `host`     | the index of who made the game, or null without a seat             |
+| `startsAt` | while a started live game waits: when it deals, epoch ms           |
+| `seats`    | `{ state: joined, invited or bot, name, connected, bot?, level? }` |
+
+- Whoever has the link takes a free seat. The seat of an invited friend is kept.
+  Who cannot sit gets `room-full` with "This game is full": no seat is free, the
+  host removed them, or a player who sits [blocked](#post-apimeblocks-and-delete-apimeblocks) them.
+- Only the host sends `start`, `addBot` and `removeSeat`; others get
+  `not-host`. `start` needs 2 seated players or bots (`too-few-players`), and
+  `addBot` a free seat (`no-free-seat`). A removed player's socket gets `removed`.
+- The game starts by itself when every seat is taken.
+- **Live:** when a seated player is not connected at the start, the room waits
+  15 seconds (`startsAt`). Then whoever is not there is taken out, without a
+  loss. With fewer than 2 left, it waits on and keeps the seat of the host.
+  Only invited players can still sit during the wait.
+- **Anytime,** and one person with bots: dealt at the start.
+- At the deal every socket gets `joined` again, because seats can have moved,
+  and the invites that are left end.
+- `POST /api/games/:id/invite` accepts an Anytime invite (`409`
+  `room-full` when the game is full for the player). `DELETE` on it declines an
+  invite or leaves the seat, and for the host ends the game.
+- The invites end after 10 minutes or 7 days, as of two. A live waiting room
+  ends 10 minutes after the last player sat down, an Anytime one 7 days after it
+  was made.
+
+In the running game:
+
+- `claimTimeout` by any player who still plays means "go on without": the
+  player on turn is out, with a loss and a strike. `resign` takes out the
+  sender. The others go on; the last one left wins. A game that no person plays
+  any more ends at once, with a bot as the winner.
+- Who is out keeps their socket and view, and no longer has the game among their
+  open games.
+- One person with bots is a game against the bot: no clock, no strike, counted in
+  `bot`. With two or more people the clock of the pace holds, and the bots move 1
+  second apart.
+- `gameOver` has `places` by seat: the winner first, then by milestones, then by
+  points; equal seats share a place.
+- `POST /api/games/:id/friend` and blocking answer `404` for three and more:
+  there is no one opponent.
+
+**Rematch:** the first `rematch` of a group opens a new waiting room with the
+same mode, pace, race, size and bots. The sender is its host, and everybody else
+of the last game has a kept seat. `gameOver` names it in `rematchGameId`, and the
+others get a [rematch request](#rematch-requests): accepting answers with that
+game, declining frees the seat.
+
+### Free plan for 6 players
+
+Simulated with the bot, a game of 6 takes about 400 to 950 moves in 120 to 410
+turns (Standard 600 to 950 moves, Flip 400 to 500, a Standard race 580 to 900).
+
+| Per live game of 6          | About            | Free plan a day | Games a day |
+| --------------------------- | ---------------- | --------------- | ----------- |
+| Durable Object requests     | 60 (messages/20) | 100,000         | 1,600       |
+| Durable Object rows written | 3,000 (3 a move) | 100,000         | 33          |
+| D1 rows written (2 a turn)  | 900              | 100,000         | 110         |
+
+- The sockets hibernate, so 6 connected players cost no duration while nobody
+  moves. Messages to the players are free.
+- The rows written of the Durable Object are the limit: about 30 long games of 6
+  a day, shared with all other games.
+- A live group writes only the rows of who had and who has the turn, and all of
+  them once an hour. An Anytime group writes a row for each player at every turn
+  (about 2,400 a game, spread over its days), so that each list of games is
+  right.
 
 ## Race
 
@@ -1221,8 +1312,8 @@ the line of that change, and after a change that went out also the summary of
 the hand, until it joins again. `tookBack` is in no list of a `state`, so that
 `state` still parses.
 
-A player index (`seat`, `you`, `player`, `owner`, `winner`, `starter`) is `0`
-or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
+A player index (`seat`, `you`, `player`, `owner`, `winner`, `starter`, `host`)
+is `0` to `5`, and `0` or `1` in a game of two. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 `coral`. `?` marks an optional field.
 
 ### Client messages
@@ -1241,6 +1332,9 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 | `rematch`       | none                                                    | ask for a rematch                                  |
 | `react`         | `reaction`: id of a [quick reaction](#quick-reactions)  | send a reaction to both players                    |
 | `visibility`    | `hidden`: whether the page is hidden                    | a hidden page does not have the game open          |
+| `start`         | none                                                    | start the game of a [waiting room](#groups)        |
+| `addBot`        | `level`?                                                | give a free seat of a waiting room to the bot      |
+| `removeSeat`    | `seat`: index in the `room` message                     | free that seat of a waiting room                   |
 
 - `layDown`: a meld group is `{ cardIds: number[], runStart?: number }`.
 - `hit`: `cardId` is a number, `meldIndex` is an integer of 0 or more, and
@@ -1252,7 +1346,8 @@ or `1`. A `side` is `color` or `wild`. A color is `amber`, `teal`, `violet` or
 
 A seat (`player`, `owner`, `starter`, `winner`, `from`) is a number from 0 to 5.
 Every list per seat (`seats`, `view.players`, `rematchVotes`, each entry of
-`handPenalties`) holds 2 to 6 entries. A room has 2 seats for now.
+`handPenalties`) holds 2 to 6 entries. The `seats` of a `room` message are its
+own: see [Groups](#groups).
 
 #### `joined`
 

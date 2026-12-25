@@ -1,0 +1,541 @@
+// A game for a group (DESIGN.md sections 4, 6 and 7), through the API.
+import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { type PlayerIndex, chooseAction, viewFor } from '@milestones/engine';
+import { MyGames, PlayerStats, type ServerMessage } from '@milestones/protocol';
+
+import { addBlock } from '../src/blocks.js';
+import { LIVE_JOIN_MS, RELAXED_TURN_MS } from '../src/clock.js';
+import { askFriend } from '../src/friends.js';
+import { listOpenGames } from '../src/openGames.js';
+import { deletePlayer } from '../src/players.js';
+import {
+  ORIGIN,
+  START,
+  type SignedIn,
+  connectAs,
+  nextOf,
+  readLog,
+  readStorage,
+  setClock,
+  signIn,
+} from './helpers.js';
+
+const GAME_TIMEOUT_MS = 180_000;
+
+let now = START;
+const advance = (ms: number) => setClock((now += ms));
+
+afterEach(() => vi.restoreAllMocks());
+
+type Client = Awaited<ReturnType<typeof connectAs>>;
+
+const post = (player: SignedIn, path: string, body?: unknown, method = 'POST') =>
+  SELF.fetch(`${ORIGIN}${path}`, {
+    method,
+    headers: { cookie: player.cookie, origin: ORIGIN },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+
+const get = async (player: SignedIn, path: string) =>
+  (await SELF.fetch(`${ORIGIN}${path}`, { headers: { cookie: player.cookie } })).json();
+
+const myGames = async (player: SignedIn) => MyGames.parse(await get(player, '/api/me/games'));
+const myStats = async (player: SignedIn) => PlayerStats.parse(await get(player, '/api/me/stats'));
+
+/** Sets the clock first: a session from an earlier time would be over. */
+const players = (...names: string[]) => {
+  setClock((now = START));
+  return Promise.all(names.map((name) => signIn(name)));
+};
+
+async function group(host: SignedIn, body: Record<string, unknown>) {
+  const response = await post(host, '/api/games', { mode: 'express', seats: 3, ...body });
+  expect(response.status).toBe(201);
+  const { gameId } = await response.json<{ gameId: string }>();
+  return { gameId, stub: env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId)) };
+}
+
+type Group = Awaited<ReturnType<typeof group>>;
+
+/** Reads `client` until a message of that type. */
+async function until<T extends ServerMessage['type']>(client: Client, type: T) {
+  for (;;) {
+    const message = await client.next();
+    if (message.type === type) {
+      return message as Extract<ServerMessage, { type: T }>;
+    }
+  }
+}
+
+async function join({ gameId }: Group, player: SignedIn) {
+  const client = await connectAs(gameId, player);
+  client.join();
+  await until(client, 'joined');
+  return client;
+}
+
+const send = (client: Client, message: unknown) => client.send(JSON.stringify(message));
+
+async function friendOf(host: SignedIn, friend: SignedIn): Promise<string> {
+  await askFriend(env.DB, host.id, friend.id, 0);
+  await askFriend(env.DB, friend.id, host.id, 0);
+  const row = await env.DB.prepare('SELECT id FROM friendships WHERE asker_id = ? AND asked_id = ?')
+    .bind(host.id, friend.id)
+    .first<{ id: string }>();
+  return row!.id;
+}
+
+/** A group of these players, all joined and dealt. */
+async function dealt(names: string[], body: Record<string, unknown> = {}) {
+  const who = await players(...names);
+  const room = await group(who[0]!, { seats: names.length, ...body });
+  const clients: Client[] = [];
+  for (const player of who) {
+    clients.push(await join(room, player));
+  }
+  for (const client of clients) {
+    await until(client, 'state');
+  }
+  return { ...room, who, clients };
+}
+
+const open = async ({ id }: SignedIn) =>
+  (await listOpenGames(env.DB, id, Date.now())).map(({ gameId }) => gameId);
+
+/** Plays the game to its end: `chooseAction` moves for every person through
+ *  their socket, and the alarm for every bot. `clients` are by seat; who has
+ *  none is gone on without once their time is over. */
+async function playOut(room: Group, clients: (Client | undefined)[]) {
+  let moves = 0;
+  let seen = (await readLog(room.stub)).length;
+  for (;;) {
+    const { game, room: stored } = await readStorage(room.stub);
+    if (game!.state.status === 'finished') {
+      return moves;
+    }
+    const seat = game!.state.current;
+    if (stored.seats[seat]!.bot) {
+      advance(1000);
+      await runDurableObjectAlarm(room.stub);
+    } else {
+      const client = clients[seat]!;
+      send(client, chooseAction(viewFor(game!.state, seat)));
+      // The state of this move; earlier ones of others are skipped.
+      for (;;) {
+        const message = await client.next();
+        expect(message.type).not.toBe('error');
+        if (message.type === 'state' && (await readLog(room.stub)).length > seen) {
+          break;
+        }
+      }
+    }
+    seen = (await readLog(room.stub)).length;
+    moves += 1;
+  }
+}
+
+/** No frame holds the hand, or a card drawn from the pile, of another seat. */
+function expectNoOtherHand(client: Client) {
+  let you: PlayerIndex | undefined;
+  for (const frame of client.frames) {
+    const message = JSON.parse(frame) as ServerMessage;
+    if (message.type === 'state') {
+      you = message.view.you;
+      for (const player of message.view.players) {
+        expect(Object.keys(player)).not.toContain('hand');
+      }
+    }
+    if (message.type === 'events') {
+      for (const event of message.events) {
+        if (event.type === 'drew' && event.source === 'pile' && event.player !== you) {
+          expect(event.cardId).toBeUndefined();
+        }
+      }
+    }
+  }
+}
+
+describe('the waiting room', () => {
+  it('shows who joined and who is invited, and lets only its maker manage it', async () => {
+    const [ana, bo, cy, di] = await players('Ana', 'Bo', 'Cy', 'Di');
+    const friendshipId = await friendOf(ana!, cy!);
+    const room = await group(ana!, { mode: 'standard', seats: 4, friendshipIds: [friendshipId] });
+    expect((await myGames(cy!)).invites).toMatchObject([{ gameId: room.gameId, opponent: 'Ana' }]);
+
+    const host = await connectAs(room.gameId, ana!);
+    host.join();
+    expect(await nextOf(host, 'joined')).toMatchObject({ seat: 0, opponentName: null });
+    expect(await nextOf(host, 'room')).toMatchObject({
+      size: 4,
+      you: 0,
+      host: 0,
+      seats: [
+        { state: 'joined', name: 'Ana', connected: true },
+        { state: 'invited', name: 'Cy' },
+      ],
+    });
+    send(host, { type: 'start' });
+    expect(await nextOf(host, 'error')).toMatchObject({ code: 'too-few-players' });
+
+    const guest = await join(room, bo!);
+    send(guest, { type: 'start' });
+    expect(await until(guest, 'error')).toMatchObject({ code: 'not-host' });
+
+    send(host, { type: 'addBot', level: 'hard' });
+    await until(host, 'room');
+    await until(host, 'room');
+    // Bo, the bot and the seat kept for Cy: Di finds no seat.
+    const late = await connectAs(room.gameId, di!);
+    late.join();
+    expect(await nextOf(late, 'error')).toMatchObject({
+      code: 'room-full',
+      message: 'This game is full',
+    });
+    send(host, { type: 'addBot' });
+    expect(await until(host, 'error')).toMatchObject({ code: 'no-free-seat' });
+
+    // Removes Bo, then takes back the invite of Cy.
+    send(host, { type: 'removeSeat', seat: 1 });
+    expect(await until(guest, 'error')).toMatchObject({ code: 'removed' });
+    expect(await open(bo!)).toEqual([]);
+    await until(host, 'room');
+    send(host, { type: 'removeSeat', seat: 2 });
+    expect((await until(host, 'room')).seats.map(({ state }) => state)).toEqual(['joined', 'bot']);
+    expect((await myGames(cy!)).invites).toEqual([]);
+    send(host, { type: 'removeSeat', seat: 1 });
+    expect((await until(host, 'room')).seats).toHaveLength(1);
+
+    const again = await connectAs(room.gameId, bo!);
+    again.join();
+    expect(await nextOf(again, 'error')).toMatchObject({ code: 'room-full' });
+  });
+
+  it('gives the last seat to one of two, and starts when every seat is taken', async () => {
+    const [ana, bo, cy, di] = await players('Ana', 'Bo', 'Cy', 'Di');
+    const room = await group(ana!, {});
+    const host = await join(room, ana!);
+    await join(room, bo!);
+    const last = [await connectAs(room.gameId, cy!), await connectAs(room.gameId, di!)];
+    last.forEach((client) => client.join());
+
+    const answers = await Promise.all(last.map((client) => client.next()));
+
+    expect(answers.map(({ type }) => type).toSorted()).toEqual(['error', 'joined']);
+    expect((await until(host, 'state')).view.players).toHaveLength(3);
+  });
+
+  it('keeps a blocked player out, who only hears that the game is full', async () => {
+    const [ana, bo, cy] = await players('Ana', 'Bo', 'Cy');
+    const room = await group(ana!, {});
+    await join(room, bo!);
+    await addBlock(env.DB, bo!.id, cy!.id, 0);
+
+    const blocked = await connectAs(room.gameId, cy!);
+    blocked.join();
+
+    expect(await nextOf(blocked, 'error')).toEqual({
+      type: 'error',
+      code: 'room-full',
+      message: 'This game is full',
+    });
+    expect(await open(cy!)).toEqual([]);
+  });
+
+  it('takes out who is not there 15 seconds after the start, without a loss', async () => {
+    const [ana, bo, cy] = await players('Ana', 'Bo', 'Cy');
+    const room = await group(ana!, { mode: 'standard', seats: 4 });
+    const host = await join(room, ana!);
+    await join(room, bo!);
+    const gone = await join(room, cy!);
+    gone.close();
+    await vi.waitFor(async () =>
+      expect((await readStorage(room.stub)).room.seats[2]!.connected).toBe(false),
+    );
+
+    send(host, { type: 'start' });
+    for (;;) {
+      if ((await until(host, 'room')).startsAt === START + LIVE_JOIN_MS) break;
+    }
+    expect((await readStorage(room.stub)).game).toBeUndefined();
+    advance(LIVE_JOIN_MS);
+    await runDurableObjectAlarm(room.stub);
+
+    expect((await until(host, 'state')).view.players).toHaveLength(2);
+    expect(await open(cy!)).toEqual([]);
+    expect((await myStats(cy!)).strikes).toBe(0);
+  });
+
+  it('ends with the invites when its maker takes it back', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    const room = await group(ana!, { friendshipIds: [await friendOf(ana!, bo!)] });
+
+    const response = await post(ana!, `/api/games/${room.gameId}/invite`, undefined, 'DELETE');
+
+    expect(response.status).toBe(204);
+    expect(await open(ana!)).toEqual([]);
+    expect((await myGames(bo!)).invites).toEqual([]);
+  });
+
+  it('refuses fields that do not fit', async () => {
+    const [ana] = await players('Ana');
+    for (const body of [
+      { mode: 'express', seats: 4 },
+      { mode: 'standard', seats: 7 },
+      { mode: 'standard', bots: ['easy'] },
+      { mode: 'standard', seats: 3, bots: ['easy', 'easy', 'easy'] },
+      { mode: 'standard', seats: 3, opponent: 'bot' },
+    ]) {
+      expect((await post(ana!, '/api/games', body)).status).toBe(400);
+    }
+  });
+});
+
+describe('a whole game of a group', () => {
+  it(
+    'of 3, live, with a reconnect, places and group stats',
+    async () => {
+      const table = await dealt(['Ana', 'Bo', 'Cy']);
+      table.clients[1]!.close();
+      await vi.waitFor(async () =>
+        expect((await readStorage(table.stub)).room.seats[1]!.connected).toBe(false),
+      );
+      table.clients[1] = await join(table, table.who[1]!);
+      await until(table.clients[1], 'state');
+
+      await playOut(table, table.clients);
+
+      const over = await until(table.clients[0]!, 'gameOver');
+      expect(over.places).toHaveLength(3);
+      expect(over.places![over.winner]).toBe(1);
+      table.clients.forEach(expectNoOtherHand);
+      for (const [seat, player] of table.who.entries()) {
+        await vi.waitFor(async () => expect((await myStats(player)).group.games).toBe(1));
+        const stats = await myStats(player);
+        expect(stats.group.wins).toBe(seat === over.winner ? 1 : 0);
+        expect(stats).toMatchObject({ total: { games: 0 }, winRate: null, streak: null });
+        expect(await open(player)).toEqual([]);
+        const [finished] = (await myGames(player)).finished;
+        expect(finished).toMatchObject({ players: 3, friend: 'none' });
+      }
+    },
+    GAME_TIMEOUT_MS,
+  );
+
+  it(
+    'of 6',
+    async () => {
+      const table = await dealt(['Ana', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'], {
+        mode: 'flip',
+        race: true,
+      });
+
+      const moves = await playOut(table, table.clients);
+
+      console.info(`a game of 6 (flip, race): ${moves} moves`);
+      expect((await until(table.clients[5]!, 'gameOver')).places).toHaveLength(6);
+      table.clients.forEach(expectNoOtherHand);
+    },
+    GAME_TIMEOUT_MS,
+  );
+
+  it.each(['live', 'relaxed'])(
+    'of two people and two bots, %s',
+    async (pace) => {
+      const [ana, bo] = await players('Ana', 'Bo');
+      const room = await group(ana!, {
+        mode: 'standard',
+        seats: 4,
+        bots: ['normal', 'hard'],
+        pace,
+        race: true,
+      });
+      const clients = [undefined, undefined, undefined, undefined] as (Client | undefined)[];
+      // The bots sit from the start, so the people are seats 0 and 3.
+      clients[0] = await join(room, ana!);
+      clients[3] = await join(room, bo!);
+      await until(clients[0], 'state');
+      await until(clients[3], 'state');
+
+      await playOut(room, clients);
+
+      await vi.waitFor(async () => expect((await myStats(bo!)).group.games).toBe(1));
+    },
+    GAME_TIMEOUT_MS,
+  );
+
+  it(
+    'of one person and two bots has no clock and counts as a bot game',
+    async () => {
+      const [ana] = await players('Ana');
+      const room = await group(ana!, { bots: ['easy', 'easy'], race: true });
+      const host = await join(room, ana!);
+      expect((await until(host, 'state')).deadline).toBeNull();
+      expect((await myGames(ana!)).open).toMatchObject([{ bot: true, yourTurn: true }]);
+
+      await playOut(room, [host]);
+
+      await vi.waitFor(async () => expect((await myStats(ana!)).bot.games).toBe(1));
+      expect((await myStats(ana!)).group.games).toBe(0);
+    },
+    GAME_TIMEOUT_MS,
+  );
+
+  it('ends when its only person resigns', async () => {
+    const [ana] = await players('Ana');
+    const room = await group(ana!, { bots: ['easy', 'easy'] });
+    const host = await join(room, ana!);
+    await until(host, 'state');
+
+    send(host, { type: 'resign' });
+
+    expect((await until(host, 'gameOver')).winner).not.toBe(0);
+    expect((await readStorage(room.stub)).game!.state.status).toBe('finished');
+  });
+});
+
+describe('a player who leaves or does not respond', () => {
+  it(
+    'is gone on without, with a loss and a strike, and the others play on',
+    async () => {
+      const table = await dealt(['Ana', 'Bo', 'Cy']);
+      const absent = (await readStorage(table.stub)).game!.state.current;
+      const claimer = table.clients[(absent + 1) % 3]!;
+      send(claimer, { type: 'claimTimeout' });
+      expect(await nextOf(claimer, 'error')).toMatchObject({ code: 'claim-too-early' });
+      advance(60_000);
+
+      send(claimer, { type: 'claimTimeout' });
+
+      const state = await until(claimer, 'state');
+      expect(state.view.players[absent]!.out).toBe(true);
+      expect(state.view.status).toBe('playing');
+      await vi.waitFor(async () => expect(await open(table.who[absent]!)).toEqual([]));
+      expect(await open(table.who[(absent + 1) % 3]!)).toEqual([table.gameId]);
+
+      // Who is out cannot move or claim any more.
+      send(table.clients[absent]!, { type: 'resign' });
+      expect(await until(table.clients[absent]!, 'error')).toMatchObject({ code: 'player-out' });
+
+      // Their account can go while the others play.
+      await deletePlayer(env.DB, table.who[absent]!.id);
+      await playOut(table, table.clients);
+      for (const [seat, player] of table.who.entries()) {
+        if (seat === absent) continue;
+        await vi.waitFor(async () => expect((await myStats(player)).group.games).toBe(1));
+        expect((await myStats(player)).strikes).toBe(0);
+      }
+    },
+    GAME_TIMEOUT_MS,
+  );
+
+  it('counts one strike, and the last one left wins after two in a row', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const first = (await readStorage(table.stub)).game!.state.current;
+    const second = ((first + 1) % 3) as PlayerIndex;
+    const third = (first + 2) % 3;
+    const winner = table.clients[third]!;
+    advance(60_000);
+    send(winner, { type: 'claimTimeout' });
+    await until(winner, 'state');
+    const { deadline } = (await readStorage(table.stub)).game!;
+    expect(deadline).toBe(now + 60_000);
+
+    send(table.clients[second]!, { type: 'resign' });
+
+    expect((await until(winner, 'gameOver')).winner).toBe(third);
+    await vi.waitFor(async () => expect((await myStats(table.who[first]!)).strikes).toBe(1));
+    expect((await myStats(table.who[second]!)).strikes).toBe(0);
+    expect((await myStats(table.who[third]!)).group.wins).toBe(1);
+  });
+
+  it('leaves the clock of the turn when they resign out of turn', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const current = (await readStorage(table.stub)).game!.state.current;
+    const other = table.clients[(current + 1) % 3]!;
+    advance(70_000);
+
+    send(other, { type: 'resign' });
+    await until(other, 'state');
+
+    expect((await readStorage(table.stub)).game!.deadline).toBe(START + 60_000);
+  });
+
+  it('is gone on without in an Anytime game after 3 days, with nobody online', async () => {
+    const [ana, bo, cy] = await players('Ana', 'Bo', 'Cy');
+    const friendshipIds = [await friendOf(ana!, bo!), await friendOf(ana!, cy!)];
+    const room = await group(ana!, { pace: 'relaxed', friendshipIds });
+    for (const friend of [bo!, cy!]) {
+      expect((await post(friend, `/api/games/${room.gameId}/invite`)).status).toBe(200);
+    }
+    const { game } = await readStorage(room.stub);
+    expect(game!.state.players).toHaveLength(3);
+    const everybody = [ana!, bo!, cy!];
+    const current = game!.state.current;
+    advance(RELAXED_TURN_MS);
+
+    const other = await join(room, everybody[(current + 1) % 3]!);
+    send(other, { type: 'claimTimeout' });
+
+    expect((await until(other, 'state')).view.status).toBe('playing');
+    await vi.waitFor(async () => expect(await open(everybody[current]!)).toEqual([]));
+    expect((await myGames(everybody[(current + 1) % 3]!)).open).toHaveLength(1);
+  });
+
+  it('gets the full time again after a deploy, and the game goes on', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const current = (await readStorage(table.stub)).game!.state.current;
+    await runInDurableObject(table.stub, async (_room, { storage }) => {
+      const room = (await storage.get<{ seats: { version: string }[] }>('room'))!;
+      room.seats[current]!.version = 'before';
+      await storage.put('room', room);
+    });
+    advance(30_000);
+
+    table.clients[current]!.close();
+
+    await vi.waitFor(async () =>
+      expect((await readStorage(table.stub)).game!.deadline).toBe(now + 60_000),
+    );
+  });
+});
+
+describe('the rematch of a group', () => {
+  it('opens a waiting room where everybody can come back', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const [ana, bo, cy] = table.who as [SignedIn, SignedIn, SignedIn];
+    send(table.clients[0]!, { type: 'resign' });
+    await until(table.clients[1]!, 'state');
+    send(table.clients[1]!, { type: 'resign' });
+    await until(table.clients[2]!, 'gameOver');
+    await vi.waitFor(async () => expect(await open(cy)).toEqual([]));
+
+    send(table.clients[2]!, { type: 'rematch' });
+    const { rematchGameId, rematchVotes } = await until(table.clients[2]!, 'gameOver');
+
+    expect(rematchVotes).toEqual([false, false, true]);
+    await vi.waitFor(async () => expect((await myGames(ana)).rematches).toHaveLength(1));
+    const own = await post(cy, `/api/games/${table.gameId}/rematch`, undefined, 'DELETE');
+    expect(own.status).toBe(404);
+    const accepted = await post(ana, `/api/games/${table.gameId}/rematch`);
+    expect(await accepted.json()).toEqual({ gameId: rematchGameId });
+    const declined = await post(bo, `/api/games/${table.gameId}/rematch`, undefined, 'DELETE');
+    expect(declined.status).toBe(204);
+    expect((await myGames(bo)).rematches).toEqual([]);
+
+    const next = { ...table, gameId: rematchGameId! };
+    const back = await connectAs(next.gameId, ana);
+    back.join();
+    await until(back, 'joined');
+    expect(await until(back, 'room')).toMatchObject({
+      size: 3,
+      seats: [
+        { state: 'joined', name: 'Cy' },
+        { state: 'joined', name: 'Ana' },
+      ],
+    });
+    expect((await myGames(ana)).rematches).toEqual([]);
+  });
+});

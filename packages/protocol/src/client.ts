@@ -7,6 +7,7 @@
 import { type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
+import { BotLevel } from './account.js';
 import { PlayerIndex } from './seats.js';
 
 /** The name rule of a display name: trimmed, then 1 to 20 characters. */
@@ -97,6 +98,22 @@ export const Visibility = z.object({
   hidden: z.boolean(),
 });
 
+/** In the waiting room of a group: the one who made it starts the game. */
+export const Start = z.object({ type: z.literal('start') });
+
+/** In the waiting room: the one who made it adds a bot to a free seat. */
+export const AddBot = z.object({
+  type: z.literal('addBot'),
+  level: BotLevel.optional(),
+});
+
+/** In the waiting room: the one who made it frees a seat of the `room`
+ *  message: removes a player or a bot, or takes back an invite. */
+export const RemoveSeat = z.object({
+  type: z.literal('removeSeat'),
+  seat: PlayerIndex,
+});
+
 export const ClientMessage = z.discriminatedUnion('type', [
   Join,
   Draw,
@@ -110,12 +127,16 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Rematch,
   React,
   Visibility,
+  Start,
+  AddBot,
+  RemoveSeat,
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
 /** The client messages that carry a game intent: everything except `join`,
- *  `claimTimeout`, `rematch`, `react` and `visibility`, which the server handles itself. Every intent has the same
+ *  `claimTimeout`, `rematch`, `react`, `visibility` and those of the waiting
+ *  room, which the server handles itself. Every intent has the same
  *  shape as the engine `Action`; the type-level test in client.test.ts keeps
  *  the two in step. */
 export type Intent = Exclude<
@@ -125,6 +146,9 @@ export type Intent = Exclude<
   | { type: 'rematch' }
   | { type: 'react' }
   | { type: 'visibility' }
+  | { type: 'start' }
+  | { type: 'addBot' }
+  | { type: 'removeSeat' }
 >;
 
 /** Parses one raw WebSocket frame into a `ClientMessage`. `bad-json` when

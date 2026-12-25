@@ -26,11 +26,15 @@ export async function isStruck(db: D1Database, playerId: string): Promise<boolea
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS strikes FROM (
-         SELECT mine.won, games.end_reason AS reason
+         -- In a group, the strike is that of the seat, not of the result.
+         SELECT CASE
+           WHEN games.players > 2 THEN json_extract(mine.summary, '$.timeouts') > 0
+           ELSE mine.won = 0 AND games.end_reason IN ('timeout-forfeit', 'abandon')
+         END AS struck
          FROM game_players mine JOIN games ON games.id = mine.game_id AND games.bot = 0
          WHERE mine.player_id = ?
          ORDER BY mine.ended_at DESC, mine.game_id LIMIT ?
-       ) WHERE won = 0 AND reason IN ('timeout-forfeit', 'abandon')`,
+       ) WHERE struck`,
     )
     .bind(playerId, STRIKE_GAMES)
     .first<{ strikes: number }>();

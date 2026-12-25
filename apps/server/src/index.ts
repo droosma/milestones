@@ -1,4 +1,11 @@
-import { BOT_LEVELS, PROFILES, type ProfileId } from '@milestones/engine';
+import {
+  BOT_LEVELS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  PROFILES,
+  type ProfileId,
+  getProfile,
+} from '@milestones/engine';
 import { type AlreadyInvited, LiveSearchQuery } from '@milestones/protocol';
 import { z } from 'zod';
 
@@ -24,11 +31,12 @@ import { inviteTtlMs } from './clock.js';
 import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
-import type { Player } from './players.js';
+import { type Player, getPlayer } from './players.js';
 import { notify } from './push.js';
 import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
 import { changeBlock, deleteBlock, deleteSearch, getMyBlocks, postSearch } from './searchRoutes.js';
 import type { AnswerBody, InitBody } from './room.js';
+import type { Group } from './storage.js';
 
 export { Matchmaker } from './matchmaker.js';
 export { GameRoom } from './room.js';
@@ -46,7 +54,43 @@ const CreateGame = z.object({
   pace: z.enum(['live', 'relaxed']).optional(),
   /** The first through all milestones wins, without penalty points. */
   race: z.boolean().optional(),
+  /** With 3 or more, a game for a group, which first has a waiting room. */
+  seats: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS).optional(),
+  /** Friends of a group to invite, by friendship. */
+  friendshipIds: z
+    .array(z.string())
+    .max(MAX_PLAYERS - 1)
+    .optional(),
+  /** Seats of a group for the bot, by level. */
+  bots: z
+    .array(z.enum(BOT_LEVELS))
+    .max(MAX_PLAYERS - 1)
+    .optional(),
 });
+
+type CreateBody = z.infer<typeof CreateGame>;
+
+/** Whether the fields of a new game fit together. */
+function validGame({ mode, opponent, level, pace, friendshipId, ...body }: CreateBody): boolean {
+  const { seats = MIN_PLAYERS, friendshipIds = [], bots = [] } = body;
+  const others = friendshipIds.length + bots.length;
+  if (seats === MIN_PLAYERS) {
+    return (
+      others === 0 &&
+      !(opponent && friendshipId !== undefined) &&
+      !(level && !opponent) &&
+      !(pace === 'relaxed' && opponent)
+    );
+  }
+  return (
+    !opponent &&
+    !level &&
+    friendshipId === undefined &&
+    seats <= getProfile(mode).maxPlayers &&
+    others < seats &&
+    new Set(friendshipIds).size === friendshipIds.length
+  );
+}
 
 const unavailable = () => Response.json({ error: 'unavailable' }, { status: 503 });
 
@@ -60,6 +104,77 @@ async function forgetNewGame(env: Env, gameId: string): Promise<void> {
   }
 }
 
+/** Creates the waiting room of a group, with the player in seat 0, and invites
+ *  the friends. */
+async function createGroup(
+  env: Env,
+  player: Player,
+  ctx: ExecutionContext,
+  { mode, seats, friendshipIds = [], bots = [], ...body }: CreateBody,
+): Promise<Response> {
+  const id = env.GAME_ROOM.newUniqueId();
+  const gameId = id.toString();
+  const pace = body.pace === 'relaxed' ? ('relaxed' as const) : undefined;
+  const relaxed = pace === 'relaxed';
+  const race = body.race ? (true as const) : undefined;
+  const invited: Group['invited'] = [];
+  for (const friendshipId of friendshipIds) {
+    const friendId = await friendById(env.DB, friendshipId, player.id);
+    const friend = friendId === null ? null : await getPlayer(env.DB, friendId);
+    if (!friend) {
+      return Response.json({ error: 'not-a-friend' }, { status: 404 });
+    }
+    invited.push({ playerId: friend.id, name: friend.name });
+  }
+  const openedAt = Date.now();
+  try {
+    const endsAt = relaxed ? openedAt + inviteTtlMs(pace) : undefined;
+    const row = { gameId, playerId: player.id, mode, openedAt, relaxed, race, endsAt };
+    if (!(await claimOpenGame(env.DB, row))) {
+      return Response.json({ error: 'too-many-games' }, { status: 409 });
+    }
+    for (const { playerId: askedId } of invited) {
+      const invite = { gameId, askerId: player.id, askedId, mode, askedAt: openedAt };
+      const open = await addGameInvite(env.DB, { ...invite, relaxed, race });
+      if (open !== null) {
+        await forgetNewGame(env, gameId);
+        const refused: AlreadyInvited = { error: 'already-invited', gameId: open };
+        return Response.json(refused, { status: 409 });
+      }
+    }
+  } catch (error) {
+    console.error('could not add the group', error);
+    await forgetNewGame(env, gameId);
+    return unavailable();
+  }
+  const init: InitBody = {
+    mode,
+    seats: [{ playerId: player.id, name: player.name }],
+    rematchOf: null,
+    createdAt: openedAt,
+    group: { size: seats!, invited, bots },
+    ...(pace && { pace }),
+    ...(race && { race }),
+  };
+  try {
+    const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
+      method: 'POST',
+      body: JSON.stringify(init),
+    });
+    if (response.ok) {
+      const from = player.name;
+      for (const { playerId } of invited) {
+        ctx.waitUntil(notify(env, playerId, { kind: 'invite', from, mode, race, gameId, pace }));
+      }
+      return Response.json({ gameId }, { status: 201 });
+    }
+  } catch (error) {
+    console.error('could not set up the room', error);
+  }
+  await forgetNewGame(env, gameId);
+  return new Response('Could not create the game', { status: 500 });
+}
+
 /** Creates a room with the player in seat 0, under the account name. With a
  *  friendship the second seat is kept for the friend, who is invited; with the
  *  bot as opponent the game starts at once. */
@@ -70,13 +185,11 @@ async function createGame(
   ctx: ExecutionContext,
 ): Promise<Response> {
   const body = CreateGame.safeParse(await request.json().catch(() => undefined));
-  if (
-    !body.success ||
-    (body.data.opponent && body.data.friendshipId !== undefined) ||
-    (body.data.level && !body.data.opponent) ||
-    (body.data.pace === 'relaxed' && body.data.opponent)
-  ) {
+  if (!body.success || !validGame(body.data)) {
     return new Response('Bad request', { status: 400 });
+  }
+  if ((body.data.seats ?? MIN_PLAYERS) > MIN_PLAYERS) {
+    return createGroup(env, player, ctx, body.data);
   }
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();

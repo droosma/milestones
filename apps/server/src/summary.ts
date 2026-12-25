@@ -31,6 +31,9 @@ export function summarize(
   const unreturned = new Set<PlayerIndex>();
   // The cards added to melds in the running turn, which a take back undoes.
   let turnHits = 0;
+  // With three and more: who is out of the game.
+  const left = new Set<number>();
+  const group = players > 2;
   const startTurn = (at: number) => {
     turnHits = 0;
     turnStart = at;
@@ -70,10 +73,18 @@ export function summarize(
         turnHits = 0;
       } else if (event.type === 'blocked') {
         seats[event.player]!.blocksReceived += 1;
-        // A Block hits the next seat, so the seat before it played it.
-        seats[(event.player + players - 1) % players]!.blocksPlayed += 1;
+        // In a group the player chose whom to block; of two, a Block hits the
+        // other one.
+        const player =
+          group && entry.type === 'move' ? entry.seat : (event.player + players - 1) % players;
+        seats[player]!.blocksPlayed += 1;
+      } else if (event.type === 'left') {
+        left.add(event.player);
       } else if (event.type === 'handEnded') {
         for (const [seat, summary] of seats.entries()) {
+          if (left.has(seat)) {
+            continue;
+          }
           summary.hands += 1;
           summary.milestones += event.advanced[seat] ? 1 : 0;
           summary.penalty += event.penalties[seat]!;
@@ -81,6 +92,10 @@ export function summarize(
       }
     }
 
+    // The strike of a group game is of one seat, not of its result.
+    if (entry.type === 'forfeit' && group) {
+      seats[entry.seat]!.timeouts += 1;
+    }
     if (entry.type === 'timeout') {
       seats[entry.seat]!.timeouts += 1;
       startTurn(at);

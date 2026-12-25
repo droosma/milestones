@@ -158,6 +158,7 @@ const SAMPLE_STATS: PlayerStats = {
     flip: { games: 60, wins: 29, losses: 31 },
     standard: { games: 46, wins: 32, losses: 14 },
   },
+  group: { games: 8, wins: 3, losses: 5 },
   winRate: 123 / 212,
   streak: { won: true, length: 3 },
   longestWinStreak: 7,

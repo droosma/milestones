@@ -177,6 +177,11 @@ export const ErrorCode = z.enum([
   'claim-own-turn',
   'expired',
   'unavailable',
+  // the waiting room of a group
+  'removed',
+  'not-host',
+  'too-few-players',
+  'no-free-seat',
 ]);
 
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -266,6 +271,27 @@ export const GameOver = z.object({
   endedAt: z.number().int(),
   handPenalties: z.array(perSeat(z.number())),
   race: z.literal(true).optional(),
+  /** With three and more players: the place of each seat, 1 for the winner,
+   *  then by milestones and points. Equal seats share a place. */
+  places: perSeat(z.number().int().positive()).optional(),
+});
+
+/** The waiting room of a group, before the deal. `seats` holds the players and
+ *  bots that sit, then the invited players, whose seats are kept; the other
+ *  `size - seats.length` are free. `you` and `host`, the one who made the game,
+ *  are indexes into it; `host` is null while they have no seat. `startsAt` is
+ *  set while a live game that was started waits for its players. */
+export const WaitingRoom = z.object({
+  type: z.literal('room'),
+  gameId: z.string(),
+  mode: z.enum(['standard', 'express', 'flip']),
+  pace: z.enum(['live', 'relaxed']),
+  race: z.literal(true).optional(),
+  size: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS),
+  you: PlayerIndex,
+  host: PlayerIndex.nullable(),
+  startsAt: z.number().int().nullable(),
+  seats: z.array(SeatInfo.extend({ state: z.enum(['joined', 'invited', 'bot']) })).max(MAX_PLAYERS),
 });
 
 /** A quick reaction of the player of seat `from`, sent to both seats. */
@@ -282,6 +308,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   ErrorMessage,
   GameOver,
   Reaction,
+  WaitingRoom,
 ]);
 
 export type ServerMessage = z.infer<typeof ServerMessage>;

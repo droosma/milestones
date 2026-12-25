@@ -23,20 +23,25 @@ export const bot = { choose: chooseAction };
 
 export type BotMove = { game: StoredGame; intent: Intent; events: GameEvent[] };
 
-/** The move that is always allowed: draw from the pile, or discard a card. */
-function plainMove({ step, players }: GameState): Intent {
-  return step === 'draw'
-    ? { type: 'draw', source: 'pile' }
-    : { type: 'discard', cardId: players[BOT_SEAT]!.hand[0]!.id };
+/** The moves that are always allowed: draw from the pile, or discard a card,
+ *  which for a Block in a group also needs who loses a turn. */
+function plainMoves({ step, players }: GameState, seat: PlayerIndex): Intent[] {
+  if (step === 'draw') {
+    return [{ type: 'draw', source: 'pile' }];
+  }
+  const cardId = players[seat]!.hand[0]!.id;
+  const discard = { type: 'discard' as const, cardId };
+  const targets = players.flatMap((_, other) => (other === seat ? [] : [other as PlayerIndex]));
+  return [discard, ...targets.map((target) => ({ ...discard, target }))];
 }
 
-/** The next move of the bot, on its turn. When the bot fails or chooses an
- *  illegal move, logs an error and makes the plain move instead. */
-export function playBot(game: StoredGame, level: BotLevel): BotMove {
+/** The next move of the bot in `seat`, on its turn. When the bot fails or
+ *  chooses an illegal move, logs an error and makes a plain move instead. */
+export function playBot(game: StoredGame, level: BotLevel, seat = BOT_SEAT): BotMove {
   try {
-    const view = viewFor(game.state, BOT_SEAT);
+    const view = viewFor(game.state, seat);
     const intent = bot.choose(view, level, recall(view, game.seed, game.picked ?? []));
-    const applied = applyIntent(game, BOT_SEAT, intent);
+    const applied = applyIntent(game, seat, intent);
     if (applied.ok) {
       return { ...applied.value, intent };
     }
@@ -44,10 +49,13 @@ export function playBot(game: StoredGame, level: BotLevel): BotMove {
   } catch (error) {
     console.error('the bot failed', error);
   }
-  const intent = plainMove(game.state);
-  const applied = applyIntent(game, BOT_SEAT, intent);
-  if (!applied.ok) {
-    throw new Error(`the plain move of the bot failed: ${applied.error}`);
+  let refused = '';
+  for (const intent of plainMoves(game.state, seat)) {
+    const applied = applyIntent(game, seat, intent);
+    if (applied.ok) {
+      return { ...applied.value, intent };
+    }
+    refused = applied.error;
   }
-  return { ...applied.value, intent };
+  throw new Error(`the plain move of the bot failed: ${refused}`);
 }

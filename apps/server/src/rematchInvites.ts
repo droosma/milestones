@@ -22,8 +22,8 @@ export const withRace = <T extends { race: number }>({ race, ...item }: T) => ({
   ...(race === 1 && { race: true as const }),
 });
 
-/** Stores the request of a finished game in place of an earlier one, and
- *  removes every request that is over. */
+/** Stores the request of a finished game to one player in place of an earlier
+ *  one, and removes every request that is over. */
 export async function putRematchInvite(
   db: D1Database,
   { gameId, askerId, askedId, mode, askedAt, race }: RematchInvite,
@@ -39,8 +39,16 @@ export async function putRematchInvite(
   ]);
 }
 
-export async function removeRematchInvite(db: D1Database, gameId: string): Promise<void> {
-  await db.prepare('DELETE FROM rematch_invites WHERE game_id = ?').bind(gameId).run();
+/** Removes the requests of the game, or only the one to one player. */
+export async function removeRematchInvite(
+  db: D1Database,
+  gameId: string,
+  askedId: string | null = null,
+): Promise<void> {
+  await db
+    .prepare('DELETE FROM rematch_invites WHERE game_id = ?1 AND (?2 IS NULL OR asked_id = ?2)')
+    .bind(gameId, askedId)
+    .run();
 }
 
 /** The requests that wait for the answer of the player at `now`, newest first. */
