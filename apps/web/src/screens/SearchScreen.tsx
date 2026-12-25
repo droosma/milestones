@@ -224,9 +224,10 @@ function Ring({ since, name }: { since: number; name: string }): JSX.Element {
   const account = useAccount();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
-  }, []);
+  }, [since]);
   const waited = Math.min(LIVE_BOT_AFTER_MS, Math.max(0, now - since));
   const seconds = Math.floor(waited / 1000);
 

@@ -332,6 +332,7 @@ describe('the search for a live game', () => {
     expect(text()).toContain('The connection dropped. We connect again.');
     await pass(500);
     expect(searches()).toHaveLength(2);
+    vi.advanceTimersByTime(20);
     search().receive({ type: 'searching', waitedMs: 7000 });
     expect(text()).not.toContain('The connection dropped');
     expect(screen.getByRole('timer').textContent).toBe('0:07');
