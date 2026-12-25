@@ -112,16 +112,35 @@
 }
 
 /* The table: a soft light in the middle and a very faint print of the four
-   card shapes. */
+   card shapes. Both are fixed layers, so scrolling does not repaint them. The
+   solid color of `html` shows where the phone has not drawn a layer yet. */
+html {
+  background-color: var(--color-table);
+  color-scheme: dark;
+}
+
+/* `html` tells the browser that the page is dark. Inside it, the browser keeps
+   its light defaults for controls, focus rings and scroll bars, which the
+   screens are drawn for. */
 body {
   margin: 0;
+  background: none; /* not the `bgcolor` of index.html */
+  color-scheme: light;
+}
+
+/* Comes before `body::before` in the page, so it lies below the print. */
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: radial-gradient(
-      ellipse 90% 70% at 50% 42%,
-      var(--color-table-light) 0%,
-      var(--color-table) 62%,
-      var(--color-table-edge) 100%
-    )
-    fixed;
+    ellipse 90% 70% at 50% 42%,
+    var(--color-table-light) 0%,
+    var(--color-table) 62%,
+    var(--color-table-edge) 100%
+  );
 }
 
 body::before {
