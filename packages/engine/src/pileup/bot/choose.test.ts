@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { type BotLevel } from '../../bot/level.js';
+import { type PlayerIndex } from '../../state.js';
 import { type PileState } from '../state.js';
 import { apply, idOf, type Name, names, play, spares, table } from '../test-helpers.js';
 import { pileViewFor } from '../view.js';
 import { choosePileAction } from './index.js';
 
-const act = (state: PileState, level: BotLevel, seat = state.current) =>
-  choosePileAction(pileViewFor(state, seat), level);
+const act = (state: PileState, level: BotLevel, seat: number = state.current) =>
+  choosePileAction(pileViewFor(state, seat as PlayerIndex), level);
 
 const played = (state: PileState, level: BotLevel) => {
   const action = act(state, level);

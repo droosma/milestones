@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_LEVELS, type BotLevel } from '../../bot/level.js';
+import { seedRng } from '../../rng.js';
 import { createPileDeck } from '../cards.js';
 import { type PileState, pileActiveSeats } from '../state.js';
 import { pileViewFor } from '../view.js';
@@ -35,7 +36,7 @@ function hidden(state: PileState, seat: number): PileState {
   pool.reverse();
   return {
     ...state,
-    rng: state.rng + 1,
+    rng: seedRng('other'),
     players: state.players.map((player, other) =>
       other === seat ? player : { ...player, hand: pool.splice(0, player.hand.length) },
     ),
