@@ -9,6 +9,7 @@ import { PROFILE_IDS } from '../test-helpers.js';
 import { viewFor } from '../view.js';
 import { chooseAction } from './index.js';
 import { BOT_LEVELS, type BotLevel, type BotMemory, notePickups, recall } from './level.js';
+import { nextPlayer } from './table.js';
 import { block, num, run, set, star, viewOf } from './test-helpers.js';
 
 const SEEDS = Array.from({ length: 200 }, (_, index) => `habit-${index}`);
@@ -124,6 +125,25 @@ describe('Hard', () => {
     expect(discardOf(calm, 'normal')).toBe(stop.id);
     expect(discardOf(calm, 'hard')).not.toBe(stop.id);
     expect(discardOf(urgent, 'hard')).toBe(stop.id);
+  });
+
+  it('plays a Block when the player it would hit is close to going out', () => {
+    const stop = block();
+    const hand = [stop, num('amber', 1), num('teal', 5), num('violet', 9), num('coral', 12)];
+    const view = viewOf({ hand });
+    view.players[1]!.handCount = 10;
+    view.players.push({ ...view.players[1]!, handCount: 2 });
+
+    expect(chooseAction(view, 'hard')).toEqual({ type: 'discard', cardId: stop.id, target: 2 });
+  });
+
+  it('passes over a blocked seat to find who plays next', () => {
+    const view = viewOf({ hand: [] });
+    view.players.push({ ...view.players[1]! });
+    view.players[1]!.blocked = true;
+    expect(nextPlayer(view)).toBe(2);
+    view.players[2]!.blocked = true;
+    expect(nextPlayer(view)).toBe(1);
   });
 
   it('lays extra cards in the order that lets it go out', () => {

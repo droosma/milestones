@@ -8,9 +8,12 @@ export function playingSeats(view: PlayerView): PlayerIndex[] {
   return view.players.flatMap((player, seat) => (player.out ? [] : [seat as PlayerIndex]));
 }
 
-/** Who plays after the bot. */
+/** Who plays after the bot: a blocked seat loses its turn, so it is passed
+ *  over. When every other seat is blocked, the seat after the bot. */
 export function nextPlayer(view: PlayerView): PlayerIndex {
-  return nextActive(view.you, playingSeats(view));
+  const playing = playingSeats(view);
+  const free = playing.filter((seat) => seat !== view.you && !view.players[seat]!.blocked);
+  return nextActive(view.you, free.length > 0 ? free : playing);
 }
 
 /** Whom a Block of the bot takes a turn from, when it has to choose: of those
