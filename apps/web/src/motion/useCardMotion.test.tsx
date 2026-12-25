@@ -125,11 +125,11 @@ it('deals a new hand once the sheet of the last one is closed', () => {
     handNumber: view.handNumber + 1,
     handSummary: {
       handNumber: view.handNumber,
-      wentOut: 'you',
+      wentOut: 0,
       byDiscard: true,
       you: score,
       opponents: [score],
-      starter: 'you',
+      starter: 0,
       suddenDeath: false,
     },
   });
@@ -148,11 +148,11 @@ it('shows the lay down of the opponent that ends a hand', () => {
     handNumber: view.handNumber + 1,
     handSummary: {
       handNumber: view.handNumber,
-      wentOut: 'opponent',
+      wentOut: 1,
       byDiscard: false,
       you: score,
       opponents: [score],
-      starter: 'you',
+      starter: 0,
       suddenDeath: false,
     },
   });

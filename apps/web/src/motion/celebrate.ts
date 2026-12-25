@@ -3,7 +3,7 @@
 
 import { LIFT } from '../cards/Card';
 import styles from './celebrate.module.css';
-import type { DuelSide } from '../data/game';
+import type { PlayerIndex } from '@milestones/engine';
 import type { Moment } from './moments';
 
 export type Box = { left: number; top: number; width: number; height: number };
@@ -102,7 +102,7 @@ export function createCelebrations() {
   /** Ends each thing that waits or moves. */
   const running = new Set<() => void>();
   /** The labels on show, at most one at each player. */
-  const labels = new Map<() => void, { who: DuelSide; box: Box; onSheet: boolean }>();
+  const labels = new Map<() => void, { who: PlayerIndex; box: Box; onSheet: boolean }>();
 
   const stage = (): HTMLElement => {
     if (layer === null) {
@@ -182,7 +182,7 @@ export function createCelebrations() {
    *  It replaces the label of the same player. With a dialog open that `anchor`
    *  is not part of, or no free place, there is no label. */
   const label = (
-    who: DuelSide,
+    who: PlayerIndex,
     text: string,
     kind: 'gold' | 'coral',
     anchor: Element,
@@ -313,28 +313,30 @@ export function createCelebrations() {
           if (row === null) {
             return;
           }
-          if (moment.who === 'you') {
+          if (moment.who === 0) {
             burst(row);
-            label('you', `Milestone ${moment.milestone}!`, 'gold', row, 'above');
+            label(0, `Milestone ${moment.milestone}!`, 'gold', row, 'above');
           } else {
-            label('opponent', 'Laid down', 'gold', row, 'on');
+            label(moment.who, 'Laid down', 'gold', row, 'on');
           }
-        } else if (moment.who === 'you') {
+        } else if (moment.who === 0) {
           const melds = find('[data-anchor="melds"]');
           if (melds !== null) {
             burst(melds);
-            label('you', `Milestone ${moment.milestone}!`, 'gold', melds, 'above');
+            label(0, `Milestone ${moment.milestone}!`, 'gold', melds, 'above');
           }
         } else {
-          const trail = find('[data-anchor="opponent"] [data-anchor="trail"]');
-          if (trail !== null) {
-            label('opponent', 'Laid down', 'gold', trail, 'on');
+          // A group's tiles have no trail.
+          const seat = `[data-anchor="seat-${moment.who}"]`;
+          const place = find(`${seat} [data-anchor="trail"]`) ?? find(seat);
+          if (place !== null) {
+            label(moment.who, 'Laid down', 'gold', place, 'on');
           }
         }
       });
     } else if (moment.type === 'blocked') {
-      const mine = moment.who === 'you';
-      const place = find(mine ? '[data-zone="hand"]' : '[data-anchor="opponent"]');
+      const mine = moment.who === 0;
+      const place = find(mine ? '[data-zone="hand"]' : `[data-anchor="seat-${moment.who}"]`);
       if (place !== null) {
         shake(place);
         later(BLOCK_WAIT_MS, () => {

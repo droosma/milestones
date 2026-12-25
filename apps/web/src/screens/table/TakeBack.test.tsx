@@ -77,7 +77,7 @@ describe('the lay down of this turn', () => {
 
   it('takes everything back, and lays down again without a second celebration', async () => {
     const { client, user, before, laid } = await laidDown();
-    expect(momentsBetween(before, laid)).toMatchObject([{ type: 'laid-down', who: 'you' }]);
+    expect(momentsBetween(before, laid)).toMatchObject([{ type: 'laid-down', who: 0 }]);
 
     await user.click((await open(user)).getByRole('button', { name: 'Take back' }));
 

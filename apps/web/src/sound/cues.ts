@@ -6,7 +6,6 @@ import { faceOf } from '@milestones/engine';
 import type { GameResult, TableView } from '../data/game';
 import { momentsBetween } from '../motion/moments';
 import type { SoundName } from './sounds';
-import { onlyOpponent } from '../data/game';
 
 /** A sound and how loud: a move of the opponent is softer than your own. */
 export type Cue = { name: SoundName; level: number };
@@ -17,7 +16,7 @@ const cue = (name: SoundName, own = true): Cue => ({ name, level: own ? 1 : OPPO
 
 /** False for the empty table before the deal. */
 const dealt = (view: TableView): boolean =>
-  view.you.hand.length + onlyOpponent(view.opponents).handCount > 0;
+  view.opponents.reduce((sum, { handCount }) => sum + handCount, view.you.hand.length) > 0;
 
 /** A first hand that nobody has played in. The server sends no event for its
  *  deal, so the table tells. */
@@ -25,8 +24,9 @@ const fresh = (view: TableView): boolean =>
   view.handNumber === 1 &&
   view.discardCount === 1 &&
   !view.you.laidDown &&
-  !onlyOpponent(view.opponents).laidDown &&
-  view.you.hand.length === onlyOpponent(view.opponents).handCount;
+  view.opponents.every(
+    ({ laidDown, handCount }) => !laidDown && view.you.hand.length === handCount,
+  );
 
 const meldCards = (view: TableView): number =>
   [...view.you.melds, ...view.opponents.flatMap((opponent) => opponent.melds)].reduce(
@@ -40,13 +40,15 @@ function moveCues(was: TableView, view: TableView): Cue[] {
   const played = view.you.hand.length < was.you.hand.length;
   if (view.you.hand.length > was.you.hand.length) {
     cues.push(cue('draw'));
-  } else if (onlyOpponent(view.opponents).handCount > onlyOpponent(was.opponents).handCount) {
+  } else if (
+    view.opponents.some(({ handCount }, index) => handCount > was.opponents[index]!.handCount)
+  ) {
     cues.push(cue('draw', false));
   }
   const moments = momentsBetween(was, view);
   const laid = moments.find((moment) => moment.type === 'laid-down');
   if (laid !== undefined) {
-    cues.push(cue('milestone', laid.who === 'you'));
+    cues.push(cue('milestone', laid.who === 0));
   } else if (meldCards(view) > meldCards(was)) {
     cues.push(cue('add', played));
   }
@@ -60,7 +62,7 @@ function moveCues(was: TableView, view: TableView): Cue[] {
   }
   for (const moment of moments) {
     // The block of the opponent hits you.
-    if (moment.type === 'blocked') cues.push(cue('block', moment.who === 'opponent'));
+    if (moment.type === 'blocked') cues.push(cue('block', moment.who !== 0));
   }
   return cues;
 }
@@ -99,5 +101,5 @@ export function cuesBetween(was: TableView, view: TableView): Cue[] {
  *  device opened it or came back to it. */
 export function resultCues(was: GameResult | null, result: GameResult | null): Cue[] {
   if (was !== null || result === null || result.replay || result.resumed) return [];
-  return [cue(result.winner === 'you' ? 'win' : 'lose')];
+  return [cue(result.winner === 0 ? 'win' : 'lose')];
 }

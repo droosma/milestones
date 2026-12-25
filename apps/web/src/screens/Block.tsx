@@ -14,6 +14,8 @@ const TITLE_ID = 'block-sheet-title';
 export function BlockSheet(props: {
   gameId: string;
   name: string;
+  /** Which player of a group. */
+  seat?: number | undefined;
   onBlocked: () => void;
   onClose: () => void;
 }): JSX.Element {
@@ -31,7 +33,9 @@ export function BlockSheet(props: {
   async function block(): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await client.block(props.gameId);
+    const result = await (props.seat === undefined
+      ? client.block(props.gameId)
+      : client.block(props.gameId, props.seat));
     if (result === 'signed-out') return expire();
     if (result === 'blocked') return props.onBlocked();
     setBusy(false);
@@ -84,9 +88,10 @@ export function BlockSheet(props: {
 }
 
 /** Whether the opponent of the game is blocked, and how to say that they are. */
-export function useBlocked(gameId: string | null): [boolean, () => void] {
+export function useBlocked(game: string | null, seat?: number): [boolean, () => void] {
   const [marked, setMarked] = useState<string | null>(null);
-  if (gameId === null) return [false, () => undefined];
+  if (game === null) return [false, () => undefined];
+  const gameId = seat === undefined ? game : `${game}:${seat}`;
   return [
     marked === gameId || wasBlocked(gameId),
     () => {
@@ -97,9 +102,13 @@ export function useBlocked(gameId: string | null): [boolean, () => void] {
 }
 
 /** "Block Mia" on the result of a game against a person. */
-export function BlockButton(props: { gameId: string; name: string }): JSX.Element {
+export function BlockButton(props: {
+  gameId: string;
+  name: string;
+  seat?: number | undefined;
+}): JSX.Element {
   const [asking, setAsking] = useState(false);
-  const [blocked, markBlocked] = useBlocked(props.gameId);
+  const [blocked, markBlocked] = useBlocked(props.gameId, props.seat);
   return (
     <div className={styles.result} aria-live="polite">
       {blocked ? (
@@ -119,6 +128,7 @@ export function BlockButton(props: { gameId: string; name: string }): JSX.Elemen
         <BlockSheet
           gameId={props.gameId}
           name={props.name}
+          seat={props.seat}
           onBlocked={() => {
             markBlocked();
             setAsking(false);

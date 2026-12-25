@@ -173,3 +173,16 @@ function handEndReason(state: GameState, last: number): HandEndReason {
   }
   return 'no-cards';
 }
+
+/** What ranks a player of a group among the others. */
+export type Standing = { winner?: boolean; milestone: number; penalty: number };
+
+/** The place of each entry: the winner first, then by milestones and then
+ *  points. Equal entries share a place. */
+export function rankPlaces(standings: readonly Standing[]): number[] {
+  const isAhead = (other: Standing, own: Standing): boolean =>
+    (Number(other.winner ?? false) - Number(own.winner ?? false) ||
+      other.milestone - own.milestone ||
+      own.penalty - other.penalty) > 0;
+  return standings.map((own) => 1 + standings.filter((other) => isAhead(other, own)).length);
+}

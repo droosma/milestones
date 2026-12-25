@@ -1,6 +1,6 @@
 import { type JSX, useContext, useId, useState } from 'react';
 
-import { onlyOpponent, GameContext, firstName, useGameView } from '../../data/game';
+import { GameContext, seatName, useGameView } from '../../data/game';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
 
@@ -10,13 +10,20 @@ import styles from './Table.module.css';
 export function ClaimTimeout(): JSX.Element | null {
   const view = useGameView();
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
-  // Without your own connection the claim cannot be sent.
-  return view.step === 'done' && timeIsUp && view.connection.you === 'connected' ? (
-    <Offer opponent={firstName(onlyOpponent(view.opponents).name)} />
-  ) : null;
+  const group = view.opponents.length > 1;
+  const seat = Math.max(view.turn, 1);
+  // Without your own connection the claim cannot be sent. In a group, a bot
+  // always responds, and who is out has no say.
+  const can =
+    view.step === 'done' &&
+    timeIsUp &&
+    view.connection.you === 'connected' &&
+    !(group && (view.you.out || view.opponents[seat - 1]!.bot));
+  return can ? <Offer key={seat} opponent={seatName(view, seat)} group={group} /> : null;
 }
 
-function Offer(props: { opponent: string }): JSX.Element {
+function Offer(props: { opponent: string; group: boolean }): JSX.Element {
+  const offer = props.group ? `Go on without ${props.opponent}` : 'End game';
   const client = useContext(GameContext);
   const [question, setQuestion] = useState<'closed' | 'open' | 'dismissed'>('closed');
   const questionId = useId();
@@ -34,7 +41,7 @@ function Offer(props: { opponent: string }): JSX.Element {
             setQuestion('open');
           }}
         >
-          End game
+          {offer}
         </button>
       </div>
     );
@@ -42,7 +49,9 @@ function Offer(props: { opponent: string }): JSX.Element {
   return (
     <div className={styles.claim} role="group" aria-labelledby={questionId}>
       <p className={styles.claimText} id={questionId}>
-        End the game? You win, and {props.opponent} gets a strike for not responding.
+        {props.group
+          ? `${offer}? ${props.opponent} is out, with a loss and a strike.`
+          : `End the game? You win, and ${props.opponent} gets a strike for not responding.`}
       </p>
       <div className={styles.claimActions}>
         <button
@@ -55,7 +64,7 @@ function Offer(props: { opponent: string }): JSX.Element {
             setQuestion('dismissed');
           }}
         >
-          End game
+          {offer}
         </button>
         {/* The safe answer has the focus, which also reads the question out. */}
         <button

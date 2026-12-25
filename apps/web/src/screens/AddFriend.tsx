@@ -14,6 +14,8 @@ export function AddFriend(props: {
   gameId: string;
   status: FriendStatus;
   opponent: string;
+  /** Which player of a group. */
+  seat?: number | undefined;
 }): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
@@ -26,7 +28,9 @@ export function AddFriend(props: {
   async function ask(): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await client.askFriend(props.gameId);
+    const result = await (props.seat === undefined
+      ? client.askFriend(props.gameId)
+      : client.askFriend(props.gameId, props.seat));
     setBusy(false);
     if (result.ok) {
       setAnswer(result.friend);
@@ -53,7 +57,7 @@ export function AddFriend(props: {
             void ask();
           }}
         >
-          Add friend
+          {props.seat === undefined ? 'Add friend' : `Add ${props.opponent}`}
         </button>
       )}
       {status === 'asked' && <p className={styles.state}>Request sent</p>}

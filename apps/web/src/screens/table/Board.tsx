@@ -1,9 +1,9 @@
-import { type CSSProperties, type JSX, type ReactNode, useContext } from 'react';
+import { type CSSProperties, type JSX, type ReactNode, useContext, useState } from 'react';
 
-import { type Side, faceOf, getProfile } from '@milestones/engine';
+import { type PlayerIndex, type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
-import { onlyOpponent, GameContext, initials, useGameView, firstName } from '../../data/game';
+import { type OpponentView, GameContext, initials, useGameView, firstName } from '../../data/game';
 import { ReactionContext } from '../../data/reactions';
 import { YOUR_COLOR } from '../../data/serverGame';
 import { Avatar } from '../../ui/Avatar';
@@ -15,6 +15,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
+import { Opponents } from './Opponents';
 import { ReactionButton } from './ReactionButton';
 import { discardTakable } from './StepLine';
 import styles from './Table.module.css';
@@ -28,75 +29,28 @@ function flippedSide(side: Side): Side {
   return side === 'color' ? 'wild' : 'color';
 }
 
-/** The middle of the table of docs/design/Main.dc.html: the opponent strip,
- *  both piles around the turn timer and the milestone trail. Reads the view
- *  from the game client and draws the piles as buttons, enabled only in the
- *  draw step. `hitting` makes the opponent's melds targets of a hit. On a wide
- *  window `left` and `right` stand beside the piles; on a phone `below` follows
- *  them. */
-export function Board(props: {
-  hitting?: Hitting;
-  below?: ReactNode;
-  left?: ReactNode;
-  /** Discards the selected card; set only when that is allowed. The discard
-   *  pile then takes a tap or a dropped card. */
-  onDiscard?: () => void;
-  right?: ReactNode;
-}): JSX.Element {
+/** The strip of the only opponent of a game of two. */
+function Duel(props: { hitting: Props['hitting'] }): JSX.Element {
   const view = useGameView();
-  const opponent = onlyOpponent(view.opponents);
-  const client = useContext(GameContext);
-  const reactions = useContext(ReactionContext) !== null;
+  const opponent = view.opponents[0]!;
   const sizes = useSizes();
-  const canDraw = view.step === 'draw';
   const milestones = getProfile(view.mode).milestones;
   const opponentMilestone = milestones[opponent.milestone - 1];
-  const discardFace = view.discardTop === null ? null : faceOf(view.discardTop, view.side);
   const flip = getProfile(view.mode).deck === 'flip';
-  const opponentOtherSide = opponent.otherSide;
-  const otherFaces = opponentOtherSide.map((card) => faceOf(card, flippedSide(view.side)));
-  // The ids of this row only count places, so motion follows a card by its face.
-  const otherKeys = otherFaces.map((face) => JSON.stringify(face));
-
   return (
-    <div className={styles.board}>
-      <header className={styles.header}>
-        {/* The room left of the titles balances the menu button, so they stay
-            centred; with reactions their button takes it. */}
-        {reactions ? (
-          <ReactionButton you={{ initials: initials(view.you.name), color: YOUR_COLOR }} />
-        ) : (
-          <div className={styles.headerSpacer} />
-        )}
-        <div className={styles.headerTitles}>
-          <h1 className={styles.headerTitle}>
-            <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} /> · Hand{' '}
-            {view.handNumber}
-          </h1>
-          <p className={styles.headerPoints}>
-            {view.race
-              ? `You ${view.you.milestone - 1} · ${firstName(opponent.name)} ${opponent.milestone - 1}`
-              : `You ${view.you.points} pts · ${firstName(opponent.name)} ${opponent.points} pts`}
-          </p>
-        </div>
-        <FlipStatus side={view.side} lastEvent={view.lastEvent} />
-        <TableMenu leavable={opponent.bot || view.relaxed} severalDays={view.relaxed} />
-      </header>
-
-      <ConnectionBanner />
-
+    <>
       {/* A soft gold edge while the opponent plays. */}
       <section
         className={styles.panel}
         aria-label={`Opponent ${opponent.name}`}
-        data-anchor="opponent"
+        data-anchor="seat-1"
         data-active={view.step === 'done'}
       >
         <div className={styles.opponentTop}>
           {opponent.bot ? (
             <BotAvatar size={36} />
           ) : (
-            <span className={styles.anchor} data-reaction-anchor="opponent">
+            <span className={styles.anchor} data-reaction-anchor={1}>
               <Avatar
                 initials={initials(opponent.name)}
                 color={opponent.avatarColor}
@@ -125,7 +79,7 @@ export function Board(props: {
               {opponent.laidDown ? ' · laid down' : ''}
             </div>
           </div>
-          {opponentOtherSide.length === 0 && (
+          {opponent.otherSide.length === 0 && (
             <div
               className={styles.backs}
               data-zone="theirs"
@@ -142,43 +96,13 @@ export function Board(props: {
         </div>
         {/* Beside the opponent on a wide window; no box of its own on a phone. */}
         <div className={styles.opponentSide}>
-          {opponentOtherSide.length > 0 && (
-            <>
-              <div className={styles.otherSideCaption}>
-                You can see the other side of {firstName(opponent.name)}'s hand
-              </div>
-              <div
-                className={styles.otherSideRow}
-                data-zone="theirs"
-                role="group"
-                aria-label={`The other side of ${opponent.name}'s hand`}
-                // The style sheet makes the overlap from the width and the count.
-                style={
-                  {
-                    '--other-width': `${sizes.otherSide}px`,
-                    '--other-count': opponentOtherSide.length,
-                  } as CSSProperties
-                }
-              >
-                {opponentOtherSide.map((card, index) => (
-                  <Card
-                    key={card.id}
-                    face={otherFaces[index]!}
-                    side={flippedSide(view.side)}
-                    width={sizes.otherSide}
-                    motion={`theirs-${otherKeys[index]}-${
-                      otherKeys.slice(0, index).filter((key) => key === otherKeys[index]).length
-                    }`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
+          <OtherSide opponent={opponent} />
           <LaidCards
+            seat={1}
             melds={opponent.melds}
             side={view.side}
             owner={`${opponent.name}'s`}
-            hitting={props.hitting}
+            hitting={props.hitting?.(1)}
           />
         </div>
         <MilestoneTrail
@@ -188,6 +112,130 @@ export function Board(props: {
           laidDown={opponent.laidDown}
         />
       </section>
+    </>
+  );
+}
+
+/** Flip: the other side of one opponent's hand. */
+function OtherSide({ opponent }: { opponent: OpponentView }): JSX.Element | null {
+  const view = useGameView();
+  const sizes = useSizes();
+  const otherFaces = opponent.otherSide.map((card) => faceOf(card, flippedSide(view.side)));
+  // The ids of this row only count places, so motion follows a card by its face.
+  const otherKeys = otherFaces.map((face) => JSON.stringify(face));
+  if (opponent.otherSide.length === 0) return null;
+  return (
+    <>
+      <div className={styles.otherSideCaption}>
+        You can see the other side of {firstName(opponent.name)}'s hand
+      </div>
+      <div
+        className={styles.otherSideRow}
+        data-zone="theirs"
+        role="group"
+        aria-label={`The other side of ${opponent.name}'s hand`}
+        // The style sheet makes the overlap from the width and the count.
+        style={
+          {
+            '--other-width': `${sizes.otherSide}px`,
+            '--other-count': opponent.otherSide.length,
+          } as CSSProperties
+        }
+      >
+        {opponent.otherSide.map((card, index) => (
+          <Card
+            key={card.id}
+            face={otherFaces[index]!}
+            side={flippedSide(view.side)}
+            width={sizes.otherSide}
+            motion={`theirs-${otherKeys[index]}-${
+              otherKeys.slice(0, index).filter((key) => key === otherKeys[index]).length
+            }`}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+type Props = {
+  /** The melds of an opponent, by seat, as targets of a hit. */
+  hitting?: ((seat: PlayerIndex) => Hitting | undefined) | undefined;
+  below?: ReactNode;
+  left?: ReactNode;
+  /** Discards the selected card; set only when that is allowed. The discard
+   *  pile then takes a tap or a dropped card. */
+  onDiscard?: (() => void) | undefined;
+  right?: ReactNode;
+};
+
+/** The middle of the table of docs/design/Main.dc.html: the opponent strip,
+ *  both piles around the turn timer and the milestone trail. Reads the view
+ *  from the game client and draws the piles as buttons, enabled only in the
+ *  draw step. `hitting` makes the opponent's melds targets of a hit. On a wide
+ *  window `left` and `right` stand beside the piles; on a phone `below` follows
+ *  them. */
+export function Board(props: Props): JSX.Element {
+  const view = useGameView();
+  const opponent = view.opponents[0]!;
+  const group = view.opponents.length > 1;
+  const client = useContext(GameContext);
+  const reactions = useContext(ReactionContext) !== null;
+  const sizes = useSizes();
+  const canDraw = view.step === 'draw';
+  const discardFace = view.discardTop === null ? null : faceOf(view.discardTop, view.side);
+  const flip = getProfile(view.mode).deck === 'flip';
+  // Flip, a group: whose other side shows, the next player's at first.
+  const [picked, setPicked] = useState<PlayerIndex | null>(null);
+  const active = view.opponents.flatMap((player, index) =>
+    player.out ? [] : [{ seat: (index + 1) as PlayerIndex, opponent: player }],
+  );
+  const shown = active.find(({ seat }) => seat === picked) ?? active[0];
+
+  return (
+    <div className={styles.board}>
+      <header className={styles.header}>
+        {/* The room left of the titles balances the menu button, so they stay
+            centred; with reactions their button takes it. */}
+        {reactions ? (
+          <ReactionButton you={{ initials: initials(view.you.name), color: YOUR_COLOR }} />
+        ) : (
+          <div className={styles.headerSpacer} />
+        )}
+        <div className={styles.headerTitles}>
+          <h1 className={styles.headerTitle}>
+            <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} /> · Hand{' '}
+            {view.handNumber}
+          </h1>
+          <p className={styles.headerPoints}>
+            {group
+              ? !view.race && `You ${view.you.points} pts`
+              : view.race
+                ? `You ${view.you.milestone - 1} · ${firstName(opponent.name)} ${opponent.milestone - 1}`
+                : `You ${view.you.points} pts · ${firstName(opponent.name)} ${opponent.points} pts`}
+          </p>
+        </div>
+        <FlipStatus side={view.side} lastEvent={view.lastEvent} />
+        <TableMenu
+          leavable={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
+          severalDays={view.relaxed}
+        />
+      </header>
+
+      <ConnectionBanner />
+
+      {group ? (
+        <>
+          <Opponents
+            hitting={props.hitting}
+            shown={flip ? shown?.seat : undefined}
+            onShow={flip ? setPicked : undefined}
+          />
+          {flip && shown !== undefined && <OtherSide opponent={shown.opponent} />}
+        </>
+      ) : (
+        <Duel hitting={props.hitting} />
+      )}
 
       <div className={styles.middle}>
         {props.left !== undefined && <div className={styles.beside}>{props.left}</div>}
@@ -258,7 +306,9 @@ export function Board(props: {
         {props.right !== undefined && <div className={styles.beside}>{props.right}</div>}
       </div>
 
-      {view.recap !== undefined && <p className={styles.recap}>{view.recap}</p>}
+      {view.recap !== undefined && (!group || sizes.wide) && (
+        <p className={styles.recap}>{view.recap}</p>
+      )}
 
       {props.below}
     </div>

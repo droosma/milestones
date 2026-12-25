@@ -9,14 +9,27 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { type CardId, type ProfileId, getProfile } from '@milestones/engine';
+import {
+  type CardId,
+  type PlayerIndex,
+  type ProfileId,
+  faceOf,
+  getProfile,
+} from '@milestones/engine';
 
-import { type GameClient, GameContext, createFakeGameClient, useGameView } from '../../data/game';
+import {
+  type GameClient,
+  GameContext,
+  blockTargets,
+  createFakeGameClient,
+  useGameView,
+} from '../../data/game';
 import { useCardMotion } from '../../motion/useCardMotion';
 import { useGameSounds } from '../../sound/useGameSounds';
 import { isCompactTable, useSizes } from '../../ui/useSizes';
 import { ResultView } from '../ResultScreen';
 import { ActionBar } from './ActionBar';
+import { BlockChoice } from './BlockChoice';
 import { Board } from './Board';
 import { ClaimTimeout } from './ClaimTimeout';
 import handStyles from './Hand.module.css';
@@ -27,6 +40,7 @@ import { type Hitting, LaidCards } from './LaidCards';
 import { LayDownSheet } from './LayDownSheet';
 import { MilestonePanel } from './MilestonePanel';
 import { StepLine } from './StepLine';
+import { TableGroups } from './TableGroups';
 import styles from './Table.module.css';
 import { usableCards } from './usableCards';
 
@@ -83,6 +97,12 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
   if (nudge > 0 && view.step !== 'draw') {
     setNudge(0);
   }
+  // The Block that waits for the choice of who loses a turn.
+  const [blocking, setBlocking] = useState<CardId | null>(null);
+  if (blocking !== null && view.step !== 'play') {
+    setBlocking(null);
+  }
+  const group = view.opponents.length > 1;
   // The Flip table follows docs/design/Flip.dc.html: its milestone panel
   // carries no group chips and no trail, unlike the other modes.
   const flip = getProfile(view.mode).deck === 'flip';
@@ -93,7 +113,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
 
   // Melds are targets only in the play step, once your milestone is down
   // (DESIGN.md 4). Which melds take the card is the engine's answer.
-  const hitting = (owner: 0 | 1): Hitting | undefined =>
+  const hitting = (owner: PlayerIndex): Hitting | undefined =>
     view.step === 'play' && view.you.laidDown && selectedCard !== null
       ? {
           card: selectedCard,
@@ -107,6 +127,25 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
           },
         }
       : undefined;
+
+  // With three and more, a Block asks who loses a turn, unless one can only be
+  // chosen. The last card goes out, so it asks nothing.
+  const discard = (id: CardId): void => {
+    const card = view.you.hand.find((candidate) => candidate.id === id);
+    const targets = blockTargets(view);
+    const asks =
+      group &&
+      view.you.hand.length > 1 &&
+      card !== undefined &&
+      faceOf(card, view.side).kind === 'block';
+    if (asks && targets.length > 1) {
+      setBlocking(id);
+    } else if (asks && targets.length === 1) {
+      client?.discard(id, targets[0]);
+    } else {
+      client?.discard(id);
+    }
+  };
 
   // Beside the piles on a wide window, above the hand on a phone. The order in
   // the page follows the eye, so the elements move and not only their boxes.
@@ -123,6 +162,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
   const meldArea = view.you.laidDown ? (
     <div className={handStyles.meldAreaFilled} data-anchor="melds">
       <LaidCards
+        seat={0}
         melds={view.you.melds}
         side={view.side}
         owner="your"
@@ -131,7 +171,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
       />
     </div>
   ) : (
-    <div className={handStyles.meldArea} data-zone="melds" data-owner="you">
+    <div className={handStyles.meldArea} data-zone="melds" data-owner={0}>
       Lay down your milestone to play cards here
     </div>
   );
@@ -155,23 +195,34 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
         onDiscard={
           view.step === 'play' && selected !== null
             ? () => {
-                client?.discard(selected);
+                discard(selected);
               }
             : undefined
         }
-        hitting={hitting(1)}
+        hitting={hitting}
         left={wide ? milestonePanel : undefined}
         right={wide ? meldArea : undefined}
         below={
           wide ? undefined : (
             <>
               {milestonePanel}
-              {meldArea}
+              {group ? <TableGroups hitting={hitting} /> : meldArea}
             </>
           )
         }
       />
       {view.handSummary !== null && <HandEndSheet summary={view.handSummary} />}
+      {blocking !== null && (
+        <BlockChoice
+          onChoose={(seat) => {
+            client?.discard(blocking, seat);
+            setBlocking(null);
+          }}
+          onCancel={() => {
+            setBlocking(null);
+          }}
+        />
+      )}
       {/* On a phone this part stays at the bottom of the window. */}
       <div className={styles.handSlot}>
         <div className={handStyles.handArea}>
@@ -206,7 +257,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
               setHitError(null);
             }}
           />
-          <ActionBar selectedId={selected} onLayDown={props.onLayDown} />
+          <ActionBar selectedId={selected} onLayDown={props.onLayDown} onDiscard={discard} />
         </div>
       </div>
     </>

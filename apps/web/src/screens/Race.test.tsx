@@ -490,7 +490,7 @@ describe('the celebration in a race', () => {
     byDiscard: false,
     you: score,
     opponents: [score],
-    starter: 'you',
+    starter: 0,
     suddenDeath: false,
     bothLaidDown: true,
   };
@@ -505,7 +505,7 @@ describe('the celebration in a race', () => {
   it('shows your milestone when your lay down ends the hand', () => {
     expect(momentsBetween({ ...was, step: 'done' }, next)).toEqual([
       { type: 'hand-end' },
-      { type: 'laid-down', who: 'you', milestone: was.you.progress.milestone, endsHand: true },
+      { type: 'laid-down', who: 0, milestone: was.you.progress.milestone, endsHand: true },
     ]);
   });
 
@@ -518,7 +518,7 @@ describe('the celebration in a race', () => {
     const after = { ...next, you: { ...base.you, laidDown: false } };
     expect(momentsBetween(youFirst, after)).toEqual([
       { type: 'hand-end' },
-      { type: 'laid-down', who: 'opponent', endsHand: true },
+      { type: 'laid-down', who: 1, endsHand: true },
     ]);
   });
 

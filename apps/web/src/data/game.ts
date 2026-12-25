@@ -81,6 +81,12 @@ export type YouSeat = {
   takeBack?: ViewTakeBack;
   /** Took a lay down back in this hand: no second celebration. */
   tookBack?: true;
+  /** Loses the next turn (a group). */
+  blocked?: true;
+  /** No longer plays (a group). */
+  out?: true;
+  /** In a group, who blocked you, until your next turn. */
+  blockedBy?: string;
 };
 
 /** The local player, as the screens see it: the seat plus the milestone
@@ -111,6 +117,12 @@ export type OpponentView = {
   laidDown: boolean;
   /** Took a lay down back in this hand: no second celebration. */
   tookBack?: true;
+  /** Loses the next turn (a group). */
+  blocked?: true;
+  /** No longer plays (a group). */
+  out?: true;
+  /** The seat of this player on the server, which names them in a request. */
+  serverSeat?: PlayerIndex;
   /** Flip: the other side of the opponent's hand (DESIGN.md 5, Proposed).
    *  Empty in every other mode. */
   otherSide: Card[];
@@ -131,6 +143,10 @@ export type PlayerSummary = {
   milestonesDone: number;
   /** The total penalty points carried at the end of the game. */
   points: number;
+  /** In a group: the place, 1 for the winner; equal players share one. */
+  place?: number;
+  /** In a group: left before the end. */
+  out?: true;
 };
 
 /** One KPI tile: a label and its formatted value, e.g. "Avg turn" / "6.2 s".
@@ -149,11 +165,8 @@ export type FairShuffle = {
   seedHash: string | null;
 };
 
-/** Who something is about, on the screens of a duel: you or the only opponent. */
-export type DuelSide = 'you' | 'opponent';
-
-/** The only opponent, for the screens that are not ready for more. Takes any
- *  list with one entry per opponent. */
+/** The only opponent, for what means a game of two. Takes any list with one
+ *  entry per opponent. */
 export function onlyOpponent<T>(opponents: readonly T[]): T {
   if (opponents.length !== 1) {
     throw new Error(`a duel has 1 opponent, not ${opponents.length}`);
@@ -161,9 +174,40 @@ export function onlyOpponent<T>(opponents: readonly T[]): T {
   return opponents[0]!;
 }
 
+/** The name of the player at `seat` as a sentence starts with it. Seats here
+ *  count from yours: 0 is you, 1 and up the opponents in the order of play. */
+export function seatName(view: Pick<TableView, 'opponents'>, seat: number): string {
+  return seat === 0 ? 'You' : firstName(view.opponents[seat - 1]?.name ?? 'Opponent');
+}
+
+/** Who plays after the one on turn: the next seat that is not out and does not
+ *  lose its turn. */
+export function nextToPlay(view: {
+  turn: PlayerIndex;
+  you: { out?: true; blocked?: true };
+  opponents: readonly { out?: true; blocked?: true }[];
+}): PlayerIndex {
+  const seats = [view.you, ...view.opponents];
+  for (let step = 1; step <= seats.length; step++) {
+    const seat = (view.turn + step) % seats.length;
+    if (!seats[seat]!.out && !seats[seat]!.blocked) {
+      return seat as PlayerIndex;
+    }
+  }
+  return view.turn;
+}
+
+/** The seats a Block of yours can choose. */
+export function blockTargets(view: Pick<TableView, 'opponents'>): PlayerIndex[] {
+  return view.opponents.flatMap((opponent, index) =>
+    opponent.out || opponent.blocked ? [] : [(index + 1) as PlayerIndex],
+  );
+}
+
 /** The end state of a finished game, read by the result screen. */
 export type GameResult = {
-  winner: DuelSide;
+  /** The seat that won, counted from yours. */
+  winner: PlayerIndex;
   /** How the game ended. */
   endReason: 'completed' | 'resign' | 'timeout-forfeit' | 'abandon';
   /** Who asked for a rematch so far. */
@@ -171,7 +215,7 @@ export type GameResult = {
   /** Set when the server just refused a rematch: why, and who cannot start or declined it. */
   rematchRefused?: {
     reason: 'too-many-games' | 'player-gone' | 'declined';
-    player: DuelSide;
+    player: PlayerIndex;
   };
   /** The game a rematch plays in, once both players asked for it; else null. */
   rematchGameId: string | null;
@@ -225,16 +269,16 @@ export type HandSummary = {
   /** The number of the hand that ended. */
   handNumber: number;
   /** Who went out; null when the draw pile ran out. */
-  wentOut: DuelSide | null;
+  wentOut: PlayerIndex | null;
   /** True when the discard went out; false after a lay down or a hit, which
    *  need no discard, and when nobody went out. */
   byDiscard: boolean;
   /** Whose melds the hit that went out joined; else absent. */
-  meldOwner?: DuelSide;
+  meldOwner?: PlayerIndex;
   you: HandScore;
   opponents: HandScore[];
   /** Who starts the next hand. */
-  starter: DuelSide;
+  starter: PlayerIndex;
   /** The next hand is a sudden-death hand on the last milestone. */
   suddenDeath: boolean;
   /** In a race, the second lay down ended the hand. */
@@ -258,6 +302,8 @@ export type TableView = {
   /** The connection state of the players (DESIGN.md 6). */
   connection: ConnectionState;
   side: Side; // Flip: the side in play
+  /** The seat on turn, counted from yours. */
+  turn: PlayerIndex;
   you: YouView;
   /** The others, in the order of play from your seat. */
   opponents: OpponentView[];
@@ -281,7 +327,7 @@ export type TableView = {
   handSummary: HandSummary | null;
   /** The last block that this client saw happen: who lost a turn to it, and how
    *  many blocks came before, so two in a row differ. Absent until the first. */
-  block?: { at: DuelSide; count: number };
+  block?: { at: PlayerIndex; count: number };
   /** How often this client took the state anew after joining. A change of it
    *  is no news: it holds what happened while the client was away. */
   joins?: number;
@@ -300,6 +346,8 @@ export type SceneData = {
   /** True when the turn timer is paused (DESIGN.md 6). */
   paused: boolean;
   side: Side;
+  /** The seat on turn; absent in a game of two, where the step says it. */
+  turn?: PlayerIndex;
   you: YouSeat;
   opponents: OpponentView[];
   /** Cards left in the draw pile. */
@@ -350,8 +398,9 @@ export type GameClient = {
    *  next scripted card into the hand; 'discard' takes the discard top. */
   draw(source: 'pile' | 'discard'): void;
   /** Discards a card from the hand onto the discard top, only in step 'play'
-   *  and when the card is in the hand; ignored otherwise. */
-  discard(cardId: CardId): void;
+   *  and when the card is in the hand; ignored otherwise. `target` is the seat
+   *  that loses a turn to a Block, while more than two play. */
+  discard(cardId: CardId, target?: PlayerIndex): void;
   /** Lays down the milestone: one group per requirement, each checked with
    *  formMeld. Only in step 'play' and before laidDown; refused otherwise. */
   layDown(groups: readonly MeldGroup[]): Result<void, LayDownError>;
@@ -415,6 +464,7 @@ type FakeState = {
   deadline: number | null;
   paused: boolean;
   side: Side;
+  turn: PlayerIndex;
   you: YouSeat;
   opponents: OpponentView[];
   drawCount: number;
@@ -439,6 +489,7 @@ function fakeClient(scene: SceneData): GameClient {
     deadline: scene.deadline,
     paused: scene.paused,
     side: scene.side,
+    turn: scene.turn ?? (scene.step === 'done' ? 1 : 0),
     you: { ...scene.you, hand: [...scene.you.hand], melds: [...scene.you.melds] },
     opponents: scene.opponents.map(copyOpponent),
     drawCount: scene.drawCount,
@@ -501,7 +552,7 @@ function fakeClient(scene: SceneData): GameClient {
       notify();
     },
 
-    discard(cardId) {
+    discard(cardId, target) {
       if (state.step !== 'play') {
         return; // ignored: not the play step
       }
@@ -519,8 +570,16 @@ function fakeClient(scene: SceneData): GameClient {
       delete state.you.takeBack;
       state.drawnCardId = null;
       if (faceOf(card, state.side).kind === 'block') {
-        state.block = { at: 'opponent', count: (state.block?.count ?? 0) + 1 };
+        const at = target ?? 1;
+        state.block = { at, count: (state.block?.count ?? 0) + 1 };
+        if (state.opponents.length > 1) {
+          state.opponents = state.opponents.with(at - 1, {
+            ...state.opponents[at - 1]!,
+            blocked: true,
+          });
+        }
       }
+      state.turn = nextToPlay(state);
       notify();
     },
 
@@ -665,7 +724,18 @@ function fakeClient(scene: SceneData): GameClient {
       if (result !== null || step !== 'done' || deadline === null || Date.now() < deadline) {
         return; // ignored: the time of the opponent is not over
       }
-      state.result = { ...resignedResult(state), winner: 'you', endReason: 'timeout-forfeit' };
+      if (state.opponents.length > 1) {
+        // Going on without the player on turn: they are out.
+        const gone = state.turn - 1;
+        state.opponents = state.opponents.with(gone, { ...state.opponents[gone]!, out: true });
+        state.turn = nextToPlay(state);
+        if (state.turn === 0) {
+          state.step = 'draw';
+        }
+        notify();
+        return;
+      }
+      state.result = { ...resignedResult(state), winner: 0, endReason: 'timeout-forfeit' };
       notify();
     },
 
@@ -813,7 +883,7 @@ export function initials(name: string): string {
  *  fake account client. */
 function resignedResult(state: FakeState): GameResult {
   return {
-    winner: 'opponent',
+    winner: 1,
     endReason: 'resign',
     rematchAsked: { you: false, opponents: state.opponents.map(() => false) },
     rematchGameId: null,
@@ -892,6 +962,7 @@ function render(state: FakeState): TableView {
     // The fake always reports all players connected (DESIGN.md 6).
     connection: { you: 'connected', opponents: state.opponents.map(() => 'connected') },
     side: state.side,
+    turn: state.turn,
     you: {
       ...state.you,
       hand: [...state.you.hand],

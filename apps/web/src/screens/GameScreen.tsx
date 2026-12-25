@@ -5,7 +5,7 @@ import type { MyGames } from '@milestones/protocol';
 
 import { foundOpponent } from '../data/found';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
-import { onlyOpponent, GameContext, firstName, initials } from '../data/game';
+import { GameContext, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
@@ -106,16 +106,19 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const canLayDown =
     view.step === 'play' && (!view.you.laidDown || view.you.takeBack !== undefined);
 
-  const bot = onlyOpponent(view.opponents).bot === true;
+  const bot = view.opponents.every((opponent) => opponent.bot);
+  // The first request of a group opens the new waiting room: who did not ask
+  // stays on the result.
+  const follows = view.opponents.length === 1 || result?.rematchAsked.you === true;
   useEffect(() => {
-    if (rematchGameId === null) {
+    if (rematchGameId === null || !follows) {
       return;
     }
     if (bot) {
       rememberBotGame(rematchGameId);
     }
     redirect({ screen: 'game', gameId: rematchGameId });
-  }, [rematchGameId, bot]);
+  }, [rematchGameId, follows, bot]);
 
   // A sheet of a turn that ended must not come back in the next one.
   useEffect(() => {
@@ -172,10 +175,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     <ReactionContext.Provider value={bot ? null : client.react}>
       <BlockContext.Provider value={bot ? null : gameId}>{screen}</BlockContext.Provider>
       {!bot && (
-        <ReactionPopups
-          subscribe={client.onReaction}
-          opponentName={firstName(onlyOpponent(view.opponents).name)}
-        />
+        <ReactionPopups subscribe={client.onReaction} nameOf={(seat) => seatName(view, seat)} />
       )}
     </ReactionContext.Provider>
   );

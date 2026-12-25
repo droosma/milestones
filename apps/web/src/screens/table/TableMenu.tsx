@@ -1,12 +1,13 @@
 import { type JSX, type KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 
-import { onlyOpponent, GameContext, firstName } from '../../data/game';
+import { GameContext, firstName } from '../../data/game';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { BlockContext } from '../../data/search';
 import { navigate } from '../../router';
 import { SoundSwitch } from '../../sound/SoundSwitch';
 import dialog from '../../ui/Dialog.module.css';
-import { BlockSheet, useBlocked } from '../Block';
+import { BlockButton, BlockSheet, useBlocked } from '../Block';
+import { AddFriend } from '../AddFriend';
 import { AnytimeTag } from '../GameName';
 import { PointsHelp } from './points';
 import styles from './TableMenu.module.css';
@@ -72,7 +73,10 @@ export function TableMenu(props: {
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
   const blockGameId = useContext(BlockContext);
   const [blocked, markBlocked] = useBlocked(blockGameId);
-  const name = client === null ? '' : firstName(onlyOpponent(client.view().opponents).name);
+  const table = client?.view();
+  const group = (table?.opponents.length ?? 1) > 1;
+  const out = table?.you.out === true;
+  const name = firstName(table?.opponents[0]?.name ?? '');
   // A race has no points.
   const pointsMode = client === null || client.view().race ? null : client.view().mode;
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -142,7 +146,27 @@ export function TableMenu(props: {
               {reactionsHidden ? 'Show reactions' : 'Hide reactions'}
             </button>
           )}
-          {blockGameId !== null &&
+          {group &&
+            blockGameId !== null &&
+            table!.opponents
+              .filter((opponent) => !opponent.bot)
+              .map((opponent) => (
+                <div key={opponent.serverSeat} className={styles.player}>
+                  <AddFriend
+                    gameId={blockGameId}
+                    seat={opponent.serverSeat}
+                    status="none"
+                    opponent={firstName(opponent.name)}
+                  />
+                  <BlockButton
+                    gameId={blockGameId}
+                    seat={opponent.serverSeat}
+                    name={firstName(opponent.name)}
+                  />
+                </div>
+              ))}
+          {!group &&
+            blockGameId !== null &&
             (blocked ? (
               <p className={styles.note}>{name} is blocked</p>
             ) : (
@@ -156,15 +180,17 @@ export function TableMenu(props: {
                 Block {name}
               </button>
             ))}
-          <button
-            type="button"
-            className={styles.menuItem}
-            onClick={() => {
-              setOpen('confirm');
-            }}
-          >
-            Resign
-          </button>
+          {!out && (
+            <button
+              type="button"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen('confirm');
+              }}
+            >
+              Resign
+            </button>
+          )}
         </div>
       )}
       {open === 'block' && blockGameId !== null && (

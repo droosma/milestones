@@ -137,7 +137,7 @@ export type AnswerBody = { playerId: string; accept: boolean };
 
 /** The body of the internal `POST /opponent`, by which the Worker asks for the
  *  other player of a dealt game. The reply stays in the Worker. */
-export type OpponentBody = { playerId: string };
+export type OpponentBody = { playerId: string; seat?: number };
 
 /** The body of the internal `POST /playing`, by which the Worker asks whether a
  *  player is connected to the running live game of the room. */
@@ -303,7 +303,7 @@ function whatStayed(events: GameEvent[]): GameEvent[] {
 
 /** What the other seats did since the last turn of `seat` ended: its events,
  *  from the event log, without what it took back. */
-function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[] {
+function movesSince(storage: DurableObjectStorage, seat: PlayerIndex, group: boolean): GameEvent[] {
   const since: GameEvent[] = [];
   for (const { entry } of listEvents(storage).reverse()) {
     if (!('events' in entry)) {
@@ -315,7 +315,13 @@ function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent
     if (turnEnded) {
       break;
     }
-    since.unshift(...entry.events.filter((event) => 'player' in event && event.player !== seat));
+    // A `blocked` names who lost the turn: in a group also a block of you is news.
+    since.unshift(
+      ...entry.events.filter(
+        (event) =>
+          'player' in event && (event.player !== seat || (group && event.type === 'blocked')),
+      ),
+    );
   }
   return whatStayed(since);
 }
@@ -683,15 +689,18 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** The id of the other player, for a player with a seat in a dealt game. */
-  private async opponentOf({ playerId }: OpponentBody): Promise<Response> {
+  private async opponentOf({ playerId, seat: asked }: OpponentBody): Promise<Response> {
     const room = await getRoom(this.ctx.storage);
     const seat = room?.seats.findIndex((taken) => taken.playerId === playerId) ?? -1;
     // Rooms written before sign-in have seats without a player. A group has
-    // no one opponent.
-    const opponentId =
-      seat === -1 || room!.seats.length !== 2
-        ? null
-        : room!.seats[opposite(room!, seat as PlayerIndex)]!.playerId;
+    // no one opponent: the request names a seat.
+    let opponentId: string | null | undefined = null;
+    if (seat !== -1 && room!.seats.length === 2) {
+      opponentId =
+        asked === undefined ? room!.seats[opposite(room!, seat as PlayerIndex)]!.playerId : null;
+    } else if (seat !== -1 && asked !== undefined && asked !== seat) {
+      opponentId = room!.seats[asked]?.playerId;
+    }
     if (!opponentId || !(await getGame(this.ctx.storage))) {
       return new Response('Not found', { status: 404 });
     }
@@ -1082,7 +1091,8 @@ export class GameRoom extends DurableObject<Env> {
     this.sendJoined(ws, room, seat);
 
     const handEnd = game && lastHandEnd(this.ctx.storage, game);
-    const moves = game && isAsync(room) ? movesSince(this.ctx.storage, seat) : undefined;
+    const moves =
+      game && isAsync(room) ? movesSince(this.ctx.storage, seat, room.seats.length > 2) : undefined;
     if (returned) {
       this.broadcast(room, game, [], { socket: ws, handEnd, moves });
     } else if (game) {

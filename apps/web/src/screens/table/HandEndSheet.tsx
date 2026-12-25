@@ -1,11 +1,13 @@
 import { useContext, useId } from 'react';
 import type { JSX } from 'react';
 
+import { type PlayerIndex, rankPlaces } from '@milestones/engine';
+
 import {
-  onlyOpponent,
   GameContext,
+  type HandScore,
   type HandSummary,
-  firstName,
+  seatName,
   useGameView,
 } from '../../data/game';
 import { CountUp } from '../../motion/CountUp';
@@ -16,14 +18,16 @@ import { PointsHelp, pointsLine } from './points';
 import { ReactionButton } from './ReactionButton';
 
 /** The title and the line that explains it. */
-function howItEnded(summary: HandSummary, opponent: string): [string, string] {
+function howItEnded(summary: HandSummary, nameOf: (seat: PlayerIndex) => string): [string, string] {
   if (summary.bothLaidDown) {
-    return ['Both laid down', 'You have both laid down, so the hand is over.'];
+    return summary.opponents.length > 1
+      ? ['Everybody laid down', 'Everybody has laid down, so the hand is over.']
+      : ['Both laid down', 'You have both laid down, so the hand is over.'];
   }
   if (summary.wentOut === null) {
     return ['The draw pile ran out', 'No cards were left to draw, so the hand is over.'];
   }
-  const [who, whose] = summary.wentOut === 'you' ? ['You', 'your'] : [opponent, 'their'];
+  const [who, whose] = summary.wentOut === 0 ? ['You', 'your'] : [nameOf(summary.wentOut), 'their'];
   return [
     `${who} went out`,
     summary.byDiscard
@@ -44,8 +48,21 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
     client?.closeHandSummary();
   };
   const sheet = useSheetFocus(close);
-  const opponent = firstName(onlyOpponent(view.opponents).name);
-  const [title, explanation] = howItEnded(summary, opponent);
+  const nameOf = (seat: PlayerIndex): string => seatName(view, seat);
+  const [title, explanation] = howItEnded(summary, nameOf);
+  const group = view.opponents.length > 1;
+  const scores: HandScore[] = [summary.you, ...summary.opponents];
+  const isOut = (seat: number): boolean =>
+    (seat === 0 ? view.you.out : view.opponents[seat - 1]?.out) === true;
+  // A group is listed by where everybody stands; who left comes last.
+  const places = rankPlaces(
+    scores.map(({ milestone, total }, seat) => ({
+      milestone: isOut(seat) ? 0 : milestone,
+      penalty: total,
+    })),
+  );
+  const seats = scores.map((_, seat) => seat as PlayerIndex);
+  if (group) seats.sort((a, b) => places[a]! - places[b]!);
 
   return (
     <div
@@ -76,13 +93,17 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
         </header>
         <p className={styles.line}>{explanation}</p>
         <ul className={styles.players}>
-          {(['you', 'opponent'] as const).map((player) => {
-            const score = player === 'you' ? summary.you : onlyOpponent(summary.opponents);
+          {seats.map((seat) => {
+            const score = scores[seat]!;
             // Sudden death sends a player who laid down back to the last milestone.
             const next = score.advanced && !summary.suddenDeath ? 'next' : 'again';
             return (
-              <li key={player} className={styles.player} data-anchor={`milestone-${player}`}>
-                <span className={styles.name}>{player === 'you' ? 'You' : opponent}</span>
+              <li key={seat} className={styles.player} data-anchor={`milestone-${seat}`}>
+                <span className={styles.name}>
+                  {group && !isOut(seat) && `${places[seat]}. `}
+                  {nameOf(seat)}
+                  {isOut(seat) && ' · Out'}
+                </span>
                 {!view.race && (
                   <span>
                     +<CountUp to={score.points} /> points ·{' '}
@@ -105,10 +126,12 @@ export function HandEndSheet(props: { summary: HandSummary }): JSX.Element {
           <PointsHelp mode={view.mode} className={styles.help} />
         )}
         {summary.suddenDeath && (
-          <p className={styles.line}>Sudden death: both play the last milestone.</p>
+          <p className={styles.line}>
+            Sudden death: {group ? 'those who are tied' : 'both'} play the last milestone.
+          </p>
         )}
         <p className={styles.line}>
-          {summary.starter === 'you' ? 'You start' : `${opponent} starts`} the next hand.
+          {summary.starter === 0 ? 'You start' : `${nameOf(summary.starter)} starts`} the next hand.
         </p>
         {/* Stays mounted, so a screen reader announces that the turn came. */}
         <p className={styles.turn} role="status">

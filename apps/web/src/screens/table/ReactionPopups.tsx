@@ -26,7 +26,8 @@ function placeAt(from: Reaction['from']): CSSProperties {
  *  player at most. They take no tap. */
 export function ReactionPopups(props: {
   subscribe: (listener: (reaction: Reaction) => void) => () => void;
-  opponentName: string;
+  /** The short name of the player at a seat, counted from yours. */
+  nameOf: (seat: number) => string;
 }): JSX.Element {
   const [popups, setPopups] = useState<Popup[]>([]);
   const hidden = useReactionsHidden();
@@ -55,12 +56,12 @@ export function ReactionPopups(props: {
     // Stays mounted, so a screen reader announces each reaction.
     <div className={styles.popups} aria-live="polite">
       {popups
-        .filter((popup) => !hidden || popup.from === 'you')
+        .filter((popup) => !hidden || popup.from === 0)
         .map((popup) => (
           <div key={popup.key} className={styles.popup} style={popup.style}>
             <span aria-hidden="true">{REACTIONS[popup.reaction].emoji}</span>
             <span className={styles.spoken}>
-              {popup.from === 'you' ? 'You' : props.opponentName}: {REACTIONS[popup.reaction].name}
+              {props.nameOf(popup.from)}: {REACTIONS[popup.reaction].name}
             </span>
           </div>
         ))}

@@ -680,7 +680,7 @@ describe('view().connection and the turn deadline', () => {
     }
     const client = createFakeGameClient('standard-waiting');
     client.claimTimeout();
-    expect(client.result()).toMatchObject({ winner: 'you', endReason: 'timeout-forfeit' });
+    expect(client.result()).toMatchObject({ winner: 0, endReason: 'timeout-forfeit' });
   });
 });
 
@@ -694,7 +694,7 @@ describe('result()', () => {
     const client = createFakeGameClient('standard-win');
     const result = client.result();
     expect(result).not.toBeNull();
-    expect(result?.winner).toBe('you');
+    expect(result?.winner).toBe(0);
     expect(result?.hands).toHaveLength(9);
     expect(result?.minutes).toBe(31);
     expect(result?.rating?.change).toBe(14);
@@ -748,7 +748,7 @@ describe('resign()', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     const result = client.result();
     expect(result).not.toBeNull();
-    expect(result?.winner).toBe('opponent');
+    expect(result?.winner).toBe(1);
     // The game is over: the step refuses further moves.
     expect(client.view().step).toBe('done');
   });
@@ -778,7 +778,7 @@ describe('resign()', () => {
 
     expect(listener).not.toHaveBeenCalled();
     expect(client.result()).toBe(before);
-    expect(client.result()?.winner).toBe('you');
+    expect(client.result()?.winner).toBe(0);
   });
 });
 

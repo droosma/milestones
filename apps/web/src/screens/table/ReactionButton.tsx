@@ -45,7 +45,7 @@ export function ReactionButton(props: {
   return (
     <div
       className={styles.reactions}
-      data-reaction-anchor={props.you === undefined ? undefined : 'you'}
+      data-reaction-anchor={props.you === undefined ? undefined : 0}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           // Only the choice closes, not a sheet around it.

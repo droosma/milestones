@@ -2,7 +2,7 @@ import { type JSX } from 'react';
 
 import { canTakeDiscard, faceOf } from '@milestones/engine';
 
-import { onlyOpponent, type TableView, firstName, useGameView } from '../../data/game';
+import { type TableView, nextToPlay, seatName, useGameView } from '../../data/game';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
 import { lastPair, usableCards } from './usableCards';
@@ -14,18 +14,23 @@ export function discardTakable(view: TableView): boolean {
 
 /** What the player can do now, in words. */
 function stepText(view: TableView, timeIsUp: boolean): string {
+  const group = view.opponents.length > 1;
+  if (view.you.out) return 'You are out. You can watch how it ends.';
   if (view.step === 'done') {
-    const opponent = firstName(onlyOpponent(view.opponents).name);
+    const opponent = seatName(view, Math.max(view.turn, 1));
+    const next = group && nextToPlay(view) === 0 ? ' · you are next' : '';
     if (timeIsUp) return `${opponent} has not played for a while`;
     // A race has nothing left to win after your lay down. On your own turn the
     // line still says how to end it.
     if (view.race && view.you.laidDown) {
-      const done = `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
+      const done = group
+        ? 'You are done. The hand ends when everybody has laid down, or when somebody has no cards left.'
+        : `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
       return view.relaxed ? `${done} You can leave, your game waits here.` : done;
     }
     return view.relaxed
-      ? `${opponent} can play now. You can leave, your game waits here`
-      : `${opponent} is playing`;
+      ? `${opponent} can play now${next}. You can leave, your game waits here`
+      : `${opponent} is playing${next}`;
   }
   const ready = !view.you.laidDown && view.you.progress.away === 0;
   if (view.step === 'draw') {
@@ -69,10 +74,18 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
   return (
     <p className={styles.stepLine} role="status">
+      {view.you.blocked && view.you.blockedBy === undefined && (
+        <span className={styles.stepLate}>You lose your next turn</span>
+      )}
+      {view.you.blockedBy !== undefined && (
+        <span className={styles.stepLate}>{view.you.blockedBy} blocked you</span>
+      )}
       {timeIsUp && view.step !== 'done' && (
         <span className={styles.stepLate}>
           {view.relaxed ? 'Your time is up:' : 'Take your time, but'}{' '}
-          {firstName(onlyOpponent(view.opponents).name)} may now end the game
+          {view.opponents.length > 1
+            ? 'the others may now go on without you'
+            : `${seatName(view, 1)} may now end the game`}
         </span>
       )}
       <span key={nudge} className={nudge > 0 ? styles.stepNudge : undefined}>

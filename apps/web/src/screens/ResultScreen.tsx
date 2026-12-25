@@ -7,7 +7,6 @@ import type { MyGames } from '@milestones/protocol';
 import { strikeText } from '../data/format';
 import { TOO_MANY_GAMES } from '../data/friendGame';
 import {
-  onlyOpponent,
   type FairShuffle,
   type GameClient,
   type GameResult,
@@ -151,14 +150,14 @@ function refusalText(
   opponentName: string,
 ): string {
   if (reason === 'player-gone') {
-    return player === 'you' ? 'Your account no longer exists' : 'Your opponent deleted the account';
+    return player === 0 ? 'Your account no longer exists' : 'Your opponent deleted the account';
   }
   if (reason === 'declined') {
-    return player === 'you'
+    return player === 0
       ? 'You declined the rematch'
       : `${opponentName} does not want a rematch now`;
   }
-  return player === 'you' ? TOO_MANY_GAMES : `${opponentName} already has 5 open games`;
+  return player === 0 ? TOO_MANY_GAMES : `${opponentName} already has 5 open games`;
 }
 
 /** The result of a client's game, as docs/design/Result.dc.html draws it: the headline, the mode
@@ -203,8 +202,10 @@ function Result({
     );
   }
 
-  const opponent = onlyOpponent(view.opponents);
-  const won = result.winner === 'you';
+  const group = view.opponents.length > 1;
+  // In a game of two the only one; in a group the winner, if it is not you.
+  const opponent = view.opponents[Math.max(result.winner, 1) - 1]!;
+  const won = result.winner === 0;
   const headline = view.race
     ? won
       ? 'You win the race!'
@@ -213,25 +214,33 @@ function Result({
       ? 'You win!'
       : `${opponent.name} wins`;
   // The bot gives no strikes and cannot be a friend.
-  const bot = opponent.bot === true;
+  const bot = view.opponents.every((other) => other.bot);
   const strike =
-    !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
-      ? strikeText(result.winner === 'you', firstName(opponent.name))
+    !group && !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
+      ? strikeText(won, firstName(opponent.name))
       : null;
   const milestoneTotal = getProfile(view.mode).milestones.length;
   // Rematch only asks: the game restarts when both players accept, so the
   // screen stays. When both asked and no game opened yet, the button is free
   // again, so a player can retry.
   const asked = result.rematchAsked.you;
-  const opponentAsked = onlyOpponent(result.rematchAsked.opponents);
-  const waiting = asked && !opponentAsked;
-  const notice = result.rematchRefused
-    ? refusalText(result.rematchRefused, opponent.name)
-    : opponentAsked && !asked
-      ? `${opponent.name} asks for a rematch`
+  const asker = view.opponents[result.rematchAsked.opponents.indexOf(true)];
+  // A group opens a new waiting room at the first request: nothing to wait for.
+  const waiting = !group && asked && asker === undefined;
+  const refused = result.rematchRefused;
+  const notice = refused
+    ? refusalText(refused, view.opponents[Math.max(refused.player, 1) - 1]!.name)
+    : asker !== undefined && !asked
+      ? `${asker.name} asks for a rematch`
       : waiting
         ? `${opponent.name} sees your request when they open Milestones`
         : null;
+  // You are the first row of the players. A group is listed by place.
+  const rows = result.players.map((player, seat) => ({ player, seat }));
+  if (group) rows.sort((a, b) => (a.player.place ?? 0) - (b.player.place ?? 0));
+  /** The points of each hand, which the total is made of. */
+  const partsOf = (seat: number): string =>
+    result.hands.map((hand) => (seat === 0 ? hand.you : hand.opponents[seat - 1]!)).join(' + ');
 
   return (
     <div className={styles.screen}>
@@ -239,7 +248,7 @@ function Result({
 
       <section className={styles.headline}>
         {/* Until a player leaves. */}
-        {!offline && onlyOpponent(view.connection.opponents) === 'connected' && (
+        {!offline && view.connection.opponents.includes('connected') && (
           <div className={styles.reactions}>
             <ReactionButton />
           </div>
@@ -271,22 +280,28 @@ function Result({
       </section>
 
       <section className={styles.players} aria-label="Players">
-        {result.players.map((player, index) => (
+        {rows.map(({ player, seat }) => (
           // Two friends may give the same name; the rows never reorder.
-          <div className={styles.playerRow} key={index}>
-            {/* You are the first row. */}
-            <span className={styles.anchor} data-reaction-anchor={index === 0 ? 'you' : 'opponent'}>
-              {bot && index === 1 ? (
+          <div className={styles.playerRow} key={seat}>
+            {group && <span className={styles.place}>{player.place}.</span>}
+            <span className={styles.anchor} data-reaction-anchor={seat}>
+              {seat > 0 && view.opponents[seat - 1]!.bot ? (
                 <BotAvatar size={36} />
               ) : (
                 <Avatar initials={player.initials} color={player.avatarColor} size={36} />
               )}
             </span>
             <div className={styles.playerInfo}>
-              <div className={styles.playerName}>{player.name}</div>
+              <div className={styles.playerName}>
+                {player.name}
+                {player.out && ' · Out'}
+              </div>
               <div className={styles.playerMilestones}>
                 {player.milestonesDone} of {milestoneTotal} milestones
               </div>
+              {group && !view.race && result.hands.length > 0 && (
+                <div className={styles.playerMilestones}>{partsOf(seat)}</div>
+              )}
             </div>
             {!view.race && (
               <div className={styles.playerPoints}>
@@ -298,9 +313,24 @@ function Result({
         ))}
       </section>
 
-      {games !== undefined && gameId !== undefined && !bot && (
+      {games !== undefined && gameId !== undefined && !bot && !group && (
         <ResultFriend games={games} gameId={gameId} opponent={opponent.name} />
       )}
+      {gameId !== undefined &&
+        group &&
+        view.opponents
+          .filter((other) => !other.bot)
+          .map((other) => (
+            <div className={styles.opponent} key={other.serverSeat}>
+              <AddFriend
+                gameId={gameId}
+                seat={other.serverSeat}
+                status="none"
+                opponent={firstName(other.name)}
+              />
+              <BlockButton gameId={gameId} seat={other.serverSeat} name={firstName(other.name)} />
+            </div>
+          ))}
 
       {result.rating !== null && (
         <section className={styles.rating} aria-label="Rating">
@@ -356,7 +386,11 @@ function Result({
             client.rematch();
           }}
         >
-          {waiting ? `Waiting for ${opponent.name}…` : `Rematch ${firstName(opponent.name)}`}
+          {waiting
+            ? `Waiting for ${opponent.name}…`
+            : group
+              ? 'Rematch'
+              : `Rematch ${firstName(opponent.name)}`}
         </button>
       </div>
     </div>

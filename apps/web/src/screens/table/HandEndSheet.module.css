@@ -127,3 +127,17 @@
   flex-shrink: 0;
   box-shadow: 0 18px 0 var(--color-card);
 }
+
+/* One player to choose, as for a Block. */
+.choice {
+  flex-shrink: 0;
+  min-height: 44px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-table);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}

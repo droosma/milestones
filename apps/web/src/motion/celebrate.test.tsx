@@ -104,11 +104,11 @@ const wait = (ms = 2_000): void => {
 const score = { points: 25, total: 60, milestone: 4, advanced: false };
 const summaryOf = (handNumber: number): HandSummary => ({
   handNumber,
-  wentOut: 'opponent',
+  wentOut: 1,
   byDiscard: true,
   you: score,
   opponents: [score],
-  starter: 'you',
+  starter: 0,
   suddenDeath: false,
 });
 
@@ -147,7 +147,7 @@ describe('the moments', () => {
     const game = testClient(notLaidDown());
     render(<Table client={game.client} />);
     const segments = (): string[] =>
-      [...document.querySelectorAll('[data-anchor="opponent"] [data-anchor="trail"] > div')].map(
+      [...document.querySelectorAll('[data-anchor="seat-1"] [data-anchor="trail"] > div')].map(
         (segment) => segment.className,
       );
     const before = segments();
@@ -161,10 +161,10 @@ describe('the moments', () => {
   it('says who is blocked', () => {
     const game = testClient();
     render(<Table client={game.client} />);
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     wait(300);
     expect(labels()).toEqual(['You are blocked']);
-    game.set({ block: { at: 'opponent', count: 2 } });
+    game.set({ block: { at: 1, count: 2 } });
     wait(300);
     expect(labels()).toContain('Blocked!');
   });
@@ -195,15 +195,15 @@ describe('the moments', () => {
   it('bursts three times for a win', () => {
     const game = testClient();
     render(<Table client={game.client} />);
-    game.end('you');
+    game.end(0);
     wait();
     expect(bits()).toBe(3 * 34);
   });
 
   it('shows nothing for a loss or a game that was over before', () => {
     for (const [winner, replay] of [
-      ['opponent', false],
-      ['you', true],
+      [1, false],
+      [0, true],
     ] as const) {
       const game = testClient();
       render(<Table client={game.client} />);
@@ -217,7 +217,7 @@ describe('the moments', () => {
   it('shows nothing for what was already there on a load or a reload', () => {
     const game = testClient({
       step: 'draw',
-      block: { at: 'you', count: 1 },
+      block: { at: 0, count: 1 },
       handSummary: summaryOf(2),
     });
     render(<Table client={game.client} />);
@@ -236,13 +236,13 @@ describe('the moments', () => {
     const game = testClient({ ...notLaidDown(), step: 'done' });
     render(<Table client={game.client} />);
     layDown(game);
-    game.set({ step: 'draw', block: { at: 'you', count: 1 } });
+    game.set({ step: 'draw', block: { at: 0, count: 1 } });
     wait();
     const { handNumber } = game.client.view();
     game.set({ handNumber: handNumber + 1, handSummary: summaryOf(handNumber) });
     expect(document.querySelector('[data-count]')).toBeNull();
     game.set({ handSummary: null });
-    game.end('you');
+    game.end(0);
     wait();
     expect(labels()).toEqual([]);
     expect(bits()).toBe(0);
@@ -252,15 +252,15 @@ describe('the moments', () => {
   it('takes the labels away when the screen changes', () => {
     const game = testClient();
     const { unmount } = render(<Table client={game.client} />);
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     wait(300);
     const { handNumber } = game.client.view();
     game.set({ handNumber: handNumber + 1, handSummary: summaryOf(handNumber) });
     expect(labels()).toEqual([]);
-    game.set({ handSummary: null, block: { at: 'you', count: 2 } });
+    game.set({ handSummary: null, block: { at: 0, count: 2 } });
     wait(300);
     expect(labels()).toHaveLength(1);
-    game.end('opponent');
+    game.end(1);
     expect(labels()).toEqual([]);
     unmount();
     expect(document.querySelector('[aria-hidden][inert]')).toBeNull();
@@ -284,7 +284,7 @@ describe('a page that moves', () => {
   it('keeps the bursts of a win after a scroll', () => {
     const game = testClient();
     render(<Table client={game.client} />);
-    game.end('you');
+    game.end(0);
     fireEvent.scroll(window);
     wait();
     expect(bits()).toBe(3 * 34);
@@ -297,7 +297,7 @@ describe('a page that moves', () => {
         <Table client={game.client} />
       </StrictMode>,
     );
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     wait(300);
     expect(labels()).toHaveLength(1);
     fireEvent.scroll(window);
@@ -327,7 +327,7 @@ describe('a label and the cards', () => {
     layOut(() => rect(0, 600, 1024, 100));
     const game = testClient();
     render(<Table client={game.client} />);
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     wait(300);
     const label = document.querySelector<HTMLElement>('[aria-hidden][inert] > b')!;
     const bottom = Number.parseFloat(label.style.top) + (40 * 1.15 + 100 * 0.06) / 2;
@@ -339,7 +339,7 @@ describe('a label and the cards', () => {
     layOut(() => card);
     const game = testClient();
     render(<Table client={game.client} />);
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     wait(300);
     game.set({ lastEvent: 'again' });
     expect(labels()).toHaveLength(1);
@@ -373,11 +373,11 @@ describe('one label for each player', () => {
   it('replaces the label of two blocks in a row, at the same place', () => {
     const game = testClient();
     render(<Table client={game.client} />);
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     wait(300);
     const [first] = all();
     const { left, top } = first!.style;
-    game.set({ block: { at: 'you', count: 2 } });
+    game.set({ block: { at: 0, count: 2 } });
     wait(300);
     expect(labels()).toEqual(['You are blocked']);
     expect(all()[0]).not.toBe(first);
@@ -389,7 +389,7 @@ describe('one label for each player', () => {
     const game = testClient({ step: 'done' });
     render(<Table client={game.client} />);
     game.set({ handNumber: game.client.view().handNumber + 1 });
-    game.set({ block: { at: 'you', count: 1 } });
+    game.set({ block: { at: 0, count: 1 } });
     document.querySelector<HTMLElement>('[data-zone="hand"]')!.style.translate = '-7px';
     wait(300);
     expect(all().map((label) => label.style.left)).toEqual(['512px']);
@@ -399,10 +399,10 @@ describe('one label for each player', () => {
     const game = testClient(notLaidDown());
     render(<Table client={game.client} />);
     const opponent = game.client.view().opponents[0]!;
-    game.set({ opponents: [{ ...opponent, laidDown: true }], block: { at: 'you', count: 1 } });
+    game.set({ opponents: [{ ...opponent, laidDown: true }], block: { at: 0, count: 1 } });
     wait(400);
     expect(labels()).toEqual(['You are blocked', 'Laid down']);
-    game.set({ block: { at: 'opponent', count: 2 } });
+    game.set({ block: { at: 1, count: 2 } });
     wait(300);
     expect(labels()).toEqual(['You are blocked', 'Blocked!']);
   });
