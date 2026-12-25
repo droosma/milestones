@@ -256,7 +256,7 @@ export function WaitingRoom(props: {
       >
         Home
       </button>
-      {asking && !starting && (
+      {asking && !starting && invited.length > 0 && (
         <StartSheet
           names={invited}
           onStart={() => {

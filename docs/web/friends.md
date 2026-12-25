@@ -7,8 +7,8 @@ _Game invites_).
 
 **Sending.** **Play with friends** on Home always opens
 `src/screens/FriendChoice.tsx` for the selected mode: the choice of the pace,
-then the friends by name, each with a check, one button that invites the
-checked ones (see [Groups](groups.md) for more than one), and **Share a link**
+then the friends by name, each with a check and, while nobody is checked,
+**Invite**; after a check one button invites the checked ones (see [Groups](groups.md) for more than one), and **Share a link**
 for everybody else. Without friends it says "No friends yet. Share a link, or invite
 a friend on the Friends page", with **Friends page**. When the friends did not
 load it says so; the choice and the link still work. On Friends, **Invite** asks

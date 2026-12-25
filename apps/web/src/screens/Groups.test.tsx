@@ -166,13 +166,24 @@ describe('Play with friends', () => {
     await press('Play with friends');
   };
 
-  it('invites one friend as a game of two', async () => {
+  it('invites one friend with one tap, as a game of two', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<HomeScreen />, client({ sendInvite }));
     await press('Play with friends');
 
-    expect(button('Invite').disabled).toBe(true);
+    await press('Invite Ben');
+
+    expect(sendInvite).toHaveBeenCalledWith('express', 'f0', 'live', false);
+    expect(posted).toEqual([]);
+  });
+
+  it('invites one checked friend as a game of two', async () => {
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await show(<HomeScreen />, client({ sendInvite }));
+    await press('Play with friends');
+
     await check('Ben');
+    expect(screen.queryByRole('button', { name: 'Invite Mia' })).toBeNull();
     await press('Invite Ben');
 
     expect(sendInvite).toHaveBeenCalledWith('express', 'f0', 'live', false);
@@ -189,6 +200,31 @@ describe('Play with friends', () => {
 
     expect(posted).toEqual([{ mode: 'standard', seats: 6, friendshipIds: ['f0', 'f1', 'f2'] }]);
     expect(location.hash).toBe('#/game/g1');
+  });
+
+  it('leaves a player who left while the group was made where they are', async () => {
+    let answer = (): void => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(Response.json({ gameId: 'g1' }, { status: 201 }));
+            };
+          }),
+      ),
+    );
+    await sheet(/^Standard/);
+    await check('Ben');
+    await check('Mia');
+    await press('Invite 2 friends');
+
+    cleanup();
+    answer();
+    await pass();
+
+    expect(location.hash).toBe('');
   });
 
   it('never offers more than 3 players of Express', async () => {
@@ -276,8 +312,7 @@ describe('the waiting room', () => {
     expect(screen.getByRole('dialog').textContent).toContain('Start without waiting for Mia?');
 
     await receive(room({ seats: [person('Alex'), person('Ben'), person('Mia')] }));
-    expect(screen.getByRole('dialog').textContent).not.toContain('Ben');
-    await press('Wait');
+    expect(screen.queryByRole('dialog')).toBeNull();
     await press('Start');
 
     expect(socket.sent).toContainEqual({ type: 'start' });

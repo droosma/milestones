@@ -740,6 +740,42 @@ describe('the list of games of a running group', () => {
     });
   });
 
+  it('names the others and who is on turn', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const names = ['Ana', 'Bo', 'Cy'];
+    const { current } = (await readStorage(table.stub)).game!.state;
+
+    for (const [seat, player] of table.who.entries()) {
+      await vi.waitFor(async () => {
+        const [game] = await listed(player);
+        expect(game!.others?.toSorted()).toEqual(names.filter((_, other) => other !== seat));
+        expect(game!.yourTurn).toBe(seat === current);
+        expect(game!.turnName).toBe(seat === current ? undefined : names[current]);
+      });
+    }
+  });
+
+  it('names the bots last among the others', async () => {
+    const table = await withBots(['Ana', 'Bo'], ['easy']);
+
+    await vi.waitFor(async () =>
+      expect(await listed(table.who[0]!)).toMatchObject([{ others: ['Bo', 'Milo (bot)'] }]),
+    );
+  });
+
+  it('names no others in a game of two', async () => {
+    const table = await dealt(['Ana', 'Bo']);
+
+    for (const player of table.who) {
+      await vi.waitFor(async () => {
+        const [game] = await listed(player);
+        expect(game).toBeDefined();
+        expect(game).not.toHaveProperty('others');
+        expect(game).not.toHaveProperty('turnName');
+      });
+    }
+  });
+
   it('names the two who are left of three people', async () => {
     const table = await dealt(['Ana', 'Bo', 'Cy']);
     const [ana, bo] = table.who as [SignedIn, SignedIn, SignedIn];
@@ -752,6 +788,39 @@ describe('the list of games of a running group', () => {
       expect(game).not.toHaveProperty('waits');
       expect(await listed(bo)).toMatchObject([{ opponent: 'Ana' }]);
     });
+  });
+});
+
+describe('an invite to a game', () => {
+  it('names who else is asked or sits in a group', async () => {
+    const [ana, bo, cy, di] = (await players('Ana', 'Bo', 'Cy', 'Di')) as [
+      SignedIn,
+      SignedIn,
+      SignedIn,
+      SignedIn,
+    ];
+    const friendshipIds = [await friendOf(ana, bo), await friendOf(ana, cy)];
+    const room = await group(ana, { mode: 'standard', seats: 4, friendshipIds });
+    await join(room, ana);
+    await join(room, di);
+
+    await vi.waitFor(async () => {
+      const [invite] = (await myGames(bo)).invites;
+      expect(invite).toMatchObject({ opponent: 'Ana' });
+      expect(invite!.others?.toSorted()).toEqual(['Cy', 'Di']);
+    });
+  });
+
+  it('names no others in a game of two', async () => {
+    const [ana, bo] = (await players('Ana', 'Bo')) as [SignedIn, SignedIn];
+    const friendshipId = await friendOf(ana, bo);
+    const response = await post(ana, '/api/games', { mode: 'express', friendshipId });
+    expect(response.status).toBe(201);
+
+    const { invites } = await myGames(bo);
+
+    expect(invites).toMatchObject([{ opponent: 'Ana' }]);
+    expect(invites[0]).not.toHaveProperty('others');
   });
 });
 

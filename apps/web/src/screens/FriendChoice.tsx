@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import { MIN_PLAYERS, getProfile, type ProfileId } from '@milestones/engine';
@@ -20,8 +20,9 @@ import { PaceChoice } from './PaceChoice';
 const TITLE_ID = 'friend-choice-title';
 
 /** The sheet behind Play with friends: the choice between now and over several
- *  days, the friends to check, who is online first and then by name, one button
- *  that invites them to a game of `mode`, and the link for everybody else. */
+ *  days, the friends to check, who is online first and then by name, and the link
+ *  for everybody else. While nobody is checked, each friend has Invite to a game
+ *  of `mode`; after that one button invites the checked ones. */
 export function FriendChoice(props: {
   mode: ProfileId;
   race: boolean;
@@ -44,6 +45,14 @@ export function FriendChoice(props: {
   // Only the smallest of the limits needs saying before it is reached.
   const limit = max === 3 ? `${modeName(props.mode)} is for 2 or 3 players` : null;
   const [pace, setPace] = usePace();
+  // A player who left Home while the group was made stays where they are.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // A request on its way cannot be taken back, so the sheet stays until it is
   // answered. A ref: Escape calls the function of the first render.
   const pending = useRef(busy);
@@ -77,6 +86,7 @@ export function FriendChoice(props: {
       pace,
       race: props.race,
     });
+    if (!mounted.current) return;
     if (made.ok) return navigate({ screen: 'game', gameId: made.gameId });
     if (made.reason === 'signed-out') return expire();
     setGrouping(false);
@@ -122,7 +132,7 @@ export function FriendChoice(props: {
               {friends.map((friend) => {
                 const on = checked.includes(friend.id);
                 return (
-                  <li key={friend.id}>
+                  <li key={friend.id} className={styles.row}>
                     <label className={styles.friend}>
                       <input
                         type="checkbox"
@@ -138,24 +148,38 @@ export function FriendChoice(props: {
                       <span className={styles.name}>{friend.name}</span>
                       {friend.presence && <PresenceMark presence={friend.presence} />}
                     </label>
+                    {chosen.length === 0 && (
+                      <button
+                        type="button"
+                        className={styles.invite}
+                        aria-label={`Invite ${friend.name}`}
+                        disabled={busy}
+                        onClick={() => {
+                          setFailure(null);
+                          void invite(friend, props.mode, pace, props.race);
+                        }}
+                      >
+                        Invite
+                      </button>
+                    )}
                   </li>
                 );
               })}
             </ul>
-            <button
-              type="button"
-              className={styles.invite}
-              disabled={busy || chosen.length === 0}
-              onClick={() => {
-                void send();
-              }}
-            >
-              {chosen.length === 1
-                ? `Invite ${chosen[0]!.name}`
-                : chosen.length > 1
-                  ? `Invite ${chosen.length} friends`
-                  : 'Invite'}
-            </button>
+            {chosen.length > 0 && (
+              <button
+                type="button"
+                className={styles.invite}
+                disabled={busy}
+                onClick={() => {
+                  void send();
+                }}
+              >
+                {chosen.length === 1
+                  ? `Invite ${chosen[0]!.name}`
+                  : `Invite ${chosen.length} friends`}
+              </button>
+            )}
           </>
         )}
         {error !== null && (
