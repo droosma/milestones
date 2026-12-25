@@ -12,7 +12,7 @@ export type PublicPilePlayer = {
 };
 
 export type PileView = {
-  mode: 'pileup';
+  profileId: 'pileup';
   you: PlayerIndex;
   hand: PileCard[];
   playable: CardId[];
@@ -40,7 +40,7 @@ export function pileViewFor(state: PileState, player: PlayerIndex): PileView {
   const onTurn = state.status === 'playing' && state.current === player;
   const active = pileActiveSeats(state);
   return {
-    mode: 'pileup',
+    profileId: 'pileup',
     you: player,
     hand: [...hand],
     playable: onTurn

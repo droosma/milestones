@@ -1,15 +1,22 @@
 // What leaves the server: a client never learns a hidden card (DESIGN.md
-// section 4). `viewFor` filters the state, `eventsFor` filters the events.
+// section 4). The view of the engine filters the state, `eventsFor` the events.
 
-import type { GameEvent, PlayerIndex } from '@milestones/engine';
+import type { PlayerIndex } from '@milestones/engine';
 import type { ViewerEvent } from '@milestones/protocol';
 
-/** The events as `viewer` may see them: the opponent's draw from the pile loses
- *  its `cardId`. Every other event is public and passes unchanged. */
-export function eventsFor(events: readonly GameEvent[], viewer: PlayerIndex): ViewerEvent[] {
-  return events.map((event) =>
-    event.type === 'drew' && event.source === 'pile' && event.player !== viewer
-      ? { type: event.type, player: event.player, source: event.source }
-      : event,
-  );
+import type { AnyEvent } from './play.js';
+
+/** The events as `viewer` may see them: the draws of others from the pile lose
+ *  their card ids. Every other event is public and passes unchanged. */
+export function eventsFor(events: readonly AnyEvent[], viewer: PlayerIndex): ViewerEvent[] {
+  return events.map((event) => {
+    if (event.type === 'drew' && event.source === 'pile' && event.player !== viewer) {
+      return { type: event.type, player: event.player, source: event.source };
+    }
+    if (event.type === 'drewCards' && event.player !== viewer) {
+      const { type, player, count, reason } = event;
+      return { type, player, count, reason };
+    }
+    return event;
+  });
 }

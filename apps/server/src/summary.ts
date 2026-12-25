@@ -81,13 +81,16 @@ export function summarize(
       } else if (event.type === 'left') {
         left.add(event.player);
       } else if (event.type === 'handEnded') {
+        // A Pile-up hand has no milestones and no penalty points.
         for (const [seat, summary] of seats.entries()) {
           if (left.has(seat)) {
             continue;
           }
           summary.hands += 1;
-          summary.milestones += event.advanced[seat] ? 1 : 0;
-          summary.penalty += event.penalties[seat]!;
+          if ('penalties' in event) {
+            summary.milestones += event.advanced[seat] ? 1 : 0;
+            summary.penalty += event.penalties[seat]!;
+          }
         }
       }
     }
@@ -112,8 +115,10 @@ export function summarize(
     const ended = entry.events.some(
       (event) =>
         event.type === 'discarded' ||
+        event.type === 'turnEnded' ||
         event.type === 'wentOut' ||
         (event.type === 'handEnded' &&
+          'reason' in event &&
           (event.reason === 'both-laid-down' || event.reason === 'last-milestone')),
     );
     if (ended && !dropped.has(entry.seat)) {
@@ -141,7 +146,9 @@ export function recordOf(log: readonly { at: number; entry: LogEntry }[]): GameR
     endedAt: log.findLast(({ entry }) => 'events' in entry)!.at,
     handPenalties: log.flatMap(({ entry }) =>
       'events' in entry
-        ? entry.events.flatMap((event) => (event.type === 'handEnded' ? [event.penalties] : []))
+        ? entry.events.flatMap((event) =>
+            event.type === 'handEnded' && 'penalties' in event ? [event.penalties] : [],
+          )
         : [],
     ),
   };

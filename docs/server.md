@@ -107,12 +107,13 @@ Creates a game room with the caller in seat 0. The request body is JSON:
 
 | Field           | Type            | Rule                                                       |
 | --------------- | --------------- | ---------------------------------------------------------- |
-| `mode`          | string          | `standard`, `express` or `flip`                            |
+| `mode`          | string          | `standard`, `express`, `flip` or [`pileup`](#pile-up)      |
 | `friendshipId`  | string, absent  | the [friend](#friends) to [invite](#game-invites), by id   |
 | `opponent`      | string, absent  | `bot`: a game against the [bot](#the-bot)                  |
 | `level`         | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only |
 | `pace`          | string, absent  | `live` (default) or `relaxed`, not with `opponent`         |
 | `race`          | boolean, absent | `true`: a [race](#race), in any mode and with any opponent |
+| `passOn`        | boolean, absent | `pileup` only: `false` for no passing on of penalties      |
 | `seats`         | number, absent  | 3 or more: a [group](#groups); at most what the mode takes |
 | `friendshipIds` | list, absent    | friends to invite to a group                               |
 | `bots`          | list, absent    | a level for each seat of a group that the bot takes        |
@@ -126,7 +127,7 @@ Answers:
 
 - `201` with `{ "gameId": string }`, the id of the `GameRoom` Durable Object.
 - `400` when the body is not JSON or breaks a rule above, holds both
-  `friendshipId` and `opponent`, holds `level` without `opponent`, or asks for `relaxed` with `opponent`.
+  `friendshipId` and `opponent`, holds `level` without `opponent`, or asks for `relaxed` with `opponent`, or holds `passOn` with another mode than `pileup`.
   With `seats` of 3 or more it takes neither `opponent`, `level` nor
   `friendshipId`, and `friendshipIds` and `bots` are fewer than `seats` together.
   Without it, or with 2, it takes neither `friendshipIds` nor `bots`.
@@ -1130,6 +1131,28 @@ was about 30 ms on a developer machine, far below the 30 seconds of CPU time
 that a Durable Object has for one event. The longest move of Hard in the
 simulations of the engine was below one second.
 
+## Pile-up
+
+A room of the mode `pileup` plays the rules of DESIGN.md section 5,
+[engine.md](engine.md) and the same room rules as the other modes: seats,
+reconnect, turn time, leaving, bots, rematch and saving.
+`apps/server/src/play.ts` is the one seam: it chooses the engine by the mode of
+the room, for the deal, a move, the view, a forfeit, the move of the bot, its
+plain move and whether a turn ended.
+
+- `passOn: false` of [`POST /api/games`](#post-apigames) makes a game in which
+  penalties cannot be passed on. The key `room`, the `deal` entry of the log, a
+  rematch and the `room` message keep it, and `joined` tells it.
+- `call` and `catch` of a player who is not on turn are accepted, logged as a
+  `move` and leave the deadline as it is.
+- While a player can be caught, the bot waits 2.5 seconds instead of 1. It
+  calls and catches only on its own turn.
+- The bot moves with `choosePileAction`. When it fails, it takes the penalty,
+  keeps the drawn card or draws.
+- `gameOver.handPenalties` is empty: a Pile-up hand has no penalty points. The
+  points are in `view.players`.
+- The web app has no Pile-up table yet and drops its `state` messages.
+
 ## Storage of `GameRoom`
 
 Each game has one `GameRoom` with its own SQLite storage. The types are in
@@ -1143,12 +1166,13 @@ Written when the game is created.
 | Field            | Type            | Meaning                                                               |
 | ---------------- | --------------- | --------------------------------------------------------------------- |
 | `gameId`         | string          | the id of the Durable Object                                          |
-| `mode`           | profile id      | `standard`, `express` or `flip`                                       |
+| `mode`           | mode id         | `standard`, `express`, `flip` or `pileup`                             |
 | `createdAt`      | number          | creation time, epoch milliseconds                                     |
 | `waitingSince`   | number, absent  | when the second player took the seat                                  |
 | `seats`          | `Seat` per seat | seat 0 is the creator                                                 |
 | `invitedId`      | string, absent  | the friend the second seat is kept for                                |
 | `race`           | `true`, absent  | a [race](#race)                                                       |
+| `passOn`         | `false`, absent | [Pile-up](#pile-up) without passing on                                |
 | `rematchOf`      | string or null  | null for a new game                                                   |
 | `rematchVotes`   | booleans        | one per seat, all `false` for a new game                              |
 | `rematchGameId`  | string or null  | null for a new game                                                   |
@@ -1190,16 +1214,16 @@ from the discard pile and still holds.
 
 Absent before the deal. The deal writes it, and each accepted move updates it.
 
-| Field           | Type               | Meaning                                                            |
-| --------------- | ------------------ | ------------------------------------------------------------------ |
-| `state`         | engine `GameState` | the whole game                                                     |
-| `seed`          | string             | the shuffle seed                                                   |
-| `seedHash`      | string             | the hash of the seed                                               |
-| `deadline`      | number or null     | when the time of the turn is over; null once ended, or with a bot  |
-| `movedAt`       | number             | the time of the deal or of the last move                           |
-| `tookBack`      | `true`, absent     | the player on turn took a lay down back: the deadline stays        |
-| `openRenewedAt` | number, absent     | when a move last renewed the rows of the [open games](#open-games) |
-| `rowDue`        | object, absent     | `{ at, attempts }`: the next write of the turn to those rows       |
+| Field           | Type           | Meaning                                                            |
+| --------------- | -------------- | ------------------------------------------------------------------ |
+| `state`         | engine state   | the whole game: `GameState`, or `PileState` of Pile-up             |
+| `seed`          | string         | the shuffle seed                                                   |
+| `seedHash`      | string         | the hash of the seed                                               |
+| `deadline`      | number or null | when the time of the turn is over; null once ended, or with a bot  |
+| `movedAt`       | number         | the time of the deal or of the last move                           |
+| `tookBack`      | `true`, absent | the player on turn took a lay down back: the deadline stays        |
+| `openRenewedAt` | number, absent | when a move last renewed the rows of the [open games](#open-games) |
+| `rowDue`        | object, absent | `{ at, attempts }`: the next write of the turn to those rows       |
 
 A running game that an earlier version wrote has no `movedAt`, and may have
 `pausedRemaining` and `graceDeadline`. The room replaces them when it next reads
@@ -1230,7 +1254,8 @@ The log entries:
 | `rejoin`  | `seat`, `afterDeploy`?     | the seat comes back to a running game; `afterDeploy` is true when a deploy closed its socket |
 
 `intent` is the client message, and `events` are the engine's events,
-unfiltered. A refused intent or claim, a replaced socket and a disconnect before
+unfiltered. The `deal` entry of a Pile-up game without passing on has
+`passOn: false`. A refused intent or claim, a replaced socket and a disconnect before
 the deal or after the end write nothing. A room dealt by an earlier version can
 have a `rejoin` without a `drop`.
 
@@ -1241,7 +1266,7 @@ takes the entries without their times, deals from the seed and the `starter` of
 the `deal` entry, and applies every `move`, `forfeit`, `timeout` and `abandon`
 entry with the engine. `drop` and `rejoin` do not change the game and are skipped.
 
-It returns the final `GameState`, or `{ index, error }` for the first entry that
+It returns the final state of the engine of the mode, or `{ index, error }` for the first entry that
 does not fit: `no-deal` when the log does not start with a deal, `second-deal`,
 `not-your-turn` for a forfeit or a timeout of the seat that is not on turn, or
 the engine's
@@ -1382,7 +1407,12 @@ is `0` to `5`, and `0` or `1` in a game of two. A `side` is `color` or `wild`. A
 | `type`          | Fields                                                  | Meaning                                            |
 | --------------- | ------------------------------------------------------- | -------------------------------------------------- |
 | `join`          | none                                                    | join a game, or reconnect to it                    |
-| `draw`          | `source`: `pile` or `discard`                           | take the top card of that pile                     |
+| `draw`          | `source`?: `pile` or `discard`                          | take the top card of that pile; Pile-up: no source |
+| `play`          | `cardId`, `color`?, `call`?                             | Pile-up: play a card                               |
+| `keep`          | none                                                    | Pile-up: keep the drawn card                       |
+| `take`          | none                                                    | Pile-up: take the penalty                          |
+| `call`          | none                                                    | Pile-up: call the own last card                    |
+| `catch`         | none                                                    | Pile-up: catch a player who did not call           |
 | `layDown`       | `groups`: list of meld groups                           | lay down the milestone                             |
 | `takeBack`      | none                                                    | take back the lay down of this turn                |
 | `changeLayDown` | `groups`: list of meld groups                           | change the lay down of this turn                   |
@@ -1423,6 +1453,7 @@ Sent once after a join.
 | `relaxed`?     | `true`         |
 | `race`?        | `true`         |
 | `pings`?       | `true`         |
+| `passOn`?      | `false`        |
 
 `opponentName` is the name of the other seat, and null while that seat is empty.
 `relaxed` marks a [relaxed game](#relaxed-games) between two players.
@@ -1433,7 +1464,7 @@ The game as the receiving player sees it now.
 
 | Field         | Type                           | Meaning                                               |
 | ------------- | ------------------------------ | ----------------------------------------------------- |
-| `view`        | `PlayerView`                   | see below                                             |
+| `view`        | `PlayerView` or `PileView`     | see below                                             |
 | `seats`       | two seat infos                 | `{ name, connected, bot?, level? }` each              |
 | `deadline`    | integer or null                | end of the turn, epoch ms; always null with the bot   |
 | `seedHash`    | string or null                 | hex SHA-256 of the shuffle seed; null before the deal |
@@ -1456,6 +1487,13 @@ nothing that the live `events` message did not hold.
 [relaxed game](#relaxed-games) between two players. It holds the events of the
 other player since the last turn of the receiving player ended, from the event
 log, filtered in the same way.
+
+`profileId` tells the two views apart. `PileView` is the view of
+[Pile-up](#pile-up), as `pileViewFor` of the engine builds it: `profileId`
+(`pileup`), `you`, `hand`, `playable`, `players` (`handCount`, `points`,
+`lacks`?, `out`?), `discardTop`, `color`, `direction`, `penalty`, `exposed`,
+`drawCount`, `discardCount`, `current`, `step` (`play` or `drawn`), `passOn`,
+`handNumber`, `handStarter`, `status`, `winner`, `endReason` and `race`?.
 
 The fields of `PlayerView`:
 
@@ -1521,6 +1559,20 @@ Each game event has its own `type`:
 | `handStarted` | `handNumber`, `starter`                                                               |
 | `timedOut`    | `player`, `count`                                                                     |
 | `gameEnded`   | `winner`                                                                              |
+
+[Pile-up](#pile-up) also has these events. Its `handEnded` has `handNumber`,
+`wentOut` and `scored` only, so `reason`, `penalties` and `advanced` are
+optional in the schema.
+
+| Event `type`      | Fields                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `played`          | `player`, `cardId`, `face`, `color`                                                  |
+| `drewCards`       | `player`, `count`, `reason` (`turn`, `penalty`, `last-card` or `caught`), `cardIds`? |
+| `kept`            | `player`                                                                             |
+| `turnEnded`       | `player`                                                                             |
+| `directionTurned` | `direction` (`1` or `-1`)                                                            |
+| `called`          | `player`                                                                             |
+| `caught`          | `player`, `by`                                                                       |
 
 `penalties` is a list of numbers and `advanced` a list of booleans, one entry
 per seat (2 to 6), by player index. `reason` is `went-out`, `both-laid-down`, `last-milestone` or
@@ -1621,9 +1673,11 @@ nothing for it, so rooms written before this field have it too.
 
 ## Playing
 
-`draw`, `layDown`, `takeBack`, `changeLayDown`, `hit`, `discard` and `resign`
-are intents. The room applies
-an intent with the engine's `applyAction`, so the engine decides every rule.
+`draw`, `layDown`, `takeBack`, `changeLayDown`, `hit`, `discard`, `play`,
+`keep`, `take`, `call`, `catch` and `resign` are intents. The room applies an
+intent with the engine of its mode (`applyAction` or `applyPileAction`), so the
+engine decides every rule. An intent of the other kind of game gets
+`wrong-step`.
 `resign` is allowed for either player, also out of turn.
 
 An accepted intent is stored first: the game and one row in the `events` table.
@@ -1653,13 +1707,14 @@ A binary frame or text that is not JSON counts as not a message.
 A client never learns a hidden card. Two functions filter what leaves the
 server:
 
-- `viewFor` of the engine builds the `view` of `state`. It holds the player's
+- `viewFor` or `pileViewFor` of the engine builds the `view` of `state`. It holds the player's
   own hand, only the hand count of the opponent, and the size of the draw pile
   without its order. In Flip it also holds the faces of the other side that a
   player sees at a real table, without card ids.
 - `eventsFor` in `apps/server/src/privacy.ts` filters `events`. A `drew` event
   of the opponent with `source: "pile"` has no `cardId`. All other events are
-  public and pass unchanged.
+  public and pass unchanged. A `drewCards` event of another player has no
+  `cardIds`.
 
 The `events` table keeps the events unfiltered.
 

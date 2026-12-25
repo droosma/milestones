@@ -4,7 +4,7 @@
 // keeps the time waited. `choose` decides who plays whom; this file keeps the
 // list and the sockets, and makes the games.
 
-import type { BotLevel, ProfileId } from '@milestones/engine';
+import type { BotLevel, ModeId } from '@milestones/engine';
 import { LiveSearchQuery, type LiveSearchMessage } from '@milestones/protocol';
 
 import { LIVE_BOT_AFTER_MS, LIVE_JOIN_MS, LIVE_RESUME_MS, LIVE_RETRY_MS } from './clock.js';
@@ -33,7 +33,7 @@ const STOPPED_CLOSE_CODES = [1000, 1001, 1005];
 /** A search as it is stored, under `search:<playerId>`. */
 type Entry = {
   playerId: string;
-  mode: ProfileId;
+  mode: ModeId;
   race: boolean;
   level: BotLevel;
   struck: boolean;

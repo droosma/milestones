@@ -1,7 +1,7 @@
 // The open games of each player on D1 (migrations/0002_open_games.sql), which
 // the limit of DESIGN.md section 2 counts and the list of games shows.
 
-import type { BotLevel, ProfileId } from '@milestones/engine';
+import type { BotLevel, ModeId } from '@milestones/engine';
 import type { OpenGameItem } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
@@ -34,7 +34,7 @@ const oldest = (now: number) =>
 export type OpenGame = {
   gameId: string;
   playerId: string;
-  mode: ProfileId;
+  mode: ModeId;
   openedAt: number;
   bot?: boolean | undefined;
   level?: BotLevel | undefined;
@@ -114,7 +114,7 @@ export async function claimMatch(
   db: D1Database,
   gameId: string,
   [first, second]: readonly [string, string],
-  mode: ProfileId,
+  mode: ModeId,
   race: boolean,
   now: number,
 ): Promise<boolean> {

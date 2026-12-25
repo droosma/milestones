@@ -1,7 +1,7 @@
 // The routes of the search for an opponent and of the blocked players. No reply
 // holds the id of a player.
 
-import { PROFILES, type ProfileId } from '@milestones/engine';
+import { MODE_IDS, type ModeId } from '@milestones/engine';
 import { BlockRequest, type MyBlocks, SearchRequest, type SearchReply } from '@milestones/protocol';
 
 import { addBlock, listBlocks, removeBlock, removeBlockById } from './blocks.js';
@@ -20,8 +20,8 @@ const done = () => new Response(null, { status: 204 });
 
 async function keyOf(request: Request, { id }: Player) {
   const body = SearchRequest.safeParse(await request.json().catch(() => undefined));
-  if (!body.success || !Object.hasOwn(PROFILES, body.data.mode)) return null;
-  const mode: ProfileId = body.data.mode;
+  if (!body.success || !MODE_IDS.includes(body.data.mode)) return null;
+  const mode: ModeId = body.data.mode;
   return { playerId: id, mode, race: body.data.race === true };
 }
 

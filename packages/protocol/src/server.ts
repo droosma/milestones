@@ -7,7 +7,7 @@
 import { COLORS, MAX_PLAYERS, MIN_PLAYERS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
-import { BotLevel, SeatSummary } from './account.js';
+import { BotLevel, Mode, SeatSummary } from './account.js';
 import { ReactionId } from './client.js';
 import { PlayerIndex } from './seats.js';
 
@@ -88,7 +88,49 @@ export const PlayerView = z.object({
   takeBack: TakeBack.optional(),
 });
 
-/** The engine `GameEvent` as one viewer receives it: `cardId` is absent on the
+const PileFace = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('number'), color: Color, value: z.number() }),
+  z.object({ kind: z.enum(['block', 'turn', 'plusTwo']), color: Color }),
+  z.object({ kind: z.enum(['wild', 'wildFour']), color: z.null() }),
+]);
+
+const PileCard = z.object({ id: z.number(), face: PileFace });
+
+const Direction = z.union([z.literal(1), z.literal(-1)]);
+
+/** The engine `PileView`: everything one player may see of a Pile-up game. */
+export const PileView = z.object({
+  profileId: z.literal('pileup'),
+  you: PlayerIndex,
+  hand: z.array(PileCard),
+  playable: z.array(z.number()),
+  players: perSeat(
+    z.object({
+      handCount: z.number(),
+      points: z.number(),
+      lacks: z.array(Color).optional(),
+      out: z.literal(true).optional(),
+    }),
+  ),
+  discardTop: PileCard,
+  color: Color.nullable(),
+  direction: Direction,
+  penalty: z.object({ count: z.number(), kind: z.enum(['plusTwo', 'wildFour']) }).nullable(),
+  exposed: PlayerIndex.nullable(),
+  drawCount: z.number(),
+  discardCount: z.number(),
+  current: PlayerIndex,
+  step: z.enum(['play', 'drawn']),
+  passOn: z.boolean(),
+  handNumber: z.number(),
+  handStarter: PlayerIndex,
+  status: z.enum(['playing', 'finished']),
+  winner: PlayerIndex.nullable(),
+  endReason: z.enum(['completed', 'resign', 'timeout-forfeit']).nullable(),
+  race: z.literal(true).optional(),
+});
+
+/** The engine `GameEvent` or `PileEvent` as one viewer receives it: `cardId` is absent on the
  *  opponent's draw from the pile, the one event that would name a hidden card. */
 export const ViewerEvent = z.discriminatedUnion('type', [
   z.object({
@@ -117,21 +159,62 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     type: z.literal('handEnded'),
     handNumber: z.number(),
     wentOut: PlayerIndex.nullable(),
-    reason: z.enum(['went-out', 'both-laid-down', 'last-milestone', 'no-cards']),
-    penalties: perSeat(z.number()),
-    advanced: perSeat(z.boolean()),
+    // A milestone hand says why it ended and what each seat gets.
+    reason: z.enum(['went-out', 'both-laid-down', 'last-milestone', 'no-cards']).optional(),
+    penalties: perSeat(z.number()).optional(),
+    advanced: perSeat(z.boolean()).optional(),
     parts: perSeat(PointParts).optional(),
+    // A Pile-up hand says what its winner scored.
+    scored: z.number().optional(),
   }),
   z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
   z.object({ type: z.literal('left'), player: PlayerIndex }),
   z.object({ type: z.literal('timedOut'), player: PlayerIndex, count: z.number() }),
   z.object({ type: z.literal('gameEnded'), winner: PlayerIndex }),
+  z.object({
+    type: z.literal('played'),
+    player: PlayerIndex,
+    cardId: z.number(),
+    face: PileFace,
+    color: Color,
+  }),
+  z.object({
+    type: z.literal('drewCards'),
+    player: PlayerIndex,
+    count: z.number(),
+    reason: z.enum(['turn', 'penalty', 'last-card', 'caught']),
+    cardIds: z.array(z.number()).optional(),
+  }),
+  z.object({ type: z.literal('kept'), player: PlayerIndex }),
+  z.object({ type: z.literal('turnEnded'), player: PlayerIndex }),
+  z.object({ type: z.literal('directionTurned'), direction: Direction }),
+  z.object({ type: z.literal('called'), player: PlayerIndex }),
+  z.object({ type: z.literal('caught'), player: PlayerIndex, by: PlayerIndex }),
 ]);
 
 export type ViewerEvent = z.infer<typeof ViewerEvent>;
 
-/** Why the server refused a message: an engine `ActionError` or one of the
- *  server's own codes. */
+type Flat<T> = { [K in keyof T]: T[K] };
+
+type HandEnded = Extract<ViewerEvent, { type: 'handEnded' }>;
+
+type PileOnlyEvent = Extract<
+  ViewerEvent,
+  {
+    type: 'played' | 'drewCards' | 'kept' | 'turnEnded' | 'directionTurned' | 'called' | 'caught';
+  }
+>;
+
+/** The events that a game of a milestone mode sends. */
+export type MilestoneViewerEvent =
+  | Exclude<ViewerEvent, HandEnded | PileOnlyEvent>
+  | Flat<
+      Omit<HandEnded, 'scored' | 'reason' | 'penalties' | 'advanced'> &
+        Required<Pick<HandEnded, 'reason' | 'penalties' | 'advanced'>>
+    >;
+
+/** Why the server refused a message: an engine `ActionError` or
+ *  `PileActionError`, or one of the server's own codes. */
 export const ErrorCode = z.enum([
   // ActionError
   'game-over',
@@ -150,6 +233,14 @@ export const ErrorCode = z.enum([
   'block-target-missing',
   'block-target-not-allowed',
   'player-out',
+  // PileActionError
+  'penalty-pending',
+  'no-penalty',
+  'wild-four-not-allowed',
+  'color-missing',
+  'color-not-allowed',
+  'nothing-to-call',
+  'nobody-to-catch',
   // MeldError
   'too-few-cards',
   'contains-block',
@@ -216,6 +307,8 @@ export const Joined = z.object({
   race: z.literal(true).optional(),
   /** The server answers `PING` with `PONG`. */
   pings: z.literal(true).optional(),
+  /** A Pile-up game in which penalties cannot be passed on. */
+  passOn: z.literal(false).optional(),
 });
 
 /** The game as the viewer sees it now. `deadline` is when the time of the
@@ -228,7 +321,7 @@ export const Joined = z.object({
  *  live `events` message held them. */
 export const State = z.object({
   type: z.literal('state'),
-  view: PlayerView,
+  view: z.discriminatedUnion('profileId', [PlayerView, PileView]),
   seats: perSeat(SeatInfo),
   deadline: z.number().int().nullable(),
   seedHash: z
@@ -291,9 +384,10 @@ export const GameOver = z.object({
 export const WaitingRoom = z.object({
   type: z.literal('room'),
   gameId: z.string(),
-  mode: z.enum(['standard', 'express', 'flip']),
+  mode: Mode,
   pace: z.enum(['live', 'relaxed']),
   race: z.literal(true).optional(),
+  passOn: z.literal(false).optional(),
   size: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS),
   you: PlayerIndex,
   host: PlayerIndex.nullable(),

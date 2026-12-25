@@ -75,7 +75,7 @@ describe('GET /api/me/stats', () => {
       bot: none,
       botLevels: { easy: none, normal: none, hard: none },
       group: none,
-      modes: { standard: none, express: none, flip: none },
+      modes: { standard: none, express: none, flip: none, pileup: none },
       winRate: null,
       streak: null,
       longestWinStreak: 0,
@@ -114,6 +114,7 @@ describe('GET /api/me/stats', () => {
         standard: { games: 1, wins: 1, losses: 0 },
         express: { games: 3, wins: 1, losses: 2 },
         flip: { games: 0, wins: 0, losses: 0 },
+        pileup: { games: 0, wins: 0, losses: 0 },
       },
     ],
   ]);

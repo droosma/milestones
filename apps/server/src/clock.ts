@@ -1,7 +1,7 @@
 // The times of a GameRoom: how long a turn lasts and when the one alarm of
 // a Durable Object must fire next.
 
-import { type ProfileId, getProfile } from '@milestones/engine';
+import { type ModeId, turnSecondsOf } from '@milestones/engine';
 
 import { botsOnly } from './seats.js';
 import { inLobby, lobbyDue } from './lobby.js';
@@ -97,8 +97,8 @@ export function voteEndsAt(room: Room): number | null {
 }
 
 /** The length of a live turn in `mode`, in seconds. */
-export function turnSeconds(mode: ProfileId): number {
-  return getProfile(mode).turnSeconds;
+export function turnSeconds(mode: ModeId): number {
+  return turnSecondsOf(mode);
 }
 
 /** The time of a turn of the room, in milliseconds. */

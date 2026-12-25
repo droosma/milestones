@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { allCardIds } from '@milestones/engine';
 
-import { getGame, listEvents, putGame } from '../src/storage.js';
+import { listEvents, putGame } from '../src/storage.js';
 
 import {
   FIFTH_ODD,
@@ -18,6 +18,7 @@ import {
   rejoin,
   runningRoom,
   setClock,
+  getGame,
 } from './helpers.js';
 
 afterEach(() => {

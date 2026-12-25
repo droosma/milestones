@@ -7,6 +7,7 @@ import { type PlayerIndex, type PlayerView, otherSeats } from '@milestones/engin
 import {
   type ClientMessage,
   type Intent,
+  type MilestoneViewerEvent,
   type ReactionId,
   type ServerMessage,
   parseServerMessage,
@@ -18,8 +19,17 @@ import type { ConnectionState } from './game';
 import { createLiveSocket } from './liveSocket';
 import type { Reaction } from './reactions';
 
-export type StateMessage = Extract<ServerMessage, { type: 'state' }>;
-export type EventsMessage = Extract<ServerMessage, { type: 'events' }>;
+/** The `state` and `events` of a milestone mode. There is no table for Pile-up
+ *  yet, so its views are dropped. */
+export type StateMessage = Omit<
+  Extract<ServerMessage, { type: 'state' }>,
+  'view' | 'lastHandEnd' | 'lastMoves'
+> & {
+  view: PlayerView;
+  lastHandEnd?: MilestoneViewerEvent[] | undefined;
+  lastMoves?: MilestoneViewerEvent[] | undefined;
+};
+export type EventsMessage = { type: 'events'; events: MilestoneViewerEvent[] };
 export type GameOverMessage = Extract<ServerMessage, { type: 'gameOver' }>;
 export type RoomMessage = Extract<ServerMessage, { type: 'room' }>;
 /** What the one who made a waiting room does there. */
@@ -268,7 +278,12 @@ export function createGameConnection<Part extends TablePart>(
     socket.close();
   }
 
-  function receive(message: ServerMessage): void {
+  function receive(received: ServerMessage): void {
+    if (received.type === 'state' && received.view.profileId === 'pileup') {
+      return;
+    }
+    const message = received as
+      Exclude<ServerMessage, { type: 'state' | 'events' }> | StateMessage | EventsMessage;
     switch (message.type) {
       case 'room':
         room = message;

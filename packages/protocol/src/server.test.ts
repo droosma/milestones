@@ -2,6 +2,9 @@ import {
   type ActionError,
   type GameEvent,
   type GameState,
+  type PileActionError,
+  type PileEvent,
+  type PileView,
   type PlayerView,
   newGame,
   viewFor,
@@ -10,6 +13,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
   type ErrorCode,
+  type MilestoneViewerEvent,
   type ServerMessage,
   type ViewerEvent,
   parseServerMessage,
@@ -220,17 +224,27 @@ describe('ServerMessage types', () => {
   it('types the view, the events and the error codes as the engine does', () => {
     type Drew = Extract<GameEvent, { type: 'drew' }>;
     type ViewerDrew = Extract<ViewerEvent, { type: 'drew' }>;
-    expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<PlayerView>();
+    type DrewCards = Extract<PileEvent, { type: 'drewCards' }>;
+    type ViewerDrewCards = Extract<ViewerEvent, { type: 'drewCards' }>;
+    type Ended = { type: 'handEnded' };
+    expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<PlayerView | PileView>();
     expectTypeOf<Message<'events'>['events'][number]>().toEqualTypeOf<ViewerEvent>();
     // A viewer event is an engine event, but for the optional `cardId` of `drew`.
-    expectTypeOf<Exclude<ViewerEvent, ViewerDrew>>().toEqualTypeOf<Exclude<GameEvent, Drew>>();
+    expectTypeOf<Exclude<MilestoneViewerEvent, ViewerDrew>>().toEqualTypeOf<
+      Exclude<GameEvent, Drew>
+    >();
+    // Of Pile-up: `handEnded` has one shape with the milestone one.
+    expectTypeOf<Required<ViewerDrewCards>>().toEqualTypeOf<DrewCards>();
+    expectTypeOf<Exclude<PileEvent, DrewCards | Ended>>().toExtend<ViewerEvent>();
+    expectTypeOf<PileEvent>().toExtend<ViewerEvent>();
     expectTypeOf<Required<ViewerDrew>>().toEqualTypeOf<Drew>();
     expectTypeOf<Omit<ViewerDrew, 'cardId'>>().toEqualTypeOf<Omit<Drew, 'cardId'>>();
     expectTypeOf<GameEvent>().toExtend<ViewerEvent>();
     // Every code is an engine error or one of the server's own, so a code the
     // engine drops does not stay behind.
-    expectTypeOf<Extract<ErrorCode, ActionError>>().toEqualTypeOf<ActionError>();
-    expectTypeOf<Exclude<ErrorCode, ActionError>>().toEqualTypeOf<
+    type EngineError = ActionError | PileActionError;
+    expectTypeOf<Extract<ErrorCode, EngineError>>().toEqualTypeOf<EngineError>();
+    expectTypeOf<Exclude<ErrorCode, EngineError>>().toEqualTypeOf<
       | 'bad-message'
       | 'not-joined'
       | 'room-full'

@@ -9,7 +9,7 @@ import type { Env } from '../src/env.js';
 import { readLog as readSavedLog } from '../src/games.js';
 import { listOpenGames } from '../src/openGames.js';
 import { REMATCH_RETRY_MS } from '../src/room.js';
-import { getGame, listEvents, putGame, putRoom } from '../src/storage.js';
+import { listEvents, putGame, putRoom } from '../src/storage.js';
 import {
   START,
   TURN_MS,
@@ -19,6 +19,7 @@ import {
   readStorage,
   runningRoom,
   setClock,
+  getGame,
 } from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof runningRoom>>;

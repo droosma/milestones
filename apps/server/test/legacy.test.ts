@@ -4,9 +4,18 @@ import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CLAIM_QUIET_MS, IDLE_GAME_MS } from '../src/clock.js';
-import { getGame, getRoom } from '../src/storage.js';
+import { getRoom } from '../src/storage.js';
 
-import { START, TURN_MS, nextOf, readStorage, rejoin, runningRoom, setClock } from './helpers.js';
+import {
+  START,
+  TURN_MS,
+  nextOf,
+  readStorage,
+  rejoin,
+  runningRoom,
+  setClock,
+  getGame,
+} from './helpers.js';
 
 const version = env.CF_VERSION.id;
 

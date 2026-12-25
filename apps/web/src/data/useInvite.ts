@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import type { FriendItem, Pace } from '@milestones/protocol';
 
 import { navigate } from '../router';
@@ -17,7 +17,7 @@ import { useStatsClient } from './stats';
 const NOT_SENT = 'Could not send the invite. Try again.';
 
 export function useInvite(): {
-  invite: (friend: FriendItem, mode: ProfileId, pace: Pace, race?: boolean) => Promise<void>;
+  invite: (friend: FriendItem, mode: ModeId, pace: Pace, race?: boolean) => Promise<void>;
   busy: boolean;
   /** Why the last invite did not go out. */
   message: string | null;
@@ -41,7 +41,7 @@ export function useInvite(): {
   function remember(
     gameId: string,
     friend: FriendItem,
-    mode: ProfileId,
+    mode: ModeId,
     pace: Pace,
     endsAt: number,
     race: boolean,
@@ -61,7 +61,7 @@ export function useInvite(): {
   function wait(
     gameId: string,
     friend: FriendItem,
-    mode: ProfileId,
+    mode: ModeId,
     pace: Pace,
     endsAt: number,
     race: boolean,
@@ -74,7 +74,7 @@ export function useInvite(): {
   async function openInvite(
     gameId: string,
     friend: FriendItem,
-    mode: ProfileId,
+    mode: ModeId,
     pace: Pace,
     race: boolean,
   ): Promise<void> {
@@ -106,12 +106,7 @@ export function useInvite(): {
     );
   }
 
-  async function invite(
-    friend: FriendItem,
-    mode: ProfileId,
-    pace: Pace,
-    race = false,
-  ): Promise<void> {
+  async function invite(friend: FriendItem, mode: ModeId, pace: Pace, race = false): Promise<void> {
     setBusy(true);
     setMessage(null);
     const result = await guardedStart(client, () => client.sendInvite(mode, friend.id, pace, race));

@@ -10,8 +10,16 @@ import {
   viewFor,
 } from '@milestones/engine';
 
-import { getGame, putGame } from '../src/storage.js';
-import { connectAs, createRoom, dealtRoom, nextOf, readLog, readStorage } from './helpers.js';
+import { putGame } from '../src/storage.js';
+import {
+  connectAs,
+  createRoom,
+  dealtRoom,
+  nextOf,
+  readLog,
+  readStorage,
+  getGame,
+} from './helpers.js';
 
 type Room = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Room['creator'];

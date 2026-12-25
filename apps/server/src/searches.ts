@@ -2,7 +2,7 @@
 // (migrations/0017_search.sql). D1 is the one place that decides: a match is one
 // transaction, which takes both searches and adds the open games of both.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import type { SearchItem } from '@milestones/protocol';
 
 import { blockedPair } from './blocks.js';
@@ -16,7 +16,7 @@ export const STRUCK_WAIT_MS = 24 * 60 * 60 * 1000;
 const STRIKES = 3;
 const STRIKE_GAMES = 20;
 
-export type SearchKey = { playerId: string; mode: ProfileId; race: boolean };
+export type SearchKey = { playerId: string; mode: ModeId; race: boolean };
 
 export type Waiting = { playerId: string; askedAt: number; struck: number };
 
@@ -207,7 +207,7 @@ export async function listSearches(
        WHERE player_id = ?2 AND asked_at > ?3 - ?1 ORDER BY asked_at DESC, mode, race`,
     )
     .bind(SEARCH_TTL_MS, playerId, now)
-    .all<{ mode: ProfileId; race: number; endsAt: number }>();
+    .all<{ mode: ModeId; race: number; endsAt: number }>();
   return results.map(({ race, ...item }) => ({ ...item, ...(race === 1 && { race: true }) }));
 }
 
@@ -219,7 +219,7 @@ export async function allSearches(db: D1Database, now: number): Promise<SearchKe
        ORDER BY asked_at, rowid`,
     )
     .bind(now - SEARCH_TTL_MS)
-    .all<{ playerId: string; mode: ProfileId; race: number }>();
+    .all<{ playerId: string; mode: ModeId; race: number }>();
   return results.map((row) => ({ ...row, race: row.race === 1 }));
 }
 

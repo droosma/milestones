@@ -3,10 +3,11 @@
 // SQL table `events`. A change to it must keep the rooms that are already
 // written readable.
 
-import type { BotLevel, GameState, PlayerIndex, ProfileId } from '@milestones/engine';
+import type { BotLevel, ModeId, PlayerIndex } from '@milestones/engine';
 import type { SeatSummary } from '@milestones/protocol';
 
 import type { LogEntry } from './log.js';
+import type { AnyState } from './play.js';
 import type { GameRecord } from './summary.js';
 
 export type Seat = {
@@ -38,7 +39,7 @@ export type Group = {
 
 export type Room = {
   gameId: string;
-  mode: ProfileId;
+  mode: ModeId;
   // A relaxed room has turns of days, or none against the bot. Absent in a
   // live room.
   pace?: 'relaxed';
@@ -47,6 +48,8 @@ export type Room = {
   level?: BotLevel;
   // Absent in a normal game.
   race?: true;
+  // Pile-up: penalties cannot be passed on. Absent when they can.
+  passOn?: false;
   createdAt: number;
   // When the second player took the seat; the wait for the deal counts from
   // then. Absent before that, in rematch rooms and in rooms written before this
@@ -84,7 +87,7 @@ export type Ending = {
 
 /** Absent before the deal. */
 export type StoredGame = {
-  state: GameState;
+  state: AnyState;
   seed: string;
   seedHash: string;
   // When the time of the turn is over; null once the game ended, and always in

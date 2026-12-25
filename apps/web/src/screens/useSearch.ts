@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 
 import { NO_CONNECTION } from '../data/api';
 import { rememberFound } from '../data/found';
@@ -16,9 +16,9 @@ import { navigate } from '../router';
 
 export function useSearch(): {
   /** Calls `onWaiting` when the player has to wait. */
-  search: (mode: ProfileId, race: boolean, onWaiting: () => void) => Promise<void>;
+  search: (mode: ModeId, race: boolean, onWaiting: () => void) => Promise<void>;
   /** Opens the live search, which has no request of its own. */
-  searchLive: (mode: ProfileId, race: boolean) => Promise<void>;
+  searchLive: (mode: ModeId, race: boolean) => Promise<void>;
   busy: boolean;
   /** Why the last search did not start. */
   message: string | null;
@@ -51,7 +51,7 @@ export function useSearch(): {
     );
   }
 
-  async function searchLive(mode: ProfileId, race: boolean): Promise<void> {
+  async function searchLive(mode: ModeId, race: boolean): Promise<void> {
     setBusy(true);
     setMessage(null);
     const result = await guardedStart(client, () => Promise.resolve({ ok: true as const }));
@@ -60,7 +60,7 @@ export function useSearch(): {
     navigate({ screen: 'search', mode, race });
   }
 
-  async function search(mode: ProfileId, race: boolean, onWaiting: () => void): Promise<void> {
+  async function search(mode: ModeId, race: boolean, onWaiting: () => void): Promise<void> {
     setBusy(true);
     setMessage(null);
     const result = await guardedStart(client, () => client.search(mode, race), { mode, race });

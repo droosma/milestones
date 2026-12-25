@@ -7,7 +7,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerView, newGame, viewFor } from '@milestones/engine';
-import type { MyGames, ServerMessage, ViewerEvent } from '@milestones/protocol';
+import type { MilestoneViewerEvent, MyGames, ServerMessage } from '@milestones/protocol';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { createFakeGameClient, type HandSummary, type TableView } from '../data/game';
@@ -385,7 +385,7 @@ describe('the table of a race', () => {
 });
 
 describe('the end of a hand of a race', () => {
-  it.each<[string, ViewerEvent & { type: 'handEnded' }]>([
+  it.each<[string, MilestoneViewerEvent & { type: 'handEnded' }]>([
     [
       'Both laid down',
       {

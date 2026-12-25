@@ -17,7 +17,7 @@ import { askFriend } from '../src/friends.js';
 import { listOpenGames } from '../src/openGames.js';
 import { deletePlayer } from '../src/players.js';
 import { isStruck } from '../src/searches.js';
-import { getGame, putGame } from '../src/storage.js';
+import { putGame } from '../src/storage.js';
 import {
   ORIGIN,
   START,
@@ -28,6 +28,7 @@ import {
   readStorage,
   setClock,
   signIn,
+  getGame,
 } from './helpers.js';
 
 const GAME_TIMEOUT_MS = 180_000;

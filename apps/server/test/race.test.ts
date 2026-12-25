@@ -5,12 +5,12 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type PlayerIndex, getProfile, duelOpponent } from '@milestones/engine';
-import { MyGames, PlayerStats, type ServerMessage } from '@milestones/protocol';
+import { MyGames, PlayerStats } from '@milestones/protocol';
 
 import { BOT_DELAY_MS } from '../src/clock.js';
 import { askFriend } from '../src/friends.js';
 import { replay } from '../src/replay.js';
-import { getGame, putGame } from '../src/storage.js';
+import { putGame } from '../src/storage.js';
 import {
   ODDS,
   ORIGIN,
@@ -23,6 +23,8 @@ import {
   readStorage,
   setClock,
   signIn,
+  getGame,
+  type ServerMessage,
 } from './helpers.js';
 
 let now = START;

@@ -3,7 +3,7 @@
 // All pure.
 
 import type { Face, PlayerIndex } from '@milestones/engine';
-import type { OpenGameItem, Pace, ViewerEvent } from '@milestones/protocol';
+import type { OpenGameItem, Pace, MilestoneViewerEvent } from '@milestones/protocol';
 
 import { cardLabel } from '../cards/Card';
 
@@ -53,7 +53,10 @@ export function formatTimeLeft(endsAt: number, now: number): string {
 /** The phrase for one event of the other player, or null for one that the line
  *  leaves out. `top` is the card on the discard pile, the only discarded card
  *  whose face the player can see. */
-function phrase(event: ViewerEvent, top: { id: number; face: Face } | null): string | null {
+function phrase(
+  event: MilestoneViewerEvent,
+  top: { id: number; face: Face } | null,
+): string | null {
   switch (event.type) {
     case 'drew':
       return `drew from the ${event.source === 'pile' ? 'pile' : 'discard'}`;
@@ -77,7 +80,7 @@ function phrase(event: ViewerEvent, top: { id: number; face: Face } | null): str
 /** The short line about the last moves of the other player, or null without
  *  any. */
 export function describeMoves(
-  events: ViewerEvent[],
+  events: MilestoneViewerEvent[],
   opponent: string,
   top: { id: number; face: Face } | null,
 ): string | null {
@@ -103,12 +106,12 @@ export function describeMoves(
  *  in which they did. A `blocked` names who lost the turn; the discard before it
  *  who played the Block. */
 export function describeGroupMoves(
-  events: ViewerEvent[],
+  events: MilestoneViewerEvent[],
   me: PlayerIndex,
   nameOf: (seat: PlayerIndex) => string,
   top: { id: number; face: Face } | null,
 ): string | null {
-  const moves = new Map<PlayerIndex, ViewerEvent[]>();
+  const moves = new Map<PlayerIndex, MilestoneViewerEvent[]>();
   const blocks = new Map<PlayerIndex, string[]>();
   let discarder: PlayerIndex | null = null;
   for (const event of events) {

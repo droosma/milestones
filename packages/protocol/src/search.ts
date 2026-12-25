@@ -5,12 +5,12 @@
 import { type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
-import { BotLevel } from './account.js';
+import { BotLevel, Mode } from './account.js';
 
 /** What is searched for. `race` is `1` for a race; `level` is that of the bot,
  *  should nobody be found. */
 export const LiveSearchQuery = z.object({
-  mode: z.enum(['standard', 'express', 'flip']),
+  mode: Mode,
   race: z.literal('1').optional(),
   level: BotLevel.optional(),
 });

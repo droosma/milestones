@@ -1,7 +1,7 @@
 // The stats and the games of the signed-in player: the client seam, its real and
 // fake implementations, and the hooks that load them for a screen.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import { createContext, createElement, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -62,7 +62,7 @@ export interface StatsClient {
   acceptRematch(gameId: string): Promise<AcceptResult>;
   declineRematch(gameId: string): Promise<DeclineResult>;
   sendInvite(
-    mode: ProfileId,
+    mode: ModeId,
     friendshipId: string,
     pace: Pace,
     race?: boolean,
@@ -71,8 +71,8 @@ export interface StatsClient {
   endInvite(gameId: string): Promise<EndInviteResult>;
   friends(): Promise<MyFriends | null>; // as `games()`
   /** Searches for a stranger to play an Anytime game. */
-  search(mode: ProfileId, race?: boolean): Promise<SearchResult>;
-  stopSearch(mode: ProfileId, race?: boolean): Promise<StopSearchResult>;
+  search(mode: ModeId, race?: boolean): Promise<SearchResult>;
+  stopSearch(mode: ModeId, race?: boolean): Promise<StopSearchResult>;
   /** Blocks the other player of a game. */
   block(gameId: string, seat?: number): Promise<BlockResult>;
   blocks(): Promise<MyBlocks | null>; // as `games()`
@@ -167,6 +167,7 @@ const SAMPLE_STATS: PlayerStats = {
     // The design shows an old "Duo" mode; Flip replaces it.
     flip: { games: 60, wins: 29, losses: 31 },
     standard: { games: 46, wins: 32, losses: 14 },
+    pileup: { games: 0, wins: 0, losses: 0 },
   },
   group: { games: 8, wins: 3, losses: 5 },
   winRate: 123 / 212,

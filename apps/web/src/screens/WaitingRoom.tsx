@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 
-import { BOT_LEVELS, type BotLevel, getProfile } from '@milestones/engine';
+import { BOT_LEVELS, type BotLevel, turnSecondsOf } from '@milestones/engine';
 import { PACE_TEXT, nextBotName } from '@milestones/protocol';
 
 import { savedBotLevel } from '../data/friendGame';
@@ -117,7 +117,7 @@ export function WaitingRoom(props: {
       <p className={styles.hint}>
         <GameName mode={room.mode} race={room.race} anytime={room.pace === 'relaxed'} />
         {room.pace === 'live' &&
-          ` · ${PACE_TEXT.live} · ${getProfile(room.mode).turnSeconds} seconds per turn`}
+          ` · ${PACE_TEXT.live} · ${turnSecondsOf(room.mode)} seconds per turn`}
       </p>
       <ul className={styles.seats} aria-label="Seats">
         {room.seats.map((seat, index) => {

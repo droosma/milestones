@@ -4,7 +4,7 @@
 
 import { createContext } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import {
   BlockRequest,
   type FinishedGameItem,
@@ -41,9 +41,9 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-const searchBody = (mode: ProfileId, race?: boolean) => ({ mode, ...(race && { race }) });
+const searchBody = (mode: ModeId, race?: boolean) => ({ mode, ...(race && { race }) });
 
-export async function searchOpponent(mode: ProfileId, race?: boolean): Promise<SearchResult> {
+export async function searchOpponent(mode: ModeId, race?: boolean): Promise<SearchResult> {
   try {
     const response = await apiFetch('/api/search', json('POST', searchBody(mode, race)));
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
@@ -56,7 +56,7 @@ export async function searchOpponent(mode: ProfileId, race?: boolean): Promise<S
 }
 
 /** `gone`: there is no such search, also once it found a game. */
-export async function stopSearch(mode: ProfileId, race?: boolean): Promise<StopSearchResult> {
+export async function stopSearch(mode: ModeId, race?: boolean): Promise<StopSearchResult> {
   try {
     const response = await apiFetch('/api/search', json('DELETE', searchBody(mode, race)));
     if (isSignedOut(response)) return 'signed-out';
@@ -162,10 +162,10 @@ export function writeSearches(playerId: string, searches: SearchItem[]): void {
   }
 }
 
-export const sameSearch = (a: SearchItem, b: { mode: ProfileId; race?: boolean | undefined }) =>
+export const sameSearch = (a: SearchItem, b: { mode: ModeId; race?: boolean | undefined }) =>
   a.mode === b.mode && (a.race === true) === (b.race === true);
 
-export function forgetSearch(playerId: string, mode: ProfileId, race?: boolean): void {
+export function forgetSearch(playerId: string, mode: ModeId, race?: boolean): void {
   const searches = rememberedSearches(playerId);
   writeSearches(
     playerId,

@@ -2,7 +2,7 @@
 // what this browser remembers of the invites it sent, so that the waiting page
 // says whom it waits for.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import { AlreadyInvited, type Pace } from '@milestones/protocol';
 
 import { apiFetch, isSignedOut } from './api';
@@ -22,7 +22,7 @@ export type SendInviteResult =
 
 /** Creates a game whose second seat is kept for the friend of the friendship. */
 export async function sendInvite(
-  mode: ProfileId,
+  mode: ModeId,
   friendshipId: string,
   pace: Pace,
   race?: boolean,
@@ -76,7 +76,7 @@ export type SentInvite = {
   gameId: string;
   friendshipId: string;
   name: string;
-  mode: ProfileId;
+  mode: ModeId;
   endsAt: number;
   /** Absent in what an earlier version stored: a live invite. */
   pace?: Pace;

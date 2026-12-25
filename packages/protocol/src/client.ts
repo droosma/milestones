@@ -4,7 +4,7 @@
 // (packages/engine/src/actions.ts): the server parses a message and applies
 // the intent with `applyAction` unchanged.
 
-import { type Result, err, ok } from '@milestones/engine';
+import { COLORS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
 import { BotLevel } from './account.js';
@@ -17,11 +17,32 @@ export const PlayerName = z.string().trim().min(1).max(20);
  *  player. */
 export const Join = z.object({ type: z.literal('join') });
 
-/** Takes the top card of the draw pile or of the discard pile. */
+/** Takes the top card of the draw pile or of the discard pile. Pile-up has no
+ *  `source`: its cards come from the draw pile. */
 export const Draw = z.object({
   type: z.literal('draw'),
-  source: z.enum(['pile', 'discard']),
+  source: z.enum(['pile', 'discard']).optional(),
 });
+
+/** Pile-up: plays one card. `color` is for a Wild; `call` calls the last card. */
+export const Play = z.object({
+  type: z.literal('play'),
+  cardId: z.number(),
+  color: z.enum(COLORS).optional(),
+  call: z.boolean().optional(),
+});
+
+/** Pile-up: keeps the drawn card, which ends the turn. */
+export const Keep = z.object({ type: z.literal('keep') });
+
+/** Pile-up: takes the penalty. */
+export const Take = z.object({ type: z.literal('take') });
+
+/** Pile-up: calls the own last card. */
+export const Call = z.object({ type: z.literal('call') });
+
+/** Pile-up: catches the player who did not call their last card. */
+export const Catch = z.object({ type: z.literal('catch') });
 
 /** One group of cards laid down at once: a set, or a run with an optional
  *  start. The same shape as the engine `MeldGroup`. */
@@ -119,6 +140,11 @@ export const RemoveSeat = z.object({
 export const ClientMessage = z.discriminatedUnion('type', [
   Join,
   Draw,
+  Play,
+  Keep,
+  Take,
+  Call,
+  Catch,
   LayDown,
   TakeBack,
   ChangeLayDown,
@@ -139,7 +165,7 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 /** The client messages that carry a game intent: everything except `join`,
  *  `claimTimeout`, `rematch`, `react`, `visibility` and those of the waiting
  *  room, which the server handles itself. Every intent has the same
- *  shape as the engine `Action`; the type-level test in client.test.ts keeps
+ *  shape as the engine `Action` or `PileAction`; the type-level test in client.test.ts keeps
  *  the two in step. */
 export type Intent = Exclude<
   ClientMessage,

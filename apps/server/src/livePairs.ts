@@ -1,13 +1,13 @@
 // Who plays whom in a live search (DESIGN.md section 8): a pure function of the
 // searches that wait and the time.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 
 import { LIVE_BOT_AFTER_MS, LIVE_STRUCK_WAIT_MS } from './clock.js';
 
 export type LiveSearch = {
   playerId: string;
-  mode: ProfileId;
+  mode: ModeId;
   race: boolean;
   askedAt: number;
   /** 3 strikes or more in the last 20 games. */
