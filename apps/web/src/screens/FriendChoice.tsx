@@ -1,10 +1,12 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import { MIN_PLAYERS, getProfile, type ProfileId } from '@milestones/engine';
 import type { ListedFriend, Pace } from '@milestones/protocol';
 
+import { createGroup, GROUP_FAILED } from '../data/friendGame';
 import { usePace } from '../data/pace';
+import { usePlayer } from '../data/player';
 import { useFriends } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { navigate } from '../router';
@@ -17,9 +19,9 @@ import { PaceChoice } from './PaceChoice';
 
 const TITLE_ID = 'friend-choice-title';
 
-/** The sheet behind Play a friend: the choice between now and over several
- *  days, the friends, who is online first and then by name, each with Invite to
- *  a game of `mode`, and the link for everybody else. */
+/** The sheet behind Play with friends: the choice between now and over several
+ *  days, the friends to check, who is online first and then by name, one button
+ *  that invites them to a game of `mode`, and the link for everybody else. */
 export function FriendChoice(props: {
   mode: ProfileId;
   race: boolean;
@@ -28,11 +30,19 @@ export function FriendChoice(props: {
   busy: boolean;
   /** Why no game for the link was created. */
   error: string | null;
-  onShareLink: (pace: Pace) => void;
+  onShareLink: (pace: Pace, players: number) => void;
   onClose: () => void;
 }): JSX.Element {
   const { invite, busy: inviting, message, clearMessage } = useInvite();
-  const busy = props.busy || inviting;
+  const { expire } = usePlayer();
+  const [grouping, setGrouping] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [checked, setChecked] = useState<string[]>([]);
+  const [players, setPlayers] = useState<number>(MIN_PLAYERS);
+  const busy = props.busy || inviting || grouping;
+  const max = getProfile(props.mode).maxPlayers;
+  // Only the smallest of the limits needs saying before it is reached.
+  const limit = max === 3 ? `${modeName(props.mode)} is for 2 or 3 players` : null;
   const [pace, setPace] = usePace();
   // A request on its way cannot be taken back, so the sheet stays until it is
   // answered. A ref: Escape calls the function of the first render.
@@ -41,12 +51,37 @@ export function FriendChoice(props: {
   const { ref, onKeyDown } = useSheetFocus(() => {
     if (!pending.current) props.onClose();
   });
-  const error = message ?? props.error;
+  const error = failure ?? message ?? props.error;
   // Who is online changes while the sheet is open.
   const loaded = useFriends(
     props.friends === 'failed' ? undefined : { friends: props.friends, requests: [] },
   );
   const friends = loaded.status === 'ready' ? loaded.data.friends : props.friends;
+  const chosen = friends === 'failed' ? [] : friends.filter(({ id }) => checked.includes(id));
+
+  /** One friend gets an invite, more get a waiting room with a seat for each
+   *  that the mode takes. */
+  const send = async (): Promise<void> => {
+    setFailure(null);
+    const [first] = chosen;
+    if (chosen.length === 1) {
+      await invite(first!, props.mode, pace, props.race);
+      return;
+    }
+    clearMessage();
+    setGrouping(true);
+    const made = await createGroup({
+      mode: props.mode,
+      seats: max,
+      friendshipIds: chosen.map(({ id }) => id),
+      pace,
+      race: props.race,
+    });
+    if (made.ok) return navigate({ screen: 'game', gameId: made.gameId });
+    if (made.reason === 'signed-out') return expire();
+    setGrouping(false);
+    setFailure(GROUP_FAILED[made.reason]);
+  };
 
   return (
     <div className={`${styles.overlay} ${dialog.overlay}`}>
@@ -60,7 +95,7 @@ export function FriendChoice(props: {
         onKeyDown={onKeyDown}
       >
         <h2 id={TITLE_ID} className={styles.title}>
-          Play {modeName(props.mode, props.race)} with a friend
+          Play {modeName(props.mode, props.race)} with friends
         </h2>
         <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
         {friends === 'failed' ? (
@@ -82,31 +117,70 @@ export function FriendChoice(props: {
             </button>
           </>
         ) : (
-          <ul className={styles.list}>
-            {friends.map((friend) => (
-              <li key={friend.id} className={styles.friend}>
-                <span className={styles.name}>{friend.name}</span>
-                {friend.presence && <PresenceMark presence={friend.presence} />}
-                <button
-                  type="button"
-                  className={styles.invite}
-                  aria-label={`Invite ${friend.name}`}
-                  disabled={busy}
-                  onClick={() => {
-                    void invite(friend, props.mode, pace, props.race);
-                  }}
-                >
-                  Invite
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className={styles.list}>
+              {friends.map((friend) => {
+                const on = checked.includes(friend.id);
+                return (
+                  <li key={friend.id}>
+                    <label className={styles.friend}>
+                      <input
+                        type="checkbox"
+                        className={styles.check}
+                        checked={on}
+                        disabled={busy || (!on && chosen.length >= max - 1)}
+                        onChange={() => {
+                          setChecked((ids) =>
+                            on ? ids.filter((id) => id !== friend.id) : [...ids, friend.id],
+                          );
+                        }}
+                      />
+                      <span className={styles.name}>{friend.name}</span>
+                      {friend.presence && <PresenceMark presence={friend.presence} />}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              className={styles.invite}
+              disabled={busy || chosen.length === 0}
+              onClick={() => {
+                void send();
+              }}
+            >
+              {chosen.length === 1
+                ? `Invite ${chosen[0]!.name}`
+                : chosen.length > 1
+                  ? `Invite ${chosen.length} friends`
+                  : 'Invite'}
+            </button>
+          </>
         )}
         {error !== null && (
           <p className={styles.note} role="alert">
             {error}
           </p>
         )}
+        <label className={styles.players}>
+          Players by link
+          <select
+            className={styles.select}
+            value={players}
+            disabled={busy}
+            onChange={(event) => {
+              setPlayers(Number(event.target.value));
+            }}
+          >
+            {Array.from({ length: max - 1 }, (_, index) => index + MIN_PLAYERS).map((count) => (
+              <option key={count} value={count}>
+                {count}
+              </option>
+            ))}
+          </select>
+        </label>
+        {limit !== null && <p className={styles.note}>{limit}</p>}
         <div className={`${styles.footer} ${dialog.footer}`}>
           <button
             type="button"
@@ -114,7 +188,8 @@ export function FriendChoice(props: {
             disabled={busy}
             onClick={() => {
               clearMessage();
-              props.onShareLink(pace);
+              setFailure(null);
+              props.onShareLink(pace, players);
             }}
           >
             Share a link

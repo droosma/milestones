@@ -237,7 +237,7 @@ describe('the table of a group', () => {
     expect(within(players).getByText('1.')).toBeDefined();
     expect(within(players).getByText('15 + 5')).toBeDefined();
     expect(within(players).getByText('Ben · Out')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Rematch' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeDefined();
   });
 
   it('leaves a game of two without the tiles', () => {
@@ -481,7 +481,9 @@ describe('what only a group shows', () => {
     const result = { ...client.result()!, rematchAsked: { you: true, opponents: [false, false] } };
     render(<ResultView client={{ ...client, result: () => result }} />);
 
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rematch' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play again' }).disabled).toBe(
+      false,
+    );
     expect(screen.queryByText(/sees your request/)).toBeNull();
   });
 });

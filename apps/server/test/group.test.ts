@@ -412,7 +412,7 @@ describe('the waiting room', () => {
 
     const { room: stored, game } = await readStorage(room.stub);
     expect(game).toBeUndefined();
-    expect(stored.seats.map(({ name }) => name)).toEqual(['Ana', 'Milo', 'Milo 2']);
+    expect(stored.seats.map(({ name }) => name)).toEqual(['Ana', 'Milo', 'Luna']);
   });
 
   it('ends with the invites when its maker takes it back', async () => {
@@ -720,8 +720,8 @@ describe('the list of games of a running group', () => {
     { bots: ['easy'], before: 'Bo, Milo (bot)', after: 'Milo (bot)' },
     {
       bots: ['easy', 'hard'],
-      before: 'Bo, Milo (bot), Milo 2 (bot)',
-      after: 'Milo (bot), Milo 2 (bot)',
+      before: 'Bo, Milo (bot), Luna (bot)',
+      after: 'Milo (bot), Luna (bot)',
     },
   ])('names who is left of two people and $bots.length bots', async ({ bots, before, after }) => {
     const table = await withBots(['Ana', 'Bo'], bots);

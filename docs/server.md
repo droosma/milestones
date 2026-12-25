@@ -951,6 +951,10 @@ Every `join` of a waiting room gets `joined`, with `opponentName` null, and the
 - Whoever has the link takes a free seat. The seat of an invited friend is kept.
   Who cannot sit gets `room-full` with "This game is full": no seat is free, the
   host removed them, or a player who sits [blocked](#post-apimeblocks-and-delete-apimeblocks) them.
+- The bots are named Milo, Luna, Otto, Pip and Fern; `addBot` takes the first
+  name that no seat has.
+- [`GET /api/me/games`](#get-apimegames) gives an open group with two or more
+  others `others` and `turnName`, and an invite to a group `others`.
 - Only the host sends `start`, `addBot` and `removeSeat`; others get
   `not-host`. `start` needs 2 seated players or bots (`too-few-players`), and
   `addBot` a free seat (`no-free-seat`). `removeSeat` with an old `revision`

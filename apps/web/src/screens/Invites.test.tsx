@@ -101,6 +101,14 @@ const press = async (name: string) => {
   await pass();
 };
 
+/** Checks Ben, unless he is checked already, and invites him. */
+const inviteBen = async () => {
+  // Friends invites one by one, without a check.
+  const box = screen.queryByRole<HTMLInputElement>('checkbox', { name: /^Ben/ });
+  if (box && !box.checked) fireEvent.click(box);
+  await press('Invite Ben');
+};
+
 const game = (stats: StatsClient) =>
   show(<GameScreen gameId="g1" playerId={PLAYER} name="Alex" socketFactory={factory} />, stats);
 
@@ -134,16 +142,16 @@ afterEach(() => {
   document.title = '';
 });
 
-describe('the choice behind Play a friend', () => {
+describe('the choice behind Play with friends', () => {
   it('lists the friends and invites one to the selected mode', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<HomeScreen />, client({ sendInvite }));
 
-    await press('Play a friend');
-    const sheet = screen.getByRole('dialog', { name: 'Play Express with a friend' });
+    await press('Play with friends');
+    const sheet = screen.getByRole('dialog', { name: 'Play Express with friends' });
     expect(within(sheet).getByText('Ben')).toBeDefined();
     expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
-    await press('Invite Ben');
+    await inviteBen();
 
     expect(sendInvite).toHaveBeenCalledWith('express', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g1');
@@ -159,7 +167,7 @@ describe('the choice behind Play a friend', () => {
     const friends = how === 'without friends' ? { friends: [], requests: [] } : BEN;
     await show(<HomeScreen />, client({ friends: async () => friends }));
 
-    await press('Play a friend');
+    await press('Play with friends');
     await press('Share a link');
 
     expect(window.location.hash).toBe(hash);
@@ -176,8 +184,8 @@ describe('the choice behind Play a friend', () => {
   ] as const)('says why no invite went out: %o', async (result, text) => {
     await show(<HomeScreen />, client({ sendInvite: async () => ({ ok: false, ...result }) }));
 
-    await press('Play a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    await inviteBen();
 
     expect(screen.getByRole('alert').textContent).toBe(text);
     expect(window.location.hash).toBe('');
@@ -194,8 +202,8 @@ describe('the choice behind Play a friend', () => {
     });
     await show(<HomeScreen />, client({ sendInvite, games: async () => games }));
 
-    await press('Play a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    await inviteBen();
 
     expect(window.location.hash).toBe(hash);
     expect(screen.queryByText('Ben invites you already. Answer that invite first.') !== null).toBe(
@@ -234,8 +242,8 @@ describe('an open invite that keeps its own race option', () => {
     const games = source === 'listed' ? { ...NONE, open: [listed] } : NONE;
     await show(<HomeScreen />, client({ sendInvite, games: async () => games }));
 
-    await press('Play a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    await inviteBen();
 
     expect(window.location.hash).toBe('#/game/inv');
     expect(sentInvite(PLAYER, 'inv')?.race === true).toBe(race);
@@ -264,7 +272,7 @@ describe('the two ways to play', () => {
   ])('show %s', async (_, friends, text) => {
     await show(<HomeScreen />, client({ friends }));
 
-    await press('Play a friend');
+    await press('Play with friends');
 
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getByText(text)).toBeDefined();
@@ -278,7 +286,7 @@ describe('the two ways to play', () => {
   it('leads to the Friends page without friends', async () => {
     await show(<HomeScreen />, client({ friends: async () => NOBODY }));
 
-    await press('Play a friend');
+    await press('Play with friends');
     await press('Friends page');
 
     expect(window.location.hash).toBe('#/friends');
@@ -289,7 +297,7 @@ describe('the two ways to play', () => {
     vi.stubGlobal('fetch', fetch);
     await show(<HomeScreen />, client());
 
-    await press('Play a friend');
+    await press('Play with friends');
     await press('Anytime');
     await press('Share a link');
 
@@ -302,13 +310,13 @@ describe('the two ways to play', () => {
 
   it('remember the last choice, also for Friends', async () => {
     await show(<HomeScreen />, client());
-    await press('Play a friend');
+    await press('Play with friends');
     await press('Anytime');
     cleanup();
 
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<FriendsScreen />, client({ sendInvite }));
-    await press('Invite Ben');
+    await inviteBen();
 
     expect(marked('Anytime')).toBe(true);
     await press('Standard');
@@ -330,7 +338,7 @@ describe('the two ways to play', () => {
     });
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<FriendsScreen />, client({ sendInvite }));
-    await press('Invite Ben');
+    await inviteBen();
 
     await press('Anytime');
     expect(marked('Anytime')).toBe(true);
@@ -417,8 +425,8 @@ describe('a request from the choice that is on its way', () => {
   it('keeps the sheet open', async () => {
     await show(<HomeScreen />, client({ sendInvite: () => new Promise(() => {}) }));
 
-    await press('Play a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    await inviteBen();
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
@@ -433,8 +441,8 @@ describe('a request from the choice that is on its way', () => {
       });
     await show(<HomeScreen />, client({ sendInvite }));
 
-    await press('Play a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    await inviteBen();
     cleanup();
     answer();
     await pass();
@@ -451,8 +459,8 @@ describe('a request from the choice that is on its way', () => {
     const sendInvite = async () => ({ ok: false as const, reason: 'not-a-friend' as const });
     await show(<HomeScreen />, client({ sendInvite }));
 
-    await press('Play a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    await inviteBen();
     await press('Share a link');
 
     expect(screen.getByRole('alert').textContent).toBe('Could not create the game. Try again.');
@@ -464,7 +472,7 @@ describe('Friends', () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<FriendsScreen />, client({ sendInvite }));
 
-    await press('Invite Ben');
+    await inviteBen();
     await press('Standard');
 
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live', false);

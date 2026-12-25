@@ -98,7 +98,7 @@ describe('who opens a game link', () => {
     expect(screen.queryByText(/First through/)).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'No thanks' }));
-    await screen.findByRole('button', { name: 'Play a friend' });
+    await screen.findByRole('button', { name: 'Play with friends' });
     expect(sockets).toEqual([]);
   });
 
@@ -158,7 +158,7 @@ describe('the link of the waiting page', () => {
       vi.fn(async () => Response.json({ gameId: 'g9' })),
     );
     visit('#/');
-    await userEvent.click(await screen.findByRole('button', { name: 'Play a friend' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Play with friends' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Share a link' }));
     expect(
       await screen.findByText(`${location.origin}/#/game/g9?mode=express&pace=live`),

@@ -13,7 +13,8 @@ game ("1602 → 1616") with the change and its sign ("+14") when the result has 
 rating, the KPI tiles of the result and the shuffle check line. Below the
 player rows, **Add friend** (see [Friends](friends.md#friends)) and **Block <name>** (see [Block](finding.md#block)). Two ways out: **Home** opens
 Home, and **Rematch <first name>** only asks — the game restarts when both
-players accept, so the button turns into "Waiting for <opponent>…".
+players accept, so the button turns into "Waiting for <opponent>…". A
+[group](groups.md#after-the-game) has **Play again** instead.
 
 A game that ended because a player did not respond says so below the headline,
 with the strike, in the words of Games (see [Account screens](account.md#account-screens)).

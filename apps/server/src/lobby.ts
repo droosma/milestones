@@ -3,9 +3,8 @@
 
 import type { BotLevel, GameState, PlayerIndex } from '@milestones/engine';
 import { activeSeats, getProfile, rankPlaces } from '@milestones/engine';
-import type { ServerMessage } from '@milestones/protocol';
+import { nextBotName, type ServerMessage } from '@milestones/protocol';
 
-import { BOT_NAME } from './bot.js';
 import { JOIN_TIMEOUT_MS, RELAXED_INVITE_TTL_MS, inviteTtlMs } from './clock.js';
 import type { Room, Seat } from './storage.js';
 
@@ -18,11 +17,7 @@ export const freeSeats = ({ group, seats }: Room) =>
 
 /** A bot for a group, with a name that no other bot of the room has. */
 export function botSeat(seats: readonly Seat[], level: BotLevel): Seat {
-  const names = new Set(seats.map(({ name }) => name));
-  let name = BOT_NAME;
-  for (let number = 2; names.has(name); number++) {
-    name = `${BOT_NAME} ${number}`;
-  }
+  const name = nextBotName(seats.map((seat) => seat.name));
   return { playerId: null, name, connected: true, bot: true, level };
 }
 

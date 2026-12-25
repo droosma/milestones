@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { JSX } from 'react';
 
 import { PACE_TEXT } from '@milestones/protocol';
+import { listNames } from '../data/groupNames';
 import { useMyGames } from '../data/stats';
 import { type LinkWords, navigate, redirect } from '../router';
 import { AnytimeTag, GameName } from './GameName';
@@ -42,7 +43,11 @@ export function InvitedScreen({
   }
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>You are invited to a game</h1>
+      <h1 className={styles.title}>
+        {words.from === undefined
+          ? 'You are invited to a game'
+          : `${words.from} invites you to play${words.with ? ` with ${listNames(words.with)}` : ''}`}
+      </h1>
       <p className={styles.timeLeft}>
         {words.mode !== undefined ? (
           <GameName mode={words.mode} race={words.race} anytime={words.pace === 'relaxed'} />

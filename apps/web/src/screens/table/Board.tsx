@@ -48,7 +48,7 @@ function Duel(props: { hitting: Props['hitting'] }): JSX.Element {
       >
         <div className={styles.opponentTop}>
           {opponent.bot ? (
-            <BotAvatar size={36} />
+            <BotAvatar size={36} initial={opponent.name.charAt(0)} />
           ) : (
             <span className={styles.anchor} data-reaction-anchor={1}>
               <Avatar

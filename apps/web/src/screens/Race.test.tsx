@@ -55,6 +55,13 @@ function show(element: ReactElement, client: Partial<StatsClient> = {}): void {
 
 const press = async (name: string | RegExp) =>
   userEvent.click(await screen.findByRole('button', { name }));
+const inviteBen = async () => {
+  // Friends invites one by one, without a check.
+  await screen.findAllByText(/Ben/);
+  const box = screen.queryByRole<HTMLInputElement>('checkbox', { name: /^Ben/ });
+  if (box && !box.checked) await userEvent.click(box);
+  await press('Invite Ben');
+};
 const toggle = () => screen.findByRole('switch', { name: 'Race' });
 const checked = async () => (await toggle()).getAttribute('aria-checked');
 
@@ -139,7 +146,7 @@ describe('the option in each request', () => {
     await waitFor(() => expect(bodies).toHaveLength(1));
     cleanup();
     show(<HomeScreen />);
-    await press('Play a friend');
+    await press('Play with friends');
     await press('Share a link');
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies).toEqual([
@@ -152,16 +159,16 @@ describe('the option in each request', () => {
     raceSwitch.set(true);
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     show(<HomeScreen />, { sendInvite });
-    await press('Play a friend');
-    expect(screen.getByRole('dialog').textContent).toContain('Play Express · Race with a friend');
-    await press('Invite Ben');
+    await press('Play with friends');
+    expect(screen.getByRole('dialog').textContent).toContain('Play Express · Race with friends');
+    await inviteBen();
     expect(sendInvite).toHaveBeenCalledWith('express', 'f1', 'live', true);
   });
 
   it('can be switched on in the invite of Friends', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     show(<FriendsScreen />, { sendInvite });
-    await press('Invite Ben');
+    await inviteBen();
     await userEvent.click(await toggle());
     await press('Flip · Race');
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', true);

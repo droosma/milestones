@@ -239,7 +239,7 @@ the browser inside a chat or mail app: Google refuses to sign in there.
    account and confirm your name.
 2. Open Stats, press the **Privacy** link at the bottom and check that the page
    opens.
-3. Go to Home, pick a mode and press **Play a friend**. Copy the link of the
+3. Go to Home, pick a mode and press **Play with friends**. Copy the link of the
    waiting screen.
 4. Send the link to the second phone. Open it there and sign in with the other
    account.

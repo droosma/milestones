@@ -47,17 +47,17 @@ This starts the server (`wrangler dev`, port 8787, see
 origin. Ctrl-C stops both.
 
 1. Open the app, sign in (see [Sign-in](sign-in.md#sign-in)), confirm your name the first time,
-   pick a mode and press **Play a friend**, then **Share a link**.
+   pick a mode and press **Play with friends**, then **Share a link**.
 2. Send the friend the link of the waiting screen,
    `#/game/<id>?mode=<mode>&pace=<pace>`.
 3. The friend opens it, signs in, reads what the game is and presses **Play**,
    which takes the second seat. The server deals, and both see the table.
 
-See [Play a friend](finding.md#play-a-friend) for the screens of the game route.
+See [Play with friends](finding.md#play-with-friends) for the screens of the game route.
 
 To play both seats on one machine, use the two test players, one per tab:
 
-1. In the first tab, press **Play as Ana**, then **Play a friend** and
+1. In the first tab, press **Play as Ana**, then **Play with friends** and
    **Share a link**, and copy the link.
 2. Paste the link into a new tab, press **Play as Ben** and then **Play**. The
    tab opens the game, and the server deals.
@@ -139,7 +139,7 @@ The modules of the app shell:
 - `src/screens/GamesScreen.tsx` — the My games screen of `#/games`: the
   relaxed, open and finished games. See [Account screens](account.md#account-screens).
 - `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`. See
-  [Play a friend](finding.md#play-a-friend).
+  [Play with friends](finding.md#play-with-friends).
 - `src/screens/PaceChoice.tsx` — the pace of an invite. See [Invites](friends.md#invites).
 - `src/data/relaxed.ts` — the lists, time texts and last moves of
   [relaxed games](friends.md#relaxed-games).
@@ -209,7 +209,7 @@ data: `ROUTES` lists one entry per screenshot, `parseRoute` reads a hash and
 starts when the page opens. It has no `ROUTES` entry, because it needs the
 server.
 
-`#/game/<id>` opens a game on the server (see [Play a friend](finding.md#play-a-friend)). The id holds
+`#/game/<id>` opens a game on the server (see [Play with friends](finding.md#play-with-friends)). The id holds
 only letters, digits, `_` and `-`; any other opens home. A game link adds
 `mode`, `pace` (`live` or `relaxed`) and, for a race, `race=1`, see
 [Game links](finding.md#game-links). It has no `ROUTES` entry, so the screenshot script
@@ -233,5 +233,5 @@ the screenshots) and false in a production build. Without previews:
 - The hashes of `buddies` (the Challenge sheet too),
   `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
   its table and result, is not affected.
-- Home has no **Challenge a buddy**. **Find an opponent**, **Play a friend** and
+- Home has no **Challenge a buddy**. **Find an opponent**, **Play with friends** and
   **Play the bot** are the ways to start a game.

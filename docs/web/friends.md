@@ -5,10 +5,11 @@
 A player invites a friend to a game without a link (see [server.md](../server.md),
 _Game invites_).
 
-**Sending.** **Play a friend** on Home always opens
+**Sending.** **Play with friends** on Home always opens
 `src/screens/FriendChoice.tsx` for the selected mode: the choice of the pace,
-then the friends by name, each with **Invite**, and **Share a link** for
-everybody else. Without friends it says "No friends yet. Share a link, or invite
+then the friends by name, each with a check, one button that invites the
+checked ones (see [Groups](groups.md) for more than one), and **Share a link**
+for everybody else. Without friends it says "No friends yet. Share a link, or invite
 a friend on the Friends page", with **Friends page**. When the friends did not
 load it says so; the choice and the link still work. On Friends, **Invite** asks
 for the pace and the mode. `src/data/useInvite.ts` sends the invite and opens
@@ -71,7 +72,7 @@ left and writes the line of last moves.
 
 - **Home** has a banner "Your turn against <name>" for each one that waits for
   you, first the one with the least time left, which waits longest. The banner
-  names the game below, with the tag. Below **Play a friend** and **Play the
+  names the game below, with the tag. Below **Play with friends** and **Play the
   bot**, "Anytime games: 2 wait for you" counts them and opens Games.
 - **Games** lists them under **Your turn** and **Waiting**, each with the mode,
   the Anytime tag and the time left: whole days, hours on the last day, "Less than 1 hour left" or "Time is
@@ -170,7 +171,7 @@ one request and two friends.
 
 ## Who is online
 
-Friends and the choice of **Play a friend** mark a friend with a green dot and
+Friends and the choice of **Play with friends** mark a friend with a green dot and
 "Online" or a gold dot and "In a game" (`src/ui/PresenceMark.tsx`), else with
 nothing. `useFriends()` loads the friends again every 30 seconds
 (`FRIENDS_REFRESH_MS`) while the page is visible and at once when it becomes

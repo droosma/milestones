@@ -286,7 +286,7 @@ function Result({
             {group && <span className={styles.place}>{player.place}.</span>}
             <span className={styles.anchor} data-reaction-anchor={seat}>
               {seat > 0 && view.opponents[seat - 1]!.bot ? (
-                <BotAvatar size={36} />
+                <BotAvatar size={36} initial={player.initials.charAt(0)} />
               ) : (
                 <Avatar initials={player.initials} color={player.avatarColor} size={36} />
               )}
@@ -390,7 +390,7 @@ function Result({
           {waiting
             ? `Waiting for ${opponent.name}…`
             : group
-              ? 'Rematch'
+              ? 'Play again'
               : `Rematch ${firstName(opponent.name)}`}
         </button>
       </div>

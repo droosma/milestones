@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import type { BotLevel, ProfileId } from '@milestones/engine';
+import { type BotLevel, getProfile, type ProfileId } from '@milestones/engine';
 import { type ListedFriend, type OpenGameItem, PACE_TEXT, type Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
@@ -10,10 +10,12 @@ import {
   type CreateResult,
   TOO_MANY_GAMES,
   createGame,
+  createGroup,
   rememberBotLevel,
   savedBotLevel,
 } from '../data/friendGame';
 import { initials } from '../data/game';
+import { gameName, turnText } from '../data/groupNames';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
 import { raceSwitch } from '../data/race';
@@ -115,6 +117,10 @@ export function HomeScreen(): JSX.Element {
     'signed-out'
   > | null>(null);
   const [level, setLevel] = useState(savedBotLevel);
+  const [botCount, setBotCount] = useState(1);
+  // Another mode may take fewer.
+  const maxBots = getProfile(selectedId).maxPlayers - 1;
+  const bots = Math.min(botCount, maxBots);
   const [choosing, setChoosing] = useState<'play' | 'change' | null>(null);
   // A player who left Home while the game was created stays where they are.
   const mounted = useRef(true);
@@ -128,7 +134,7 @@ export function HomeScreen(): JSX.Element {
   // The friends to choose from; `failed` when they did not load.
   const [choice, setChoice] = useState<ListedFriend[] | 'failed' | null>(null);
 
-  /** Opens the choice behind Play a friend, also without any friends. */
+  /** Opens the choice behind Play with friends, also without any friends. */
   const playFriend = async (): Promise<void> => {
     setCreating(true);
     setFailure(null);
@@ -144,12 +150,23 @@ export function HomeScreen(): JSX.Element {
     }
   };
 
-  /** Creates a game for a friend with the link, at `pace`, or with a `botLevel`
-   *  one against the bot. */
-  const play = async (botLevel?: BotLevel, pace?: Pace): Promise<void> => {
+  /** Creates a game for friends with the link, at `pace` and for `players`, or
+   *  with a `botLevel` one against the chosen number of bots. A game of two is
+   *  made as ever, one of more is a group. */
+  const play = async (botLevel?: BotLevel, pace?: Pace, players = 2): Promise<void> => {
     setCreating(true);
     setFailure(null);
-    const created = await createGame(selectedId, botLevel, pace, race);
+    const seats = botLevel ? bots + 1 : players;
+    const created =
+      seats === 2
+        ? await createGame(selectedId, botLevel, pace, race)
+        : await createGroup({
+            mode: selectedId,
+            seats,
+            ...(botLevel && { bots: Array.from({ length: bots }, () => botLevel) }),
+            pace,
+            race,
+          });
     if (!mounted.current) {
       return;
     }
@@ -159,7 +176,7 @@ export function HomeScreen(): JSX.Element {
         return;
       }
       setCreating(false);
-      setFailure(created.reason);
+      setFailure(created.reason === 'too-many-games' ? created.reason : 'failed');
       return;
     }
     navigate({ screen: 'game', gameId: created.gameId });
@@ -274,7 +291,7 @@ export function HomeScreen(): JSX.Element {
           .map((game) => (
             <Banner
               key={game.gameId}
-              text={`Your turn against ${game.opponent ?? 'Deleted player'}`}
+              text={`Your turn against ${gameName(game) ?? 'Deleted player'}`}
               game={game}
               onClick={() => {
                 navigate({ screen: 'game', gameId: game.gameId });
@@ -288,7 +305,9 @@ export function HomeScreen(): JSX.Element {
             text={
               openGame.opponent === null
                 ? 'Back to your game'
-                : `Back to your game with ${openGame.opponent}`
+                : [`Back to your game with ${gameName(openGame)}`, turnText(openGame)]
+                    .filter(Boolean)
+                    .join(' · ')
             }
             game={isAnytime(openGame) ? openGame : undefined}
             onClick={() => {
@@ -326,7 +345,7 @@ export function HomeScreen(): JSX.Element {
                 void playFriend();
               }}
             >
-              Play a friend
+              Play with friends
             </button>
             <button
               type="button"
@@ -343,17 +362,36 @@ export function HomeScreen(): JSX.Element {
               Play the bot
             </button>
           </div>
-          {level !== null && (
-            <button
-              type="button"
-              className={styles.levelButton}
-              onClick={() => {
-                setChoosing('change');
-              }}
-            >
-              Bot level: {LEVELS[level].name} · Change
-            </button>
-          )}
+          <div className={styles.botRow}>
+            <label className={styles.levelButton}>
+              Bots:{' '}
+              <select
+                className={styles.botSelect}
+                value={bots}
+                disabled={creating}
+                onChange={(event) => {
+                  setBotCount(Number(event.target.value));
+                }}
+              >
+                {Array.from({ length: maxBots }, (_, index) => index + 1).map((count) => (
+                  <option key={count} value={count}>
+                    {count}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {level !== null && (
+              <button
+                type="button"
+                className={styles.levelButton}
+                onClick={() => {
+                  setChoosing('change');
+                }}
+              >
+                Bot level: {LEVELS[level].name} · Change
+              </button>
+            )}
+          </div>
           {choice === null && failureText !== null && (
             <p className={styles.error} role="alert">
               {failureText}
@@ -390,8 +428,8 @@ export function HomeScreen(): JSX.Element {
           friends={choice}
           busy={creating}
           error={failureText}
-          onShareLink={(pace) => {
-            void play(undefined, pace);
+          onShareLink={(pace, players) => {
+            void play(undefined, pace, players);
           }}
           onClose={() => {
             setChoice(null);

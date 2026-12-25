@@ -1,0 +1,175 @@
+/* The waiting room of a group. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px 20px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 24px;
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.hint:empty {
+  display: none;
+}
+
+.error {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.link {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.seats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.seat,
+.free {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.free {
+  border-style: dashed;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.state {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.row > .secondary {
+  flex: 1;
+}
+
+.primary,
+.secondary,
+.small,
+.select {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary,
+.secondary {
+  flex-shrink: 0;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.primary {
+  border: none;
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.small,
+.select {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.primary:disabled,
+.secondary:disabled,
+.small:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-overlay);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 390px;
+  box-sizing: border-box;
+  padding: 20px 18px;
+  border-radius: 24px 24px 0 0;
+  background: var(--color-card);
+}
+
+.question {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+}

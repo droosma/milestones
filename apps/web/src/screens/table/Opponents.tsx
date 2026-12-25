@@ -100,7 +100,7 @@ function Tile(props: {
       <span className={styles.head}>
         <span className={styles.anchor} data-reaction-anchor={seat} data-seat-place={seat}>
           {opponent.bot ? (
-            <BotAvatar size={24} />
+            <BotAvatar size={24} initial={opponent.name.charAt(0)} />
           ) : (
             <Avatar
               initials={initials(opponent.name)}

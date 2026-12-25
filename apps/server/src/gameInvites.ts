@@ -67,12 +67,20 @@ export async function listInviteItems(
     .prepare(
       `SELECT invite.game_id AS gameId, invite.mode, invite.race, players.name AS opponent,
          invite.asked_at + CASE invite.relaxed WHEN 1 THEN ?2 ELSE ?1 END AS endsAt,
-         CASE invite.relaxed WHEN 1 THEN 'relaxed' ELSE 'live' END AS pace
+         CASE invite.relaxed WHEN 1 THEN 'relaxed' ELSE 'live' END AS pace,
+         -- Who else is asked or sits, in a group.
+         (SELECT group_concat(name, char(31)) FROM players
+           WHERE id IN (SELECT asked_id FROM game_invites WHERE game_id = invite.game_id
+               UNION SELECT player_id FROM open_games WHERE game_id = invite.game_id)
+             AND id NOT IN (invite.asked_id, invite.asker_id)) AS others
        FROM game_invites invite JOIN players ON players.id = invite.asker_id
        WHERE invite.asked_id = ?3 AND endsAt > ?4
        ORDER BY invite.asked_at DESC, invite.game_id`,
     )
     .bind(INVITE_TTL_MS, RELAXED_INVITE_TTL_MS, playerId, now)
-    .all<Omit<InviteItem, 'race'> & { race: number }>();
-  return results.map(withRace);
+    .all<Omit<InviteItem, 'race' | 'others'> & { race: number; others: string | null }>();
+  return results.map(({ others, ...item }) => ({
+    ...withRace(item),
+    ...(others !== null && { others: others.split('\u001f') }),
+  }));
 }

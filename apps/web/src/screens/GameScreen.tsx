@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react';
 import type { MyGames } from '@milestones/protocol';
 
 import { foundOpponent } from '../data/found';
+import { gameName, listNames } from '../data/groupNames';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
 import { GameContext, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
@@ -13,7 +14,12 @@ import { closeTurnNotification } from '../data/push';
 import { ReactionContext } from '../data/reactions';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { BlockContext } from '../data/search';
-import { OPPONENT_COLOR, type ServerGameClient, createServerGameClient } from '../data/serverGame';
+import {
+  OPPONENT_COLOR,
+  type RoomMessage,
+  type ServerGameClient,
+  createServerGameClient,
+} from '../data/serverGame';
 import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
@@ -22,6 +28,7 @@ import { useGameSounds } from '../sound/useGameSounds';
 import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
 import styles from './GameScreen.module.css';
+import { WaitingRoom } from './WaitingRoom';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { LayDownSheet } from './table/LayDownSheet';
@@ -128,6 +135,11 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   }, [canLayDown]);
 
   if (!client.dealt()) {
+    // Who was turned away reads why on the waiting screen below.
+    const room = client.refusal() === null ? client.room() : null;
+    if (room !== null) {
+      return <GroupWaiting client={client} room={room} error={view.lastEvent} />;
+    }
     // A game against the bot waits for nobody: it is dealt already.
     if (client.againstBot() && view.lastEvent === null) {
       return <Opening />;
@@ -233,7 +245,7 @@ function NextGame({
         navigate({ screen: 'game', gameId: next.gameId });
       }}
     >
-      Next: your turn against {next.opponent ?? 'Deleted player'} ·{' '}
+      Next: your turn against {gameName(next) ?? 'Deleted player'} ·{' '}
       <GameName mode={next.mode} race={next.race} anytime />
     </button>
   );
@@ -247,12 +259,37 @@ function InviteLine({ games }: { games: Loaded<MyGames> }): JSX.Element {
     <p className={tableStyles.inviteLine} role="status">
       {invite && (
         <>
-          {invite.opponent} invites you ·{' '}
+          {invite.opponent} invites you
+          {invite.others && ` to play with ${listNames(invite.others)}`} ·{' '}
           <GameName mode={invite.mode} race={invite.race} anytime={invite.pace === 'relaxed'} />
         </>
       )}
     </p>
   );
+}
+
+/** The waiting room of a group, with the invites to other games. */
+function GroupWaiting(props: {
+  client: ServerGameClient;
+  room: RoomMessage;
+  error: string | null;
+}): JSX.Element {
+  const games = useMyGames();
+  return (
+    <WaitingRoom
+      room={props.room}
+      error={props.error}
+      onManage={props.client.manage}
+      invites={<RematchRequests games={withoutInvite(games, props.room.gameId)} invitesOnly />}
+    />
+  );
+}
+
+/** The games without the invite to this one, which the page takes up. */
+function withoutInvite(games: Loaded<MyGames>, gameId: string): Loaded<MyGames> {
+  if (games.status !== 'ready') return games;
+  const invites = games.data.invites.filter((invite) => invite.gameId !== gameId);
+  return { ...games, data: { ...games.data, invites } };
 }
 
 /** The screen before the deal: the friend who is invited, else whom a search
@@ -270,22 +307,7 @@ function Waiting(props: {
 }): JSX.Element {
   const games = useMyGames();
   // The invite to this game is being taken up by this page.
-  const invites = (
-    <RematchRequests
-      games={
-        games.status === 'ready'
-          ? {
-              ...games,
-              data: {
-                ...games.data,
-                invites: games.data.invites.filter(({ gameId }) => gameId !== props.gameId),
-              },
-            }
-          : games
-      }
-      invitesOnly
-    />
-  );
+  const invites = <RematchRequests games={withoutInvite(games, props.gameId)} invitesOnly />;
   const [sent] = useState(() => sentInvite(props.playerId, props.gameId));
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
   const copy = async (): Promise<void> => {

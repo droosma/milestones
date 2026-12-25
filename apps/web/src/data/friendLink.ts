@@ -188,10 +188,10 @@ export type ShareOutcome = 'shared' | 'copied' | 'closed' | 'failed';
 
 /** Opens the share sheet of the phone, or copies the link where there is none
  *  or it does not open. */
-export async function shareLink(url: string): Promise<ShareOutcome> {
+export async function shareLink(url: string, text = SHARE_TEXT): Promise<ShareOutcome> {
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ text: SHARE_TEXT, url });
+      await navigator.share({ text, url });
       return 'shared';
     } catch (error) {
       if ((error as Error).name === 'AbortError') return 'closed';

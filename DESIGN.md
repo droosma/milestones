@@ -24,8 +24,8 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 ## 2. Player flow
 
 1. Sign in (first visit only).
-2. Home: pick a mode, then either **Find opponent** (matchmaking, live) or
-   **Challenge a buddy** (live or async).
+2. Home: pick a mode, then **Find opponent** (matchmaking, live), **Play with
+   friends** (live or async) or **Play the bot**.
 3. Matchmaking: **Searching for opponent**. The player waits in the queue for
    that mode. They see the time waited and can cancel.
 4. Buddy: the buddy gets an invite and accepts or declines (section 7).
@@ -54,8 +54,13 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
   itself when every seat is taken. Before the start they can take back an invite,
   remove somebody and add or remove a bot. A blocked player cannot join a group
   with somebody who blocked them, and hears only that the game is full.
+- **Decided** (Chief of Staff, 2026-12-24): **Play with friends** checks one or
+  more friends; one friend makes a game of two, more make a group with a seat
+  for every player the mode takes. A link asks for the number of players and
+  **Play the bot** for the number of bots. The bots of a group are Milo, Luna,
+  Otto, Pip and Fern. A group game is named "Ben, Mia and 2 more".
 - **Decided** (Chief of Staff, 2026-12-24): the result of a group gives the place
-  of everybody, by milestones and then points. A rematch opens a new waiting room
+  of everybody, by milestones and then points. A rematch (**Play again**) opens a new waiting room
   with the same settings, where everybody of the last game can come back.
 - **Proposed**: A live waiting room ends 10 minutes after the last player sat
   down, an Anytime one after 7 days. Who was removed cannot sit again.
@@ -355,7 +360,7 @@ Async games between friends:
 
 - **Decided** (Chief of Staff, 2026-12-24): on screen an async game is
   "Anytime" ("Play when it suits you. Up to 3 days per turn.") and a live one
-  "Live" ("You are both here. 60 seconds per turn."). **Play a friend** always
+  "Live" ("You are both here. 60 seconds per turn."). **Play with friends** always
   offers both, also to a player without friends, and the device remembers the
   last choice.
 - **Decided** (Chief of Staff, 2026-12-24): "Anytime" is a tag with a small
@@ -785,6 +790,8 @@ Design canvas (private to the owner): https://claude.ai/artifact/X5a5xiVEi2vo9Ua
   buttons are always visible: the table is as high as the visible window, the
   page does not scroll, and the part above them becomes compact on a lower
   window.
+- **Proposed**: The waiting room of a group is one page: the seats, then what
+  the one who made it can do, with **Start** as the gold action.
 - **Decided**: A wide window gets its own layout with larger cards that uses the
   space. The phone layout stays the reference.
 - **Proposed**: The look: an ink-navy table (`#0F1B2A`), warm paper cards
