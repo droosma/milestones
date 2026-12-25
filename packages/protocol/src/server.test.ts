@@ -243,6 +243,8 @@ describe('ServerMessage types', () => {
       | 'expired'
       | 'unavailable'
       | 'removed'
+      | 'left'
+      | 'seats-changed'
       | 'not-host'
       | 'too-few-players'
       | 'no-free-seat'

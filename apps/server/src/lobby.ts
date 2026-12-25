@@ -36,13 +36,11 @@ export const lobbyEnds = ({ group, createdAt, waitingSince }: Room) =>
     ? createdAt + RELAXED_INVITE_TTL_MS
     : (waitingSince ?? createdAt) + JOIN_TIMEOUT_MS;
 
-/** The next time a waiting room has something to do. */
+/** The next time a waiting room has something to do. One that counts down
+ *  does nothing else until then. */
 export const lobbyDue = (room: Room) =>
-  Math.min(
-    lobbyEnds(room),
-    ...(room.group!.invited.length > 0 ? [lobbyInvitesEnd(room)] : []),
-    ...(room.group!.startsAt === undefined ? [] : [room.group!.startsAt]),
-  );
+  room.group!.startsAt ??
+  Math.min(lobbyEnds(room), ...(room.group!.invited.length > 0 ? [lobbyInvitesEnd(room)] : []));
 
 /** The `room` message for the seat `you`; `connected` are the seats with a
  *  joined socket. */
@@ -63,6 +61,7 @@ export function waitingRoom(
     you: you as PlayerIndex,
     host: host === -1 ? null : (host as PlayerIndex),
     startsAt: group.startsAt ?? null,
+    revision: group.revision ?? 0,
     seats: [
       ...room.seats.map(({ name, bot, level }, seat) => ({
         state: bot ? ('bot' as const) : ('joined' as const),

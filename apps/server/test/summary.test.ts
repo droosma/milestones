@@ -334,3 +334,39 @@ describe('summarize a pair', () => {
     expect(summary[0].hits).toBe(1);
   });
 });
+
+describe('summarize a group whose player on turn leaves', () => {
+  const left = (player: PlayerIndex): GameEvent[] => [{ type: 'left', player }];
+  const leaving: [string, LogEntry][] = [
+    ['forfeit', { type: 'forfeit', seat: 0, events: left(0) }],
+    [
+      'resign',
+      { type: 'move', seat: 0, intent: { type: 'resign' }, events: left(0), passedTurn: true },
+    ],
+  ];
+
+  it.each(leaving)('starts a new turn after a %s', (_name, entry) => {
+    const [, second] = summarizeSeats(
+      [
+        deal(0),
+        hit(1000, 0, 0),
+        { at: 60000, entry },
+        hit(61000, 1, 1),
+        move(62000, 1, { type: 'takeBack' }, [{ type: 'tookBack', player: 1 }]),
+        discard(65000, 1),
+      ],
+      3,
+    );
+
+    expect(second!.turnMs).toEqual([5000]);
+    expect(second!.hits).toBe(0);
+  });
+
+  it('keeps the running turn when somebody resigns out of turn', () => {
+    const resign = move(2000, 1, { type: 'resign' }, left(1));
+
+    const [first] = summarizeSeats([deal(0), resign, discard(5000, 0)], 3);
+
+    expect(first!.turnMs).toEqual([5000]);
+  });
+});

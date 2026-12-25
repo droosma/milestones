@@ -161,6 +161,8 @@ const ERROR_TEXT = {
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
   removed: 'You were removed from this game',
+  left: 'You left this game',
+  'seats-changed': 'The seats changed. Try again',
   'not-host': 'Only the player who made this game can do that',
   'too-few-players': 'A game needs at least two players',
   'no-free-seat': 'No seat is free',
@@ -223,7 +225,13 @@ const sendError = (ws: WebSocket, code: ErrorCode) =>
 
 /** Why a socket is turned away for good. */
 type Refusal =
-  'room-full' | 'too-many-games' | 'expired' | 'invite-declined' | 'invite-expired' | 'removed';
+  | 'room-full'
+  | 'too-many-games'
+  | 'expired'
+  | 'invite-declined'
+  | 'invite-expired'
+  | 'removed'
+  | 'left';
 
 /** The messages of the waiting room of a group. */
 type LobbyMessage = Extract<ClientMessage, { type: 'start' | 'addBot' | 'removeSeat' }>;
@@ -233,6 +241,11 @@ function refuse(ws: WebSocket, code: Refusal, message = ERROR_TEXT[code]): void 
   send(ws, { type: 'error', code, message });
   ws.close(1008, code);
 }
+
+/** Counts a change of who is at which index of the `room` message. */
+const seatsChanged = (group: Group) => {
+  group.revision = (group.revision ?? 0) + 1;
+};
 
 /** What a group answers to whoever cannot sit: also to a blocked player, who
  *  is not told more. */
@@ -1490,8 +1503,16 @@ export class GameRoom extends DurableObject<Env> {
     }
     const { events } = applied.value;
     const moved = { ...applied.value.game, movedAt: Date.now() };
-    const entry = { type: 'move', seat, intent, events } as const;
     // In a group, the one on turn can also leave, which passes the turn.
+    const leftOnTurn =
+      intent.type === 'resign' && seat === game.state.current && room.seats.length > 2;
+    const entry = {
+      type: 'move',
+      seat,
+      intent,
+      events,
+      ...(leftOnTurn && { passedTurn: true as const }),
+    } as const;
     const newTurn = endsTurn(events) || moved.state.current !== game.state.current;
     // Who resigns from a group out of turn leaves the clock as it is.
     const aside = !newTurn && intent.type === 'resign';
@@ -1974,8 +1995,8 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Gives every socket the seat its player has now, after seats moved. Turns
-   *  away who has none. */
-  private reseat(room: Room): void {
+   *  away who has none; `leaver` left by their own choice. */
+  private reseat(room: Room, leaver?: string): void {
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = attachmentOf(socket);
       if (attachment.seat === null) {
@@ -1987,7 +2008,7 @@ export class GameRoom extends DurableObject<Env> {
         seat: seat === -1 ? null : (seat as PlayerIndex),
       } satisfies Attachment);
       if (seat === -1 && socket.readyState === WebSocket.READY_STATE_OPEN) {
-        refuse(socket, 'removed');
+        refuse(socket, attachment.player.id === leaver ? 'left' : 'removed');
       }
     }
   }
@@ -2081,29 +2102,35 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (lobbyEnds(room) <= now) {
       await this.expire(room.gameId);
+      await this.forgetRematchRequests(room);
       return;
     }
     if (group.invited.length > 0 && lobbyInvitesEnd(room) <= now) {
       group.invited = [];
+      seatsChanged(group);
       await this.forgetGameInvite(room.gameId);
       await this.afterLobbyChange(room);
     }
   }
 
   /** The time to join a started live game is over: whoever is not there is
-   *  taken out, without a loss. With fewer than two left, the room waits on,
-   *  and keeps the seat of who made it. */
+   *  taken out, without a loss. With fewer than two, or no person, left, the
+   *  room waits on, and keeps the seat of who made it. */
   private async endCountdown(room: Room): Promise<void> {
     const group = room.group!;
     delete group.startsAt;
     const connected = this.connectedSeats();
     const there = room.seats.filter(({ bot }, seat) => bot || connected.has(seat));
-    const enough = there.length >= 2;
+    // Bots alone do not start it: a game that no person plays ends at once.
+    const enough = there.length >= 2 && there.some(({ bot }) => !bot);
     const kept = enough
       ? there
       : room.seats.filter((seat) => there.includes(seat) || seat.playerId === group.hostId);
     for (const { playerId } of room.seats.filter((seat) => !kept.includes(seat))) {
       await this.freePlace(room.gameId, playerId!);
+    }
+    if (kept.length < room.seats.length) {
+      seatsChanged(group);
     }
     room.seats = kept;
     this.reseat(room);
@@ -2147,6 +2174,7 @@ export class GameRoom extends DurableObject<Env> {
   private async sit(room: Room, { id, name }: Attachment['player']): Promise<void> {
     const group = room.group!;
     group.invited = group.invited.filter(({ playerId }) => playerId !== id);
+    seatsChanged(group);
     room.seats.push({ ...emptySeat(), playerId: id, name });
     room.waitingSince = Date.now();
     await this.forgetGameInvite(room.gameId, id);
@@ -2225,17 +2253,29 @@ export class GameRoom extends DurableObject<Env> {
       return new Response('Not found', { status: 404 });
     }
     if (playerId === group.hostId) {
-      return (await this.endInvite(room.gameId, 'expired'))
-        ? new Response(null, { status: 204 })
-        : Response.json({ error: 'unavailable' }, { status: 503 });
+      if (!(await this.endInvite(room.gameId, 'expired'))) {
+        return Response.json({ error: 'unavailable' }, { status: 503 });
+      }
+      await this.forgetRematchRequests(room);
+      return new Response(null, { status: 204 });
     }
-    await this.freeSeat(room, seat === -1 ? room.seats.length + invited : seat);
+    await this.freeSeat(room, seat === -1 ? room.seats.length + invited : seat, playerId);
     return new Response(null, { status: 204 });
   }
 
-  /** Frees the seat at that index of the `room` message. */
-  private async freeSeat(room: Room, index: number): Promise<void> {
+  /** Removes the rematch requests that lead to this room, which ended without
+   *  a game. */
+  private async forgetRematchRequests({ rematchOf }: Room): Promise<void> {
+    if (rematchOf !== null) {
+      await this.forgetInvite(rematchOf);
+    }
+  }
+
+  /** Frees the seat at that index of the `room` message. `leaver` is the
+   *  player who frees their own. */
+  private async freeSeat(room: Room, index: number, leaver?: string): Promise<void> {
     const group = room.group!;
+    seatsChanged(group);
     if (index >= room.seats.length) {
       const [friend] = group.invited.splice(index - room.seats.length, 1);
       await this.forgetGameInvite(room.gameId, friend!.playerId);
@@ -2247,7 +2287,7 @@ export class GameRoom extends DurableObject<Env> {
       if (taken!.playerId) {
         await this.freePlace(room.gameId, taken!.playerId);
       }
-      this.reseat(room);
+      this.reseat(room, leaver);
     }
     await this.afterLobbyChange(room);
   }
@@ -2284,7 +2324,13 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
       room.seats.push(botSeat(room.seats, message.level ?? 'normal'));
+      seatsChanged(group);
       await this.afterLobbyChange(room);
+      return;
+    }
+    // The index is of the seats that the sender saw.
+    if (message.revision !== (group.revision ?? 0)) {
+      sendError(ws, 'seats-changed');
       return;
     }
     const taken = room.seats[message.seat];
