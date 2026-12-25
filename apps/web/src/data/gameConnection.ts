@@ -20,7 +20,7 @@ import { createLiveSocket } from './liveSocket';
 import type { Reaction } from './reactions';
 
 /** The `state` and `events` of a milestone mode. There is no table for Pile-up
- *  yet, so its views are dropped. */
+ *  yet, so its views and events are dropped. */
 export type StateMessage = Omit<
   Extract<ServerMessage, { type: 'state' }>,
   'view' | 'lastHandEnd' | 'lastMoves'
@@ -213,6 +213,7 @@ export function createGameConnection<Part extends TablePart>(
   let bot = isBotGame(gameId); // confirmed by `joined`
   let relaxed = false; // said by `joined`
   let race = false; // said by `joined`
+  let pileUp = false; // said by the view of `state`
   let errorText: string | null = null;
   let refusal: ErrorCode | null = null;
   let sawPlay = false; // some state showed the game in play
@@ -279,9 +280,9 @@ export function createGameConnection<Part extends TablePart>(
   }
 
   function receive(received: ServerMessage): void {
-    if (received.type === 'state' && received.view.profileId === 'pileup') {
-      return;
-    }
+    // `events` name no mode; the `state` of a joining socket comes before them.
+    if (received.type === 'state') pileUp = received.view.profileId === 'pileup';
+    if (pileUp && (received.type === 'state' || received.type === 'events')) return;
     const message = received as
       Exclude<ServerMessage, { type: 'state' | 'events' }> | StateMessage | EventsMessage;
     switch (message.type) {

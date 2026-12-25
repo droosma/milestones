@@ -1,16 +1,16 @@
 import { env } from 'cloudflare:workers';
 
-import { BOT_LEVELS, type ProfileId } from '@milestones/engine';
+import { BOT_LEVELS, type ModeId } from '@milestones/engine';
 import type { SeatSummary } from '@milestones/protocol';
 
 import type { StatsRow } from './referenceStats.js';
 
-const MODES: ProfileId[] = ['standard', 'express', 'flip'];
+const MODES: ModeId[] = ['standard', 'express', 'flip'];
 const END_REASONS: StatsRow['endReason'][] = ['completed', 'resign', 'timeout-forfeit', 'abandon'];
 
 export type StatsGame = {
   id: string;
-  mode: ProfileId;
+  mode: ModeId;
   endedAt: number;
   starter: number;
   endReason: StatsRow['endReason'];

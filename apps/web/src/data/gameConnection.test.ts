@@ -1,4 +1,4 @@
-import { newGame, viewFor } from '@milestones/engine';
+import { newGame, newPileGame, pileViewFor, viewFor } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +68,21 @@ afterEach(() => {
 });
 
 describe('messages', () => {
+  it('drops the states and events of Pile-up', () => {
+    const { table } = start();
+    socket().open();
+    socket().receive(joined);
+
+    socket().receive({ ...state, view: pileViewFor(newPileGame('seed', 0), 0) });
+    socket().receive({
+      type: 'events',
+      events: [{ type: 'handEnded', handNumber: 1, wentOut: 0, scored: 0 }],
+    });
+
+    expect(table.state).not.toHaveBeenCalled();
+    expect(table.events).not.toHaveBeenCalled();
+  });
+
   it('hands state, events and the end of the game to the table', () => {
     const { connection, table } = seated();
     expect(table.state).toHaveBeenCalledWith(state, null, true);

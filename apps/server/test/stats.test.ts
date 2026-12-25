@@ -119,6 +119,18 @@ describe('GET /api/me/stats', () => {
     ],
   ]);
 
+  const pileup = game({ mode: 'pileup', hands: 3, won: true });
+  const melded = game({ hands: 2, milestones: 1, penalty: 30, hits: 4 });
+
+  field('milestonesPerHand', [
+    ['leaves out a finished game of Pile-up', [melded, pileup], 0.5],
+    ['is null with games of Pile-up only', [pileup], null],
+  ]);
+
+  field('penaltyPerHand', [['leaves out a finished game of Pile-up', [melded, pileup], 15]]);
+
+  field('hitsPerGame', [['leaves out a finished game of Pile-up', [melded, pileup], 4]]);
+
   field('winRate', [
     ['is the fraction of games won', [win, loss, loss, loss], 0.25],
     ['is 0 without a win', [loss], 0],

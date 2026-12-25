@@ -4,20 +4,23 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type PileAction,
   type PileCard,
   type PileFace,
   type PileState,
   type PlayerIndex,
   choosePileAction,
   createPileDeck,
+  newPileGame,
   pileViewFor,
 } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
 
+import { bot, playBot } from '../src/bot.js';
 import { BOT_DELAY_MS } from '../src/clock.js';
 import { EXPOSED_BOT_DELAY_MS } from '../src/play.js';
 import { replay } from '../src/replay.js';
-import { getGame, getRoom, listEvents, putGame } from '../src/storage.js';
+import { type StoredGame, getGame, getRoom, listEvents, putGame } from '../src/storage.js';
 import { ORIGIN, START, type SignedIn, connectAs, setClock, signIn } from './helpers.js';
 
 let now = START;
@@ -144,6 +147,11 @@ function checkFrames(frames: string[], seat: number, state: PileState) {
       }
     }
     if (message.type === 'state') {
+      for (const event of [...(message.lastHandEnd ?? []), ...(message.lastMoves ?? [])]) {
+        if (event.type === 'drewCards' && event.player !== seat) {
+          expect(event).not.toHaveProperty('cardIds');
+        }
+      }
       const others = state.players.flatMap((player, other) =>
         other === seat ? [] : player.hand.map((card) => card.id),
       );
@@ -297,6 +305,100 @@ describe('penalties', () => {
   });
 });
 
+describe('what a reconnect tells', () => {
+  async function rejoin(gameId: string, player: SignedIn) {
+    const client = await connectAs(gameId, player);
+    client.join();
+    return until(client, 'state');
+  }
+
+  it('has the draw of another player since the own turn, without the card ids', async () => {
+    const { gameId, players, clients } = await seated(['Ana', 'Bo', 'Cy'], {
+      seats: 3,
+      pace: 'relaxed',
+    });
+    await arrange(gameId, [
+      [num('amber', 1), ...filler],
+      [num('amber', 2), num('teal', 3), num('teal', 4)],
+      [plusTwo, num('teal', 6), num('teal', 7)],
+    ]);
+    await move(clients, 0, { type: 'play', cardId: await idOf(gameId, 0, 'number') });
+    await move(clients, 1, { type: 'play', cardId: await idOf(gameId, 1, 'number') });
+    const cardId = await idOf(gameId, 2, 'plusTwo');
+    await move(clients, 2, { type: 'play', cardId });
+
+    const { lastMoves } = await rejoin(gameId, players[1]!);
+
+    expect(lastMoves).toEqual([
+      { type: 'played', player: 2, cardId, face: plusTwo, color: 'amber' },
+      { type: 'turnEnded', player: 2 },
+      { type: 'drewCards', player: 0, count: 2, reason: 'penalty' },
+      { type: 'turnEnded', player: 0 },
+    ]);
+  });
+
+  it('has the penalty that ended the last hand, without the card ids', async () => {
+    const { gameId, players, clients } = await seated(['Ana', 'Bo']);
+    await arrange(gameId, [[plusTwo], filler]);
+    await move(clients, 0, { type: 'play', cardId: await idOf(gameId, 0, 'plusTwo') });
+
+    const ana = await rejoin(gameId, players[0]!);
+    const bo = await rejoin(gameId, players[1]!);
+
+    expect(ana.lastHandEnd?.map((event) => event.type).slice(0, 5)).toEqual([
+      'played',
+      'drewCards',
+      'wentOut',
+      'handEnded',
+      'handStarted',
+    ]);
+    const drew = { type: 'drewCards', player: 1, count: 2, reason: 'last-card' };
+    expect(ana.lastHandEnd![1]).toEqual(drew);
+    expect(bo.lastHandEnd![1]).toEqual({ ...drew, cardIds: expect.any(Array) });
+  });
+});
+
+describe('the move of a bot that fails', () => {
+  const failures: [string, () => PileAction | null][] = [
+    [
+      'throws',
+      () => {
+        throw new Error('broken');
+      },
+    ],
+    ['has no move', () => null],
+    ['chooses an illegal move', () => ({ type: 'play', cardId: -1 })],
+  ];
+  const situations: [string, (state: PileState) => Partial<PileState>, PileAction['type']][] = [
+    ['takes a pending penalty', () => ({ penalty: { count: 2, kind: 'plusTwo' } }), 'take'],
+    [
+      'keeps the drawn card',
+      (state) => ({ step: 'drawn', drawnCardId: state.players[1]!.hand[0]!.id }),
+      'keep',
+    ],
+    ['draws', () => ({ step: 'play' }), 'draw'],
+  ];
+
+  describe.each(failures)('because it %s', (_, choose) => {
+    it.each(situations)('%s', (_name, change, type) => {
+      vi.spyOn(bot, 'choosePile').mockImplementation(choose);
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const dealt = newPileGame('seed', 0);
+      const state: PileState = { ...dealt, current: 1, step: 'play', penalty: null };
+      const game: StoredGame = {
+        state: { ...state, ...change(state) },
+        seed: 'seed',
+        seedHash: 'a'.repeat(64),
+        deadline: null,
+        movedAt: START,
+      };
+
+      expect(playBot('pileup', game, 'normal').intent).toEqual({ type });
+      expect(logged).toHaveBeenCalledOnce();
+    });
+  });
+});
+
 describe('the last card', () => {
   async function exposed() {
     const table = await seated(['Ana', 'Bo', 'Cy'], { seats: 3 });
@@ -360,6 +462,24 @@ describe('a running game of Pile-up', () => {
     expect(after.active).toHaveLength(2);
     expect(after.current).not.toBe(state.current);
     await expectReplay(gameId);
+  });
+
+  it('keeps passing on off in the rematch of a group', async () => {
+    const { gameId, clients } = await seated(['Ana', 'Bo', 'Cy'], { seats: 3, passOn: false });
+    const { current } = (await stored(gameId)).state;
+    const second = (current + 1) % 3;
+    const last = (current + 2) % 3;
+    await move(clients, current, { type: 'resign' });
+    await move(clients, second, { type: 'resign' });
+
+    send(clients[last]!, { type: 'rematch' });
+
+    const rematchId = await vi.waitFor(async () => {
+      const id = (await stored(gameId)).room.rematchGameId;
+      expect(id).not.toBeNull();
+      return id!;
+    });
+    expect((await stored(rematchId)).room).toMatchObject({ mode: 'pileup', passOn: false });
   });
 
   it('gives a relaxed game turns of days', async () => {
