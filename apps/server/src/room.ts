@@ -376,6 +376,13 @@ const isAsync = (room: Room) => room.pace === 'relaxed' && !botsOnly(room);
 const renewalDue = (room: Room, game: StoredGame, now: number) =>
   now - (game.openRenewedAt ?? room.createdAt) >= RENEW_AFTER_MS;
 
+/** The bots of the room as the list of games names them, or null without one. */
+const botNames = ({ seats }: Room) =>
+  seats
+    .filter((seat) => seat.bot)
+    .map(({ name }) => `${name} (bot)`)
+    .join(', ') || null;
+
 const emptySeat = (): Seat => ({
   playerId: null,
   name: null,
@@ -1564,7 +1571,12 @@ export class GameRoom extends DurableObject<Env> {
       await followOpenGame(
         this.env.DB,
         room.gameId,
-        { movedAt, turnOf: room.seats[game.state.current]!.playerId, endsAt: deadline },
+        {
+          movedAt,
+          turnOf: room.seats[game.state.current]!.playerId,
+          endsAt: deadline,
+          bots: room.group ? botNames(room) : null,
+        },
         changedOnly,
       );
     } catch (error) {

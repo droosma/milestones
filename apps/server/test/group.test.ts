@@ -16,6 +16,7 @@ import {
 import { askFriend } from '../src/friends.js';
 import { listOpenGames } from '../src/openGames.js';
 import { deletePlayer } from '../src/players.js';
+import { isStruck } from '../src/searches.js';
 import {
   ORIGIN,
   START,
@@ -95,8 +96,12 @@ async function friendOf(host: SignedIn, friend: SignedIn): Promise<string> {
 
 /** A group of these players, all joined and dealt. */
 async function dealt(names: string[], body: Record<string, unknown> = {}) {
-  const who = await players(...names);
-  const room = await group(who[0]!, { seats: names.length, ...body });
+  return dealtTo(await players(...names), body);
+}
+
+/** `dealt`, for players who are signed in already. */
+async function dealtTo(who: SignedIn[], body: Record<string, unknown> = {}) {
+  const room = await group(who[0]!, { seats: who.length, ...body });
   const clients: Client[] = [];
   for (const player of who) {
     clients.push(await join(room, player));
@@ -640,6 +645,97 @@ describe('a player who leaves or does not respond', () => {
     await vi.waitFor(async () =>
       expect((await readStorage(table.stub)).game!.deadline).toBe(now + 60_000),
     );
+  });
+});
+
+describe('the list of games of a running group', () => {
+  /** A dealt group of these people with bots behind the first of them. */
+  async function withBots(names: string[], bots: string[]) {
+    const who = await players(...names);
+    const room = await group(who[0]!, {
+      mode: 'standard',
+      seats: names.length + bots.length,
+      bots,
+    });
+    const clients: Client[] = [];
+    for (const player of who) {
+      clients.push(await join(room, player));
+    }
+    for (const client of clients) {
+      await until(client, 'state');
+    }
+    return { ...room, who, clients };
+  }
+
+  const listed = async (player: SignedIn) => (await myGames(player)).open;
+
+  it.each([
+    { bots: ['easy'], before: 'Bo, Milo (bot)', after: 'Milo (bot)' },
+    {
+      bots: ['easy', 'hard'],
+      before: 'Bo, Milo (bot), Milo 2 (bot)',
+      after: 'Milo (bot), Milo 2 (bot)',
+    },
+  ])('names who is left of two people and $bots.length bots', async ({ bots, before, after }) => {
+    const table = await withBots(['Ana', 'Bo'], bots);
+    const [ana, bo] = table.who as [SignedIn, SignedIn];
+    await vi.waitFor(async () =>
+      expect(await listed(ana)).toMatchObject([{ opponent: before, pace: 'live' }]),
+    );
+
+    send(table.clients[1]!, { type: 'resign' });
+
+    await vi.waitFor(async () => {
+      expect(await listed(bo)).toEqual([]);
+      const [game] = await listed(ana);
+      expect(game).toMatchObject({ opponent: after });
+      expect(game).not.toHaveProperty('waits');
+    });
+  });
+
+  it('names the two who are left of three people', async () => {
+    const table = await dealt(['Ana', 'Bo', 'Cy']);
+    const [ana, bo] = table.who as [SignedIn, SignedIn, SignedIn];
+
+    send(table.clients[2]!, { type: 'resign' });
+
+    await vi.waitFor(async () => {
+      const [game] = await listed(ana);
+      expect(game).toMatchObject({ opponent: 'Bo' });
+      expect(game).not.toHaveProperty('waits');
+      expect(await listed(bo)).toMatchObject([{ opponent: 'Ana' }]);
+    });
+  });
+});
+
+describe('the strikes of a group', () => {
+  it('counts who was gone on without, and nobody else of that game', async () => {
+    const who = await players('Ana', 'Bo', 'Cy');
+    const [ana, bo, cy] = who as [SignedIn, SignedIn, SignedIn];
+    for (let played = 1; played <= 3; played++) {
+      const table = await dealtTo(who);
+      // It is the turn of Ana, so that she is the one who is gone on without.
+      await runInDurableObject(table.stub, async (_room, { storage }) => {
+        const game = (await storage.get<{ state: { current: number } }>('game'))!;
+        game.state.current = 0;
+        await storage.put('game', game);
+      });
+      // Bo loses too, and the game ends by a timeout: neither strikes him.
+      send(table.clients[1]!, { type: 'resign' });
+      await until(table.clients[2]!, 'state');
+      advance(60_000);
+      send(table.clients[2]!, { type: 'claimTimeout' });
+      expect(await until(table.clients[2]!, 'gameOver')).toMatchObject({
+        winner: 2,
+        endReason: 'timeout-forfeit',
+      });
+      await vi.waitFor(async () => expect((await myStats(cy)).group.games).toBe(played));
+      await vi.waitFor(async () => expect(await open(cy)).toEqual([]));
+
+      expect(await isStruck(env.DB, ana.id)).toBe(played === 3);
+    }
+    expect(await isStruck(env.DB, bo.id)).toBe(false);
+    expect(await isStruck(env.DB, cy.id)).toBe(false);
   });
 });
 

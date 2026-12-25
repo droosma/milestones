@@ -220,6 +220,69 @@ describe('the published test values', () => {
 });
 
 describe('each kind of message', () => {
+  it('tells of the start of an Anytime group only who is away', async () => {
+    setClock(START);
+    const people: SignedIn[] = [];
+    for (const name of ['Ana', 'Bo', 'Cy', 'Di']) {
+      people.push(await signIn(name));
+    }
+    const [ana, ...friendsOfAna] = people as [SignedIn, SignedIn, SignedIn, SignedIn];
+    const devices: Device[] = [];
+    for (const player of people) {
+      devices.push(await subscribed(player));
+    }
+    const friendshipIds = [];
+    for (const friend of friendsOfAna) {
+      await askFriend(env.DB, ana.id, friend.id, 0);
+      await askFriend(env.DB, friend.id, ana.id, 0);
+      const row = await env.DB.prepare('SELECT id FROM friendships WHERE asked_id = ?')
+        .bind(friend.id)
+        .first<{ id: string }>();
+      friendshipIds.push(row!.id);
+    }
+    const sent = pushService();
+    const body = { mode: 'standard', seats: 4, pace: 'relaxed', friendshipIds };
+    const { gameId } = await (
+      await call('POST', '/api/games', ana, body)
+    ).json<{
+      gameId: string;
+    }>();
+    // Ana sees the waiting room.
+    const host = await connectAs(gameId, ana);
+    host.join();
+    await nextOf(host, 'joined');
+    const [bo, cy, di] = friendsOfAna;
+    for (const friend of [bo, cy]) {
+      expect((await call('POST', `/api/games/${gameId}/invite`, friend)).status).toBe(200);
+    }
+    // The coin toss picks Bo, who is away, to start.
+    const random = crypto.getRandomValues.bind(crypto);
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      if (array instanceof Uint8Array && array.length === 1) {
+        array[0] = 1;
+        return array;
+      }
+      return random(array as Uint8Array) as typeof array;
+    });
+    sent.length = 0;
+
+    expect((await call('POST', `/api/games/${gameId}/invite`, di)).status).toBe(200);
+
+    /** Who was sent what, by the name of the player. */
+    const told = () =>
+      Promise.all(
+        sent.map(async ({ url, body }) => {
+          const seat = devices.findIndex((device) => device.endpoint === url);
+          const { tag } = await decrypt(devices[seat]!, body);
+          return `${people[seat]!.name} ${tag!.split(':')[0]}`;
+        }),
+      );
+    await vi.waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(2));
+    // Time for one that should not have been sent.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((await told()).toSorted()).toEqual(['Bo turn', 'Cy start']);
+  });
+
   it('tells the friend of an invite, and not the player who asked', async () => {
     const { ana, bo, friendshipId } = await friends();
     await subscribed(ana);

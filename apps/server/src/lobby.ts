@@ -86,7 +86,9 @@ export function places(state: GameState): number[] {
     winner: seat === state.winner ? 1 : 0,
     // Who played the deciding hand had completed the last milestone.
     milestone:
-      state.suddenDeath && activeSeats(state).includes(seat as PlayerIndex) ? last : milestone,
+      state.suddenDeath && (state.deciding ?? activeSeats(state)).includes(seat as PlayerIndex)
+        ? last
+        : milestone,
     penalty,
   }));
   type Score = (typeof scores)[number];
