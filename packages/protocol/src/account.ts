@@ -4,6 +4,8 @@
 
 import { z } from 'zod';
 
+import { PlayerIndex } from './seats.js';
+
 const Mode = z.enum(['standard', 'express', 'flip']);
 
 /** How strong the bot plays. */
@@ -255,7 +257,11 @@ export type SearchItem = z.infer<typeof SearchItem>;
 
 /** The body of `POST` and `DELETE /api/me/blocks`: a game with the player to
  *  block or to unblock. */
-export const BlockRequest = z.object({ gameId: z.string().min(1).max(100) });
+export const BlockRequest = z.object({
+  gameId: z.string().min(1).max(100),
+  /** Which player of a group; absent in a game of two. */
+  seat: PlayerIndex.optional(),
+});
 export type BlockRequest = z.infer<typeof BlockRequest>;
 
 /** A block of the player as `GET /api/me/blocks` lists it. The id is of the

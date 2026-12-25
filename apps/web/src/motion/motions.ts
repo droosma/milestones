@@ -2,18 +2,17 @@
 // before and after a change. The DOM work is in useCardMotion.ts.
 
 import type { TableView } from '../data/game';
-import { onlyOpponent } from '../data/game';
 
 /** Where a card lies on the screen, in px of the window. */
 export type Rect = { left: number; top: number; width: number; height: number };
 
-export type Zone = 'draw' | 'discard' | 'hand' | 'melds' | 'theirs';
+export type Zone = 'draw' | 'discard' | 'hand' | 'melds' | 'theirs' | 'seat';
 
 /** Where one card lies. */
 export type Place = { zone: Zone; rect: Rect };
 
 /** Where the cards of a move that ends a hand go. */
-export type Target = 'discard' | 'your-melds' | 'their-melds';
+export type Target = 'discard' | `melds-${number}`;
 
 /** The table as it shows: the view and, by the key of each card on it, where
  *  the card lies. The keys are `card-<id>`, `draw` for the top of the draw pile
@@ -60,9 +59,9 @@ export function cardsOf(view: TableView): string {
     view.side,
     view.handSummary !== null,
     ids(view.you.hand),
-    onlyOpponent(view.opponents).handCount,
+    view.opponents.map(({ handCount }) => handCount),
     view.you.melds.map((meld) => ids(meld.cards)),
-    onlyOpponent(view.opponents).melds.map((meld) => ids(meld.cards)),
+    view.opponents.map(({ melds }) => melds.map((meld) => ids(meld.cards))),
     view.discardTop?.id ?? null,
     view.discardCount,
   ]);
@@ -108,14 +107,13 @@ export function finalMove(before: Picture, after: TableView): Motion[] {
     return []; // The draw pile ran out: no card moved.
   }
   const owner = summary.meldOwner ?? summary.wentOut;
-  const target = before.targets?.get(
-    summary.byDiscard ? 'discard' : owner === 'you' ? 'your-melds' : 'their-melds',
-  );
+  const target = before.targets?.get(summary.byDiscard ? 'discard' : `melds-${owner}`);
   if (target === undefined) {
     return [];
   }
+  // Of a group, only your own cards can be followed to the end.
   const keys =
-    summary.wentOut === 'you'
+    summary.wentOut === 0
       ? before.view.you.hand.map((card) => `card-${card.id}`)
       : [...before.places].filter(([, place]) => place.zone === 'theirs').map(([key]) => key);
   return keys.flatMap((key): Motion[] => {
@@ -162,10 +160,12 @@ function moves(before: Picture, after: Picture): Motion[] {
       motions.push({ type: 'fly', key, from: from.rect, back, under, duration, delay: 0 });
     }
   };
+  // In a group the card comes from the tile of who was on turn.
+  const group = before.view.opponents.length > 1;
   const played = (key: string): void => {
-    const source = gone.pop() ?? last;
+    const source = group ? `seat-${before.view.turn}` : (gone.pop() ?? last);
     if (source !== undefined) {
-      fly(key, source, source);
+      fly(key, source, group ? null : source);
     }
   };
 

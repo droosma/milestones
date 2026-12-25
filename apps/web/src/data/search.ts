@@ -67,10 +67,10 @@ export async function stopSearch(mode: ProfileId, race?: boolean): Promise<StopS
   }
 }
 
-/** Blocks the other player of the game. */
-export async function blockPlayer(gameId: string): Promise<BlockResult> {
+/** Blocks the other player of the game, or the one at `seat` of a group. */
+export async function blockPlayer(gameId: string, seat?: number): Promise<BlockResult> {
   try {
-    const body = BlockRequest.parse({ gameId });
+    const body = BlockRequest.parse({ gameId, seat });
     const response = await fetch(apiUrl('/api/me/blocks'), json('POST', body));
     if (isSignedOut(response)) return 'signed-out';
     if (response.status === 409) {

@@ -415,3 +415,9 @@
   flex: 1;
   min-width: 0;
 }
+
+/* The place of a player of a group. */
+.place {
+  font-family: var(--font-heading);
+  font-weight: 700;
+}

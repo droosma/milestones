@@ -42,13 +42,18 @@ function look(root: HTMLElement, copy: boolean): Snapshot {
     places.set(key, { zone, rect: face.getBoundingClientRect() });
     faces.set(key, copy ? (face.cloneNode(true) as HTMLElement) : face);
   }
+  // The players of a group show no cards: what they play comes from their tile.
+  for (const seat of root.querySelectorAll<HTMLElement>('[data-seat-place]')) {
+    places.set(`seat-${seat.dataset.seatPlace}`, {
+      zone: 'seat',
+      rect: seat.getBoundingClientRect(),
+    });
+  }
   const targets = new Map<Target, Rect>();
   for (const zone of root.querySelectorAll<HTMLElement>('[data-zone]')) {
     const name =
       zone.dataset.zone === 'melds'
-        ? zone.dataset.owner === 'you'
-          ? 'your-melds'
-          : 'their-melds'
+        ? (`melds-${Number(zone.dataset.owner)}` as const)
         : zone.dataset.zone === 'discard'
           ? 'discard'
           : null;
@@ -289,7 +294,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, client: GameC
         party.current!.clear();
         const result = client.result();
         // A game that was over when this device opened it is no news.
-        if (result?.winner === 'you' && result.replay !== true && motionAllowed()) {
+        if (result?.winner === 0 && result.replay !== true && motionAllowed()) {
           party.current!.win();
         }
       }

@@ -1,9 +1,9 @@
-import { type JSX, useContext } from 'react';
+import type { JSX } from 'react';
 
 import { type CardId, faceOf } from '@milestones/engine';
 
 import { cardLabel } from '../../cards/Card';
-import { GameContext, useGameView } from '../../data/game';
+import { useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
 import styles from './Hand.module.css';
 import sheetStyles from './LayDownSheet.module.css';
@@ -19,10 +19,10 @@ export function ActionBar(props: {
   selectedId: CardId | null;
   /** Opens the lay-down sheet of a table that is not on the table route. */
   onLayDown?: () => void;
+  onDiscard: (cardId: CardId) => void;
 }): JSX.Element {
   const view = useGameView();
   const route = useRoute();
-  const client = useContext(GameContext);
   const selected =
     props.selectedId === null
       ? null
@@ -61,7 +61,7 @@ export function ActionBar(props: {
         disabled={!canDiscard}
         onClick={() => {
           if (selected !== null) {
-            client?.discard(selected.id);
+            props.onDiscard(selected.id);
           }
         }}
       >

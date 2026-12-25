@@ -371,6 +371,12 @@ function withCookie(response: Response, setCookie: string | null): Response {
 
 const forbidden = () => new Response('Forbidden', { status: 403 });
 
+/** `?seat=` names one player of a group; anything else names nobody. */
+function seatParam(url: URL): number | undefined {
+  const seat = url.searchParams.get('seat');
+  return seat === null ? undefined : Number(seat);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -471,7 +477,9 @@ export default {
     const friendOfGame = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
     if (friendOfGame !== undefined && request.method === 'POST') {
       return forPlayer(request, env, (player) =>
-        sameOrigin(request, env) ? postGameFriend(env, friendOfGame, player, ctx) : forbidden(),
+        sameOrigin(request, env)
+          ? postGameFriend(env, friendOfGame, player, ctx, seatParam(new URL(request.url)))
+          : forbidden(),
       );
     }
     if (request.method === 'GET' && pathname === '/api/me/friends') {

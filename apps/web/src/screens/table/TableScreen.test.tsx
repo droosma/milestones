@@ -218,7 +218,7 @@ describe('Flip table', () => {
         };
         const { unmount } = render(
           <GameContext.Provider value={{ ...client, view: () => patched }}>
-            <ActionBar selectedId={null} />
+            <ActionBar selectedId={null} onDiscard={() => undefined} />
           </GameContext.Provider>,
         );
         const layDown = screen.getByRole('button', { name: 'Lay down' }) as HTMLButtonElement;

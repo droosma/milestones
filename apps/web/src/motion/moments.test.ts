@@ -12,11 +12,11 @@ const laid = view({
 const score = { points: 5, total: 30, milestone: 3, advanced: false };
 const summary: HandSummary = {
   handNumber: base.handNumber,
-  wentOut: 'you',
+  wentOut: 0,
   byDiscard: true,
   you: score,
   opponents: [score],
-  starter: 'you',
+  starter: 0,
   suddenDeath: false,
 };
 
@@ -24,17 +24,17 @@ describe('momentsBetween', () => {
   it('names your lay down with its milestone, and the one of the opponent', () => {
     const before = view({ opponents: [{ ...base.opponents[0]!, laidDown: false }] });
     expect(momentsBetween(before, laid)).toEqual([
-      { type: 'laid-down', who: 'you', milestone: base.you.progress.milestone },
-      { type: 'laid-down', who: 'opponent' },
+      { type: 'laid-down', who: 0, milestone: base.you.progress.milestone },
+      { type: 'laid-down', who: 1 },
     ]);
     expect(momentsBetween(laid, { ...laid })).toEqual([]);
   });
 
   it('names each block once', () => {
-    const first = view({ block: { at: 'you', count: 1 } });
-    expect(momentsBetween(base, first)).toEqual([{ type: 'blocked', who: 'you' }]);
+    const first = view({ block: { at: 0, count: 1 } });
+    expect(momentsBetween(base, first)).toEqual([{ type: 'blocked', who: 0 }]);
     expect(momentsBetween(first, { ...first })).toEqual([]);
-    expect(momentsBetween(first, view({ block: { at: 'you', count: 2 } }))).toHaveLength(1);
+    expect(momentsBetween(first, view({ block: { at: 0, count: 2 } }))).toHaveLength(1);
   });
 
   it('names your turn when the draw comes to you, also after the sheet of a hand', () => {

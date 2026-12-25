@@ -152,10 +152,10 @@ describe('ResultScreen', () => {
   });
 
   it.each([
-    ['timeout-forfeit', 'you', 'Mira did not respond. Mira gets a strike.'],
-    ['timeout-forfeit', 'opponent', 'You did not respond in time. You get a strike.'],
-    ['abandon', 'you', 'Mira did not respond. Mira gets a strike.'],
-  ] as const)('names the strike of a %s that %s won', (endReason, winner, text) => {
+    ['timeout-forfeit', 'you', 0, 'Mira did not respond. Mira gets a strike.'],
+    ['timeout-forfeit', 'opponent', 1, 'You did not respond in time. You get a strike.'],
+    ['abandon', 'you', 0, 'Mira did not respond. Mira gets a strike.'],
+  ] as const)('names the strike of a %s that %s won', (endReason, _who, winner, text) => {
     const fake = createFakeGameClient('standard-win');
     const result = { ...fake.result()!, endReason, winner };
     render(<ResultView client={{ ...fake, result: () => result }} />);
@@ -172,12 +172,13 @@ describe('ResultScreen', () => {
     [
       'too-many-games',
       'you',
+      0,
       'You are at the limit of 5 open games and searches. Finish a game or stop a search first.',
     ],
-    ['too-many-games', 'opponent', 'Mira K. already has 5 open games'],
-    ['player-gone', 'opponent', 'Your opponent deleted the account'],
-    ['declined', 'opponent', 'Mira K. does not want a rematch now'],
-  ] as const)('says why no rematch started: %s, %s', (reason, player, text) => {
+    ['too-many-games', 'opponent', 1, 'Mira K. already has 5 open games'],
+    ['player-gone', 'opponent', 1, 'Your opponent deleted the account'],
+    ['declined', 'opponent', 1, 'Mira K. does not want a rematch now'],
+  ] as const)('says why no rematch started: %s, %s', (reason, _who, player, text) => {
     const fake = createFakeGameClient('standard-win');
     const result = { ...fake.result()!, rematchRefused: { reason, player } };
     render(<ResultView client={{ ...fake, result: () => result }} />);

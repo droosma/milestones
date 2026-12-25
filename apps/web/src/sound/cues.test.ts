@@ -20,7 +20,7 @@ const base: TableView = {
 const hand = base.you.hand;
 const card = hand[0]!;
 const meld = scene.opponents[0]!.melds[0]!;
-const summary = { handNumber: base.handNumber, wentOut: 'you' } as HandSummary;
+const summary = { handNumber: base.handNumber, wentOut: 0 } as HandSummary;
 
 const view = (patch: Partial<TableView> = {}): TableView => ({ ...base, step: 'done', ...patch });
 const you = (patch: Partial<TableView['you']>) => ({ ...base.you, ...patch });
@@ -79,8 +79,8 @@ describe('the sound of each change', () => {
       },
       ['soft add'],
     ],
-    ['your block', { block: { at: 'opponent', count: 1 } }, ['block']],
-    ['the block of the opponent', { block: { at: 'you', count: 1 } }, ['soft block']],
+    ['your block', { block: { at: 1, count: 1 } }, ['block']],
+    ['the block of the opponent', { block: { at: 0, count: 1 } }, ['soft block']],
     ['your turn', { step: 'draw' }, ['your-turn']],
     ['the end of a hand', { handNumber: base.handNumber + 1, handSummary: summary }, ['hand-end']],
     ['a new hand', { handNumber: base.handNumber + 1 }, ['deal']],
@@ -127,11 +127,11 @@ describe('the sound of each change', () => {
 });
 
 describe('the sound of the result', () => {
-  const won = { winner: 'you' } as GameResult;
+  const won = { winner: 0 } as GameResult;
 
   it('tells a win from a loss', () => {
     expect(resultCues(null, won)).toEqual([{ name: 'win', level: 1 }]);
-    expect(resultCues(null, { ...won, winner: 'opponent' })).toEqual([{ name: 'lose', level: 1 }]);
+    expect(resultCues(null, { ...won, winner: 1 })).toEqual([{ name: 'lose', level: 1 }]);
   });
 
   it('is silent for an old result', () => {

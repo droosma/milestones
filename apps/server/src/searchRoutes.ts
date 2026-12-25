@@ -91,7 +91,7 @@ export async function changeBlock(
 ): Promise<Response> {
   const body = BlockRequest.safeParse(await request.json().catch(() => undefined));
   if (!body.success) return badRequest();
-  const opponentId = await opponentOf(env, body.data.gameId, player.id);
+  const opponentId = await opponentOf(env, body.data.gameId, player.id, body.data.seat);
   if (opponentId === undefined) return notFound();
   if (opponentId === null || !(await getPlayer(env.DB, opponentId))) {
     return Response.json({ error: 'player-gone' }, { status: 409 });

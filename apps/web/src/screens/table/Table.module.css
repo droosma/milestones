@@ -847,3 +847,46 @@
     border-radius: 4px;
   }
 }
+
+/* A group (three and more): the groups of everybody, one line per player. */
+.tableGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-phone] .board > .tableGroups {
+  flex: 1 1 0;
+  min-height: 48px;
+  overflow-y: auto;
+}
+
+.tableGroups > * {
+  flex-shrink: 0;
+}
+
+.groupLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.groupName {
+  flex-shrink: 0;
+  width: 52px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupLine > .melds {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The recap of a group has a line for each player. */
+.recap {
+  white-space: pre-line;
+}

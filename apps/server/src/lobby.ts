@@ -2,7 +2,7 @@
 // and what such a room asks about its seats. Pure: the room does the I/O.
 
 import type { BotLevel, GameState, PlayerIndex } from '@milestones/engine';
-import { activeSeats, getProfile } from '@milestones/engine';
+import { activeSeats, getProfile, rankPlaces } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
 
 import { BOT_NAME } from './bot.js';
@@ -82,19 +82,15 @@ export function waitingRoom(
  *  milestones and then points. Equal seats share a place. */
 export function places(state: GameState): number[] {
   const last = getProfile(state.profileId).milestones.length;
-  const scores = state.players.map(({ milestone, penalty }, seat) => ({
-    winner: seat === state.winner ? 1 : 0,
-    // Who played the deciding hand had completed the last milestone.
-    milestone:
-      state.suddenDeath && (state.deciding ?? activeSeats(state)).includes(seat as PlayerIndex)
-        ? last
-        : milestone,
-    penalty,
-  }));
-  type Score = (typeof scores)[number];
-  const isAhead = (other: Score, score: Score) =>
-    (other.winner - score.winner ||
-      other.milestone - score.milestone ||
-      score.penalty - other.penalty) > 0;
-  return scores.map((score) => 1 + scores.filter((other) => isAhead(other, score)).length);
+  return rankPlaces(
+    state.players.map(({ milestone, penalty }, seat) => ({
+      winner: seat === state.winner,
+      // Who played the deciding hand had completed the last milestone.
+      milestone:
+        state.suddenDeath && (state.deciding ?? activeSeats(state)).includes(seat as PlayerIndex)
+          ? last
+          : milestone,
+      penalty,
+    })),
+  );
 }

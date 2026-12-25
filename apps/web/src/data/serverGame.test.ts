@@ -487,7 +487,7 @@ describe('game over', () => {
     };
     socket().receive(over);
     expect(client.result()).toMatchObject({
-      winner: 'you',
+      winner: 0,
       endReason: 'resign',
       rematchGameId: null,
       minutes: 3,
@@ -505,7 +505,7 @@ describe('game over', () => {
     socket().receive({ ...over, rematchRefused: { reason: 'player-gone', seat: 1 } });
     expect(client.result()?.rematchRefused).toEqual({
       reason: 'player-gone',
-      player: 'opponent',
+      player: 1,
     });
     socket().receive({ ...over, rematchVotes: [true, true], rematchGameId: 'g2' });
     expect(client.result()?.rematchGameId).toBe('g2');
@@ -707,7 +707,7 @@ describe('the move that ended a hand', () => {
       ],
     });
     socket().receive(state({ ...dealt(), handNumber: 2 }));
-    expect(client.view().handSummary).toMatchObject({ wentOut: 'you', meldOwner: 'opponent' });
+    expect(client.view().handSummary).toMatchObject({ wentOut: 0, meldOwner: 1 });
   });
 });
 
@@ -716,9 +716,9 @@ describe('celebrations', () => {
     const client = seated();
     expect(client.view().block).toBeUndefined();
     socket().receive({ type: 'events', events: [{ type: 'blocked', player: 0 }] });
-    expect(client.view().block).toEqual({ at: 'you', count: 1 });
+    expect(client.view().block).toEqual({ at: 0, count: 1 });
     socket().receive({ type: 'events', events: [{ type: 'blocked', player: 1 }] });
-    expect(client.view().block).toEqual({ at: 'opponent', count: 2 });
+    expect(client.view().block).toEqual({ at: 1, count: 2 });
   });
 
   it('marks the result of a game that was over before it was seen in play', () => {
@@ -762,8 +762,8 @@ describe('reactions', () => {
     socket().receive({ type: 'reaction', from: 1, reaction: 'wave' });
 
     expect(heard.mock.calls).toEqual([
-      [{ from: 'you', reaction: 'clap' }],
-      [{ from: 'opponent', reaction: 'wave' }],
+      [{ from: 0, reaction: 'clap' }],
+      [{ from: 1, reaction: 'wave' }],
     ]);
     expect(client.view()).toBe(before);
   });

@@ -2,6 +2,7 @@
 // choose from, how the table sends one, and whether this device shows those of
 // the opponent. Only the id of a reaction travels.
 
+import type { PlayerIndex } from '@milestones/engine';
 import { createContext, useSyncExternalStore } from 'react';
 
 import type { ReactionId } from '@milestones/protocol';
@@ -17,7 +18,8 @@ export const REACTIONS: Record<ReactionId, { emoji: string; name: string }> = {
 };
 
 /** A reaction as this player sees it. */
-export type Reaction = { from: 'you' | 'opponent'; reaction: ReactionId };
+/** `from` counts seats from yours: 0 is you. */
+export type Reaction = { from: PlayerIndex; reaction: ReactionId };
 
 /** Sends a reaction; null where there is nobody to send one to. */
 export const ReactionContext = createContext<((reaction: ReactionId) => void) | null>(null);

@@ -28,6 +28,9 @@
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-card);
+  /* With a group the menu has a row for each player. */
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
 }
 
 .note {
@@ -136,4 +139,12 @@
   border: none;
   background: var(--color-gold);
   color: var(--color-on-gold);
+}
+
+/* One player of a group, to befriend or block. */
+.player {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }

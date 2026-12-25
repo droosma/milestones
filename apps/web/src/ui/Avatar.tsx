@@ -4,11 +4,12 @@ import styles from './Avatar.module.css';
 
 /** The avatar sizes of the design files, docs/design/*. Every screen draws
  *  its avatar through `Avatar` at one of these sizes (issue #157). */
-export type AvatarSize = 36 | 40 | 44 | 48 | 56 | 64 | 72;
+export type AvatarSize = 24 | 36 | 40 | 44 | 48 | 56 | 64 | 72;
 
 /** The font size the design gives each avatar size. The design font sizes do
  *  not follow one ratio of the size, so the map holds each pair. */
 const DESIGN_FONT_SIZE: Record<AvatarSize, number> = {
+  24: 10,
   36: 13,
   40: 14,
   44: 15,

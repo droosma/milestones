@@ -25,10 +25,12 @@ export function limitText({ error, player }: FriendLimit, name: string): string 
   return player === 'you' ? `You already have ${what}` : `${name} already has ${what}`;
 }
 
-/** Asks the other player of the game `gameId` to be a friend. */
-export async function askFriend(gameId: string): Promise<AskResult> {
+/** Asks the other player of the game `gameId` to be a friend, or the one at
+ *  `seat` of a group. */
+export async function askFriend(gameId: string, seat?: number): Promise<AskResult> {
   try {
-    const response = await fetch(apiUrl(`/api/games/${gameId}/friend`), { method: 'POST' });
+    const query = seat === undefined ? '' : `?seat=${seat}`;
+    const response = await fetch(apiUrl(`/api/games/${gameId}/friend${query}`), { method: 'POST' });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
     if (response.status === 409) {
       const body = (await response.json()) as { error?: unknown };

@@ -71,10 +71,10 @@ export interface StatsClient {
   search(mode: ProfileId, race?: boolean): Promise<SearchResult>;
   stopSearch(mode: ProfileId, race?: boolean): Promise<StopSearchResult>;
   /** Blocks the other player of a game. */
-  block(gameId: string): Promise<BlockResult>;
+  block(gameId: string, seat?: number): Promise<BlockResult>;
   blocks(): Promise<MyBlocks | null>; // as `games()`
   unblock(id: string): Promise<UnblockResult>;
-  askFriend(gameId: string): Promise<AskResult>;
+  askFriend(gameId: string, seat?: number): Promise<AskResult>;
   acceptFriend(id: string): Promise<AcceptFriendResult>;
   /** Also declines a request. */
   removeFriend(id: string): Promise<RemoveResult>;

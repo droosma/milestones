@@ -29,7 +29,7 @@ import {
 import { wsUrl } from './api';
 import { formatTurnTime } from './format';
 import { TOO_MANY_GAMES, isBotGame, rememberBotGame } from './friendGame';
-import { describeMoves } from './relaxed';
+import { describeGroupMoves, describeMoves } from './relaxed';
 import {
   type ConnectionState,
   type GameClient,
@@ -39,7 +39,6 @@ import {
   type Step,
   type TableView,
   checkLayDown,
-  type DuelSide,
   handBeforeLayDown,
   initials,
   milestoneProgress,
@@ -167,6 +166,12 @@ type EndedHand = {
   hitOwner: PlayerIndex | undefined;
 };
 
+/** A seat of the server counted from yours, as the screens do. */
+function relativeSeat(game: PlayerView, seat: PlayerIndex): PlayerIndex {
+  const { length } = game.players;
+  return ((seat - game.you + length) % length) as PlayerIndex;
+}
+
 /** The hand end in `events`, or null. The hand that ends the game starts no
  *  next one, so it has none: the result screen shows it. */
 function endedHandOf(events: GameEvent[]): EndedHand | null {
@@ -191,7 +196,7 @@ function summaryOf(ended: EndedHand | null, game: PlayerView): HandSummary | nul
     return null;
   }
   const { event, starter, byDiscard, hitOwner } = ended;
-  const who = (seat: PlayerIndex): DuelSide => (seat === game.you ? 'you' : 'opponent');
+  const who = (seat: PlayerIndex): PlayerIndex => relativeSeat(game, seat);
   const score = (seat: PlayerIndex): HandSummary['you'] => ({
     points: event.penalties[seat]!,
     total: game.players[seat]!.penalty,
@@ -329,6 +334,7 @@ export function createServerGameClient(
   let refusal: ErrorCode | null = null;
   let drawnCardId: CardId | null = null;
   let block: TableView['block'];
+  let blockedBy: PlayerIndex | null = null; // the seat that blocked you, in a group
   let sawPlay = false; // some state showed the game in play
   let awaitingState = true; // the current socket has sent no state yet
   let joins = 0;
@@ -359,6 +365,7 @@ export function createServerGameClient(
         ...shared,
         mode: 'standard',
         handNumber: 1,
+        turn: 1,
         step: 'done',
         secondsLeft: 0,
         secondsTotal: getProfile('standard').turnSeconds,
@@ -410,14 +417,28 @@ export function createServerGameClient(
         ? game.step
         : 'done';
     let last = events[events.length - 1];
+    const group = game.players.length > 2;
+    // Who blocked whom says more than whose turn was skipped by it.
+    if (group && last?.type === 'turnSkipped') {
+      last = events.find((event) => event.type === 'blocked') ?? last;
+    }
     // A change is a take back and a lay down: it reads as one.
     if (last?.type === 'laidDown') {
       last = events.find((event) => event.type === 'tookBack') ?? last;
     }
+    const lineOf = (event: GameEvent): string => {
+      const by = events.find((other) => other.type === 'discarded')?.player;
+      if (group && event.type === 'blocked' && by !== undefined) {
+        const who = (seat: PlayerIndex): string => (seat === me ? 'you' : nameOf(seat));
+        const line = `${who(by)} blocked ${who(event.player)}`;
+        return line.charAt(0).toUpperCase() + line.slice(1);
+      }
+      return describeEvent(event, me, nameOf);
+    };
     // In a relaxed game nobody has to be there.
     // The result has no such wait: it only offers what needs the other player.
     const connections = them.map((seat) => {
-      if (seats[seat]!.connected || relaxed || (!away && result === null)) {
+      if (game.players[seat]!.out || seats[seat]!.connected || relaxed || (!away && !result)) {
         return 'connected';
       }
       return result?.endReason === 'abandon' ? 'gone' : 'reconnecting';
@@ -437,8 +458,12 @@ export function createServerGameClient(
       ...(game.race && { race: true as const }),
       ...(recap !== null && { recap }),
       side: game.side,
+      turn: relativeSeat(game, game.current),
       you: {
         name: seats[me]!.name ?? name,
+        ...(you.blocked && { blocked: true as const }),
+        ...(you.out && { out: true as const }),
+        ...(blockedBy !== null && { blockedBy: nameOf(blockedBy) }),
         points: you.penalty,
         milestone,
         hand,
@@ -463,9 +488,14 @@ export function createServerGameClient(
           melds: opponent.melds.map(meldOf),
           laidDown: opponent.laidDown,
           ...(progress.tookBack?.[seat] === game.handNumber && { tookBack: true as const }),
+          ...(opponent.blocked && { blocked: true as const }),
+          ...(opponent.out && { out: true as const }),
+          serverSeat: seat,
           // These faces have no ids: negative ones keep them apart from cards.
-          // The view holds one hand: that of the only opponent of a duel.
-          otherSide: (game.opponentOtherSide ?? []).map((face, index) => cardOf(-1 - index, face)),
+          // The view of a duel holds that one hand, a group one for each player.
+          otherSide: (game.opponentOtherSide ?? opponent.otherSide ?? []).map((face, index) =>
+            cardOf(-1 - index, face),
+          ),
         };
       }),
       drawCount: game.drawCount,
@@ -476,7 +506,7 @@ export function createServerGameClient(
       drawnCardId:
         step === 'play' && hand.some((card) => card.id === drawnCardId) ? drawnCardId : null,
       // The table has no other line for text, so an error takes this one.
-      lastEvent: errorText ?? (last === undefined ? null : describeEvent(last, me, nameOf)),
+      lastEvent: errorText ?? (last === undefined ? null : lineOf(last)),
       handSummary: endedHand?.event.handNumber === closedHand ? null : summaryOf(endedHand, game),
       ...(block !== undefined && { block }),
     };
@@ -561,9 +591,15 @@ export function createServerGameClient(
           joins += 1;
           endedAway = message.view.status !== 'playing';
           const { view: game, seats } = message;
-          const opponent = duelOpponent(game.you, game.players.length);
-          const name = seats[opponent]!.name ?? 'Opponent';
-          recap = describeMoves(message.lastMoves ?? [], name, game.discardTop);
+          const nameOf = (seat: PlayerIndex): string => seats[seat]!.name ?? 'Opponent';
+          const moves = message.lastMoves ?? [];
+          recap =
+            game.players.length > 2
+              ? describeGroupMoves(moves, game.you, nameOf, game.discardTop)
+              : describeMoves(moves, nameOf(duelOpponent(game.you, 2)), game.discardTop);
+        }
+        if (message.view.current === message.view.you && message.view.step === 'draw') {
+          blockedBy = null;
         }
         sawPlay ||= message.view.status === 'playing';
         errorText = null;
@@ -605,10 +641,11 @@ export function createServerGameClient(
             drawnCardId = event.cardId ?? null;
           }
           if (event.type === 'blocked') {
-            block = {
-              at: event.player === me ? 'you' : 'opponent',
-              count: (block?.count ?? 0) + 1,
-            };
+            block = { at: relativeSeat(latest.view, event.player), count: (block?.count ?? 0) + 1 };
+            // The state still is the one before: its player on turn blocked.
+            if (event.player === me && latest.view.players.length > 2) {
+              blockedBy = latest.view.current;
+            }
           }
         }
         break;
@@ -624,7 +661,7 @@ export function createServerGameClient(
         break;
       case 'reaction': {
         if (latest !== null) {
-          const from = message.from === latest.view.you ? 'you' : 'opponent';
+          const from = relativeSeat(latest.view, message.from);
           for (const listener of reactionListeners) {
             listener({ from, reaction: message.reaction });
           }
@@ -645,11 +682,13 @@ export function createServerGameClient(
             avatarColor: color,
             milestonesDone: game.players[seat]!.milestone,
             points: game.players[seat]!.penalty,
+            ...(message.places && { place: message.places[seat]! }),
+            ...(game.players[seat]!.out && { out: true as const }),
           };
         };
         const them = otherSeats(game.you, game.players.length);
         result = {
-          winner: message.winner === game.you ? 'you' : 'opponent',
+          winner: relativeSeat(game, message.winner),
           endReason: message.endReason,
           rematchAsked: {
             you: message.rematchVotes[game.you]!,
@@ -659,7 +698,7 @@ export function createServerGameClient(
           ...(message.rematchRefused && {
             rematchRefused: {
               reason: message.rematchRefused.reason,
-              player: message.rematchRefused.seat === game.you ? 'you' : 'opponent',
+              player: relativeSeat(game, message.rematchRefused.seat),
             },
           }),
           hands: message.handPenalties.map((hand) => ({
@@ -749,9 +788,13 @@ export function createServerGameClient(
       }
     },
 
-    discard(cardId) {
+    discard(cardId, target) {
       if (view.step === 'play' && view.you.hand.some((card) => card.id === cardId)) {
-        send({ type: 'discard', cardId });
+        const seat =
+          target === undefined || latest === null
+            ? undefined
+            : (((latest.view.you + target) % latest.view.players.length) as PlayerIndex);
+        send({ type: 'discard', cardId, ...(seat !== undefined && { target: seat }) });
       }
     },
 

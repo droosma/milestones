@@ -2,7 +2,7 @@
 // for you, how long a turn has left and what the other player did meanwhile.
 // All pure.
 
-import type { Face } from '@milestones/engine';
+import type { Face, PlayerIndex } from '@milestones/engine';
 import type { OpenGameItem, Pace, ViewerEvent } from '@milestones/protocol';
 
 import { cardLabel } from '../cards/Card';
@@ -64,6 +64,8 @@ function phrase(event: ViewerEvent, top: { id: number; face: Face } | null): str
       return 'flipped the cards';
     case 'wentOut':
       return 'went out';
+    case 'left':
+      return 'left the game';
     default:
       return null;
   }
@@ -92,4 +94,36 @@ export function describeMoves(
   if (last === undefined) return null;
   const all = phrases.length === 0 ? last : `${phrases.join(', ')} and ${last}`;
   return `${opponent} ${all}.`;
+}
+
+/** The last moves of a group: one line for each player who moved, in the order
+ *  in which they did. A `blocked` names who lost the turn; the discard before it
+ *  who played the Block. */
+export function describeGroupMoves(
+  events: ViewerEvent[],
+  me: PlayerIndex,
+  nameOf: (seat: PlayerIndex) => string,
+  top: { id: number; face: Face } | null,
+): string | null {
+  const moves = new Map<PlayerIndex, ViewerEvent[]>();
+  const blocks = new Map<PlayerIndex, string[]>();
+  let discarder: PlayerIndex | null = null;
+  for (const event of events) {
+    if (event.type === 'discarded') discarder = event.player;
+    if (event.type === 'blocked') {
+      if (discarder === null || discarder === me) continue;
+      const victim = event.player === me ? 'you' : nameOf(event.player);
+      blocks.set(discarder, [...(blocks.get(discarder) ?? []), `blocked ${victim}`]);
+    } else if ('player' in event && event.player !== me) {
+      moves.set(event.player, [...(moves.get(event.player) ?? []), event]);
+    }
+  }
+  const lines = [...moves].flatMap(([seat, own]) => {
+    const line = describeMoves(own, nameOf(seat), top);
+    const blocked = blocks.get(seat);
+    if (blocked === undefined) return line ?? [];
+    const also = blocked.join(' and ');
+    return line === null ? `${nameOf(seat)} ${also}.` : `${line.slice(0, -1)}, ${also}.`;
+  });
+  return lines.length === 0 ? null : lines.join('\n');
 }

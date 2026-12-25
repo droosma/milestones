@@ -5,6 +5,7 @@ import {
   type CardId,
   type LaidMeld,
   type PairHit,
+  type PlayerIndex,
   type RunEnd,
   type Side,
   canHit,
@@ -48,6 +49,8 @@ function pairText({ value, withWild }: PairHit): string {
  *  of those targets. A run of pairs also has a target at each end where a
  *  pair of the next number joins. */
 export function LaidCards(props: {
+  /** The seat of the melds' player, counted from yours. */
+  seat: PlayerIndex;
   melds: readonly LaidMeld[];
   side: Side;
   owner: string;
@@ -60,7 +63,7 @@ export function LaidCards(props: {
     <div
       className={styles.melds}
       data-zone="melds"
-      data-owner={owner === 'your' ? 'you' : 'opponent'}
+      data-owner={props.seat}
       role="group"
       aria-label={props.label ?? 'Laid-down melds'}
     >

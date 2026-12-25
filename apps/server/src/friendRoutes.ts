@@ -15,13 +15,15 @@ const notFound = () => new Response('Not found', { status: 404 });
 
 /** The other player of the game: from the saved game, which outlives its room,
  *  else from the room. Null when their account is gone, undefined when the
- *  player has no seat in a dealt game of that id. */
+ *  player has no seat in a dealt game of that id. `seat` picks the player of a
+ *  group; a game of two takes none. */
 export async function opponentOf(
   env: Env,
   gameId: string,
   playerId: string,
+  seat?: number,
 ): Promise<string | null | undefined> {
-  const saved = await savedOpponent(env.DB, gameId, playerId);
+  const saved = await savedOpponent(env.DB, gameId, playerId, seat);
   if (saved !== undefined) return saved;
   let id: DurableObjectId;
   try {
@@ -29,7 +31,7 @@ export async function opponentOf(
   } catch {
     return undefined;
   }
-  const body: OpponentBody = { playerId };
+  const body: OpponentBody = { playerId, ...(seat !== undefined && { seat }) };
   const response = await env.GAME_ROOM.get(id).fetch('https://room/opponent', {
     method: 'POST',
     body: JSON.stringify(body),
@@ -43,8 +45,9 @@ export async function postGameFriend(
   gameId: string,
   player: Player,
   ctx: ExecutionContext,
+  seat?: number,
 ): Promise<Response> {
-  const opponentId = await opponentOf(env, gameId, player.id);
+  const opponentId = await opponentOf(env, gameId, player.id, seat);
   if (opponentId === undefined) return notFound();
   if (opponentId === null || !(await getPlayer(env.DB, opponentId))) {
     return Response.json({ error: 'player-gone' }, { status: 409 });

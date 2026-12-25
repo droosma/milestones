@@ -1,14 +1,16 @@
 // Which change of the view is a moment to celebrate: pure decisions over the
 // view before and after. What shows for it is in celebrate.ts.
 
-import type { DuelSide, TableView } from '../data/game';
-import { onlyOpponent } from '../data/game';
+import type { PlayerIndex } from '@milestones/engine';
 
+import type { TableView } from '../data/game';
+
+/** `who` counts seats from yours: 0 is you. */
 export type Moment =
   // `endsHand`: the lay down ended the hand, so it shows on the sheet.
-  | { type: 'laid-down'; who: 'you'; milestone: number; endsHand?: true }
-  | { type: 'laid-down'; who: 'opponent'; endsHand?: true }
-  | { type: 'blocked'; who: DuelSide }
+  | { type: 'laid-down'; who: 0; milestone: number; endsHand?: true }
+  | { type: 'laid-down'; who: Exclude<PlayerIndex, 0>; endsHand?: true }
+  | { type: 'blocked'; who: PlayerIndex }
   | { type: 'your-turn' }
   | { type: 'hand-end' };
 
@@ -29,28 +31,25 @@ export function momentsBetween(was: TableView, view: TableView): Moment[] {
   if (ended && view.race && summary!.handNumber === was.handNumber) {
     if (!was.you.laidDown && summary!.you.advanced && !was.you.tookBack) {
       const milestone = was.you.progress.milestone;
-      moments.push({ type: 'laid-down', who: 'you', milestone, endsHand: true });
+      moments.push({ type: 'laid-down', who: 0, milestone, endsHand: true });
     }
-    if (
-      !onlyOpponent(was.opponents).laidDown &&
-      onlyOpponent(summary!.opponents).advanced &&
-      !onlyOpponent(was.opponents).tookBack
-    ) {
-      moments.push({ type: 'laid-down', who: 'opponent', endsHand: true });
-    }
+    was.opponents.forEach((opponent, index) => {
+      if (!opponent.laidDown && summary!.opponents[index]!.advanced && !opponent.tookBack) {
+        const who = (index + 1) as Exclude<PlayerIndex, 0>;
+        moments.push({ type: 'laid-down', who, endsHand: true });
+      }
+    });
   }
   if (was.handNumber === view.handNumber) {
     // A lay down after a take back was celebrated already in this hand.
     if (!was.you.laidDown && view.you.laidDown && !view.you.tookBack) {
-      moments.push({ type: 'laid-down', who: 'you', milestone: view.you.progress.milestone });
+      moments.push({ type: 'laid-down', who: 0, milestone: view.you.progress.milestone });
     }
-    if (
-      !onlyOpponent(was.opponents).laidDown &&
-      onlyOpponent(view.opponents).laidDown &&
-      !onlyOpponent(view.opponents).tookBack
-    ) {
-      moments.push({ type: 'laid-down', who: 'opponent' });
-    }
+    view.opponents.forEach((opponent, index) => {
+      if (!was.opponents[index]?.laidDown && opponent.laidDown && !opponent.tookBack) {
+        moments.push({ type: 'laid-down', who: (index + 1) as Exclude<PlayerIndex, 0> });
+      }
+    });
     if (view.block !== undefined && view.block.count !== was.block?.count) {
       moments.push({ type: 'blocked', who: view.block.at });
     }

@@ -183,15 +183,18 @@ export async function savedOpponent(
   db: D1Database,
   gameId: string,
   playerId: string,
+  seat?: number,
 ): Promise<string | null | undefined> {
   const row = await db
     .prepare(
       `SELECT theirs.player_id AS id FROM game_players mine
        JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
-       JOIN games ON games.id = mine.game_id AND games.bot = 0 AND games.players = 2
-       WHERE mine.game_id = ? AND mine.player_id = ?`,
+       JOIN games ON games.id = mine.game_id
+       WHERE mine.game_id = ?1 AND mine.player_id = ?2
+         AND CASE WHEN ?3 IS NULL THEN games.bot = 0 AND games.players = 2
+                  ELSE games.players > 2 AND theirs.seat = ?3 END`,
     )
-    .bind(gameId, playerId)
+    .bind(gameId, playerId, seat ?? null)
     .first<{ id: string | null }>();
   return row ? row.id : undefined;
 }

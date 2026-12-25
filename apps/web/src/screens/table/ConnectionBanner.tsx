@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 
-import { onlyOpponent, useGameView } from '../../data/game';
+import { useGameView } from '../../data/game';
 import styles from './Table.module.css';
 
 /** The banner under the table header while a player reconnects (DESIGN.md 6):
@@ -9,13 +9,13 @@ import styles from './Table.module.css';
 export function ConnectionBanner(): JSX.Element | null {
   const view = useGameView();
   const { you, opponents } = view.connection;
-  const connected = onlyOpponent(opponents);
+  const away = view.opponents.filter((_, index) => opponents[index] === 'reconnecting');
 
   let text: string;
   if (you === 'reconnecting') {
     text = 'Reconnecting…';
-  } else if (connected === 'reconnecting') {
-    text = `${onlyOpponent(view.opponents).name} disconnected`;
+  } else if (away.length > 0) {
+    text = `${away.map(({ name }) => name).join(', ')} disconnected`;
   } else {
     return null;
   }

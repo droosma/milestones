@@ -267,7 +267,7 @@ function standardWin(): SceneData {
     drawnCardId: null,
     lastEvent: null,
     result: {
-      winner: 'you',
+      winner: 0,
       endReason: 'completed',
       rematchAsked: { you: false, opponents: [false] },
       rematchGameId: null,
@@ -334,7 +334,7 @@ function standardHandWon(): SceneData {
     ...standardHand3(),
     handSummary: {
       handNumber: 2,
-      wentOut: 'you',
+      wentOut: 0,
       byDiscard: false,
       you: { points: 0, total: 20, milestone: 3, advanced: true, parts: [] },
       opponents: [
@@ -349,7 +349,7 @@ function standardHandWon(): SceneData {
           ],
         },
       ],
-      starter: 'you',
+      starter: 0,
       suddenDeath: false,
     },
   };
@@ -363,7 +363,7 @@ function standardHandLost(): SceneData {
     step: 'done',
     handSummary: {
       handNumber: 2,
-      wentOut: 'opponent',
+      wentOut: 1,
       byDiscard: true,
       you: {
         points: 45,
@@ -377,7 +377,7 @@ function standardHandLost(): SceneData {
         ],
       },
       opponents: [{ points: 0, total: 35, milestone: 3, advanced: true, parts: [] }],
-      starter: 'opponent',
+      starter: 1,
       suddenDeath: false,
     },
   };
