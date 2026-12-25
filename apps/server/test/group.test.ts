@@ -659,15 +659,24 @@ const giveBlock = (stub: Group['stub']) =>
   runInDurableObject(stub, async (_room, { storage }) => {
     const game = (await getGame(storage))!;
     const { state } = game;
-    const drawn = state.drawPile.findIndex((card) => card.front.kind === 'block');
-    const [first, ...hand] = state.players[state.current]!.hand;
-    const drawPile = state.drawPile.with(drawn, first!);
-    const players = state.players.with(state.current, {
-      ...state.players[state.current]!,
-      hand: [state.drawPile[drawn]!, ...hand],
+    const first = state.players[state.current]!.hand[0]!;
+    const hands = state.players.flatMap(({ hand }) => hand);
+    const block = [...state.drawPile, ...state.discardPile, ...hands].find(
+      (card) => card.front.kind === 'block',
+    )!;
+    const swapped = (cards: typeof hands) =>
+      cards.map((card) => (card === block ? first : card === first ? block : card));
+    await putGame(storage, {
+      ...game,
+      state: {
+        ...state,
+        drawPile: swapped(state.drawPile),
+        discardPile: swapped(state.discardPile),
+        players: state.players.map((player) => ({ ...player, hand: swapped(player.hand) })),
+        step: 'play',
+      },
     });
-    await putGame(storage, { ...game, state: { ...state, players, drawPile, step: 'play' } });
-    return state.drawPile[drawn]!.id;
+    return block.id;
   });
 
 describe('the recap of an Anytime game after a Block', () => {
