@@ -33,9 +33,10 @@ import {
   type ViewTakeBack,
   type PointPart,
 } from '@milestones/engine';
-import { createContext, type Context, useCallback, useContext, useSyncExternalStore } from 'react';
+import { type Context, useContext } from 'react';
 
 import { SAMPLE_SHUFFLE, SCENES } from './scenes';
+import { type SharedView, TableContext, useViewOf } from './tableContext';
 
 /** The turn steps the screens see. */
 export type Step = 'draw' | 'play' | 'done';
@@ -176,7 +177,7 @@ export function onlyOpponent<T>(opponents: readonly T[]): T {
 
 /** The name of the player at `seat` as a sentence starts with it. Seats here
  *  count from yours: 0 is you, 1 and up the opponents in the order of play. */
-export function seatName(view: Pick<TableView, 'opponents'>, seat: number): string {
+export function seatName(view: Pick<SharedView, 'opponents'>, seat: number): string {
   return seat === 0 ? 'You' : firstName(view.opponents[seat - 1]?.name ?? 'Opponent');
 }
 
@@ -983,18 +984,12 @@ function render(state: FakeState): TableView {
 }
 
 /** The client of the game being played; null outside a game. */
-export const GameContext: Context<GameClient | null> = createContext<GameClient | null>(null);
+export const GameContext = TableContext as Context<GameClient | null>;
 
 /** The current table view. Subscribes to the client in `GameContext` and
  *  re-renders on every change. Throws outside a provider with a client. */
 export function useGameView(): TableView {
-  const client = useContext(GameContext);
-  const subscribe = useCallback(
-    (onStoreChange: () => void) => client?.subscribe(onStoreChange) ?? (() => {}),
-    [client],
-  );
-  const getSnapshot = useCallback(() => client?.view() ?? null, [client]);
-  const view = useSyncExternalStore(subscribe, getSnapshot);
+  const view = useViewOf(useContext(GameContext));
   if (view === null) {
     throw new Error('useGameView must be used within a GameContext.Provider with a client');
   }

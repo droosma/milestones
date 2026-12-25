@@ -1,6 +1,7 @@
 import { type JSX, useContext, useId, useState } from 'react';
 
-import { GameContext, seatName, useGameView } from '../../data/game';
+import { seatName } from '../../data/game';
+import { TableContext, useSharedView } from '../../data/tableContext';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
 
@@ -8,7 +9,7 @@ import styles from './Table.module.css';
  *  game", below the step line that says why, which asks once. It is gone as soon
  *  as the opponent moves, and the question with it. */
 export function ClaimTimeout(): JSX.Element | null {
-  const view = useGameView();
+  const view = useSharedView();
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
   const group = view.opponents.length > 1;
   const seat = Math.max(view.turn, 1);
@@ -24,7 +25,7 @@ export function ClaimTimeout(): JSX.Element | null {
 
 function Offer(props: { opponent: string; group: boolean }): JSX.Element {
   const offer = props.group ? `Go on without ${props.opponent}` : 'End game';
-  const client = useContext(GameContext);
+  const client = useContext(TableContext);
   const [question, setQuestion] = useState<'closed' | 'open' | 'dismissed'>('closed');
   const questionId = useId();
 

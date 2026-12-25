@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { JSX, ReactNode } from 'react';
+import type { JSX, ReactNode, Ref } from 'react';
 
+import type { ProfileId } from '@milestones/engine';
 import type { MyGames } from '@milestones/protocol';
 
 import { foundOpponent } from '../data/found';
 import { gameName, listNames } from '../data/groupNames';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
-import { GameContext, initials, seatName } from '../data/game';
+import { GameContext, type TableView, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
@@ -27,9 +28,9 @@ import styles from './GameScreen.module.css';
 import { WaitingRoom } from './WaitingRoom';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
-import { LayDownSheet } from './table/LayDownSheet';
+import { MilestoneTable, type TableProps } from './table/MilestoneTable';
 import { ReactionPopups } from './table/ReactionPopups';
-import { TableBody, TableFrame } from './table/TableScreen';
+import { TableFrame } from './table/TableScreen';
 import tableStyles from './table/Table.module.css';
 import { Avatar } from '../ui/Avatar';
 import { useCountdown } from '../ui/useCountdown';
@@ -72,12 +73,11 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const { client, gameId } = props;
   const view = useSyncExternalStore(client.subscribe, client.view);
   const result = client.result();
-  // Above TableBody, which every hand draws anew.
+  // Above the table, which draws every hand anew.
   const table = useRef<HTMLDivElement>(null);
   useCardMotion(table, client);
   useGameSounds(client);
   const rematchGameId = result?.rematchGameId ?? null;
-  const [sheetOpen, setSheetOpen] = useState(false);
   const { state } = usePlayer();
   const playerId = state.status === 'signed-in' ? state.player.id : null;
   // Home says "ready for the rematch" for a game the player has not seen.
@@ -106,9 +106,6 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
       rememberAsked(playerId, gameId);
     }
   }, [asked, playerId, gameId]);
-  const canLayDown =
-    view.step === 'play' && (!view.you.laidDown || view.you.takeBack !== undefined);
-
   const bot = view.opponents.every((opponent) => opponent.bot);
   // The first request of a group opens the new waiting room: who did not ask
   // stays on the result.
@@ -122,13 +119,6 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     }
     redirect({ screen: 'game', gameId: rematchGameId });
   }, [rematchGameId, follows, bot]);
-
-  // A sheet of a turn that ended must not come back in the next one.
-  useEffect(() => {
-    if (!canLayDown) {
-      setSheetOpen(false);
-    }
-  }, [canLayDown]);
 
   if (!client.dealt()) {
     // Who was turned away reads why on the waiting screen below.
@@ -157,25 +147,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     result !== null ? (
       <ResultView client={client} offline={view.connection.you !== 'connected'} gameId={gameId} />
     ) : (
-      <GameContext.Provider value={client}>
-        <TableFrame ref={table} mode={view.mode}>
-          <RunningGame
-            gameId={gameId}
-            handNumber={view.handNumber}
-            afterTurn={view.relaxed === true && view.step === 'done'}
-            onLayDown={() => {
-              setSheetOpen(true);
-            }}
-          />
-          {sheetOpen && canLayDown ? (
-            <LayDownSheet
-              onClose={() => {
-                setSheetOpen(false);
-              }}
-            />
-          ) : null}
-        </TableFrame>
-      </GameContext.Provider>
+      <RunningGame gameId={gameId} client={client} view={view} tableRef={table} />
     );
   // Nobody sends the bot a reaction. Around the table and the result, so that a
   // reaction stays when the game ends.
@@ -200,25 +172,38 @@ function Opening({ children }: { children?: ReactNode }): JSX.Element {
   );
 }
 
-/** The table of a running game with what the games of the player add to it: an
- *  invite that waits and, after your turn in a relaxed game, the way to the next
- *  game that waits for you. */
+/** The table of each mode: the one place where the mode picks it. */
+const TABLES: Record<ProfileId, (props: TableProps) => JSX.Element> = {
+  express: MilestoneTable,
+  flip: MilestoneTable,
+  standard: MilestoneTable,
+};
+
+/** The frame around the table of a running game, with what the games of the
+ *  player add to it: an invite that waits and, after your turn in a relaxed
+ *  game, the way to the next game that waits for you. */
 function RunningGame(props: {
   gameId: string;
-  handNumber: number;
-  afterTurn: boolean;
-  onLayDown: () => void;
+  client: ServerGameClient;
+  view: TableView;
+  tableRef: Ref<HTMLDivElement>;
 }): JSX.Element {
+  const { view } = props;
   const games = useMyGames();
+  const Table = TABLES[view.mode];
   return (
-    <>
-      <InviteLine games={games} />
-      <TableBody
-        key={props.handNumber}
-        onLayDown={props.onLayDown}
-        after={props.afterTurn && <NextGame games={games} current={props.gameId} />}
-      />
-    </>
+    <GameContext.Provider value={props.client}>
+      <TableFrame ref={props.tableRef} mode={view.mode}>
+        <InviteLine games={games} />
+        <Table
+          handNumber={view.handNumber}
+          after={
+            view.relaxed === true &&
+            view.step === 'done' && <NextGame games={games} current={props.gameId} />
+          }
+        />
+      </TableFrame>
+    </GameContext.Provider>
   );
 }
 

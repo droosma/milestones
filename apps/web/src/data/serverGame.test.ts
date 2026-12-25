@@ -3,31 +3,7 @@ import type { ServerMessage } from '@milestones/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createServerGameClient } from './serverGame';
-
-class FakeSocket extends EventTarget {
-  readyState = 0;
-  sent: unknown[] = [];
-  constructor(readonly url: string) {
-    super();
-  }
-  send(data: string): void {
-    this.sent.push(JSON.parse(data));
-  }
-  close(): void {
-    this.readyState = 3;
-  }
-  open(): void {
-    this.readyState = 1;
-    this.dispatchEvent(new Event('open'));
-  }
-  receive(message: ServerMessage): void {
-    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
-  }
-  drop(code = 1006): void {
-    this.readyState = 3;
-    this.dispatchEvent(new CloseEvent('close', { code }));
-  }
-}
+import { FakeSocket } from './test-socket';
 
 const NOW = new Date('2026-12-22T12:00:00Z').getTime();
 

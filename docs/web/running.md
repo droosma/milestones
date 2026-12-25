@@ -151,7 +151,8 @@ The modules of the app shell:
   distinct face of the Classic and the Flip deck, built from the engine decks.
 - `src/data/` — the data seam. `game.ts` defines the `GameClient` and
   `TableView` types the table screens read and the fake client; `serverGame.ts`
-  is the client of a game on the server; `friendGame.ts` holds the name rule
+  is the client of a game on the server, over the connection of
+  `gameConnection.ts`; `tableContext.ts` is what the shared table parts read; `friendGame.ts` holds the name rule
   and creates a game; `api.ts` builds the same-origin HTTP and WebSocket URLs;
   `scenes.ts` holds the three
   scripted scenes (`standard-hand3`, `flip-wild`, `standard-win`);

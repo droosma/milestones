@@ -16,10 +16,12 @@ import { FlipStatus } from './FlipStatus';
 import { type Hitting, LaidCards } from './LaidCards';
 import { MilestoneTrail } from './MilestoneTrail';
 import { Opponents } from './Opponents';
+import { PointsHelp } from './points';
 import { ReactionButton } from './ReactionButton';
 import { discardTakable } from './StepLine';
 import styles from './Table.module.css';
 import { TableMenu } from './TableMenu';
+import menuStyles from './TableMenu.module.css';
 import { TurnTimer } from './TurnTimer';
 
 /** The side that is not in play: in Flip each player sees the other side of
@@ -232,6 +234,8 @@ export function Board(props: Props): JSX.Element {
         <TableMenu
           leavable={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
           severalDays={view.relaxed}
+          // A race has no points.
+          help={!view.race && <PointsHelp mode={view.mode} className={menuStyles.points} />}
         />
       </header>
 
