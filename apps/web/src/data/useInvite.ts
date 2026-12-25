@@ -114,9 +114,7 @@ export function useInvite(): {
   ): Promise<void> {
     setBusy(true);
     setMessage(null);
-    const result = await guardedStart(client, () =>
-      client.sendInvite(mode, friend.id, pace, race),
-    );
+    const result = await guardedStart(client, () => client.sendInvite(mode, friend.id, pace, race));
     // Remembered also after the player left: the friend has the invite, and the
     // waiting page of the game must name them and offer Cancel.
     if (result.ok) {

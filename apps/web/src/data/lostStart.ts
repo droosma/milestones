@@ -51,9 +51,7 @@ function mayHaveMade(
   return (
     open.some(({ gameId }) => !before?.games.has(gameId) && !opened.has(gameId)) ||
     searches.some(
-      (search) =>
-        !before?.searches.has(searchId(search)) &&
-        !(asked && sameSearch(search, asked)),
+      (search) => !before?.searches.has(searchId(search)) && !(asked && sameSearch(search, asked)),
     )
   );
 }
