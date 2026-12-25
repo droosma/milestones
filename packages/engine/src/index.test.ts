@@ -67,6 +67,23 @@ describe('the package entry point', () => {
       'planMilestone',
       'possibleStarts',
       'simulateGame',
+      'MODE_IDS',
+      'maxPlayersOf',
+      'turnSecondsOf',
+      'PILE_HAND_SIZE',
+      'PILE_MAX_PLAYERS',
+      'PILE_TURN_SECONDS',
+      'PILE_TARGET_POINTS',
+      'PILE_CAUGHT_CARDS',
+      'createPileDeck',
+      'pilePoints',
+      'newPileGame',
+      'applyPileAction',
+      'applyPileForfeit',
+      'pileViewFor',
+      'pileActiveSeats',
+      'allPileCardIds',
+      'simulatePileGame',
     ] as const;
     expect(Object.keys(engine).sort()).toEqual([...documented].sort());
   });

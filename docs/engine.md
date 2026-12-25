@@ -805,6 +805,11 @@ its own state, actions, events and view. `GameState`, `ProfileId` and
 | `createPileDeck()`, `pilePoints(face)`   | The 108 cards and what a card scores.                                       |
 | `simulatePileGame(seed, options?)`       | Plays a whole game with random legal moves and checks that no card is lost. |
 
+**Also exported**: `pileActiveSeats(state)` (the seats that still play),
+`allPileCardIds(state)` (for checks that no card is lost) and the numbers
+`PILE_HAND_SIZE` (7), `PILE_MAX_PLAYERS` (6), `PILE_TURN_SECONDS` (60),
+`PILE_TARGET_POINTS` (500) and `PILE_CAUGHT_CARDS` (4).
+
 **Actions**: `play { cardId, color?, call? }` (`color` for a Wild and a Wild +4
 only), `draw`, `keep`, `take`, `call`, `catch`, `resign` and `leave`. `call`,
 `catch`, `resign` and `leave` do not need the turn. `step` is `drawn` after a
