@@ -276,6 +276,9 @@ export const GameOver = z.object({
   /** With three and more players: the place of each seat, 1 for the winner,
    *  then by milestones and points. Equal seats share a place. */
   places: perSeat(z.number().int().positive()).optional(),
+  /** In such a game: the seats that resigned or that the others went on
+   *  without. Absent until one did. */
+  left: z.array(PlayerIndex).optional(),
 });
 
 /** The waiting room of a group, before the deal. `seats` holds the players and

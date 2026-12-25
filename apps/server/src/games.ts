@@ -135,7 +135,7 @@ export async function listFinishedGames(
       `SELECT games.id AS gameId, games.mode, games.started_at AS startedAt,
          mine.ended_at AS endedAt, mine.won,
          games.end_reason AS endReason, games.bot, games.level, games.relaxed, games.race,
-         games.players AS seats,
+         games.players AS seats, json_group_array(players.name) AS names,
          CASE games.bot WHEN 1 THEN ?3 ELSE group_concat(players.name, ', ') END AS opponent,
          CASE
            WHEN games.players > 2 THEN 'none'
@@ -163,11 +163,18 @@ export async function listFinishedGames(
         level: BotLevel | null;
         race: number;
         seats: number;
+        names: string;
       }
     >();
-  return results.map(({ bot, level, relaxed, race, seats, ...row }) => ({
+  return results.map(({ bot, level, relaxed, race, seats, names, ...row }) => ({
     ...row,
-    ...(seats > 2 && { players: seats }),
+    ...(seats > 2 && {
+      players: seats,
+      // Who has no account has no name. A bot game names the bot alone.
+      ...(bot !== 1 && {
+        others: (JSON.parse(names) as (string | null)[]).filter((name) => name !== null),
+      }),
+    }),
     won: row.won === 1,
     ...(race === 1 && { race: true as const }),
     // A game against the bot has no turn time either, but is not Anytime.

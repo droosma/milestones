@@ -144,6 +144,8 @@ export const FinishedGameItem = z.object({
   /** How many seats a game of three or more had; `opponent` then names all
    *  the others who have an account. */
   players: z.number().optional(),
+  /** In such a game, the names that `opponent` joins, one by one. */
+  others: z.array(z.string()).optional(),
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 

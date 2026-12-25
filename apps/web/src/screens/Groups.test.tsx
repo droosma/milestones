@@ -1,13 +1,14 @@
 // A game for a group: inviting several friends, bots, the waiting room for both
 // sides and how the screens name the game.
 
-import { newGame, viewFor } from '@milestones/engine';
+import { newGame, type PlayerIndex, viewFor } from '@milestones/engine';
 import type { MyFriends, MyGames, ServerMessage } from '@milestones/protocol';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
 import { createFakeGameClient } from '../data/game';
+import { TOO_MANY_GAMES } from '../data/friendGame';
 import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { GameScreen } from './GameScreen';
@@ -202,6 +203,95 @@ describe('Play with friends', () => {
     expect(location.hash).toBe('#/game/g1');
   });
 
+  it.each([
+    ['404', () => Response.json({}, { status: 404 }), 'One of them is not your friend anymore'],
+    [
+      '409 with an open invite',
+      () => Response.json({ error: 'already-invited', gameId: 'g9' }, { status: 409 }),
+      'You have an open invite with one of them already. Answer or cancel that one first.',
+    ],
+    ['another 409', () => Response.json({ error: 'full' }, { status: 409 }), TOO_MANY_GAMES],
+    ['409 without a body', () => new Response(null, { status: 409 }), TOO_MANY_GAMES],
+    ['400', () => Response.json({}, { status: 400 }), 'Could not create the game. Try again.'],
+    ['500', () => new Response(null, { status: 500 }), 'Could not create the game. Try again.'],
+    [
+      'no answer',
+      () => {
+        throw new TypeError('offline');
+      },
+      'Could not create the game. Try again.',
+    ],
+  ])('says why no group was made after %s and can be used again', async (_case, answer, text) => {
+    const request = vi.fn(async () => answer());
+    vi.stubGlobal('fetch', request);
+    await sheet(/^Standard/);
+    await check('Ben');
+    await check('Mia');
+
+    await press('Invite 2 friends');
+
+    expect(screen.getByRole('alert').textContent).toBe(text);
+    expect(location.hash).toBe('');
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Noor' }).disabled).toBe(false);
+    expect(button('Share a link').disabled).toBe(false);
+    expect(button('Cancel').disabled).toBe(false);
+
+    await press('Invite 2 friends');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  describe.each([
+    ['Anytime', { pace: 'relaxed' }, async () => press(/^Anytime/)],
+    [
+      'with Race on',
+      { race: true },
+      async () => {
+        fireEvent.click(screen.getByRole('switch', { name: 'Race' }));
+        await pass();
+      },
+    ],
+  ])('a group %s', (_name, sent, turnOn) => {
+    // The race switch is on Home, the pace in the sheet.
+    const chooseIt = async () => {
+      await show(<HomeScreen />);
+      if ('race' in sent) await turnOn();
+      await press(/^Standard/);
+      await press('Play with friends');
+      if ('pace' in sent) await turnOn();
+    };
+
+    // The choices are stored on the device and outlive a test.
+    afterEach(() => {
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent('storage'));
+    });
+
+    it.each([2, 3])('is asked for by inviting %i friends', async (count) => {
+      await chooseIt();
+      for (const name of ['Ben', 'Mia', 'Noor'].slice(0, count)) await check(name);
+
+      await press(`Invite ${count} friends`);
+
+      expect(posted).toEqual([
+        {
+          mode: 'standard',
+          seats: 6,
+          friendshipIds: ['f0', 'f1', 'f2'].slice(0, count),
+          ...sent,
+        },
+      ]);
+    });
+
+    it.each([3, 6])('is asked for by a link for %i players', async (players) => {
+      await chooseIt();
+      await choose('Players by link', String(players));
+
+      await press('Share a link');
+
+      expect(posted).toEqual([{ mode: 'standard', seats: players, ...sent }]);
+    });
+  });
+
   it('leaves a player who left while the group was made where they are', async () => {
     let answer = (): void => {};
     vi.stubGlobal(
@@ -288,6 +378,25 @@ describe('the waiting room', () => {
         url: expect.stringContaining('from=Alex&with=Ben&with=Mia') as string,
       }),
     );
+  });
+
+  it.each([3, 4, 5, 6])(
+    'says the turn time of a live game for %i players with free seats',
+    async (size) => {
+      await waitingRoom(room({ size, seats: [person('Alex'), person('Ben', 'invited')] }));
+
+      expect(screen.getAllByText('Free seat')).toHaveLength(size - 2);
+      expect(screen.getByRole('heading', { name: 'Waiting room' }).nextSibling?.textContent).toBe(
+        'Standard · Live · 60 seconds per turn',
+      );
+      expect(document.body.textContent).not.toContain('You are both here');
+    },
+  );
+
+  it('says no turn time of an Anytime game', async () => {
+    await waitingRoom(room({ pace: 'relaxed' }));
+
+    expect(document.body.textContent).not.toContain('seconds per turn');
   });
 
   it('marks the bots, names the next one and removes one', async () => {
@@ -392,6 +501,32 @@ describe('how a group is named', () => {
     expect(screen.getByText('Ana invites you to play with Ben and Mia')).toBeDefined();
   });
 
+  it.each([
+    ['as one person', 3, ['Mia, M.', 'Ben'], 'Mia, M., Ben', 'Mia, M. and Ben'],
+    ['as one person among more', 4, ['Mia, M.'], 'Mia, M.', 'Mia, M. and 2 more'],
+    // An answer without the array is read as before.
+    ['by the joined names of an old answer', 3, undefined, 'Ben, Mia', 'Ben and Mia'],
+  ])('names a finished game %s', async (_case, players, others, opponent, name) => {
+    const finished: MyGames['finished'] = [
+      {
+        gameId: 'done',
+        mode: 'flip',
+        endedAt: 0,
+        won: true,
+        endReason: 'completed',
+        friend: 'none',
+        players,
+        opponent,
+        ...(others && { others }),
+      },
+    ];
+    await show(<GamesScreen />, client({ games: async () => ({ ...NONE, finished }) }));
+
+    expect(screen.getByRole('region', { name: 'Finished' }).textContent).toContain(
+      `Won against ${name} ·`,
+    );
+  });
+
   it('names it on Games', async () => {
     await show(<GamesScreen />, client({ games: async () => games }));
 
@@ -434,16 +569,25 @@ describe('the result of a group', () => {
   // lists them.
   const NAMES = ['Ben', 'Mia', 'Alex', 'Noor'];
 
-  async function finished(gameId: string, stats: StatsClient): Promise<void> {
+  async function finished(
+    gameId: string,
+    stats: StatsClient,
+    outOfView: number[] = [],
+  ): Promise<void> {
     await show(
       <GameScreen gameId={gameId} playerId={PLAYER} name="Alex" socketFactory={factory} />,
       stats,
     );
     await receive({ type: 'joined', seat: 2, gameId, opponentName: null });
-    const game = newGame('standard', 'seed', 0, { players: 4 });
+    const view = viewFor(newGame('standard', 'seed', 0, { players: 4 }), 2);
     await receive({
       type: 'state',
-      view: viewFor(game, 2),
+      view: {
+        ...view,
+        players: view.players.map((player, seat) =>
+          outOfView.includes(seat) ? { ...player, out: true as const } : player,
+        ),
+      },
       seats: NAMES.map((name) => ({ name, connected: true })),
       deadline: null,
       seedHash: null,
@@ -451,8 +595,9 @@ describe('the result of a group', () => {
     await pass();
   }
 
-  const over = async () => {
+  const over = async (left?: PlayerIndex[]) => {
     await receive({
+      ...(left && { left }),
       type: 'gameOver',
       winner: 0,
       endReason: 'completed',
@@ -479,6 +624,15 @@ describe('the result of a group', () => {
     await pass();
   };
 
+  it('marks as out who left, not who was not in the deciding hand', async () => {
+    // Ben and Noor are not in the last hand, but only Noor left.
+    await finished('decided', client(), [0, 3]);
+    await over([3]);
+
+    const rows = within(screen.getByRole('region', { name: 'Players' }));
+    expect(rows.getAllByText(/· Out/).map((row) => row.textContent)).toEqual(['Noor · Out']);
+  });
+
   describe.each([
     ['Ben', 0],
     ['Mia', 1],
@@ -486,7 +640,7 @@ describe('the result of a group', () => {
   ])('for %s at seat %i', (name, seat) => {
     it.each([
       ['the menu', async () => press('Game menu')],
-      ['the result', over],
+      ['the result', async () => over()],
     ])('adds and blocks that player alone on %s', async (place, open) => {
       // This browser remembers a block, so each case has a game of its own.
       const gameId = `${name}-${place.replace(' ', '-')}`;

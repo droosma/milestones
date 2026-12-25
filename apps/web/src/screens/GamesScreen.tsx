@@ -37,9 +37,11 @@ function endText({ endReason, won, opponent }: FinishedGameItem): string | null 
 }
 
 /** Whom a finished game was with. */
-function finishedName({ opponent, players }: FinishedGameItem): string {
+function finishedName({ opponent, others, players }: FinishedGameItem): string {
   if (players === undefined) return opponent ?? 'Deleted player';
-  return opponent === null ? `${players - 1} others` : groupName(opponent.split(', '), players - 1);
+  if (opponent === null) return `${players - 1} others`;
+  // An answer without the array has the joined names only.
+  return groupName(others ?? opponent.split(', '), players - 1);
 }
 
 /** Real games carry no avatar color. */

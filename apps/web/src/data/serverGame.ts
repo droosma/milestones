@@ -699,7 +699,8 @@ export function createServerGameClient(
             milestonesDone: game.players[seat]!.milestone,
             points: game.players[seat]!.penalty,
             ...(message.places && { place: message.places[seat]! }),
-            ...(game.players[seat]!.out && { out: true as const }),
+            // Not the view: its `out` is also who was not in the deciding hand.
+            ...(message.left?.includes(seat) && { out: true as const }),
           };
         };
         const them = otherSeats(game.you, game.players.length);
