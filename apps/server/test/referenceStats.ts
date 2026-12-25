@@ -6,7 +6,7 @@ import {
   type BotLevel,
   type GameState,
   MODE_IDS,
-  type ProfileId,
+  type ModeId,
 } from '@milestones/engine';
 import type { PlayerStats, SeatSummary } from '@milestones/protocol';
 
@@ -14,7 +14,7 @@ type EndReason = NonNullable<GameState['endReason']>;
 
 /** One saved game, seen from the player. */
 export type StatsRow = {
-  mode: ProfileId;
+  mode: ModeId;
   won: boolean;
   endReason: EndReason;
   startedFirst: boolean;
@@ -69,9 +69,12 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
 
   const sum = (of: (summary: SeatSummary) => number) =>
     rows.reduce((total, row) => total + of(row.summary), 0);
-  const hands = sum((summary) => summary.hands);
+  const melded = rows.filter((row) => row.mode !== 'pileup');
+  const meldedSum = (of: (summary: SeatSummary) => number) =>
+    melded.reduce((total, row) => total + of(row.summary), 0);
+  const hands = meldedSum((summary) => summary.hands);
   // A race counts no penalty points, so its hands stay out of their average.
-  const scored = rows.filter((row) => !row.race);
+  const scored = melded.filter((row) => !row.race);
   const strikes =
     rows.filter(
       (row) => !row.won && (row.endReason === 'timeout-forfeit' || row.endReason === 'abandon'),
@@ -102,7 +105,7 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
         .flatMap((row) => row.summary.turnMs),
     ),
     milestonesPerHand: ratio(
-      sum((summary) => summary.milestones),
+      meldedSum((summary) => summary.milestones),
       hands,
     ),
     penaltyPerHand: ratio(
@@ -110,8 +113,8 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
       scored.reduce((total, row) => total + row.summary.hands, 0),
     ),
     hitsPerGame: ratio(
-      sum((summary) => summary.hits),
-      rows.length,
+      meldedSum((summary) => summary.hits),
+      melded.length,
     ),
     blocksPlayed: sum((summary) => summary.blocksPlayed),
     blocksReceived: sum((summary) => summary.blocksReceived),
@@ -132,7 +135,7 @@ export async function listStatsRows(db: D1Database, playerId: string): Promise<S
     )
     .bind(playerId)
     .all<{
-      mode: ProfileId;
+      mode: ModeId;
       won: number;
       endReason: StatsRow['endReason'];
       startedFirst: number;

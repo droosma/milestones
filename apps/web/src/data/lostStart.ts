@@ -2,7 +2,7 @@
 // next start the list of games is loaded again, so that no second game is made
 // without the player knowing.
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 import type { MyGames, SearchItem } from '@milestones/protocol';
 
 import { CHANGE_LIMIT_MS, isNoAnswer } from './api';
@@ -14,7 +14,7 @@ export const MAY_HAVE_MADE =
 
 type Games = { games(): Promise<MyGames | null> };
 
-type Search = { mode: ProfileId; race?: boolean | undefined };
+type Search = { mode: ModeId; race?: boolean | undefined };
 
 /** What one list of games holds. */
 type Listed = { games: Set<string>; searches: Set<string> };

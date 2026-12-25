@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { ModeId } from '@milestones/engine';
+import type { ModeId, ProfileId } from '@milestones/engine';
 
 import { NO_CONNECTION } from '../data/api';
 import { rememberFound } from '../data/found';
@@ -18,7 +18,7 @@ export function useSearch(): {
   /** Calls `onWaiting` when the player has to wait. */
   search: (mode: ModeId, race: boolean, onWaiting: () => void) => Promise<void>;
   /** Opens the live search, which has no request of its own. */
-  searchLive: (mode: ModeId, race: boolean) => Promise<void>;
+  searchLive: (mode: ProfileId, race: boolean) => Promise<void>;
   busy: boolean;
   /** Why the last search did not start. */
   message: string | null;
@@ -51,7 +51,7 @@ export function useSearch(): {
     );
   }
 
-  async function searchLive(mode: ModeId, race: boolean): Promise<void> {
+  async function searchLive(mode: ProfileId, race: boolean): Promise<void> {
     setBusy(true);
     setMessage(null);
     const result = await guardedStart(client, () => Promise.resolve({ ok: true as const }));

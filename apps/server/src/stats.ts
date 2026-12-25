@@ -63,9 +63,12 @@ export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCount
     MODE_IDS.map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
   const total = record(rows);
-  const hands = sum(rows, (row) => row.hands);
+  // Pile-up has no milestones, penalty points or hits, so its games stay out of
+  // their averages.
+  const melded = rows.filter((row) => row.mode !== 'pileup');
+  const hands = sum(melded, (row) => row.hands);
   // A race counts no penalty points, so its hands stay out of their average.
-  const scored = rows.filter((row) => !row.race);
+  const scored = melded.filter((row) => !row.race);
 
   return {
     total,
@@ -84,7 +87,7 @@ export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCount
     // Live games only: a turn of a relaxed game can take days.
     medianTurnMs: median(turnMs),
     milestonesPerHand: ratio(
-      sum(rows, (row) => row.milestones),
+      sum(melded, (row) => row.milestones),
       hands,
     ),
     penaltyPerHand: ratio(
@@ -92,8 +95,8 @@ export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCount
       sum(scored, (row) => row.hands),
     ),
     hitsPerGame: ratio(
-      sum(rows, (row) => row.hits),
-      total.games,
+      sum(melded, (row) => row.hits),
+      record(melded).games,
     ),
     blocksPlayed: sum(rows, (row) => row.blocksPlayed),
     blocksReceived: sum(rows, (row) => row.blocksReceived),
