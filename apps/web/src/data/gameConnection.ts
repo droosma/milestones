@@ -246,6 +246,7 @@ export function createGameConnection<Part extends TablePart>(
     const mine = {
       you,
       ...(lostSince !== null && { lostSince }),
+      ...(stopped && { stopped: true as const }),
       ...(hasKeptResign(playerId, gameId) && { resignKept: true as const }),
     };
     if (latest === null) {
@@ -483,6 +484,7 @@ export function createGameConnection<Part extends TablePart>(
 
     undoResign() {
       dropResign(playerId, gameId);
+      if (unanswered?.resign) unanswered = null;
       notify();
     },
 

@@ -115,9 +115,15 @@ export function HomeScreen(): JSX.Element {
     (game) => !ready.includes(game.gameId) && !found.includes(game.gameId),
   );
   const kept = useKeptResigns(playerId);
-  const resigning = (myGames.status === 'ready' ? myGames.data.open : []).filter((game) =>
-    kept.includes(game.gameId),
-  );
+  const resigning =
+    myGames.status === 'ready'
+      ? myGames.data.open
+          .filter((game) => kept.includes(game.gameId))
+          .map((game) => ({
+            gameId: game.gameId,
+            text: `Back to your game with ${gameName(game) ?? 'Deleted player'}`,
+          }))
+      : kept.map((gameId) => ({ gameId, text: 'Back to your game' }));
   const unkept = <T extends OpenGameItem>(games: T[]): T[] =>
     games.filter((game) => !kept.includes(game.gameId));
   const others = unkept(openGames);
@@ -313,7 +319,7 @@ export function HomeScreen(): JSX.Element {
         {resigning.map((game) => (
           <Banner
             key={game.gameId}
-            text={`Back to your game with ${gameName(game) ?? 'Deleted player'}`}
+            text={game.text}
             note={RESIGNS_LATER}
             onClick={() => {
               navigate({ screen: 'game', gameId: game.gameId });

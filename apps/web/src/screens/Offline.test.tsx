@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountProvider, createFakeAccountClient } from '../data/account';
-import { keptResigns } from '../data/keptResign';
+import { dropResign, keptResigns } from '../data/keptResign';
 import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, StatsProvider, type StatsClient } from '../data/stats';
 import { FakeSocket } from '../data/test-socket';
@@ -135,6 +135,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   history.replaceState(null, '', '/');
 });
@@ -246,6 +247,57 @@ describe('a resignation without a connection', () => {
     expect(resigns()).toEqual([]);
   });
 
+  it('gets no line about a lost move once it is undone', async () => {
+    open();
+    connect(state());
+    resign();
+    lose();
+    await pass(1000);
+    press('Undo');
+    await comeBack(state());
+    expect(screen.queryByText(/Your last move did not arrive/)).toBeNull();
+    expect(resigns()).toHaveLength(1);
+  });
+
+  it('can be undone after Home when the list of games does not load', async () => {
+    const { id } = (await createFakePlayerClient().me())!;
+    const screenOfGame = () =>
+      renderIn(<GameScreen gameId="g1" playerId={id} name="Ana" socketFactory={factory} />);
+    const page = screenOfGame();
+    connect(state());
+    lose();
+    resign();
+    page.unmount();
+    const home = renderIn(
+      <AccountProvider client={createFakeAccountClient()}>
+        <HomeScreen />
+      </AccountProvider>,
+      { games: () => Promise.reject(new TypeError('offline')) },
+    );
+    await pass(0);
+    press(/Resigns when you are online/);
+    expect(location.hash).toBe('#/game/g1');
+    home.unmount();
+    screenOfGame();
+    await pass(3000);
+    press('Undo');
+    await comeBack(state());
+    expect(resigns()).toEqual([]);
+    expect(keptResigns(id)).toEqual([]);
+  });
+
+  it('is kept when the storage is full', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await resignOffline();
+    expect(keptResigns('p1')).toEqual(['g1']);
+    await comeBack(state());
+    expect(resigns()).toHaveLength(1);
+    server(over);
+    expect(keptResigns('p1')).toEqual([]);
+  });
+
   it('is dropped when the game ended meanwhile', async () => {
     await resignOffline();
     await comeBack(state({ status: 'finished' }), over);
@@ -279,6 +331,7 @@ describe('a resignation without a connection', () => {
     await resignOffline();
     vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
     expect(keptResigns('p1')).toEqual([]);
+    expect(localStorage.length).toBe(0);
     await comeBack(state());
     expect(resigns()).toEqual([]);
   });
@@ -308,13 +361,35 @@ describe('the lists of games', () => {
     ['Home', <HomeScreen key="home" />],
     ['My games', <GamesScreen key="games" />],
   ])('say on %s that a game resigns later', async (_, element) => {
+    let loads = 0;
     const { id } = (await createFakePlayerClient().me())!;
     localStorage.setItem(`milestones.resign.${id}.g1`, String(Date.now()));
     renderIn(<AccountProvider client={createFakeAccountClient()}>{element}</AccountProvider>, {
-      games: async () => games,
+      games: async () => (loads++ === 0 ? games : { ...games, open: [] }),
     });
     await pass(0);
     expect(screen.getByText(/Resigns when you are online/)).toBeDefined();
+    act(() => {
+      dropResign(id, 'g1');
+    });
+    await pass(0);
+    expect(screen.queryByText(/Back to your game|Your turn|Ben/)).toBeNull();
+  });
+});
+
+describe('a page that stopped following the game', () => {
+  it('says so, leads Home and disables what it cannot send', () => {
+    open();
+    connect(state());
+    act(() => {
+      socket().drop(4000);
+    });
+    expect(screen.getByText('This game stopped on this page')).toBeDefined();
+    expect(button('Home')).not.toBeNull();
+    expect(button('Try now')).toBeNull();
+    expect(button(/^Draw pile/)!.disabled).toBe(true);
+    press('Game menu');
+    expect(button('Resign')!.disabled).toBe(true);
   });
 });
 
@@ -370,6 +445,14 @@ describe('before the table', () => {
 });
 
 describe('the result without a connection', () => {
+  it('disables rematch before the banner shows', () => {
+    open();
+    connect(state(), over);
+    lose();
+    expect(screen.queryByText(NO_CONNECTION)).toBeNull();
+    expect(button('Rematch Ben')!.disabled).toBe(true);
+  });
+
   it('shows the banner and disables rematch', async () => {
     open();
     connect(state(), over);

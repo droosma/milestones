@@ -7,30 +7,38 @@ const memory = new Map<string, string>();
 
 const prefixOf = (playerId: string): string => `milestones.resign.${playerId}.`;
 
+const dropListeners = new Set<() => void>();
+
 function storedKeys(): string[] {
   try {
-    return Object.keys(localStorage);
+    return [...new Set([...Object.keys(localStorage), ...memory.keys()])];
   } catch {
     return [...memory.keys()];
   }
 }
 
 function read(key: string): string | null {
+  const unstored = memory.get(key);
+  if (unstored !== undefined) return unstored;
   try {
     return localStorage.getItem(key);
   } catch {
-    return memory.get(key) ?? null;
+    return null;
   }
 }
 
-function write(key: string, value: string | null): void {
+function store(key: string, value: string | null): void {
+  memory.delete(key);
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    if (value === null) memory.delete(key);
-    else memory.set(key, value);
+    if (value !== null) memory.set(key, value);
   }
+}
+
+function write(key: string, value: string | null): void {
+  store(key, value);
   for (const listener of listeners) listener();
 }
 
@@ -40,12 +48,25 @@ export function keepResign(playerId: string, gameId: string): void {
 
 export function dropResign(playerId: string, gameId: string): void {
   const key = prefixOf(playerId) + gameId;
-  if (read(key) !== null) write(key, null);
+  if (read(key) === null) return;
+  write(key, null);
+  for (const listener of dropListeners) listener();
+}
+
+export function onResignDropped(listener: () => void): () => void {
+  dropListeners.add(listener);
+  return () => {
+    dropListeners.delete(listener);
+  };
 }
 
 export function hasKeptResign(playerId: string, gameId: string): boolean {
-  const at = read(prefixOf(playerId) + gameId);
-  return at !== null && Date.now() - Number(at) < KEPT_FOR_MS;
+  const key = prefixOf(playerId) + gameId;
+  const at = read(key);
+  if (at === null) return false;
+  if (Date.now() - Number(at) < KEPT_FOR_MS) return true;
+  store(key, null);
+  return false;
 }
 
 export function keptResigns(playerId: string): string[] {

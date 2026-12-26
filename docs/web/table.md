@@ -255,6 +255,7 @@ own connection. `GameScreen` decides what it says and gives that to every part i
 | a game that opens, without an answer for 3 s | the same                                                              |
 | a resignation waits for the connection       | "You resign as soon as the connection is back", **Undo** and **Home** |
 | back after the banner showed                 | "You are back", for 2 seconds                                         |
+| the page stopped following the game          | "This game stopped on this page" and **Home**, at once                |
 
 On the table the banner lies over the header, left of the menu, so it covers no
 card and nothing moves. The waiting screens, the waiting room of a group and the
@@ -263,7 +264,10 @@ result have it above their content.
 While the banner of a lost connection shows, what needs the server is disabled:
 the piles, **Lay down**, **Discard**, the targets of a hit, **End game**, the
 reactions, **Block**, **Add friend**, **Rematch**, the invites and the buttons of
-the waiting room. You can still select and sort your cards. The turn timer goes
+the waiting room. **Rematch** and **End game** are disabled as soon as the
+connection is lost, before the banner shows. A page that stopped following the
+game, for example because the game is open somewhere else, also disables
+**Resign**. You can still select and sort your cards. The turn timer goes
 on, because the clock of the server does.
 
 A resignation that the server has not confirmed is kept in `localStorage`
@@ -273,7 +277,9 @@ while the game runs and you are in it. A game that is over drops it, and so do
 **Undo** and an error from the server. When you are not on the screen of that
 game, `KeptResigns` (`src/screens/KeptResigns.tsx`) joins it in the background to
 send it. Until then the row of the game on Home and My games says "Resigns when
-you are online".
+you are online". While the list of games is not loaded, Home shows a row "Back to
+your game" for each kept resignation. When a kept resignation is dropped, the
+list of games loads again.
 
 ### Hand-end sheet
 

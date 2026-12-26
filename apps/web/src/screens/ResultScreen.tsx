@@ -370,7 +370,7 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
         <button
           type="button"
           className={styles.rematchButton}
-          disabled={waiting || offline}
+          disabled={waiting || offline || view.connection.you !== 'connected'}
           onClick={() => {
             client.rematch();
           }}
