@@ -115,7 +115,7 @@ function Search({
   race: boolean;
   name: string;
 }): JSX.Element {
-  const { since, offline, missed, match, refused } = useSyncExternalStore(
+  const { since, sinceSetAt, offline, missed, match, refused } = useSyncExternalStore(
     search.subscribe,
     search.state,
   );
@@ -203,7 +203,7 @@ function Search({
         </Found>
       ) : (
         <>
-          <Ring since={since} name={name} />
+          <Ring since={since} sinceSetAt={sinceSetAt} name={name} />
           <p className={styles.news} role="status">
             {offline ? OFFLINE_TEXT : missed && 'Your opponent did not come. We search on'}
           </p>
@@ -220,15 +220,23 @@ function Search({
 }
 
 /** The ring that fills in the minute a search waits, and the time waited. */
-function Ring({ since, name }: { since: number; name: string }): JSX.Element {
+function Ring({
+  since,
+  sinceSetAt,
+  name,
+}: {
+  since: number;
+  sinceSetAt: number;
+  name: string;
+}): JSX.Element {
   const account = useAccount();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
-  }, [since]);
-  const waited = Math.min(LIVE_BOT_AFTER_MS, Math.max(0, now - since));
+  }, []);
+  // The last tick can be older than the message that set `since`.
+  const waited = Math.min(LIVE_BOT_AFTER_MS, Math.max(now, sinceSetAt) - since);
   const seconds = Math.floor(waited / 1000);
 
   return (
