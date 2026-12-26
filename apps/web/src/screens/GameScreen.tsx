@@ -91,8 +91,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     view.lastEvent !== null;
   const phase = useNoticePhase(!answered || lost, answered ? NOTICE_AFTER_MS : OPENING_AFTER_MS);
   const resigning = view.connection.resignKept === true;
-  const stopped =
-    view.connection.stopped === true && (client.dealt() || client.refusal() === null);
+  const stopped = view.connection.stopped === true && (client.dealt() || client.refusal() === null);
   const notice: Notice = {
     phase: stopped ? 'stopped' : resigning && lost ? 'offline' : phase,
     resigning,
