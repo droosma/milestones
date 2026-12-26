@@ -41,6 +41,7 @@ import { WaitingRoom } from './WaitingRoom';
 import { PileTable } from './pileup/PileTable';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
+import { NO_PASS_ON } from './modes';
 import { MilestoneTable, type TableProps } from './table/MilestoneTable';
 import { ReactionPopups } from './table/ReactionPopups';
 import { TableFrame } from './table/TableScreen';
@@ -179,6 +180,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         joined={client.joined()}
         severalDays={client.severalDays()}
         race={client.race()}
+        passOn={client.passOn()}
         error={view.lastEvent}
         refusal={client.refusal()}
       />,
@@ -337,6 +339,7 @@ function Waiting(props: {
   joined: boolean;
   severalDays: boolean;
   race: boolean;
+  passOn: boolean;
   error: string | null;
   refusal: string | null;
 }): JSX.Element {
@@ -381,18 +384,23 @@ function Waiting(props: {
       }),
     });
   // A live game that is not a race does not name its mode here.
-  const name = (race || relaxed) && (
-    <p className={styles.hint}>
-      {mode !== undefined ? (
-        <GameName mode={mode} race={race} anytime={relaxed} />
-      ) : (
-        <>
-          {race && 'Race'}
-          {race && relaxed && ' · '}
-          {relaxed && <AnytimeTag />}
-        </>
+  const name = (
+    <>
+      {(race || relaxed) && (
+        <p className={styles.hint}>
+          {mode !== undefined ? (
+            <GameName mode={mode} race={race} anytime={relaxed} />
+          ) : (
+            <>
+              {race && 'Race'}
+              {race && relaxed && ' · '}
+              {relaxed && <AnytimeTag />}
+            </>
+          )}
+        </p>
       )}
-    </p>
+      {!props.passOn && <p className={styles.hint}>{NO_PASS_ON}</p>}
+    </>
   );
 
   if (sent !== null && props.waitingFor === null) {

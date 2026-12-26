@@ -1,8 +1,7 @@
 # Milestones web app: Pile-up
 
-The table of a Pile-up game (`pileup`), the sheet after a hand and the result.
-The rules are in [DESIGN.md](../../DESIGN.md#pile-up). Home does not offer the
-mode yet.
+Starting a Pile-up game (`pileup`), its table, the sheet after a hand, the
+rules and the result. The rules are in [DESIGN.md](../../DESIGN.md#pile-up).
 
 ## Parts
 
@@ -11,10 +10,40 @@ mode yet.
 | `src/data/pileGame.ts`   | the table part over `gameConnection.ts` and the status line   |
 | `src/screens/pileup/`    | the table, the other players, the hand, the cards, the colors |
 | `src/data/pileScenes.ts` | made-up tables for the preview route                          |
+| `src/data/passOn.ts`     | the remembered choice to pass on draw cards                   |
 
 `GameScreen` draws `PileTable` when the view of the game has the profile
 `pileup`. The table uses the [shared table context](data.md#shared-table-context)
 for the menu, the turn timer, the claim and the connection banner.
+
+## Starting a game
+
+[Home](finding.md#home) offers Pile-up as its fourth mode, for 2 to 6 players
+and against 1 to 5 bots. While it is selected, **Race** says "One hand: whoever
+is out of cards first wins. No points." and the switch **Pass on draw cards** is
+there too: "Answer a +2 or +4 with your own: the next player takes them all". It
+is on at first and stored on this device (`milestones.passOn`).
+
+When it is off, each request for a new game of Pile-up sends `passOn: false`:
+against bots, by link, for a group and with invites, also from the Friends page.
+A search for a stranger sends no option, so **Find an opponent** says "Against
+strangers draw cards can be passed on". The same holds for the bot that a live
+search starts when nobody is there.
+
+The wait for a friend, the [waiting room](groups.md) and the menu of the table
+say "Draw cards cannot be passed on" when it is off.
+
+The length on Home, about 60 minutes, comes from simulated games of the Normal
+bot: a game of two to 500 points takes about 620 turns, at the 6 seconds per
+turn that the 12 minutes of Express stand for. A race takes about 30 turns.
+
+## Rules
+
+`src/screens/pileup/PileRules.tsx` holds **How to play** and the deck with what
+each card does. **How to play** in the menu of the table opens it in a sheet over
+the game, so the game stays open. The [cards page](cards.md) of the mode is
+`#/cards?mode=pileup`, which exists in a production build too. The preview
+gallery `#/cards` has the same section.
 
 ## Layout
 

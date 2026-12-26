@@ -141,6 +141,7 @@ export type ConnectedGame = {
   severalDays(): boolean;
   /** True for a race, once the server said so. */
   race(): boolean;
+  passOn(): boolean;
   /** The waiting room of a group as the server sent it last, or null. */
   room(): RoomMessage | null;
   /** Starts the game or changes the seats of the waiting room. */
@@ -225,6 +226,7 @@ export function createGameConnection<Part extends TablePart>(
   let bot = isBotGame(gameId); // confirmed by `joined`
   let relaxed = false; // said by `joined`
   let race = false; // said by `joined`
+  let passOn = true;
   let errorText: string | null = null;
   let refusal: ErrorCode | null = null;
   let sawPlay = false; // some state showed the game in play
@@ -315,6 +317,7 @@ export function createGameConnection<Part extends TablePart>(
         opponentName = message.opponentName;
         relaxed = message.relaxed === true;
         race = message.race === true;
+        passOn = message.passOn !== false;
         if (message.opponentBot) {
           bot = true;
           rememberBotGame(gameId);
@@ -471,6 +474,7 @@ export function createGameConnection<Part extends TablePart>(
     joined: () => everJoined,
     severalDays: () => relaxed,
     race: () => race,
+    passOn: () => passOn,
     room: () => room,
     manage(intent) {
       if (send(intent)) notify();

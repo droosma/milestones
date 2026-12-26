@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { type Card as DeckCard, type Face, type Side, createDeck } from '@milestones/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { cardLabel } from '../cards/Card';
 import { CardsScreen } from './CardsScreen';
+import { PileRulesScreen } from './pileup/PileRules';
 
 afterEach(cleanup);
 
@@ -79,4 +80,21 @@ describe('CardsScreen', () => {
     expect(counts.get('wild 12, flip card')).toBe(1);
     expect(counts.get('wild, flip card')).toBe(1);
   });
+
+  it.each([CardsScreen, PileRulesScreen])(
+    'shows the deck of Pile-up with what each card does (%o)',
+    (Screen) => {
+      render(<Screen />);
+      const lists = screen.getAllByRole('list');
+      const cards = within(lists.at(-1)!)
+        .getAllByRole('listitem')
+        .map((card) => card.textContent);
+
+      expect(screen.getByRole('heading', { name: 'How to play' })).toBeDefined();
+      expect(cards).toHaveLength(6);
+      expect(cards.join()).toContain('Numbers 0 to 9 · 76 cards');
+      expect(cards.join()).toContain('Wild +4 · 4 cards');
+      expect(cards.join()).toContain('+2 · 8 cards');
+    },
+  );
 });

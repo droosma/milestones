@@ -76,8 +76,8 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
 export function TableMenu(props: {
   waits?: boolean | undefined;
   severalDays?: boolean | undefined;
-  /** How the table's game counts, where it counts. */
-  help?: ReactNode;
+  /** What the table's mode adds: how its game counts, or its rules. */
+  help?: ReactNode | ((classes: { note: string; item: string }) => ReactNode);
 }): JSX.Element {
   const client = useContext(TableContext);
   const offline = useOffline();
@@ -143,7 +143,9 @@ export function TableMenu(props: {
           >
             Home
           </button>
-          {props.help}
+          {typeof props.help === 'function'
+            ? props.help({ note: styles.note!, item: styles.menuItem! })
+            : props.help}
           <SoundSwitch className={`${styles.menuItem} ${styles.switch}`} track={styles.track!} />
           {reactions && (
             <button

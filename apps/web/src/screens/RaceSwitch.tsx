@@ -1,36 +1,21 @@
-import { useId } from 'react';
 import type { JSX } from 'react';
 
+import type { ModeId } from '@milestones/engine';
+
 import { raceSwitch } from '../data/race';
-import { RACE_LINE } from './modes';
-import styles from './RaceSwitch.module.css';
+import { raceLine } from './modes';
+import { OptionSwitch } from './OptionSwitch';
 
 /** The switch that makes the next game a race, with what that means. */
-export function RaceSwitch({ disabled }: { disabled?: boolean }): JSX.Element {
+export function RaceSwitch(props: { mode?: ModeId; disabled?: boolean }): JSX.Element {
   const on = raceSwitch.use();
-  const id = useId();
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-labelledby={`${id}-name`}
-      aria-describedby={`${id}-line`}
-      className={styles.race}
-      disabled={disabled}
-      onClick={() => {
-        raceSwitch.set(!on);
-      }}
-    >
-      <span className={styles.text}>
-        <span className={styles.name} id={`${id}-name`}>
-          Race
-        </span>
-        <span className={styles.line} id={`${id}-line`}>
-          {RACE_LINE}
-        </span>
-      </span>
-      <span className={styles.track} aria-hidden="true" />
-    </button>
+    <OptionSwitch
+      name="Race"
+      line={raceLine(props.mode)}
+      on={on}
+      set={raceSwitch.set}
+      disabled={props.disabled}
+    />
   );
 }

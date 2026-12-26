@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 
 import { useAccount } from '../data/account';
 import { TOO_MANY_GAMES, savedBotLevel } from '../data/friendGame';
@@ -65,7 +65,7 @@ function useVisible(): boolean {
  *  docs/design/Searching.dc.html and MatchFound.dc.html. `onLeft` says that the
  *  player left the page while it searched. */
 export function SearchScreen(props: {
-  mode: ProfileId;
+  mode: ModeId;
   race: boolean;
   onLeft: () => void;
   /** Lets a test pass a fake socket. */
@@ -111,7 +111,7 @@ function Search({
   name,
 }: {
   search: LiveSearch;
-  mode: ProfileId;
+  mode: ModeId;
   race: boolean;
   name: string;
 }): JSX.Element {

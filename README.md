@@ -10,6 +10,8 @@ each one a combination of sets and runs to lay down.
   milestones.
 - **Flip**: a double-sided deck. Discarding a flip card turns the whole game
   over to the wild side, where every number is any color.
+- **Pile-up**: match the color or number and be the first without cards. A +2
+  or +4 can be passed on with your own draw card.
 
 ## How to play
 

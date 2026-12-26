@@ -6,6 +6,7 @@ import type { ModeId } from '@milestones/engine';
 import { AlreadyInvited, type Pace } from '@milestones/protocol';
 
 import { apiFetch, isSignedOut } from './api';
+import { passOnBody } from './passOn';
 
 /** How long the server keeps an invite open (docs/server.md, Game invites). */
 export const INVITE_TTL_MS = 10 * 60 * 1000;
@@ -36,6 +37,7 @@ export async function sendInvite(
         friendshipId,
         ...(pace === 'relaxed' && { pace }),
         ...(race && { race }),
+        ...passOnBody(mode),
       }),
     });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };

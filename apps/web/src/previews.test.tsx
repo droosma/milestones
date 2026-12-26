@@ -47,6 +47,12 @@ describe('without previews', () => {
     });
   });
 
+  it('keeps the rules of Pile-up', async () => {
+    renderApp('#/cards?mode=pileup');
+    expect(await screen.findByRole('heading', { name: 'How to play' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Card faces' })).toBeNull();
+  });
+
   it('keeps the game, games, profile and sign-in routes', () => {
     expect(parseRoute('#/game/abc')).toEqual({ screen: 'game', gameId: 'abc' });
     expect(parseRoute('#/games')).toEqual({ screen: 'games' });

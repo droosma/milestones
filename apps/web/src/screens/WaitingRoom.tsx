@@ -17,7 +17,7 @@ import dialog from '../ui/Dialog.module.css';
 import { useSheetFocus } from '../ui/useSheetFocus';
 import { EndGameButton } from './EndGameButton';
 import { GameName } from './GameName';
-import { LEVELS } from './modes';
+import { LEVELS, NO_PASS_ON } from './modes';
 import styles from './WaitingRoom.module.css';
 
 const SHARED = {
@@ -121,6 +121,7 @@ export function WaitingRoom(props: {
         {room.pace === 'live' &&
           ` · ${PACE_TEXT.live} · ${turnSecondsOf(room.mode)} seconds per turn`}
       </p>
+      {room.passOn === false && <p className={styles.hint}>{NO_PASS_ON}</p>}
       <ul className={styles.seats} aria-label="Seats">
         {room.seats.map((seat, index) => {
           const name = seat.name ?? 'Player';

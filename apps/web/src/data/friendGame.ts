@@ -1,10 +1,11 @@
 // A game with a friend: the name rule of a display name, and the request that
 // creates a game on the server.
 
-import { BOT_LEVELS, type BotLevel, type ProfileId } from '@milestones/engine';
+import { BOT_LEVELS, type BotLevel, type ModeId } from '@milestones/engine';
 import { AlreadyInvited, type Pace, PlayerName } from '@milestones/protocol';
 
 import type { LinkWords } from '../router';
+import { passOnBody } from './passOn';
 import { apiFetch, isSignedOut, NO_CONNECTION } from './api';
 
 /** The limit of open games (DESIGN.md 2). */
@@ -90,7 +91,7 @@ export function rememberBotLevel(level: BotLevel): void {
  *  one the second seat is for whoever opens the link, at `pace`. With `race`
  *  the game is a race. */
 export async function createGame(
-  mode: ProfileId,
+  mode: ModeId,
   level?: BotLevel,
   pace?: Pace,
   race?: boolean,
@@ -106,6 +107,7 @@ export async function createGame(
         level,
         ...(pace === 'relaxed' && { pace }),
         ...(race && { race }),
+        ...passOnBody(mode),
       }),
     });
     if (isSignedOut(response)) {
@@ -128,7 +130,7 @@ export async function createGame(
 
 /** A game for a group: `seats` of 3 or more. */
 export type GroupChoice = {
-  mode: ProfileId;
+  mode: ModeId;
   seats: number;
   friendshipIds?: string[];
   bots?: BotLevel[];
@@ -181,6 +183,7 @@ export async function createGroup({
         bots,
         ...(pace === 'relaxed' && { pace }),
         ...(race && { race }),
+        ...passOnBody(mode),
       }),
     });
     if (isSignedOut(response)) return { ok: false, reason: 'signed-out' };
