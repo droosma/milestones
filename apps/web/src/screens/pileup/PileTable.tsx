@@ -17,6 +17,7 @@ import { ClaimTimeout } from '../table/ClaimTimeout';
 import { ConnectionBanner } from '../table/ConnectionBanner';
 import { useHandOrder } from '../table/handOrder';
 import { ReactionButton } from '../table/ReactionButton';
+import tableStyles from '../table/Table.module.css';
 import { TableMenu } from '../table/TableMenu';
 import { TurnTimer } from '../table/TurnTimer';
 import { COLOR_NAME, ColorChoice } from './ColorChoice';
@@ -198,7 +199,9 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
             )}
           </p>
         </div>
-        <div className={compact === 0 ? styles.column : `${styles.column} ${styles.smallRing}`}>
+        <div
+          className={compact === 0 ? styles.column : `${styles.column} ${tableStyles.smallRing}`}
+        >
           {!over && <TurnTimer />}
           {penalty !== null && (
             <strong

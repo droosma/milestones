@@ -150,15 +150,6 @@
   gap: 4px;
 }
 
-/* The text of the turn ring of a low phone, which is smaller than 92 px. */
-.smallRing {
-  --ring-seconds: 20px;
-  --ring-urgent: 22px;
-  --ring-label: 10px;
-  --ring-mark-text: 11px;
-  --ring-mark-padding: 2px;
-}
-
 .drawPile {
   position: relative;
   box-sizing: border-box;
