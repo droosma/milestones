@@ -47,6 +47,8 @@ export type LiveMatch = {
 export type LiveSearchState = {
   /** When the search started, on the clock of this device. */
   since: number;
+  /** When `since` was set: the clock is at least this far. */
+  sinceSetAt: number;
   /** The connection was lost and is not back yet. */
   offline: boolean;
   /** The last opponent did not come. */
@@ -122,8 +124,13 @@ export function createLiveSearch(options: {
   const left = new Set<string>();
   let leftAt = -Infinity;
 
+  /** The start of a search that already waited `waitedMs`. */
+  const startedAgo = (waitedMs: number): Pick<LiveSearchState, 'since' | 'sinceSetAt'> => {
+    const now = Date.now();
+    return { since: now - waitedMs, sinceSetAt: now };
+  };
   const fresh = (): LiveSearchState => ({
-    since: Date.now(),
+    ...startedAgo(0),
     offline: false,
     missed: false,
     match: null,
@@ -211,7 +218,7 @@ export function createLiveSearch(options: {
         // After a match: the other player did not join it.
         const missed = state.missed || state.match !== null;
         letGo();
-        update({ since: Date.now() - message.waitedMs, offline: false, missed, match: null });
+        update({ ...startedAgo(message.waitedMs), offline: false, missed, match: null });
         break;
       }
       case 'matched':

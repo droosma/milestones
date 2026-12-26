@@ -326,16 +326,27 @@ describe('the search for a live game', () => {
   });
 
   it('says that the connection dropped, and connects again', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
     await open();
     search().receive({ type: 'searching', waitedMs: 0 });
     search().drop();
     expect(text()).toContain('The connection dropped. We connect again.');
     await pass(500);
     expect(searches()).toHaveLength(2);
-    vi.advanceTimersByTime(20);
+    // The message arrives between two ticks of the ring.
+    vi.setSystemTime(Date.now() + 100);
+    const changes = new MutationObserver(() => {});
+    changes.observe(screen.getByRole('timer'), {
+      subtree: true,
+      characterData: true,
+      characterDataOldValue: true,
+    });
     search().receive({ type: 'searching', waitedMs: 7000 });
     expect(text()).not.toContain('The connection dropped');
     expect(screen.getByRole('timer').textContent).toBe('0:07');
+    // Also not for one render on the way.
+    expect(changes.takeRecords().map(({ oldValue }) => oldValue)).not.toContain('06');
   });
 
   it('connects again when the browser goes offline, and keeps the search', async () => {
