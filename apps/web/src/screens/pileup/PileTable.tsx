@@ -107,6 +107,7 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
     client.play(card.id, { color, call: canCall && calling });
     setSelectedId(null);
     setChoosing(false);
+    setCalling(false);
   };
   const play = (card: PileCard): void => {
     setSelectedId(card.id);
@@ -269,7 +270,10 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
                   client.catch();
                 }}
               >
-                Catch! {firstName(view.opponents[view.exposed - 1]!.name)}
+                Catch!{' '}
+                <span className={styles.caught}>
+                  {firstName(view.opponents[view.exposed - 1]!.name)}
+                </span>
               </button>
             )}
             {faces ? (
@@ -286,8 +290,8 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
               <button
                 type="button"
                 className={styles.button}
-                onClick={() => {
-                  client.keep();
+                onClick={(event) => {
+                  if (event.detail <= 1) client.keep();
                 }}
               >
                 Keep it
