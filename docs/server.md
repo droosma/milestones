@@ -1164,7 +1164,6 @@ plain move and whether a turn ended.
 - The [Anytime search](#searches) and the [live search](#live-searches), with
   its bot, take the mode. Such a game always allows passing on.
 - `lastHandEnd` and `lastMoves` of [`state`](#state) work as in the other modes.
-- The web app has no Pile-up table yet and drops its `state` messages.
 
 ## Storage of `GameRoom`
 

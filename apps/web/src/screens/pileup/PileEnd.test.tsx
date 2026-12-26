@@ -168,6 +168,13 @@ describe('the end of a hand', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('keeps Next hand outside the list of players, which scrolls', () => {
+    open(NEXT, { lastHandEnd: HAND_END });
+    const sheet = screen.getByRole('dialog');
+    const list = within(sheet).getByRole('list');
+    expect(list.contains(within(sheet).getByRole('button', { name: 'Next hand' }))).toBe(false);
+  });
+
   it('shows the sheet again after a reload, from the state of the join', () => {
     open(NEXT, { lastHandEnd: HAND_END });
     expect(screen.getByRole('dialog', { name: 'Mira won the hand' })).toBeDefined();

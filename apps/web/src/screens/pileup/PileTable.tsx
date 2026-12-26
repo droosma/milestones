@@ -198,7 +198,7 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
             )}
           </p>
         </div>
-        <div className={styles.column}>
+        <div className={compact === 0 ? styles.column : `${styles.column} ${styles.smallRing}`}>
           {!over && <TurnTimer />}
           {penalty !== null && (
             <strong

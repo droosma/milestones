@@ -108,6 +108,24 @@ export const PILE_SCENES: Record<string, () => PileTableView> = {
         ],
       },
     }),
+  duel: () =>
+    scene({
+      opponents: players(1).map((player) => ({ ...player, bot: true })),
+      step: 'done',
+      turn: 1,
+      playable: [],
+    }),
+  sixhand: () =>
+    scene({
+      opponents: players(5),
+      handSummary: {
+        handNumber: 1,
+        wentOut: 1,
+        scored: 125,
+        starter: 1,
+        held: Array.from({ length: 6 }, () => ({ numbers: 12, twenties: 1, fifties: 1 })),
+      },
+    }),
   result: () => scene({ opponents: players(1), winner: 0 }),
   group: () => scene({ winner: 0 }),
   six: () =>

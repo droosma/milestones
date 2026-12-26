@@ -435,11 +435,11 @@
   justify-content: center;
   flex-shrink: 0;
   box-sizing: border-box;
-  padding: var(--space-2);
+  padding: var(--ring-mark-padding, var(--space-2));
   border: 3px solid var(--color-surface);
   border-radius: 50%;
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--ring-mark-text, 13px);
   font-weight: 600;
   text-align: center;
 }
@@ -462,7 +462,7 @@
 
 .timerUrgent .timerSeconds {
   color: var(--color-gold-bright);
-  font-size: 30px;
+  font-size: var(--ring-urgent, 30px);
 }
 
 /* The time is over and the game waits: calm, no alarm colour. */
@@ -492,13 +492,13 @@
 .timerSeconds {
   font-family: var(--font-heading);
   font-weight: 700;
-  font-size: 24px;
+  font-size: var(--ring-seconds, 24px);
   line-height: 1;
 }
 
 .timerLabel {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--ring-label, 12px);
   color: var(--color-gold);
   font-weight: 600;
 }

@@ -12,11 +12,12 @@ const cards = (count: number): string => `${count} ${count === 1 ? 'card' : 'car
 export function Players({ view }: { view: PileTableView }): JSX.Element {
   const forward = view.direction === 1;
   const { wide } = useSizes();
-  const column = wide ? '160px' : '1fr';
+  const alone = view.opponents.length === 1;
+  const column = wide ? (alone ? '320px' : '160px') : '1fr';
   return (
     <div>
       <ul
-        className={styles.players}
+        className={alone ? `${styles.players} ${styles.alone}` : styles.players}
         aria-label="Other players"
         style={{ gridTemplateColumns: `repeat(${view.opponents.length}, minmax(0, ${column}))` }}
       >
@@ -60,21 +61,23 @@ export function Players({ view }: { view: PileTableView }): JSX.Element {
           );
         })}
       </ul>
-      <div
-        className={styles.direction}
-        data-anchor="direction"
-        role="img"
-        aria-label={`Play goes ${forward ? 'left to right' : 'right to left'}`}
-      >
-        <svg
-          viewBox="0 0 100 10"
-          preserveAspectRatio="none"
-          className={forward ? undefined : styles.backward}
-          aria-hidden="true"
+      {!alone && (
+        <div
+          className={styles.direction}
+          data-anchor="direction"
+          role="img"
+          aria-label={`Play goes ${forward ? 'left to right' : 'right to left'}`}
         >
-          <path d="M0 5 H99 M95 1 L99 5 L95 9" vectorEffect="non-scaling-stroke" />
-        </svg>
-      </div>
+          <svg
+            viewBox="0 0 100 10"
+            preserveAspectRatio="none"
+            className={forward ? undefined : styles.backward}
+            aria-hidden="true"
+          >
+            <path d="M0 5 H99 M95 1 L99 5 L95 9" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      )}
     </div>
   );
 }

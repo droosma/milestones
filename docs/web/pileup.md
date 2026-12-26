@@ -57,13 +57,17 @@ The table is as high as the window and does not scroll. From the top:
 
 - the header with the reaction button, the hand number, your points and the menu;
 - the other players in the order of the seats, with their cards and points (no
-  points in a race), and an arrow that shows the direction of play;
+  points in a race), and an arrow that shows the direction of play. With one
+  opponent from the start, the tile is one row and there is no arrow. A group
+  of which two players are left keeps the arrow;
 - the draw pile, the top card of the pile in a ring of the color in play, the
   shape and the name of that color, the turn timer and the penalty (`+6`);
 - the status line, which says the last move in words;
 - the hand, in two rows when there are more than 10 cards on a phone or 24 on a
   wide window;
 - the buttons.
+
+On a low phone the turn ring is smaller than 92 px, and so is its text.
 
 ## Playing
 
@@ -90,6 +94,8 @@ A sheet over the table, over the next hand that is already dealt:
   sum of the numbers. A race shows no points;
 - who starts, and **Next hand**.
 
+The list of players scrolls, so **Next hand** stays in view.
+
 The server says what the cards are worth in `held` of the `handEnded` event. A
 reload shows the sheet again until it is closed. The hand that ends the game has
 no sheet: the [result](result.md#pile-up) shows it.
@@ -106,5 +112,6 @@ See [motion](motion.md#pile-up).
 ## Preview
 
 `#/pileup?scene=<id>` shows a made-up table, for development only. The scenes
-are `turn`, `penalty`, `caught`, `six`, `hand` (the sheet), `result` (two
-players) and `group` (four). Only **Next hand** does something in a preview.
+are `turn`, `penalty`, `caught`, `six`, `duel` (one bot), `hand` (the sheet),
+`sixhand` (the sheet of six players), `result` (two players) and `group` (four).
+Only **Next hand** does something in a preview.
