@@ -153,7 +153,7 @@ describe('Pile-up on Home', () => {
 
 describe('Pile-up in the invite of Friends', () => {
   async function choose(): Promise<void> {
-    await show(<FriendsScreen />);
+    await show(<FriendsScreen />, client({ sendInvite }));
     await press('Invite Ben');
   }
 
