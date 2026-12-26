@@ -680,15 +680,44 @@ const giveBlock = (stub: Group['stub']) =>
     return block.id;
   });
 
+/** Swaps every Block of the draw pile for another card of a hand: a rare deal. */
+const takeBlocksFromDrawPile = (stub: Group['stub']) =>
+  runInDurableObject(stub, async (_room, { storage }) => {
+    const game = (await getGame(storage))!;
+    const { state } = game;
+    const spare = state.players
+      .flatMap(({ hand }) => hand)
+      .filter((card) => card.front.kind !== 'block');
+    const swaps = new Map<number, (typeof spare)[number]>();
+    const drawPile = state.drawPile.map((card) => {
+      if (card.front.kind !== 'block') {
+        return card;
+      }
+      const other = spare.pop()!;
+      swaps.set(other.id, card);
+      return other;
+    });
+    const players = state.players.map((player) => ({
+      ...player,
+      hand: player.hand.map((card) => swaps.get(card.id) ?? card),
+    }));
+    await putGame(storage, { ...game, state: { ...state, drawPile, players } });
+  });
+
 describe('the recap of an Anytime game after a Block', () => {
   it.each([
-    [
-      ['Ana', 'Bo', 'Cy'],
-      ['discarded', 'blocked'],
-    ],
-    [['Ana', 'Bo'], ['discarded']],
-  ])('of %j tells the blocked player %j', async (names, types) => {
+    {
+      names: ['Ana', 'Bo', 'Cy'],
+      types: ['discarded', 'blocked'],
+      deal: 'a random deal',
+    },
+    { names: ['Ana', 'Bo'], types: ['discarded'], deal: 'a random deal' },
+    { names: ['Ana', 'Bo'], types: ['discarded'], deal: 'a Block-free draw pile' },
+  ])('of $names with $deal tells the blocked player $types', async ({ names, types, deal }) => {
     const table = await dealt(names, { pace: 'relaxed' });
+    if (deal !== 'a random deal') {
+      await takeBlocksFromDrawPile(table.stub);
+    }
     const { current } = (await readStorage(table.stub)).game!.state;
     const blocked = (current + 1) % names.length;
     const cardId = await giveBlock(table.stub);
