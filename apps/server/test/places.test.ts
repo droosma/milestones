@@ -7,6 +7,7 @@ import {
   endHand,
   getProfile,
   newGame,
+  newPileGame,
   removePlayer,
 } from '@milestones/engine';
 
@@ -42,6 +43,20 @@ const leaves = (state: GameState, seat: PlayerIndex) => {
 };
 
 describe('places', () => {
+  it('puts the winner of Pile-up first, then orders by points', () => {
+    const dealt = newPileGame('places', 0, { players: 4 });
+    const points = [100, 300, 520, 300];
+
+    const order = places({
+      ...dealt,
+      players: dealt.players.map((player, seat) => ({ ...player, points: points[seat]! })),
+      status: 'finished',
+      winner: 0,
+    });
+
+    expect(order).toEqual([1, 3, 2, 3]);
+  });
+
   it('puts the winner first, then orders by milestones and then points', () => {
     const state = table([at(3, 10), at(5, 40), at(2, 90), at(5, 20), at(2, 0)], { winner: 2 });
 

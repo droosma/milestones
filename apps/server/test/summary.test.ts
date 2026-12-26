@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type GameEvent,
+  type PileEvent,
   type PlayerIndex,
   applyAction,
   chooseAction,
@@ -325,6 +326,56 @@ describe('summarize', () => {
     const seats = summarize(log);
     expect(seats.map((seat) => seat.penalty)).toEqual(state.players.map((p) => p.penalty));
     expect(seats.map((seat) => seat.hands)).toEqual([state.handNumber, state.handNumber]);
+  });
+});
+
+describe('summarize a game of Pile-up', () => {
+  const played = (player: PlayerIndex): PileEvent => ({
+    type: 'played',
+    player,
+    cardId: 1,
+    face: { kind: 'number', color: 'amber', value: 5 },
+    color: 'amber',
+  });
+  const turnEnded = (player: PlayerIndex): PileEvent => ({ type: 'turnEnded', player });
+  const drew = (player: PlayerIndex, reason: 'penalty' | 'caught'): PileEvent => ({
+    type: 'drewCards',
+    player,
+    count: 2,
+    reason,
+    cardIds: [2, 3],
+  });
+  const pile = (at: number, seat: PlayerIndex, intent: Intent, events: PileEvent[]): Logged => ({
+    at,
+    entry: { type: 'move', seat, intent, events },
+  });
+  const play: Intent = { type: 'play', cardId: 1 };
+
+  it('counts the turns and the hands, without milestones or penalty', () => {
+    const seats = summarizeSeats(
+      [
+        deal(0),
+        pile(1000, 0, play, [played(0), turnEnded(0)]),
+        pile(1500, 2, { type: 'catch' }, [{ type: 'caught', player: 0, by: 2 }, drew(0, 'caught')]),
+        pile(4000, 1, play, [played(1), turnEnded(1), drew(2, 'penalty'), turnEnded(2)]),
+        pile(6000, 0, play, [
+          played(0),
+          { type: 'wentOut', player: 0 },
+          turnEnded(0),
+          { type: 'handEnded', handNumber: 1, wentOut: 0, scored: 40 },
+          { type: 'handStarted', handNumber: 2, starter: 1 },
+        ]),
+        pile(6700, 1, play, [played(1), turnEnded(1)]),
+      ],
+      3,
+    );
+
+    const hand = { hands: 1, milestones: 0, penalty: 0 };
+    expect(seats).toMatchObject([
+      { ...hand, turnMs: [1000, 2000] },
+      { ...hand, turnMs: [3000, 700] },
+      { ...hand, turnMs: [] },
+    ]);
   });
 });
 
