@@ -404,6 +404,12 @@ describe.each([2, 4])('a game of Pile-up of %i', (players) => {
     ]);
   });
 
+  it('says who went out in each hand, also for a hand with no points', () => {
+    const scoreless = [deal(0), hand(1000, 0, 0), hand(3000, last, 0)];
+
+    expect(recordOf(scoreless, players).handWinners).toEqual([0, last]);
+  });
+
   it('gives a race no points', () => {
     const race = [deal(0), hand(1000, last, 0)];
 

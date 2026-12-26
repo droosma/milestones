@@ -224,7 +224,9 @@ function kpisOf(
   const average =
     turnMs.length === 0 ? null : turnMs.reduce((sum, ms) => sum + ms, 0) / turnMs.length;
   const mine = message.handPenalties.map((hand) => hand[me]!);
-  const won = race ? Number(winner) : mine.filter((points) => points > 0).length;
+  const won = race
+    ? Number(winner)
+    : (message.handWinners ?? []).filter((seat) => seat === me).length;
   return [
     // A turn of days has no useful time in seconds.
     ...(relaxed ? [] : [{ label: 'Avg turn', value: formatTurnTime(average) }]),

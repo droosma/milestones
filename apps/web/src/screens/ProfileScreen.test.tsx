@@ -96,6 +96,19 @@ describe('ProfileScreen', () => {
     ]);
   });
 
+  it.each([
+    [{ games: 7, wins: 4, losses: 3 }, ['Pile-up4 W · 3 L7 games']],
+    [{ games: 0, wins: 0, losses: 0 }, []],
+  ])('shows a line for Pile-up only after a game of it: %o', async (pileup, lines) => {
+    const stats = await fakeStats();
+    await renderProfileRoute({
+      stats: statsClient(async () => ({ ...stats, modes: { ...stats.modes, pileup } })),
+    });
+    await screen.findByRole('region', { name: 'Modes' });
+
+    expect(texts('Modes', 'li').slice(3)).toEqual(lines);
+  });
+
   it('shows how the player finishes games, without a score', async () => {
     await renderProfileRoute();
     const region = await screen.findByRole('region', { name: 'Finishing games' });
