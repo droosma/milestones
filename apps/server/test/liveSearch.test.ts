@@ -197,6 +197,34 @@ describe('the upgrade of a live search', () => {
   });
 });
 
+describe('a search for Pile-up', () => {
+  it('gets one live game with a stranger', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    const first = await waits(ana!, 'mode=pileup');
+    await waits(bo!, 'mode=pileup');
+
+    const { gameId } = await matched(first);
+
+    expect(await roomOf(gameId)).toMatchObject({ mode: 'pileup' });
+    expect(await seated(gameId)).toEqual([ana!.id, bo!.id]);
+  });
+
+  it('gets the bot after 60 seconds, with passing on', async () => {
+    const [ana] = await players('Ana');
+    const client = await waits(ana!, 'mode=pileup');
+    await alarmAt(START + 60_000);
+    advance(60_000);
+    await alarm();
+
+    const reply = await matched(client);
+
+    expect(reply).toMatchObject({ bot: true, level: 'normal' });
+    const room = await roomOf(reply.gameId);
+    expect(room).toMatchObject({ mode: 'pileup' });
+    expect(room.passOn).toBeUndefined();
+  });
+});
+
 describe('two searches', () => {
   it('get one live game, which is dealt when both joined', async () => {
     const { ana, bo, first, second, gameId } = await pair();

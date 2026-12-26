@@ -2,7 +2,13 @@
 // and what such a room asks about its seats. Pure: the room does the I/O.
 
 import type { BotLevel, PlayerIndex } from '@milestones/engine';
-import { activeSeats, getProfile, rankPlaces } from '@milestones/engine';
+import {
+  activeSeats,
+  getProfile,
+  pileActiveSeats,
+  pilePoints,
+  rankPlaces,
+} from '@milestones/engine';
 import { nextBotName, type ServerMessage } from '@milestones/protocol';
 
 import { JOIN_TIMEOUT_MS, RELAXED_INVITE_TTL_MS, inviteTtlMs } from './clock.js';
@@ -76,15 +82,17 @@ export function waitingRoom(
 }
 
 /** The place of each seat of a finished game: the winner first, then by
- *  milestones and then points; in Pile-up by points. Equal seats share a
- *  place. */
+ *  milestones and then points. In Pile-up by points, the most first; in a race
+ *  by the points left in the hand, the fewest first, and who left comes last.
+ *  Equal seats share a place. */
 export function places(state: AnyState): number[] {
   if (!('profileId' in state)) {
+    const stayed = pileActiveSeats(state);
     return rankPlaces(
-      state.players.map(({ points }, seat) => ({
+      state.players.map(({ hand, points }, seat) => ({
         winner: seat === state.winner,
-        milestone: points,
-        penalty: 0,
+        milestone: state.race ? Number(stayed.includes(seat as PlayerIndex)) : points,
+        penalty: state.race ? hand.reduce((sum, card) => sum + pilePoints(card.face), 0) : 0,
       })),
     );
   }

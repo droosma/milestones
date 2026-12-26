@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type GameState,
+  type PileState,
   type PlayerIndex,
+  createPileDeck,
   endHand,
   getProfile,
   newGame,
@@ -42,7 +44,36 @@ const leaves = (state: GameState, seat: PlayerIndex) => {
   return removed.value.state;
 };
 
+/** A finished race that seat 0 won; the others hold these numbers. */
+function pileRace(players: number): PileState {
+  const dealt = newPileGame('places', 0, { players, race: true });
+  const card = (value: number) =>
+    createPileDeck().find(({ face }) => face.kind === 'number' && face.value === value)!;
+  const hands = [[], [card(9)], [card(2)], [card(4), card(5)]];
+  return {
+    ...dealt,
+    players: dealt.players.map((player, seat) => ({ ...player, hand: hands[seat]! })),
+    status: 'finished',
+    winner: 0,
+  };
+}
+
 describe('places', () => {
+  it.each([
+    [2, [1, 2]],
+    [4, [1, 3, 2, 3]],
+  ])('places a Pile-up race of %i by the points left in the hand', (players, expected) => {
+    expect(places(pileRace(players))).toEqual(expected);
+  });
+
+  it('places who left a Pile-up race last, although their hand is gone', () => {
+    const state = pileRace(4);
+    const [first, second, third, fourth] = state.players;
+    const gone = { ...state, players: [first!, { ...second!, hand: [] }, third!, fourth!] };
+
+    expect(places({ ...gone, active: [0, 2, 3] })).toEqual([1, 4, 2, 3]);
+  });
+
   it('puts the winner of Pile-up first, then orders by points', () => {
     const dealt = newPileGame('places', 0, { players: 4 });
     const points = [100, 300, 520, 300];

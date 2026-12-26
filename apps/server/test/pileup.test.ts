@@ -14,7 +14,7 @@ import {
   newPileGame,
   pileViewFor,
 } from '@milestones/engine';
-import type { ServerMessage } from '@milestones/protocol';
+import type { MyGames, PlayerStats, ServerMessage } from '@milestones/protocol';
 
 import { bot, playBot } from '../src/bot.js';
 import { BOT_DELAY_MS } from '../src/clock.js';
@@ -22,6 +22,7 @@ import { EXPOSED_BOT_DELAY_MS } from '../src/play.js';
 import { replay } from '../src/replay.js';
 import { type StoredGame, getGame, getRoom, listEvents, putGame } from '../src/storage.js';
 import { ORIGIN, START, type SignedIn, connectAs, setClock, signIn } from './helpers.js';
+import { saveRows, statsGame } from './statsGames.js';
 
 let now = START;
 const advance = (ms: number) => setClock((now += ms));
@@ -226,6 +227,10 @@ describe('a whole game of Pile-up', () => {
     const table = await seated(['Ana'], {}, 1);
     const state = await playOut(table);
     expect(state.players[state.winner!]!.points).toBeGreaterThanOrEqual(500);
+    const { handPenalties } = await until(Object.values(table.clients)[0]!, 'gameOver');
+    expect(
+      state.players.map((_, seat) => handPenalties.reduce((sum, h) => sum + h[seat]!, 0)),
+    ).toEqual(state.players.map((player) => player.points));
     await expectReplay(table.gameId);
   }, 120_000);
 
@@ -234,6 +239,8 @@ describe('a whole game of Pile-up', () => {
     const state = await playOut(table);
     expect(state.passOn).toBe(false);
     expect(state.players).toHaveLength(4);
+    const { places } = await until(Object.values(table.clients)[0]!, 'gameOver');
+    expect(places![state.winner!]).toBe(1);
     await expectReplay(table.gameId);
   }, 120_000);
 });
@@ -334,6 +341,24 @@ describe('what a reconnect tells', () => {
       { type: 'turnEnded', player: 2 },
       { type: 'drewCards', player: 0, count: 2, reason: 'penalty' },
       { type: 'turnEnded', player: 0 },
+    ]);
+  });
+
+  it('has the moves of the other one of two since the own turn', async () => {
+    const { gameId, players, clients } = await seated(['Ana', 'Bo'], { pace: 'relaxed' });
+    await arrange(gameId, [
+      [num('amber', 1), ...filler],
+      [num('amber', 2), num('teal', 3), num('teal', 4)],
+    ]);
+    await move(clients, 0, { type: 'play', cardId: await idOf(gameId, 0, 'number') });
+    const cardId = await idOf(gameId, 1, 'number');
+    await move(clients, 1, { type: 'play', cardId });
+
+    const { lastMoves } = await rejoin(gameId, players[0]!);
+
+    expect(lastMoves).toEqual([
+      { type: 'played', player: 1, cardId, face: num('amber', 2), color: 'amber' },
+      { type: 'turnEnded', player: 1 },
     ]);
   });
 
@@ -528,5 +553,60 @@ describe('making a game', () => {
     const client = await connectAs(gameId, ana);
     client.join();
     expect(await until(client, 'room')).toMatchObject({ mode: 'pileup', passOn: false });
+  });
+});
+
+/** A won Express game of two hands with milestones, penalty points and hits. */
+const melded = ({ id }: SignedIn) =>
+  statsGame(
+    id,
+    {
+      mode: 'express',
+      won: true,
+      startedFirst: true,
+      endReason: 'completed',
+      bot: false,
+      relaxed: false,
+      summary: {
+        hands: 2,
+        milestones: 1,
+        penalty: 30,
+        hits: 4,
+        blocksPlayed: 0,
+        blocksReceived: 0,
+        timeouts: 0,
+        drops: 0,
+        reconnects: 0,
+        turnMs: [],
+      },
+    },
+    START - 1000,
+  );
+
+describe('a finished game of Pile-up', () => {
+  const read = async <T>({ cookie }: SignedIn, path: string) =>
+    (await SELF.fetch(`${ORIGIN}${path}`, { headers: { cookie } })).json<T>();
+
+  it('is listed and counted, and leaves the milestone averages as they were', async () => {
+    const table = await seated(['Ana', 'Bo']);
+    const [ana] = table.players as [SignedIn];
+    await saveRows([melded(ana)]);
+    const before = await read<PlayerStats>(ana, '/api/me/stats');
+
+    send(table.clients[1]!, { type: 'resign' });
+    await vi.waitFor(async () =>
+      expect((await stored(table.gameId)).room.ending?.saved).toBe(true),
+    );
+
+    const after = await read<PlayerStats>(ana, '/api/me/stats');
+    const { finished } = await read<MyGames>(ana, '/api/me/games');
+    expect(finished.map((game) => game.mode)).toContain('pileup');
+    expect(before).toMatchObject({ milestonesPerHand: 0.5, penaltyPerHand: 15, hitsPerGame: 4 });
+    expect(after.total.games).toBe(before.total.games + 1);
+    expect(after.modes.pileup).toEqual({ games: 1, wins: 1, losses: 0 });
+    expect(after.modes.express).toEqual(before.modes.express);
+    for (const field of ['milestonesPerHand', 'penaltyPerHand', 'hitsPerGame'] as const) {
+      expect(after[field]).toEqual(before[field]);
+    }
   });
 });

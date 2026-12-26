@@ -691,6 +691,24 @@ strike counts as always.
 
 **Proposed**: A group with only one person counts as a game against the bot.
 
+**Decided** (Chief of Staff, 2026-12-25): a finished game of
+[Pile-up](#pile-up) is saved, listed and counted as every other game.
+
+- It counts in the number of games, the win rate, the streaks, the turn time,
+  the strikes, the games against the bot and the groups, and has its own line
+  per mode. It has no milestones, penalty points or hits, so it stays out of
+  milestones per hand, average penalty points per hand, hits per game and the
+  Blocks.
+- Its summary has the hands, turn times, drops, reconnects and timeouts. For
+  each hand the game keeps the points that each seat won.
+- The places of a group are by points, the most first. In a race they are by the
+  points left in the hand, the fewest first.
+- Notifications name it "Pile-up". A search for a stranger, live or Anytime,
+  takes it; such a game always allows passing on.
+
+**Proposed**: In a Pile-up race, who left a group is placed last: their hand is
+gone, so it has no points to compare.
+
 Ratings and the reliability score come with matchmaking. Until then, neither is
 shown.
 
