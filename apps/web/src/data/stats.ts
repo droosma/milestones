@@ -39,6 +39,7 @@ import {
   removeFriend,
 } from './friends';
 import { type EndInviteResult, type SendInviteResult, endInvite, sendInvite } from './invite';
+import { onResignDropped } from './keptResign';
 import { rememberListed } from './lostStart';
 import { usePlayer } from './player';
 import { closeOverNotifications } from './push';
@@ -552,7 +553,9 @@ export function useMyGames(attempt = 0): Loaded<MyGames> {
     follow();
     document.addEventListener('visibilitychange', follow);
     window.addEventListener('online', load);
+    const unfollow = onResignDropped(load);
     return () => {
+      unfollow();
       mounted = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', follow);

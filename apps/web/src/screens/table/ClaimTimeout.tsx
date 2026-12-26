@@ -17,13 +17,21 @@ export function ClaimTimeout(): JSX.Element | null {
   // In a group, a bot always responds, and who is out has no say.
   const can =
     view.step === 'done' && timeIsUp && !(group && (view.you.out || view.opponents[seat - 1]!.bot));
-  return can ? <Offer key={seat} opponent={seatName(view, seat)} group={group} /> : null;
+  if (!can) return null;
+  return (
+    <Offer
+      key={seat}
+      opponent={seatName(view, seat)}
+      group={group}
+      lost={view.connection.you !== 'connected'}
+    />
+  );
 }
 
-function Offer(props: { opponent: string; group: boolean }): JSX.Element {
+function Offer(props: { opponent: string; group: boolean; lost: boolean }): JSX.Element {
   const offer = props.group ? `Go on without ${props.opponent}` : 'End game';
   const client = useContext(TableContext);
-  const offline = useOffline();
+  const offline = useOffline() || props.lost;
   const [question, setQuestion] = useState<'closed' | 'open' | 'dismissed'>('closed');
   const questionId = useId();
 

@@ -78,7 +78,7 @@ function renderTable(
   connected = true,
   name = 'Ben',
   phase: NoticePhase = null,
-): void {
+): ReturnType<typeof render> {
   client = createServerGameClient(
     'g1',
     'p1',
@@ -88,7 +88,7 @@ function renderTable(
   );
   socket.receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: name });
   socket.receive(state(starter, NOW + seconds * 1000, connected, name));
-  render(<Table phase={phase} />);
+  return render(<Table phase={phase} />);
 }
 
 const pass = (seconds: number): void => {
@@ -211,12 +211,28 @@ describe('while you wait', () => {
     expect(document.activeElement).toBe(button('End game'));
   });
 
-  it('disables the offer and its question while your own connection is lost', async () => {
+  it('disables the offer while your own connection is lost', async () => {
     renderTable(1, 0, true, 'Ben', 'offline');
     const offer = () => button('End game') as HTMLButtonElement;
     expect(offer().disabled).toBe(true);
     await user().click(offer());
     expect(screen.queryByText(QUESTION)).toBeNull();
+  });
+
+  it('disables the confirmation of an open question when the banner comes', async () => {
+    const { rerender } = renderTable(1, 0);
+    await user().click(button('End game')!);
+    rerender(<Table phase="offline" />);
+    expect((button('End game') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('disables the confirmation as soon as the connection is lost', async () => {
+    renderTable(1, 0);
+    await user().click(button('End game')!);
+    act(() => {
+      socket.dispatchEvent(new CloseEvent('close', { code: 1006 }));
+    });
+    expect((button('End game') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('says that the opponent is disconnected, and offers the end only after 60 seconds', () => {

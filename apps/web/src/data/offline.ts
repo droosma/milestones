@@ -6,7 +6,7 @@ export const BACK_MS = 2000;
 
 export const RESIGNS_LATER = 'Resigns when you are online';
 
-export type NoticePhase = 'offline' | 'back' | null;
+export type NoticePhase = 'offline' | 'stopped' | 'back' | null;
 
 export function useNoticePhase(offline: boolean, after: number): NoticePhase {
   const [phase, setPhase] = useState<NoticePhase>(null);
@@ -42,5 +42,6 @@ export const NoticeContext = createContext<Notice>({
 });
 
 export function useOffline(): boolean {
-  return useContext(NoticeContext).phase === 'offline';
+  const { phase } = useContext(NoticeContext);
+  return phase === 'offline' || phase === 'stopped';
 }

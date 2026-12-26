@@ -196,6 +196,7 @@ export function TableMenu(props: {
             <button
               type="button"
               className={styles.menuItem}
+              disabled={table?.connection.stopped}
               onClick={() => {
                 setOpen('confirm');
               }}
