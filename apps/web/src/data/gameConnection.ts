@@ -20,8 +20,7 @@ import { dropResign, hasKeptResign, keepResign } from './keptResign';
 import { createLiveSocket } from './liveSocket';
 import type { Reaction } from './reactions';
 
-/** The `state` and `events` of a milestone mode. There is no table for Pile-up
- *  yet, so its views and events are dropped. */
+/** The `state` and `events` of a milestone mode. */
 export type StateMessage = Omit<
   Extract<ServerMessage, { type: 'state' }>,
   'view' | 'lastHandEnd' | 'lastMoves'
@@ -31,6 +30,8 @@ export type StateMessage = Omit<
   lastMoves?: MilestoneViewerEvent[] | undefined;
 };
 export type EventsMessage = { type: 'events'; events: MilestoneViewerEvent[] };
+export type AnyStateMessage = Extract<ServerMessage, { type: 'state' }>;
+export type AnyEventsMessage = Extract<ServerMessage, { type: 'events' }>;
 export type GameOverMessage = Extract<ServerMessage, { type: 'gameOver' }>;
 export type RoomMessage = Extract<ServerMessage, { type: 'room' }>;
 /** What the one who made a waiting room does there. */
@@ -54,6 +55,11 @@ const MOVES: ReadonlySet<ClientMessage['type']> = new Set<Intent['type']>([
   'changeLayDown',
   'hit',
   'discard',
+  'play',
+  'keep',
+  'take',
+  'call',
+  'catch',
   'resign',
 ]);
 /** The close code of a socket that another socket of the same seat replaced:
@@ -74,7 +80,10 @@ export const YOUR_COLOR = '#1F4A47';
 export const OPPONENT_COLOR = '#5B3A6E';
 
 /** A seat of the server counted from yours, as the screens do. */
-export function relativeSeat(game: PlayerView, seat: PlayerIndex): PlayerIndex {
+export function relativeSeat(
+  game: { you: PlayerIndex; players: readonly unknown[] },
+  seat: PlayerIndex,
+): PlayerIndex {
   const { length } = game.players;
   return ((seat - game.you + length) % length) as PlayerIndex;
 }
@@ -106,9 +115,9 @@ type Kept = { seedHash?: string | null };
 export type TablePart = {
   /** A new state; `previous` is the one before it, and `joined` is true for the
    *  first one of a socket. */
-  state(message: StateMessage, previous: StateMessage | null, joined: boolean): void;
+  state(message: AnyStateMessage, previous: AnyStateMessage | null, joined: boolean): void;
   /** The events of a change, before the state they lead to. */
-  events(message: EventsMessage): void;
+  events(message: AnyEventsMessage): void;
   /** The end of the game, also when no state came before it. */
   gameOver(message: GameOverMessage): void;
   /** The room of the game is gone. */
@@ -158,10 +167,10 @@ export type GameConnection = ConnectedGame & {
   /** Draws the table anew and tells the listeners. */
   notify(): void;
   /** The last state of the game, or null before the deal. */
-  latest(): StateMessage | null;
+  latest(): AnyStateMessage | null;
   /** The end of the current turn as the server sent it, or null. */
   deadline(): number | null;
-  seats(): StateMessage['seats'];
+  seats(): AnyStateMessage['seats'];
   /** Your connection and that of the others, in the order of play from your
    *  seat. */
   connection(): ConnectionState;
@@ -210,13 +219,12 @@ export function createGameConnection<Part extends TablePart>(
   let awayTimer: ReturnType<typeof setTimeout> | undefined;
   let away = false; // the other player is gone for `AWAY_AFTER_MS`
 
-  let latest: StateMessage | null = null;
+  let latest: AnyStateMessage | null = null;
   let room: RoomMessage | null = null; // of a group, before the deal
   let opponentName: string | null = null; // from `joined`
   let bot = isBotGame(gameId); // confirmed by `joined`
   let relaxed = false; // said by `joined`
   let race = false; // said by `joined`
-  let pileUp = false; // said by the view of `state`
   let errorText: string | null = null;
   let refusal: ErrorCode | null = null;
   let sawPlay = false; // some state showed the game in play
@@ -233,7 +241,7 @@ export function createGameConnection<Part extends TablePart>(
     }
   }
 
-  function followResign({ view }: StateMessage, rejoined: boolean): void {
+  function followResign({ view }: AnyStateMessage, rejoined: boolean): void {
     if (!hasKeptResign(playerId, gameId)) return;
     if (view.status !== 'playing' || view.players[view.you]!.out) {
       dropResign(playerId, gameId);
@@ -296,12 +304,7 @@ export function createGameConnection<Part extends TablePart>(
     socket.close();
   }
 
-  function receive(received: ServerMessage): void {
-    // `events` name no mode; the `state` of a joining socket comes before them.
-    if (received.type === 'state') pileUp = received.view.profileId === 'pileup';
-    if (pileUp && (received.type === 'state' || received.type === 'events')) return;
-    const message = received as
-      Exclude<ServerMessage, { type: 'state' | 'events' }> | StateMessage | EventsMessage;
+  function receive(message: ServerMessage): void {
     switch (message.type) {
       case 'room':
         room = message;

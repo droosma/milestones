@@ -16,6 +16,7 @@ A task changes only the file of its part.
 - [web/finding.md](web/finding.md): the race, game links, Home, the bot, a friend, an opponent and blocking.
 - [web/table.md](web/table.md): the table screen: board, waiting, step line, actions, hits, resign, reactions, banner, hand-end sheet and Flip.
 - [web/hand.md](web/hand.md): the hand, dragging and the lay-down sheet.
+- [web/pileup.md](web/pileup.md): the table of Pile-up.
 - [web/motion.md](web/motion.md): card motion, celebrations and sounds.
 - [web/result.md](web/result.md): the result screen.
 - [web/groups.md](web/groups.md): games of 3 players or more: making one, the waiting room, names and playing again.

@@ -4,13 +4,13 @@
 
 import { type Context, createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import type { ModeId } from '@milestones/engine';
 
 import type { ConnectionState, Step } from './game';
 
 /** The part of a view that every table has. Seats count from yours. */
 export type SharedView = {
-  mode: ProfileId;
+  mode: ModeId;
   /** 'done' outside your turn. */
   step: Step;
   turn: number;

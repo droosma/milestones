@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 describe('messages', () => {
-  it('drops the states and events of Pile-up', () => {
+  it('hands the states and events of Pile-up to the table', () => {
     const { table } = start();
     socket().open();
     socket().receive(joined);
@@ -81,8 +81,8 @@ describe('messages', () => {
       events: [{ type: 'handEnded', handNumber: 1, wentOut: 0, scored: 0 }],
     });
 
-    expect(table.state).not.toHaveBeenCalled();
-    expect(table.events).not.toHaveBeenCalled();
+    expect(table.state).toHaveBeenCalledOnce();
+    expect(table.events).toHaveBeenCalledOnce();
   });
 
   it('hands state, events and the end of the game to the table', () => {
