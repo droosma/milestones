@@ -24,6 +24,7 @@ import {
   createFakeGameClient,
   useGameView,
 } from '../../data/game';
+import { useOffline } from '../../data/offline';
 import { useCardMotion } from '../../motion/useCardMotion';
 import { useGameSounds } from '../../sound/useGameSounds';
 import { isCompactTable, useSizes } from '../../ui/useSizes';
@@ -88,6 +89,7 @@ export function TableFrame(props: {
 export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
+  const offline = useOffline();
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
   const { wide, groupMeld } = useSizes();
   const [order, setOrder] = useHandOrder();
@@ -99,7 +101,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
   }
   // The Block that waits for the choice of who loses a turn.
   const [blocking, setBlocking] = useState<CardId | null>(null);
-  if (blocking !== null && view.step !== 'play') {
+  if (blocking !== null && (view.step !== 'play' || offline)) {
     setBlocking(null);
   }
   const group = view.opponents.length > 1;
@@ -195,7 +197,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
     <>
       <Board
         onDiscard={
-          view.step === 'play' && selected !== null
+          view.step === 'play' && selected !== null && !offline
             ? () => {
                 discard(selected);
               }

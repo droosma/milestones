@@ -73,3 +73,9 @@
   background: var(--color-gold);
   color: var(--color-on-gold);
 }
+
+.open:disabled,
+.block:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

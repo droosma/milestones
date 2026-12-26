@@ -222,6 +222,7 @@ export function createServerGameClient(
 ): ServerGameClient {
   const { connection, table } = createGameConnection(
     gameId,
+    playerId,
     checkSession,
     (link) => milestoneTable(link, gameId, playerId, name),
     socketFactory,

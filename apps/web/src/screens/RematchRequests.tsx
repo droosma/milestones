@@ -7,6 +7,7 @@ import type { MyGames, Pace } from '@milestones/protocol';
 import { MAX_OPEN_GAMES, TOO_MANY_GAMES } from '../data/friendGame';
 import { limitText } from '../data/friends';
 import { listNames } from '../data/groupNames';
+import { useOffline } from '../data/offline';
 import { usePlayer } from '../data/player';
 import { PUSH_OFFERED_KEY } from '../data/push';
 import { type AcceptResult, readyRematches } from '../data/rematch';
@@ -48,6 +49,7 @@ function Request(props: {
   onPlay: () => void;
   onDecline?: () => void;
 }): JSX.Element {
+  const offline = useOffline();
   return (
     <div className={styles.request}>
       <p className={styles.text}>{props.text}</p>
@@ -57,14 +59,19 @@ function Request(props: {
         </p>
       )}
       <div className={styles.actions}>
-        <button type="button" className={styles.play} disabled={props.busy} onClick={props.onPlay}>
+        <button
+          type="button"
+          className={styles.play}
+          disabled={props.busy || offline}
+          onClick={props.onPlay}
+        >
           {props.yes ?? 'Play'}
         </button>
         {props.onDecline && (
           <button
             type="button"
             className={styles.decline}
-            disabled={props.busy}
+            disabled={props.busy || offline}
             onClick={props.onDecline}
           >
             No thanks

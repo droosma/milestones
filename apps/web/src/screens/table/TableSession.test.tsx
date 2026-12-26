@@ -85,15 +85,6 @@ describe('Connection banner', () => {
     renderBoard(patchedClient({ connection: { you: 'connected', opponents: ['reconnecting'] } }));
     expect(screen.getByText('Mira K. disconnected').getAttribute('role')).toBe('status');
   });
-
-  it('shows that you are reconnecting', () => {
-    renderBoard(
-      patchedClient({
-        connection: { you: 'reconnecting', opponents: ['connected'] },
-      }),
-    );
-    expect(screen.getByText('Reconnecting…').getAttribute('role')).toBe('status');
-  });
 });
 
 describe('Turn ring', () => {

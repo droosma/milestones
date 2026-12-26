@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 
+import { useOffline } from '../data/offline';
 import { usePlayer } from '../data/player';
 import { useStatsClient } from '../data/stats';
 import dialog from '../ui/Dialog.module.css';
@@ -53,6 +54,7 @@ export function EndGameButton(props: {
 }): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
+  const offline = useOffline();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -84,7 +86,7 @@ export function EndGameButton(props: {
         ref={button}
         type="button"
         className={props.className}
-        disabled={busy}
+        disabled={busy || offline}
         onClick={() => {
           if (props.confirm) setAsking(true);
           else void end();
@@ -92,7 +94,7 @@ export function EndGameButton(props: {
       >
         {props.label}
       </button>
-      {asking && (
+      {asking && !offline && (
         <StopSheet
           onStop={() => {
             setAsking(false);

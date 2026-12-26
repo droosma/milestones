@@ -4,12 +4,14 @@ import { type PlayerIndex, type Side, faceOf, getProfile } from '@milestones/eng
 
 import { Card, cardLabel } from '../../cards/Card';
 import { type OpponentView, GameContext, initials, useGameView, firstName } from '../../data/game';
+import { useOffline } from '../../data/offline';
 import { ReactionContext } from '../../data/reactions';
 import { YOUR_COLOR } from '../../data/gameConnection';
 import { Avatar } from '../../ui/Avatar';
 import { BotAvatar } from '../../ui/BotAvatar';
 import { isCompactTable, useSizes } from '../../ui/useSizes';
 import { LEVELS } from '../modes';
+import { ConnectionNotice } from '../ConnectionNotice';
 import { GameName } from '../GameName';
 import { ConnectionBanner } from './ConnectionBanner';
 import { FlipStatus } from './FlipStatus';
@@ -197,7 +199,8 @@ export function Board(props: Props): JSX.Element {
   const client = useContext(GameContext);
   const reactions = useContext(ReactionContext) !== null;
   const sizes = useSizes();
-  const canDraw = view.step === 'draw';
+  const offline = useOffline();
+  const canDraw = view.step === 'draw' && !offline;
   const discardFace = view.discardTop === null ? null : faceOf(view.discardTop, view.side);
   const flip = getProfile(view.mode).deck === 'flip';
   // Flip, a group: whose other side shows, the next player's at first.
@@ -232,11 +235,12 @@ export function Board(props: Props): JSX.Element {
         </div>
         <FlipStatus side={view.side} lastEvent={view.lastEvent} />
         <TableMenu
-          leavable={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
+          waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
           severalDays={view.relaxed}
           // A race has no points.
           help={!view.race && <PointsHelp mode={view.mode} className={menuStyles.points} />}
         />
+        <ConnectionNotice className={styles.headerNotice} />
       </header>
 
       <ConnectionBanner />

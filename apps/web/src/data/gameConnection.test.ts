@@ -14,6 +14,7 @@ const socket = (): FakeSocket => sockets[sockets.length - 1]!;
 function start(checkSession: () => Promise<boolean> = async () => true) {
   const created = createGameConnection(
     'g1',
+    'p1',
     checkSession,
     () => ({
       state: vi.fn(),
@@ -56,6 +57,7 @@ function seated(checkSession?: () => Promise<boolean>) {
 beforeEach(() => {
   sockets = [];
   sessionStorage.clear();
+  localStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
 });
@@ -449,7 +451,7 @@ describe('a move without an answer', () => {
     expect(connection.error()).toBeNull();
   });
 
-  it('is told of for a resignation when others changed the view, also before the loss', () => {
+  it('is not told of for a resignation, which is sent again', () => {
     const { connection } = pinged();
     connection.resign();
     socket().receive({ type: 'events', events: [] });
@@ -457,7 +459,8 @@ describe('a move without an answer', () => {
     socket().drop();
     vi.advanceTimersByTime(500);
     comeBack(changed());
-    expect(connection.error()).toBe(LOST);
+    expect(connection.error()).toBeNull();
+    expect(socket().sent).toEqual([{ type: 'join' }, { type: 'resign' }]);
   });
 
   it('is not told of for a resignation that ended the game', () => {

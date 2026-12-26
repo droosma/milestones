@@ -17,12 +17,21 @@ import { noteOpened } from '../data/lostStart';
 import { rememberAsked, rememberOpened } from '../data/rematch';
 import { BlockContext } from '../data/search';
 import { OPPONENT_COLOR, type RoomMessage } from '../data/gameConnection';
+import {
+  NOTICE_AFTER_MS,
+  type Notice,
+  NoticeContext,
+  OPENING_AFTER_MS,
+  useNoticePhase,
+  useOffline,
+} from '../data/offline';
 import { type ServerGameClient, createServerGameClient } from '../data/serverGame';
 import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { formatRoute, navigate, redirect } from '../router';
 import { useGameSounds } from '../sound/useGameSounds';
+import { ConnectionNotice } from './ConnectionNotice';
 import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
 import styles from './GameScreen.module.css';
@@ -74,6 +83,26 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const { client, gameId } = props;
   const view = useSyncExternalStore(client.subscribe, client.view);
   const result = client.result();
+  const lost = view.connection.you !== 'connected' && view.connection.lostSince !== undefined;
+  const answered =
+    client.joined() ||
+    client.room() !== null ||
+    client.refusal() !== null ||
+    view.lastEvent !== null;
+  const phase = useNoticePhase(!answered || lost, answered ? NOTICE_AFTER_MS : OPENING_AFTER_MS);
+  const resigning = view.connection.resignKept === true;
+  const notice: Notice = {
+    phase: resigning && lost ? 'offline' : phase,
+    resigning,
+    retry: client.retryNow,
+    undo: client.undoResign,
+  };
+  const noticed = (screen: JSX.Element): JSX.Element => (
+    <NoticeContext.Provider value={notice}>
+      <ConnectionNotice />
+      {screen}
+    </NoticeContext.Provider>
+  );
   // Above the table, which draws every hand anew.
   const table = useRef<HTMLDivElement>(null);
   useCardMotion(table, client);
@@ -126,13 +155,13 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     // Who was turned away reads why on the waiting screen below.
     const room = client.refusal() === null ? client.room() : null;
     if (room !== null) {
-      return <GroupWaiting client={client} room={room} error={view.lastEvent} />;
+      return noticed(<GroupWaiting client={client} room={room} error={view.lastEvent} />);
     }
     // A game against the bot waits for nobody: it is dealt already.
     if (client.againstBot() && view.lastEvent === null) {
-      return <Opening />;
+      return noticed(<Opening />);
     }
-    return (
+    return noticed(
       <Waiting
         gameId={gameId}
         playerId={playerId ?? ''}
@@ -142,34 +171,40 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
         race={client.race()}
         error={view.lastEvent}
         refusal={client.refusal()}
-      />
+      />,
     );
   }
   const screen =
     result !== null ? (
-      <ResultView client={client} offline={view.connection.you !== 'connected'} gameId={gameId} />
+      <>
+        <ConnectionNotice />
+        <ResultView client={client} gameId={gameId} />
+      </>
     ) : (
       <RunningGame gameId={gameId} client={client} view={view} tableRef={table} />
     );
   // Nobody sends the bot a reaction. Around the table and the result, so that a
   // reaction stays when the game ends.
   return (
-    <ReactionContext.Provider value={bot ? null : client.react}>
-      <BlockContext.Provider value={bot ? null : gameId}>{screen}</BlockContext.Provider>
-      {!bot && (
-        <ReactionPopups subscribe={client.onReaction} nameOf={(seat) => seatName(view, seat)} />
-      )}
-    </ReactionContext.Provider>
+    <NoticeContext.Provider value={notice}>
+      <ReactionContext.Provider value={bot ? null : client.react}>
+        <BlockContext.Provider value={bot ? null : gameId}>{screen}</BlockContext.Provider>
+        {!bot && (
+          <ReactionPopups subscribe={client.onReaction} nameOf={(seat) => seatName(view, seat)} />
+        )}
+      </ReactionContext.Provider>
+    </NoticeContext.Provider>
   );
 }
 
 function Opening({ children }: { children?: ReactNode }): JSX.Element {
+  const offline = useOffline();
   return (
     <div className={styles.screen}>
       <p className={styles.hint} role="status">
         Opening your game…
       </p>
-      {children}
+      {!offline && children}
     </div>
   );
 }

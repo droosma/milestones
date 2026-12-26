@@ -16,6 +16,7 @@
 /* Header: the mode and hand number, centred, with the penalty points of
    both players below, and the flip banner at the right edge. */
 .header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,6 +45,15 @@
   margin: 0;
   font-size: 12px;
   color: var(--color-text-muted);
+}
+
+.header > .headerNotice {
+  position: absolute;
+  z-index: 5;
+  inset: 0 50px 0 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
 }
 
 /* The invite to another game, above the header: a line of its own, so that it
@@ -133,6 +143,13 @@
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
+}
+
+.claimButton:disabled,
+.hitTarget:disabled {
+  cursor: default;
+  border-style: dashed;
+  opacity: 0.5;
 }
 
 /* The "WILD SIDE" banner of docs/design/Flip.dc.html: a gold pill on the

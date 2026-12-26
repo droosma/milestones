@@ -62,6 +62,10 @@ To play both seats on one machine, use the two test players, one per tab:
 2. Paste the link into a new tab, press **Play as Ben** and then **Play**. The
    tab opens the game, and the server deals.
 
+To see a game without a connection, stop `npm run dev` while the game is open,
+or switch the network off in the browser developer tools. See
+[No connection](table.md#no-connection).
+
 A second browser or a private window works too. A new tab of a browser that is
 signed in with Google is that same player, so it takes the same seat.
 
@@ -140,6 +144,9 @@ The modules of the app shell:
   relaxed, open and finished games. See [Account screens](account.md#account-screens).
 - `src/screens/GameScreen.tsx` — the game on the server of `#/game/<id>`. See
   [Play with friends](finding.md#play-with-friends).
+- `src/screens/ConnectionNotice.tsx`, `src/screens/KeptResigns.tsx` — the banner
+  of a lost connection and the resignations that wait for it. See
+  [No connection](table.md#no-connection).
 - `src/screens/PaceChoice.tsx` — the pace of an invite. See [Invites](friends.md#invites).
 - `src/data/relaxed.ts` — the lists, time texts and last moves of
   [relaxed games](friends.md#relaxed-games).

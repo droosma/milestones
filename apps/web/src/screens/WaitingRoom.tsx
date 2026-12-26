@@ -8,6 +8,7 @@ import { savedBotLevel } from '../data/friendGame';
 import { shareLink } from '../data/friendLink';
 import { initials } from '../data/game';
 import { listNames } from '../data/groupNames';
+import { useOffline } from '../data/offline';
 import { OPPONENT_COLOR, type RoomIntent, type RoomMessage } from '../data/gameConnection';
 import { formatRoute, navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
@@ -93,6 +94,7 @@ export function WaitingRoom(props: {
   const [asking, setAsking] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const offline = useOffline();
   const host = room.host === room.you;
   const starting = room.startsAt !== null;
   const seated = room.seats.filter((seat) => seat.state !== 'invited').length;
@@ -150,7 +152,7 @@ export function WaitingRoom(props: {
                 <button
                   type="button"
                   className={styles.small}
-                  disabled={starting}
+                  disabled={starting || offline}
                   aria-label={`${seat.state === 'invited' ? 'Take back' : 'Remove'} ${name}`}
                   onClick={() => {
                     onManage({ type: 'removeSeat', seat: index as 0, revision: room.revision });
@@ -174,7 +176,7 @@ export function WaitingRoom(props: {
           <button
             type="button"
             className={styles.secondary}
-            disabled={starting}
+            disabled={starting || offline}
             onClick={() => {
               onManage({ type: 'addBot', level });
             }}
@@ -229,7 +231,7 @@ export function WaitingRoom(props: {
         <button
           type="button"
           className={styles.primary}
-          disabled={starting || seated < 2}
+          disabled={starting || seated < 2 || offline}
           onClick={() => {
             if (invited.length > 0) setAsking(true);
             else onManage({ type: 'start' });
@@ -257,7 +259,7 @@ export function WaitingRoom(props: {
       >
         Home
       </button>
-      {asking && !starting && invited.length > 0 && (
+      {asking && !starting && !offline && invited.length > 0 && (
         <StartSheet
           names={invited}
           onStart={() => {
