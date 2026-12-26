@@ -64,7 +64,7 @@ export function InvitedScreen({
         )}
       </p>
       {words.pace === 'live' && <p className={styles.hint}>{PACE_TEXT.live}</p>}
-      {words.race && <p className={styles.hint}>{raceLine(words.mode)}</p>}
+      {words.race && <p className={styles.hint}>{raceLine(words.mode ?? 'any')}</p>}
       <button type="button" className={styles.copyButton} onClick={join}>
         Play
       </button>

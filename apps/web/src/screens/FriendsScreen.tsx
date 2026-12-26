@@ -18,6 +18,7 @@ import { InviteFriend } from './InviteFriend';
 import { MODE_ORDER, modeName } from './modes';
 import { NotificationSetting } from './NotificationSetting';
 import { PaceChoice } from './PaceChoice';
+import { PassOnSwitch } from './PassOnSwitch';
 import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 
@@ -149,7 +150,8 @@ function Friend({
       {choosing && (
         <div className={styles.confirm} role="group" aria-label={`Invite ${friend.name}`}>
           <PaceChoice pace={pace} disabled={inviting} onChange={setPace} />
-          <RaceSwitch disabled={inviting} />
+          <RaceSwitch mode="any" disabled={inviting} />
+          <PassOnSwitch mode="any" disabled={inviting} />
           <p className={styles.question}>Which mode?</p>
           <div className={`${styles.actions} ${styles.modeButtons}`}>
             {MODE_ORDER.map((mode) => (

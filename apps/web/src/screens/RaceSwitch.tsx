@@ -7,7 +7,7 @@ import { raceLine } from './modes';
 import { OptionSwitch } from './OptionSwitch';
 
 /** The switch that makes the next game a race, with what that means. */
-export function RaceSwitch(props: { mode?: ModeId; disabled?: boolean }): JSX.Element {
+export function RaceSwitch(props: { mode: ModeId | 'any'; disabled?: boolean }): JSX.Element {
   const on = raceSwitch.use();
   return (
     <OptionSwitch
