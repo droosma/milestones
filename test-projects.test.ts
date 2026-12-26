@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createVitest, type Vitest } from 'vitest/node';
 
@@ -29,5 +30,13 @@ describe('test files of the packages', () => {
     'packages/new/build/new.test.js',
   ])('does not run %s', (path) => {
     expect(runs(path)).toBe(false);
+  });
+});
+
+describe('compiler settings of the apps', () => {
+  test.each(['apps/web', 'apps/server'])('%s writes no files', (app) => {
+    const root = `${import.meta.dirname}/${app}`;
+    const { config } = ts.readConfigFile(`${root}/tsconfig.json`, (path) => ts.sys.readFile(path));
+    expect(ts.parseJsonConfigFileContent(config, ts.sys, root).options.noEmit).toBe(true);
   });
 });
