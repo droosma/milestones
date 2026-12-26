@@ -133,7 +133,10 @@ function over(players: number, patch: { race?: true; endReason?: 'completed' | '
     },
     startedAt: 0,
     endedAt: 600_000,
-    handPenalties: patch.race ? [points(0, 0)] : [points(0, 300), points(1, 40), points(0, 210)],
+    handPenalties: patch.race
+      ? [points(0, 0)]
+      : [points(0, 300), points(1, 40), points(0, 210), points(0, 0), points(0, 0)],
+    ...(!patch.race && { handWinners: [0, 1, 0, 0, null] }),
     ...(players > 2 && { places: Array.from({ length: players }, (_, seat) => seat + 1) }),
     ...(patch.race && { race: true as const }),
   });
@@ -192,8 +195,8 @@ describe('the result', () => {
     over(players);
     expect(screen.getByRole('heading', { name: 'You win!' })).toBeDefined();
     const hands = screen.getByRole('table', { name: 'Points per hand' });
-    expect(within(hands).getAllByRole('row')).toHaveLength(4);
-    expect(tiles()).toEqual(['Avg turn5.0 s', 'Hands won2', 'Points510', 'Best hand300']);
+    expect(within(hands).getAllByRole('row')).toHaveLength(6);
+    expect(tiles()).toEqual(['Avg turn5.0 s', 'Hands won3', 'Points510', 'Best hand300']);
     expect(screen.queryByText(/milestones/)).toBeNull();
     expect(screen.queryByText('1.') !== null).toBe(players > 2);
     await userEvent.click(

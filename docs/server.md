@@ -1151,6 +1151,8 @@ plain move and whether a turn ended.
   keeps the drawn card or draws.
 - `gameOver.handPenalties` holds per hand the points that each seat won in it:
   only the winner of the hand has points, and nobody has any in a race.
+- `gameOver.handWinners` holds per hand the seat that went out, or null. A hand
+  can be won with no points.
 - `gameOver.places` of a group is by points, the most first. In a race it is by
   the points left in the hand, the fewest first, and who left comes last.
 - The [summary](#game-summary) has the hands, turn times, drops, reconnects and
@@ -1635,12 +1637,13 @@ The end of the game.
 | `startedAt`      | the time of the deal, epoch milliseconds                  |
 | `endedAt`        | the time of the change that ended the game, epoch ms      |
 | `handPenalties`  | per scored hand, in play order, the penalties by seat     |
+| `handWinners`?   | in Pile-up, per hand who went out, or null                |
 | `race`?          | `true`                                                    |
 | `places`?        | in a [group](#groups), the place of each seat             |
 | `left`?          | in a group, the seats that resigned or were gone without  |
 
-In [Pile-up](#pile-up), `handPenalties` holds the points won and `places` has
-another order.
+In [Pile-up](#pile-up), `handPenalties` holds the points won, `handWinners` says
+who went out in each hand and `places` has another order.
 
 `summary` never holds the numbers of the opponent. `startedAt`, `endedAt` and
 `handPenalties` are the same for both seats: `recordOf` in
