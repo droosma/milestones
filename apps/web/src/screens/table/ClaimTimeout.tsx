@@ -1,6 +1,7 @@
 import { type JSX, useContext, useId, useState } from 'react';
 
 import { seatName } from '../../data/game';
+import { useOffline } from '../../data/offline';
 import { TableContext, useSharedView } from '../../data/tableContext';
 import { useTimeIsUp } from '../../ui/useCountdown';
 import styles from './Table.module.css';
@@ -13,19 +14,16 @@ export function ClaimTimeout(): JSX.Element | null {
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
   const group = view.opponents.length > 1;
   const seat = Math.max(view.turn, 1);
-  // Without your own connection the claim cannot be sent. In a group, a bot
-  // always responds, and who is out has no say.
+  // In a group, a bot always responds, and who is out has no say.
   const can =
-    view.step === 'done' &&
-    timeIsUp &&
-    view.connection.you === 'connected' &&
-    !(group && (view.you.out || view.opponents[seat - 1]!.bot));
+    view.step === 'done' && timeIsUp && !(group && (view.you.out || view.opponents[seat - 1]!.bot));
   return can ? <Offer key={seat} opponent={seatName(view, seat)} group={group} /> : null;
 }
 
 function Offer(props: { opponent: string; group: boolean }): JSX.Element {
   const offer = props.group ? `Go on without ${props.opponent}` : 'End game';
   const client = useContext(TableContext);
+  const offline = useOffline();
   const [question, setQuestion] = useState<'closed' | 'open' | 'dismissed'>('closed');
   const questionId = useId();
 
@@ -36,6 +34,7 @@ function Offer(props: { opponent: string; group: boolean }): JSX.Element {
           key="offer"
           type="button"
           className={styles.claimButton}
+          disabled={offline}
           // Back from the question, the focus returns to where it was.
           autoFocus={question === 'dismissed'}
           onClick={() => {
@@ -59,6 +58,7 @@ function Offer(props: { opponent: string; group: boolean }): JSX.Element {
           key="confirm"
           type="button"
           className={styles.claimButton}
+          disabled={offline}
           onClick={() => {
             client?.claimTimeout();
             // The server can refuse: the offer then stays, and keeps the focus.

@@ -40,6 +40,7 @@ export type LiveSocket = {
   /** Connects at once, or asks an open socket whether it works, and starts the
    *  waits again. */
   retryNow(): void;
+  tryNow(): void;
   /** Closes for good. */
   close(code?: number): void;
 };
@@ -208,6 +209,10 @@ export function createLiveSocket(options: {
     },
     answered,
     retryNow,
+    tryNow() {
+      if (!pings) lostAt ??= Date.now();
+      retryNow();
+    },
     close(code) {
       closed = true;
       document.removeEventListener('visibilitychange', visibility);

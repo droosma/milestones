@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { firstName } from '../../data/game';
+import { useOffline } from '../../data/offline';
 import { ReactionContext, setReactionsHidden, useReactionsHidden } from '../../data/reactions';
 import { BlockContext } from '../../data/search';
 import { TableContext } from '../../data/tableContext';
@@ -68,16 +69,18 @@ function ResignSheet(props: { onResign: () => void; onKeep: () => void }): JSX.E
   );
 }
 
-/** The menu of the table header: "Resign" asks for a confirmation before it
- *  resigns the game. A game against the bot and a relaxed one can be left at
- *  any time, so there the menu says so and leads Home. */
+/** The menu of the table header: "Home" leaves the game, which can be opened
+ *  again, and "Resign" asks for a confirmation before it resigns. `waits` marks
+ *  a game whose clock does not run on: against the bot, over several days, or
+ *  one you are out of. */
 export function TableMenu(props: {
-  leavable?: boolean | undefined;
+  waits?: boolean | undefined;
   severalDays?: boolean | undefined;
   /** How the table's game counts, where it counts. */
   help?: ReactNode;
 }): JSX.Element {
   const client = useContext(TableContext);
+  const offline = useOffline();
   const reactions = useContext(ReactionContext) !== null;
   const reactionsHidden = useReactionsHidden();
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
@@ -121,25 +124,25 @@ export function TableMenu(props: {
       </button>
       {open === 'menu' && (
         <div className={styles.popover}>
-          {props.leavable && (
-            <>
-              {props.severalDays && (
-                <p className={styles.note}>
-                  <AnytimeTag />
-                </p>
-              )}
-              <p className={styles.note}>You can leave, your game waits here.</p>
-              <button
-                type="button"
-                className={styles.menuItem}
-                onClick={() => {
-                  navigate({ screen: 'home' });
-                }}
-              >
-                Home
-              </button>
-            </>
+          {props.severalDays && (
+            <p className={styles.note}>
+              <AnytimeTag />
+            </p>
           )}
+          <p className={styles.note}>
+            {props.waits
+              ? 'You can leave, your game waits here.'
+              : 'You can come back. The clock of your turn goes on.'}
+          </p>
+          <button
+            type="button"
+            className={styles.menuItem}
+            onClick={() => {
+              navigate({ screen: 'home' });
+            }}
+          >
+            Home
+          </button>
           {props.help}
           <SoundSwitch className={`${styles.menuItem} ${styles.switch}`} track={styles.track!} />
           {reactions && (
@@ -181,6 +184,7 @@ export function TableMenu(props: {
               <button
                 type="button"
                 className={styles.menuItem}
+                disabled={offline}
                 onClick={() => {
                   setOpen('block');
                 }}

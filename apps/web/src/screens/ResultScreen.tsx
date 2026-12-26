@@ -13,6 +13,7 @@ import {
   createFakeGameClient,
   firstName,
 } from '../data/game';
+import { useOffline } from '../data/offline';
 import { type ShuffleCheck, checkShuffle } from '../data/shuffle';
 import { type Loaded, useMyGames } from '../data/stats';
 import { navigate } from '../router';
@@ -179,16 +180,10 @@ type ResultProps = {
   client: GameClient;
   /** The game on the server, whose opponent can be added as a friend. */
   gameId?: string;
-  /** True while a rematch request cannot be sent. */
-  offline?: boolean;
 };
 
-function Result({
-  client,
-  offline = false,
-  gameId,
-  games,
-}: ResultProps & { games?: Loaded<MyGames> }): JSX.Element {
+function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGames> }): JSX.Element {
+  const offline = useOffline();
   // Every change of a client makes a new view, also one of the result only.
   const view = useSyncExternalStore(client.subscribe, client.view);
   const result = client.result();

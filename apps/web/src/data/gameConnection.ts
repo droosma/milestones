@@ -16,6 +16,7 @@ import {
 import { wsUrl } from './api';
 import { TOO_MANY_GAMES, isBotGame, rememberBotGame } from './friendGame';
 import type { ConnectionState } from './game';
+import { dropResign, hasKeptResign, keepResign } from './keptResign';
 import { createLiveSocket } from './liveSocket';
 import type { Reaction } from './reactions';
 
@@ -138,6 +139,7 @@ export type ConnectedGame = {
   /** The error that turned this client away for good, or null. */
   refusal(): ErrorCode | null;
   resign(): void;
+  undoResign(): void;
   claimTimeout(): void;
   rematch(): void;
   /** Sends a quick reaction; while disconnected it is lost. */
@@ -185,6 +187,7 @@ export type GameConnection = ConnectedGame & {
  *  gave no answer. `socketFactory` lets a test pass a fake socket. */
 export function createGameConnection<Part extends TablePart>(
   gameId: string,
+  playerId: string,
   checkSession: () => Promise<boolean>,
   tableOf: (connection: GameConnection) => Part,
   socketFactory: (url: string) => WebSocket = (url) => new WebSocket(url),
@@ -230,8 +233,21 @@ export function createGameConnection<Part extends TablePart>(
     }
   }
 
+  function followResign({ view }: StateMessage, rejoined: boolean): void {
+    if (!hasKeptResign(playerId, gameId)) return;
+    if (view.status !== 'playing' || view.players[view.you]!.out) {
+      dropResign(playerId, gameId);
+    } else if (rejoined) {
+      send({ type: 'resign' });
+    }
+  }
+
   function connectionState(): ConnectionState {
-    const mine = { you, ...(lostSince !== null && { lostSince }) };
+    const mine = {
+      you,
+      ...(lostSince !== null && { lostSince }),
+      ...(hasKeptResign(playerId, gameId) && { resignKept: true as const }),
+    };
     if (latest === null) {
       return { ...mine, opponents: ['connected'] };
     }
@@ -342,11 +358,13 @@ export function createGameConnection<Part extends TablePart>(
           const arrived = unanswered.resign
             ? status !== 'playing' || players[seat]!.out
             : view !== unanswered.view;
-          if (rejoined && !arrived) lostMoveView = view;
+          const again = unanswered.resign && hasKeptResign(playerId, gameId);
+          if (rejoined && !arrived && !again) lostMoveView = view;
           if (rejoined || arrived) unanswered = null;
         }
         kept.seedHash ??= message.seedHash;
         writeStored(keptKey, JSON.stringify(kept));
+        followResign(message, rejoined);
         table.state(message, previous, rejoined);
         break;
       }
@@ -358,6 +376,9 @@ export function createGameConnection<Part extends TablePart>(
         table.events(message);
         break;
       case 'error':
+        if (unanswered?.resign || FATAL_ERRORS.includes(message.code)) {
+          dropResign(playerId, gameId);
+        }
         unanswered = null;
         lostMoveView = null;
         errorText = message.code === 'too-many-games' ? TOO_MANY_GAMES : message.message;
@@ -380,6 +401,7 @@ export function createGameConnection<Part extends TablePart>(
       }
       case 'gameOver': {
         unanswered = null;
+        dropResign(playerId, gameId);
         table.gameOver(message);
         if (latest === null) {
           return; // the server sends the final state first
@@ -452,9 +474,16 @@ export function createGameConnection<Part extends TablePart>(
     refusal: () => refusal,
 
     resign() {
-      if (latest !== null && over === null) {
+      if (latest !== null && over === null && !stopped) {
+        keepResign(playerId, gameId);
         send({ type: 'resign' });
+        notify();
       }
+    },
+
+    undoResign() {
+      dropResign(playerId, gameId);
+      notify();
     },
 
     claimTimeout() {
@@ -477,7 +506,7 @@ export function createGameConnection<Part extends TablePart>(
     },
 
     retryNow() {
-      socket.retryNow();
+      socket.tryNow();
     },
 
     onReaction(listener) {

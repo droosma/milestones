@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import type { FriendStatus } from '@milestones/protocol';
 
 import { limitText } from '../data/friends';
+import { useOffline } from '../data/offline';
 import { usePlayer } from '../data/player';
 import { useStatsClient } from '../data/stats';
 import styles from './AddFriend.module.css';
@@ -19,6 +20,7 @@ export function AddFriend(props: {
 }): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
+  const offline = useOffline();
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<FriendStatus | 'gone' | null>(null);
   // No list of games says what the players of a group are, so the server is asked.
@@ -67,7 +69,7 @@ export function AddFriend(props: {
         <button
           type="button"
           className={styles.add}
-          disabled={busy}
+          disabled={busy || offline}
           onClick={() => {
             void ask();
           }}

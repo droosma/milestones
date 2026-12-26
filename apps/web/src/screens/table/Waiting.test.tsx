@@ -9,6 +9,7 @@ import { newGame, viewFor } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
 
 import { GameContext } from '../../data/game';
+import { NoticeContext, type NoticePhase } from '../../data/offline';
 import { type ServerGameClient, createServerGameClient } from '../../data/serverGame';
 import { TableBody } from './TableScreen';
 
@@ -59,16 +60,25 @@ function state(starter: 0 | 1, deadline: number, connected = true, name = 'Ben')
   };
 }
 
-function Table(): JSX.Element {
+function Table({ phase }: { phase: NoticePhase }): JSX.Element {
   useSyncExternalStore(client.subscribe, client.view);
+  const notice = { phase, resigning: false, retry: () => {}, undo: () => {} };
   return (
-    <GameContext.Provider value={client}>
-      <TableBody />
-    </GameContext.Provider>
+    <NoticeContext.Provider value={notice}>
+      <GameContext.Provider value={client}>
+        <TableBody />
+      </GameContext.Provider>
+    </NoticeContext.Provider>
   );
 }
 
-function renderTable(starter: 0 | 1, seconds: number, connected = true, name = 'Ben'): void {
+function renderTable(
+  starter: 0 | 1,
+  seconds: number,
+  connected = true,
+  name = 'Ben',
+  phase: NoticePhase = null,
+): void {
   client = createServerGameClient(
     'g1',
     'p1',
@@ -78,7 +88,7 @@ function renderTable(starter: 0 | 1, seconds: number, connected = true, name = '
   );
   socket.receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: name });
   socket.receive(state(starter, NOW + seconds * 1000, connected, name));
-  render(<Table />);
+  render(<Table phase={phase} />);
 }
 
 const pass = (seconds: number): void => {
@@ -201,18 +211,12 @@ describe('while you wait', () => {
     expect(document.activeElement).toBe(button('End game'));
   });
 
-  it('hides the offer and its question while your own connection is lost', async () => {
-    renderTable(1, 0);
-    await user().click(button('End game')!);
-    act(() => {
-      socket.dispatchEvent(new CloseEvent('close'));
-    });
+  it('disables the offer and its question while your own connection is lost', async () => {
+    renderTable(1, 0, true, 'Ben', 'offline');
+    const offer = () => button('End game') as HTMLButtonElement;
+    expect(offer().disabled).toBe(true);
+    await user().click(offer());
     expect(screen.queryByText(QUESTION)).toBeNull();
-    expect(button('End game')).toBeNull();
-    pass(1); // the client opens a new socket
-    socket.receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Ben' });
-    expect(screen.queryByText(QUESTION)).toBeNull();
-    expect(button('End game')).not.toBeNull();
   });
 
   it('says that the opponent is disconnected, and offers the end only after 60 seconds', () => {

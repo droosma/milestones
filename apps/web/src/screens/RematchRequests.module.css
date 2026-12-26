@@ -99,3 +99,9 @@
     font-size: 16px;
   }
 }
+
+.play:disabled,
+.decline:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

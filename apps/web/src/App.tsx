@@ -14,6 +14,7 @@ import { GameScreen } from './screens/GameScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { InvitedScreen } from './screens/InvitedScreen';
+import { KeptResigns } from './screens/KeptResigns';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { NameSheet } from './screens/NameSheet';
 import { ProfileScreen } from './screens/ProfileScreen';
@@ -183,6 +184,12 @@ export function App(): JSX.Element {
         }}
       >
         {content()}
+        {state.status === 'signed-in' && (
+          <KeptResigns
+            playerId={state.player.id}
+            openGameId={route.screen === 'game' && route.words === undefined ? route.gameId : null}
+          />
+        )}
         {leftSearch && !searching && (
           <p className={searchStyles.notice} role="status">
             You left the page, so the search stopped.

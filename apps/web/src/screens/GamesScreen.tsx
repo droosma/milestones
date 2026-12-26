@@ -7,6 +7,8 @@ import { formatEndedAt, strikeText } from '../data/format';
 import { firstName, initials } from '../data/game';
 import { gameName, groupName, turnText } from '../data/groupNames';
 import { forgetInvite, sentInvite } from '../data/invite';
+import { useKeptResigns } from '../data/keptResign';
+import { RESIGNS_LATER } from '../data/offline';
 import { usePlayer } from '../data/player';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { type Loaded, useMyGames } from '../data/stats';
@@ -47,6 +49,11 @@ function finishedName({ opponent, others, players }: FinishedGameItem): string {
 /** Real games carry no avatar color. */
 const AVATAR_COLOR = 'var(--color-border-strong)';
 
+function useKept(): string[] {
+  const { state } = usePlayer();
+  return useKeptResigns(state.status === 'signed-in' ? state.player.id : '');
+}
+
 /** Ends a game that waits for the second player, under its row: Stop for a
  *  link, which asks first, and Cancel for an invite, as on the waiting page. */
 function EndRowButton({
@@ -84,6 +91,7 @@ function OpenGames({
   games: OpenGameItem[];
   onChanged: () => void;
 }): JSX.Element {
+  const kept = useKept();
   return (
     <section className={styles.section} aria-label="Open">
       <h2 className={styles.sectionLabel}>Open</h2>
@@ -115,9 +123,11 @@ function OpenGames({
                 // The bot plays at once while nobody watches, so a game that
                 // is listed waits for you.
                 subtitle={
-                  game.bot
-                    ? `${modeName(game.mode, game.race)} · ${LEVELS[game.level ?? 'normal'].name} · Your turn`
-                    : [modeName(game.mode, game.race), turnText(game)].filter(Boolean).join(' · ')
+                  kept.includes(game.gameId)
+                    ? `${modeName(game.mode, game.race)} · ${RESIGNS_LATER}`
+                    : game.bot
+                      ? `${modeName(game.mode, game.race)} · ${LEVELS[game.level ?? 'normal'].name} · Your turn`
+                      : [modeName(game.mode, game.race), turnText(game)].filter(Boolean).join(' · ')
                 }
               />
             </button>
@@ -145,6 +155,7 @@ function RelaxedGames({
   const { state } = usePlayer();
   const playerId = state.status === 'signed-in' ? state.player.id : '';
   const now = Date.now();
+  const kept = useKept();
   return (
     <section className={styles.section} aria-label={title}>
       <h2 className={`${styles.sectionLabel} ${yourTurn ? styles.yourTurnLabel : ''}`}>{title}</h2>
@@ -174,6 +185,7 @@ function RelaxedGames({
                     <>
                       <GameName mode={game.mode} race={game.race} anytime />
                       {!yourTurn && turnText(game) !== null && ` · ${turnText(game)}`}
+                      {kept.includes(game.gameId) && ` · ${RESIGNS_LATER}`}
                     </>
                   }
                   trailing={

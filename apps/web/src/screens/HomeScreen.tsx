@@ -21,6 +21,8 @@ import { gameName, turnText } from '../data/groupNames';
 import { MAY_HAVE_MADE, guardedStart } from '../data/lostStart';
 import { usePlayer } from '../data/player';
 import { readyRematches } from '../data/rematch';
+import { useKeptResigns } from '../data/keptResign';
+import { RESIGNS_LATER } from '../data/offline';
 import { raceSwitch } from '../data/race';
 import { isAnytime, splitOpenGames } from '../data/relaxed';
 import { useMyGames, useStats, useStatsClient } from '../data/stats';
@@ -43,10 +45,11 @@ type BannerProps = {
   text: string;
   /** The Anytime game of the banner, which it names below the text. */
   game?: OpenGameItem | undefined;
+  note?: string;
   onClick: () => void;
 };
 
-function Banner({ text, game, onClick }: BannerProps): JSX.Element {
+function Banner({ text, game, note, onClick }: BannerProps): JSX.Element {
   return (
     <button type="button" className={styles.banner} onClick={onClick}>
       <span className={styles.bannerText}>
@@ -56,6 +59,7 @@ function Banner({ text, game, onClick }: BannerProps): JSX.Element {
             <GameName mode={game.mode} race={game.race} anytime />
           </span>
         )}
+        {note !== undefined && <span className={styles.bannerGame}>{note}</span>}
       </span>
       <svg
         width="18"
@@ -110,7 +114,14 @@ export function HomeScreen(): JSX.Element {
   const openGames = [...other, ...waiting].filter(
     (game) => !ready.includes(game.gameId) && !found.includes(game.gameId),
   );
-  const [openGame] = openGames;
+  const kept = useKeptResigns(playerId);
+  const resigning = (myGames.status === 'ready' ? myGames.data.open : []).filter((game) =>
+    kept.includes(game.gameId),
+  );
+  const unkept = <T extends OpenGameItem>(games: T[]): T[] =>
+    games.filter((game) => !kept.includes(game.gameId));
+  const others = unkept(openGames);
+  const [openGame] = others;
   // The design mock of Home.dc.html opens with Express selected.
   const [selectedId, setSelectedId] = useState<ProfileId>('express');
   const race = raceSwitch.use();
@@ -299,7 +310,18 @@ export function HomeScreen(): JSX.Element {
 
         <Searches followed={searches} onChanged={loadAgain} />
 
-        {yourTurn
+        {resigning.map((game) => (
+          <Banner
+            key={game.gameId}
+            text={`Back to your game with ${gameName(game) ?? 'Deleted player'}`}
+            note={RESIGNS_LATER}
+            onClick={() => {
+              navigate({ screen: 'game', gameId: game.gameId });
+            }}
+          />
+        ))}
+
+        {unkept(yourTurn)
           .filter((game) => !found.includes(game.gameId))
           .map((game) => (
             <Banner
@@ -312,7 +334,7 @@ export function HomeScreen(): JSX.Element {
             />
           ))}
 
-        {openGame === undefined ? null : openGames.length === 1 ? (
+        {openGame === undefined ? null : others.length === 1 ? (
           <Banner
             // No name while the friend has not joined, or their account is gone.
             text={
@@ -329,7 +351,7 @@ export function HomeScreen(): JSX.Element {
           />
         ) : (
           <Banner
-            text={`You have ${openGames.length} open games`}
+            text={`You have ${others.length} open games`}
             onClick={() => {
               navigate({ screen: 'games' });
             }}

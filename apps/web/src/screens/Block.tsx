@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
+import { useOffline } from '../data/offline';
 import { usePlayer } from '../data/player';
 import { rememberBlocked, wasBlocked } from '../data/search';
 import { useStatsClient } from '../data/stats';
@@ -21,6 +22,7 @@ export function BlockSheet(props: {
 }): JSX.Element {
   const client = useStatsClient();
   const { expire } = usePlayer();
+  const offline = useOffline();
   const [busy, setBusy] = useState(false);
   // A block that is on its way cannot be called off: the sheet stays until the
   // answer.
@@ -71,7 +73,7 @@ export function BlockSheet(props: {
           <button
             type="button"
             className={styles.block}
-            disabled={busy}
+            disabled={busy || offline}
             onClick={() => {
               void block();
             }}
@@ -109,6 +111,7 @@ export function BlockButton(props: {
 }): JSX.Element {
   const [asking, setAsking] = useState(false);
   const [blocked, markBlocked] = useBlocked(props.gameId, props.seat);
+  const offline = useOffline();
   return (
     <div className={styles.result} aria-live="polite">
       {blocked ? (
@@ -117,6 +120,7 @@ export function BlockButton(props: {
         <button
           type="button"
           className={styles.open}
+          disabled={offline}
           onClick={() => {
             setAsking(true);
           }}

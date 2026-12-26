@@ -441,11 +441,10 @@ describe('GameScreen', () => {
     act(() => {
       socket().dispatchEvent(new CloseEvent('close'));
     });
-    expect(rematch.disabled).toBe(true);
-
     act(() => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(1000);
     });
+    expect(rematch.disabled).toBe(true);
     expect(sockets).toHaveLength(2);
     join();
     expect(rematch.disabled).toBe(false);

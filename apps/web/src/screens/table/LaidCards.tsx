@@ -15,6 +15,7 @@ import {
 } from '@milestones/engine';
 
 import { Card } from '../../cards/Card';
+import { useOffline } from '../../data/offline';
 import { useSizes } from '../../ui/useSizes';
 import { runNumberAt } from './runNumbers';
 import styles from './Table.module.css';
@@ -64,6 +65,7 @@ export function LaidCards(props: {
 }): JSX.Element {
   const { side, owner, hitting, grouped = false } = props;
   const sizes = useSizes();
+  const offline = useOffline();
   const width = props.width ?? sizes.meld;
   return (
     <div
@@ -121,6 +123,7 @@ export function LaidCards(props: {
               key={key}
               type="button"
               data-drop
+              disabled={offline}
               className={`${styles.meldGroup} ${styles.hitTarget}`}
               aria-label={`Hit ${name}`}
               onClick={() => {
@@ -140,6 +143,7 @@ export function LaidCards(props: {
             <button
               type="button"
               data-drop
+              disabled={offline}
               className={`${styles.hitEnd} ${styles.hitTarget}`}
               aria-label={`Hit ${name}: ${pairText(pair)}`}
               onClick={() => {
@@ -169,6 +173,7 @@ export function LaidCards(props: {
             <button
               type="button"
               data-drop
+              disabled={offline}
               className={`${styles.hitEnd} ${styles.hitTarget}`}
               aria-label={`Hit the ${end} end of ${name}: ${text}`}
               onClick={() => {

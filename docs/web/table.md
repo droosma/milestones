@@ -127,8 +127,8 @@ nothing happens by itself and the table shows that the game waits:
   "End the game? You win, and <opponent> gets a strike for not responding.",
   with **End game** and **Keep waiting**, and then calls `claimTimeout`. The
   server decides; a refused claim leaves the game open. The offer and the
-  question are gone as soon as the opponent moves, and while your own
-  connection is lost.
+  question are gone as soon as the opponent moves. While your own connection is
+  lost, their buttons are disabled.
 
 The app only compares the time of the state with its clock; the server decides
 whether the game can be ended. The fake client shows both sides:
@@ -202,11 +202,14 @@ adding both ends the hand.
 ### Resign
 
 `TableMenu.tsx`, the **Game menu** button of the header, has the switch
-**Sound** (see [Sounds](motion.md#sounds)) and the entry **Resign**. It opens a sheet, "Resign this game?", with **Resign** and **Keep
+**Sound** (see [Sounds](motion.md#sounds)), **Home** and **Resign**. Above
+**Home**, a line says what leaving does: "You can come back. The clock of your
+turn goes on." in a live game, and "You can leave, your game waits here." against
+the bot, in a [relaxed game](friends.md#relaxed-games) and when you are out.
+**Resign** opens a sheet, "Resign this game?", with **Resign** and **Keep
 playing**. Focus starts on Keep playing, and Escape keeps playing. **Resign**
-calls `client.resign()`; the result follows. Against the bot the menu also has
-a line that the game can be left and waits, and **Home**. Against a person it
-has **Block <name>** (see [Block](finding.md#block)).
+calls `client.resign()`; the result follows. Against a person the menu has
+**Block <name>** (see [Block](finding.md#block)).
 
 ### Quick reactions
 
@@ -233,15 +236,44 @@ no new view of the table.
 
 ### Connection banner
 
-`ConnectionBanner.tsx` shows under the header while a player is not connected,
-and nothing otherwise:
+`ConnectionBanner.tsx` shows under the header "<opponent> disconnected" while
+the opponent is away for more than a second (at once on the result), so that a
+page that changes its socket, as at the start of a game, shows nothing. A
+disconnect ends nothing, so there is no countdown. Your own connection has the
+banner of [No connection](#no-connection).
 
-- "Reconnecting…" while your own client is not connected. It stays after the
-  client gave up.
-- "<opponent> disconnected" while the opponent is away for more than a second
-  (at once on the result), so that a page that changes its socket, as at the start
-  of a game, shows nothing. A disconnect ends
-  nothing, so there is no countdown.
+### No connection
+
+`ConnectionNotice` (`src/screens/ConnectionNotice.tsx`) is the banner about your
+own connection. `GameScreen` decides what it says and gives that to every part in
+`NoticeContext` (`src/data/offline.ts`), so another table can use these parts.
+
+| State                                        | Banner                                                                |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| lost for less than 1 second                  | none                                                                  |
+| lost for 1 second                            | "No connection. Trying again…", **Try now** and **Home**              |
+| a game that opens, without an answer for 3 s | the same                                                              |
+| a resignation waits for the connection       | "You resign as soon as the connection is back", **Undo** and **Home** |
+| back after the banner showed                 | "You are back", for 2 seconds                                         |
+
+On the table the banner lies over the header, left of the menu, so it covers no
+card and nothing moves. The waiting screens, the waiting room of a group and the
+result have it above their content.
+
+While the banner of a lost connection shows, what needs the server is disabled:
+the piles, **Lay down**, **Discard**, the targets of a hit, **End game**, the
+reactions, **Block**, **Add friend**, **Rematch**, the invites and the buttons of
+the waiting room. You can still select and sort your cards. The turn timer goes
+on, because the clock of the server does.
+
+A resignation that the server has not confirmed is kept in `localStorage`
+(`milestones.resign.<player>.<game>`) for at most 24 hours
+(`src/data/keptResign.ts`). The page sends it once after each `joined`, only
+while the game runs and you are in it. A game that is over drops it, and so do
+**Undo** and an error from the server. When you are not on the screen of that
+game, `KeptResigns` (`src/screens/KeptResigns.tsx`) joins it in the background to
+send it. Until then the row of the game on Home and My games says "Resigns when
+you are online".
 
 ### Hand-end sheet
 

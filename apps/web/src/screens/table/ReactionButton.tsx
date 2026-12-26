@@ -2,6 +2,7 @@ import { type JSX, useContext, useRef, useState } from 'react';
 
 import type { ReactionId } from '@milestones/protocol';
 
+import { useOffline } from '../../data/offline';
 import { REACTIONS, ReactionContext } from '../../data/reactions';
 import { Avatar } from '../../ui/Avatar';
 import styles from './Reactions.module.css';
@@ -30,6 +31,7 @@ export function ReactionButton(props: {
   align?: 'left' | 'right';
 }): JSX.Element | null {
   const send = useContext(ReactionContext);
+  const offline = useOffline();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -60,6 +62,7 @@ export function ReactionButton(props: {
         className={styles.button}
         aria-label="Send a reaction"
         aria-expanded={open}
+        disabled={offline}
         onClick={() => {
           setOpen(!open);
         }}
@@ -73,7 +76,7 @@ export function ReactionButton(props: {
           </>
         )}
       </button>
-      {open && (
+      {open && !offline && (
         <div
           className={`${styles.choice} ${props.align === 'right' ? styles.choiceRight : ''}`}
           role="group"

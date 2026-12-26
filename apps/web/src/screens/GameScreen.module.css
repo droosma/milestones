@@ -94,3 +94,8 @@
     font-size: 18px;
   }
 }
+
+.homeButton:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

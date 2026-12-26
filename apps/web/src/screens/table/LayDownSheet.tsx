@@ -16,6 +16,7 @@ import {
   runGapValues,
 } from '@milestones/engine';
 
+import { useOffline } from '../../data/offline';
 import { Card, UsablePointer } from '../../cards/Card';
 import { GameContext, handBeforeLayDown, milestoneProgress, useGameView } from '../../data/game';
 import { navigate, useRoute } from '../../router';
@@ -182,6 +183,7 @@ export function LayDownSheet(props: {
 }): JSX.Element {
   const view = useGameView();
   const client = useContext(GameContext);
+  const offline = useOffline();
   const route = useRoute();
   const milestone = getProfile(view.mode).milestones[view.you.milestone - 1];
   const requirements = milestone?.requirements ?? [];
@@ -539,6 +541,7 @@ export function LayDownSheet(props: {
               <button
                 type="button"
                 className={styles.autoArrangeButton}
+                disabled={offline}
                 onClick={() => {
                   client?.takeBack();
                   backToTable();
@@ -550,7 +553,7 @@ export function LayDownSheet(props: {
             <button
               type="button"
               className={`${styles.layDownButton} ${allOk ? styles.layDownReady : ''}`}
-              disabled={!allOk}
+              disabled={!allOk || offline}
               onClick={layDown}
             >
               Lay down

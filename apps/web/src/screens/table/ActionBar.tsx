@@ -4,6 +4,7 @@ import { type CardId, faceOf } from '@milestones/engine';
 
 import { cardLabel } from '../../cards/Card';
 import { useGameView } from '../../data/game';
+import { useOffline } from '../../data/offline';
 import { navigate, useRoute } from '../../router';
 import styles from './Hand.module.css';
 import sheetStyles from './LayDownSheet.module.css';
@@ -27,10 +28,11 @@ export function ActionBar(props: {
     props.selectedId === null
       ? null
       : (view.you.hand.find((card) => card.id === props.selectedId) ?? null);
-  const canDiscard = view.step === 'play' && selected !== null;
+  const offline = useOffline();
+  const canDiscard = view.step === 'play' && selected !== null && !offline;
   // A lay down of this turn can still be changed, with the same sheet.
   const change = view.you.takeBack !== undefined;
-  const canLayDown = view.step === 'play' && (!view.you.laidDown || change);
+  const canLayDown = view.step === 'play' && (!view.you.laidDown || change) && !offline;
   // The label names the card only when a tap would discard it.
   const discardLabel = canDiscard ? `Discard ${cardLabel(faceOf(selected, view.side))}` : 'Discard';
   const ready = canLayDown && !change && view.you.progress.away === 0;
