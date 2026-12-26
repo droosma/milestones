@@ -49,3 +49,15 @@ On the fake scenes, the six KPI tiles (Avg turn, Hands won, Hits, Blocks played,
 Wilds used, Milestones), the rating before and after, the player avatars and the
 shuffle seed are fake sample values in the seam, in the shape the real data
 has. The seed comes with its real hash, so the check passes.
+
+## Pile-up
+
+[Pile-up](pileup.md) uses the same screen. It has no milestones, trail or hits.
+A player row shows the points won, and a group is listed by place. The table
+**Points per hand** shows each hand. The tiles are Avg turn (not in an Anytime
+game), Hands won, Points and Best hand. A race has no points: no points in the
+rows, no table, and only Avg turn and Hands won. The rematch, **Add friend** and
+the shuffle check are as in the other modes.
+
+The **Stats** tab has a line of its own for Pile-up, below the three modes, once
+you played a Pile-up game.

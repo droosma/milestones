@@ -136,6 +136,8 @@
 }
 
 .drawPile {
+  position: relative;
+  box-sizing: border-box;
   min-width: 44px;
   min-height: 44px;
   padding: 0;
@@ -150,6 +152,38 @@
 .drawPile:disabled {
   border-color: var(--color-border-strong);
   cursor: default;
+}
+
+.back {
+  position: absolute;
+  inset: -4px;
+  box-sizing: border-box;
+  margin: 0;
+  border: 4px double var(--color-gold);
+  border-radius: var(--radius-sm);
+  background: var(--color-card-back-face);
+}
+
+.drawPile:disabled .back {
+  border-color: var(--color-border-strong);
+}
+
+.drawCount {
+  position: relative;
+}
+
+.recap {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-align: center;
+  white-space: pre-line;
+}
+
+.bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--color-gold);
 }
 
 .caption {

@@ -30,8 +30,9 @@ import { type ServerGameClient, createServerGameClient } from '../data/serverGam
 import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
+import { usePileMotion } from '../motion/usePileMotion';
 import { formatRoute, navigate, redirect } from '../router';
-import { useGameSounds } from '../sound/useGameSounds';
+import { useGameSounds, usePileSounds } from '../sound/useGameSounds';
 import { ConnectionNotice } from './ConnectionNotice';
 import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
@@ -87,7 +88,8 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     client.subscribe,
     (): TableView | PileTableView => client.pileUp()?.view() ?? client.view(),
   );
-  const result = client.result();
+  const pile = client.pileUp();
+  const result = pile ? pile.result() : client.result();
   const lost = view.connection.you !== 'connected' && view.connection.lostSince !== undefined;
   const answered =
     client.joined() ||
@@ -112,7 +114,9 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   // Above the table, which draws every hand anew.
   const table = useRef<HTMLDivElement>(null);
   useCardMotion(table, client);
+  usePileMotion(table, client);
   useGameSounds(client);
+  usePileSounds(client);
   const rematchGameId = result?.rematchGameId ?? null;
   const { state } = usePlayer();
   const playerId = state.status === 'signed-in' ? state.player.id : null;
@@ -184,7 +188,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     result !== null ? (
       <>
         <ConnectionNotice />
-        <ResultView client={client} gameId={gameId} />
+        <ResultView client={pile ?? client} gameId={gameId} />
       </>
     ) : (
       <RunningGame gameId={gameId} client={client} view={view} tableRef={table} />
@@ -239,6 +243,7 @@ function RunningGame(props: {
   if (view.mode === 'pileup') {
     return (
       <PileTable
+        ref={props.tableRef}
         client={props.client.pileUp()!}
         before={<InviteLine games={games} />}
         after={next}

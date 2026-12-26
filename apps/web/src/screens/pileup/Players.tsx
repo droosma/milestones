@@ -37,6 +37,7 @@ export function Players({ view }: { view: PileTableView }): JSX.Element {
               key={seat}
               className={styles.player}
               aria-label={label}
+              data-seat-place={seat}
               data-active={playing || undefined}
               data-out={player.out}
             >
@@ -61,6 +62,7 @@ export function Players({ view }: { view: PileTableView }): JSX.Element {
       </ul>
       <div
         className={styles.direction}
+        data-anchor="direction"
         role="img"
         aria-label={`Play goes ${forward ? 'left to right' : 'right to left'}`}
       >

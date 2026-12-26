@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
-import { getProfile } from '@milestones/engine';
+import { type ModeId, getProfile } from '@milestones/engine';
 import type { MyGames } from '@milestones/protocol';
 
 import { strikeText } from '../data/format';
 import { TOO_MANY_GAMES } from '../data/friendGame';
 import {
+  type ConnectionState,
   type FairShuffle,
   type GameClient,
   type GameResult,
@@ -111,6 +112,35 @@ function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
   );
 }
 
+/** The points that each player won in each hand. */
+function HandPoints({ hands, names }: { hands: GameResult['hands']; names: string[] }) {
+  return (
+    <table className={styles.hands}>
+      <caption>Points per hand</caption>
+      <thead>
+        <tr>
+          <th scope="col">Hand</th>
+          {names.map((name, seat) => (
+            <th scope="col" key={seat}>
+              {firstName(name)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {hands.map((hand, index) => (
+          <tr key={index}>
+            <th scope="row">{index + 1}</th>
+            {[hand.you, ...hand.opponents].map((points, seat) => (
+              <td key={seat}>{points}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** The result screen of one scripted scene, the `#/result` route. */
 export function ResultScreen(props: { scene: string }): JSX.Element {
   // One fake client per scene, rebuilt only when the scene changes.
@@ -176,8 +206,19 @@ function ServerResult(props: ResultProps): JSX.Element {
   return <Result {...props} games={useMyGames()} />;
 }
 
+/** What the result asks of the table of a game, whatever its mode. */
+export type ResultClient = Pick<GameClient, 'subscribe' | 'result' | 'rematch'> & {
+  view(): {
+    mode: ModeId;
+    race?: boolean;
+    relaxed?: boolean;
+    connection: ConnectionState;
+    opponents: readonly { name: string; bot?: true; serverSeat?: number }[];
+  };
+};
+
 type ResultProps = {
-  client: GameClient;
+  client: ResultClient;
   /** The game on the server, whose opponent can be added as a friend. */
   gameId?: string;
 };
@@ -214,7 +255,8 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
     !group && !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
       ? strikeText(won, firstName(opponent.name))
       : null;
-  const milestoneTotal = getProfile(view.mode).milestones.length;
+  // Pile-up has no milestones; its points are won, not penalties.
+  const milestoneTotal = view.mode === 'pileup' ? null : getProfile(view.mode).milestones.length;
   // Rematch only asks: the game restarts when both players accept, so the
   // screen stays. When both asked and no game opened yet, the button is free
   // again, so a player can retry.
@@ -287,19 +329,27 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
                 {player.name}
                 {player.out && ' · Out'}
               </div>
-              <div className={styles.playerMilestones}>
-                {player.milestonesDone} of {milestoneTotal} milestones
-              </div>
+              {milestoneTotal !== null && (
+                <div className={styles.playerMilestones}>
+                  {player.milestonesDone} of {milestoneTotal} milestones
+                </div>
+              )}
             </div>
             {!view.race && (
               <div className={styles.playerPoints}>
                 <div className={styles.pointsValue}>{player.points}</div>
-                <div className={styles.pointsLabel}>penalty pts</div>
+                <div className={styles.pointsLabel}>
+                  {milestoneTotal === null ? 'points' : 'penalty pts'}
+                </div>
               </div>
             )}
           </div>
         ))}
       </section>
+
+      {view.mode === 'pileup' && !view.race && result.hands.length > 0 && (
+        <HandPoints hands={result.hands} names={result.players.map((player) => player.name)} />
+      )}
 
       {games !== undefined && gameId !== undefined && !bot && !group && (
         <ResultFriend games={games} gameId={gameId} opponent={opponent.name} />

@@ -25,7 +25,7 @@ const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const TURN_MS = 620;
 
 /** A picture of the table with the elements of its cards. */
-type Snapshot = {
+export type Snapshot = {
   places: Picture['places'];
   targets: NonNullable<Picture['targets']>;
   faces: ReadonlyMap<string, HTMLElement>;
@@ -34,7 +34,7 @@ type Snapshot = {
 /** Every card below `root` that is marked with `data-card`, on a place marked
  *  with `data-zone`. With `copy` the faces are copies, which keep the look of
  *  now when the page changes. */
-function look(root: HTMLElement, copy: boolean): Snapshot {
+export function look(root: HTMLElement, copy: boolean): Snapshot {
   const places = new Map<string, Place>();
   const faces = new Map<string, HTMLElement>();
   for (const face of root.querySelectorAll<HTMLElement>('[data-card]')) {
@@ -75,7 +75,7 @@ export function holdCard(key: string, rect: Rect): void {
 }
 
 /** The places with each held card where it was let go. */
-function withHeld(places: Picture['places']): Picture['places'] {
+export function withHeld(places: Picture['places']): Picture['places'] {
   const moved = new Map(places);
   for (const [key, rect] of held) {
     const place = moved.get(key);
@@ -99,7 +99,7 @@ function copyOf(face: HTMLElement): HTMLElement {
 }
 
 /** The layer above the page for the cards in flight, and what runs now. */
-function createStage() {
+export function createStage() {
   let layer: HTMLElement | null = null;
   const running = new Set<() => void>();
 
@@ -136,7 +136,7 @@ function createStage() {
 
   /** A card of the old table leaves for a place the new one has no card on. */
   const leave = (motion: Extract<Motion, { type: 'leave' }>, face: HTMLElement): void => {
-    const { from, to, duration } = motion;
+    const { from, to, duration, delay = 0 } = motion;
     const flyer = place(from);
     flyer.append(copyOf(face));
     const x = to.left + to.width / 2 - (from.left + from.width / 2);
@@ -146,7 +146,7 @@ function createStage() {
         { transform: 'translate(0px,0px) scale(1)' },
         { transform: `translate(${x}px,${y}px) scale(${to.width / from.width})` },
       ],
-      { duration, easing: EASE_OUT, fill: 'both' },
+      { duration, delay, easing: EASE_OUT, fill: 'both' },
     );
     track(flight, () => {
       flyer.remove();

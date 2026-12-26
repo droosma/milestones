@@ -1,6 +1,7 @@
 import { type Color, type PileCard, type PileFace, createPileDeck } from '@milestones/engine';
 
-import { OPPONENT_COLOR } from './gameConnection';
+import { type GameResult, initials } from './game';
+import { OPPONENT_COLOR, YOUR_COLOR } from './gameConnection';
 import type { PileClient, PileTableView } from './pileGame';
 
 const DECK = createPileDeck();
@@ -60,6 +61,8 @@ function scene(patch: Partial<PileTableView>): PileTableView {
     passOn: true,
     winner: null,
     lastEvent: 'Noor played teal 4',
+    handSummary: null,
+    joins: 1,
     ...patch,
   };
 }
@@ -88,6 +91,25 @@ export const PILE_SCENES: Record<string, () => PileTableView> = {
       ),
       lastEvent: 'Mira played teal 4',
     }),
+  hand: () =>
+    scene({
+      opponents: players(3),
+      you: { name: 'You', points: 190 },
+      handSummary: {
+        handNumber: 1,
+        wentOut: 0,
+        scored: 125,
+        starter: 1,
+        held: [
+          { numbers: 0, twenties: 0, fifties: 0 },
+          { numbers: 12, twenties: 1, fifties: 0 },
+          { numbers: 3, twenties: 0, fifties: 1 },
+          { numbers: 20, twenties: 1, fifties: 0 },
+        ],
+      },
+    }),
+  result: () => scene({ opponents: players(1), winner: 0 }),
+  group: () => scene({ winner: 0 }),
   six: () =>
     scene({
       ...PENALTY,
@@ -97,16 +119,67 @@ export const PILE_SCENES: Record<string, () => PileTableView> = {
     }),
 };
 
+const HANDS = [
+  [125, 0, 0, 0],
+  [0, 210, 0, 0],
+  [190, 0, 0, 0],
+  [0, 0, 64, 0],
+  [205, 0, 0, 0],
+];
+
+function result(view: PileTableView): GameResult {
+  const seats = [view.you, ...view.opponents];
+  const hands = HANDS.map((hand) => hand.slice(0, seats.length));
+  const totals = seats.map((_, seat) => hands.reduce((sum, hand) => sum + hand[seat]!, 0));
+  return {
+    winner: 0,
+    endReason: 'completed',
+    rematchAsked: { you: false, opponents: view.opponents.map(() => false) },
+    rematchGameId: null,
+    hands: hands.map(([you, ...opponents]) => ({ you: you!, opponents })),
+    minutes: 14,
+    players: seats.map(({ name }, seat) => ({
+      name,
+      initials: initials(name),
+      avatarColor: seat === 0 ? YOUR_COLOR : OPPONENT_COLOR,
+      milestonesDone: 0,
+      points: totals[seat]!,
+      ...(seats.length > 2 && {
+        place: totals.filter((total) => total > totals[seat]!).length + 1,
+      }),
+    })),
+    rating: null,
+    kpis: [
+      { label: 'Avg turn', value: '6 s' },
+      { label: 'Hands won', value: '3' },
+      { label: 'Points', value: String(totals[0]) },
+      { label: 'Best hand', value: '205' },
+    ],
+    fairShuffle: { seed: 'preview', seedHash: null },
+  };
+}
+
 export function createFakePileClient(id: string): PileClient {
   const factory = PILE_SCENES[id];
   if (factory === undefined) {
     throw new Error('unknown scene');
   }
-  const view = factory();
+  let view = factory();
+  const over = view.winner === null ? null : result(view);
+  const listeners = new Set<() => void>();
   const nothing = (): void => {};
   return {
     view: () => view,
-    subscribe: () => nothing,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    result: () => over,
+    rematch: nothing,
+    closeHandSummary: () => {
+      view = { ...view, handSummary: null };
+      listeners.forEach((listener) => listener());
+    },
     resign: nothing,
     claimTimeout: nothing,
     play: nothing,

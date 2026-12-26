@@ -41,7 +41,7 @@ export type Motion =
     }
   /** A copy of a card of the old table flies to where the new one has no card
    *  for it: the move that ended a hand. */
-  | { type: 'leave'; key: string; from: Rect; to: Rect; duration: number }
+  | { type: 'leave'; key: string; from: Rect; to: Rect; duration: number; delay?: number }
   /** The card turns over where it lies. */
   | { type: 'turn'; key: string; delay: number };
 

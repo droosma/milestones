@@ -404,6 +404,12 @@ export function createCelebrations() {
       }
     },
 
+    /** One burst from `element`, above a sheet that holds it. */
+    cheer(element: Element): void {
+      stage().classList.add(styles.over!);
+      burst(element);
+    },
+
     /** Three bursts from the trophy of the result. */
     win(): void {
       [0, 350, 800].forEach((wait, index) => {
