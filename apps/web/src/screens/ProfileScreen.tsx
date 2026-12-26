@@ -63,6 +63,15 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
               <div className={styles.modeGames}>{gameCount(stats.modes[mode].games)}</div>
             </li>
           ))}
+          {stats.modes.pileup.games > 0 && (
+            <li className={`${styles.modeCard} ${styles.modeLine}`}>
+              <div className={styles.modeName}>{MODES.pileup.name}</div>
+              <div className={styles.modeRecord}>
+                {stats.modes.pileup.wins} W · {stats.modes.pileup.losses} L
+              </div>
+              <div className={styles.modeGames}>{gameCount(stats.modes.pileup.games)}</div>
+            </li>
+          )}
         </ul>
       </section>
 

@@ -53,6 +53,8 @@ export function PileCardFace(props: {
   width: number;
   usable?: boolean;
   selected?: boolean;
+  /** The key by which the motion of the table follows this card. */
+  motion?: string;
 }): JSX.Element {
   const { face, width } = props;
   const ink = face.color === null ? 'var(--color-card-wild-face)' : INK[face.color];
@@ -71,6 +73,7 @@ export function PileCardFace(props: {
       style={style}
       data-usable={props.usable || undefined}
       data-selected={props.selected || undefined}
+      data-card={props.motion}
       aria-hidden="true"
     >
       <span className={styles.corner} style={{ fontSize: corner }}>

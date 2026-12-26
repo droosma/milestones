@@ -1,9 +1,8 @@
 # Milestones web app: Pile-up
 
-The table of a Pile-up game (`pileup`). The rules are in
-[DESIGN.md](../../DESIGN.md#pile-up). Home does not offer the mode yet. The end
-of a hand and the result screen, the motion and the sounds are not there yet:
-once a game is over, the table names the winner and offers **Home**.
+The table of a Pile-up game (`pileup`), the sheet after a hand and the result.
+The rules are in [DESIGN.md](../../DESIGN.md#pile-up). Home does not offer the
+mode yet.
 
 ## Parts
 
@@ -46,7 +45,31 @@ The table is as high as the window and does not scroll. From the top:
   get **Catch!** with the name, until the next move.
 - The sort button is the choice of the [hand](hand.md), by number or by color.
 
+## End of a hand
+
+A sheet over the table, over the next hand that is already dealt:
+
+- who won the hand, or that nobody did (the draw pile ran out);
+- per player the points won, the total on the way to 500 as a bar, and for the
+  others what their cards are worth: the cards of 20, the cards of 50 and the
+  sum of the numbers. A race shows no points;
+- who starts, and **Next hand**.
+
+The server says what the cards are worth in `held` of the `handEnded` event. A
+reload shows the sheet again until it is closed. The hand that ends the game has
+no sheet: the [result](result.md#pile-up) shows it.
+
+## Anytime
+
+On opening an [Anytime](finding.md#anytime-games) game, a line above the status line says what
+the others did since your last turn.
+
+## Motion and sound
+
+See [motion](motion.md#pile-up).
+
 ## Preview
 
 `#/pileup?scene=<id>` shows a made-up table, for development only. The scenes
-are `turn`, `penalty`, `caught` and `six`. The buttons of a preview do nothing.
+are `turn`, `penalty`, `caught`, `six`, `hand` (the sheet), `result` (two
+players) and `group` (four). Only **Next hand** does something in a preview.

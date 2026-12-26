@@ -1,4 +1,4 @@
-import { type JSX, type ReactNode, useContext, useState } from 'react';
+import { type JSX, type ReactNode, type Ref, useContext, useState } from 'react';
 
 import type { CardId, Color, PileCard } from '@milestones/engine';
 
@@ -22,6 +22,7 @@ import { TurnTimer } from '../table/TurnTimer';
 import { COLOR_NAME, ColorChoice } from './ColorChoice';
 import { PileCardFace } from './PileCard';
 import { PileHand } from './PileHand';
+import { PileHandSheet } from './PileHandSheet';
 import { sortPileHand } from './pileOrder';
 import styles from './PileTable.module.css';
 import { Players } from './Players';
@@ -40,16 +41,20 @@ export function PileTable(props: {
   client: PileClient;
   before?: ReactNode;
   after?: ReactNode;
+  ref?: Ref<HTMLDivElement> | undefined;
 }): JSX.Element {
   const view = useViewOf<PileTableView>(props.client)!;
   return (
     <TableContext.Provider value={props.client}>
-      <div className={styles.screen}>
+      <div className={styles.screen} ref={props.ref}>
         {props.before}
         <Header view={view} />
         <ConnectionBanner />
         <Players view={view} />
         <Play key={view.handNumber} client={props.client} view={view} after={props.after} />
+        {view.handSummary !== null && view.winner === null && (
+          <PileHandSheet client={props.client} view={view} summary={view.handSummary} />
+        )}
       </div>
     </TableContext.Provider>
   );
@@ -137,12 +142,19 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
             className={styles.drawPile}
             style={{ width: pile, height: Math.round((pile * 80) / 56) }}
             aria-label={`Draw pile, ${view.drawCount} cards left`}
+            data-zone="draw"
             disabled={!mine || view.drawn || penalty !== null}
             onClick={() => {
               client.draw();
             }}
           >
-            {view.drawCount}
+            <span
+              className={styles.back}
+              style={{ width: pile, height: Math.round((pile * 80) / 56) }}
+              data-card="draw"
+              aria-hidden="true"
+            />
+            <span className={styles.drawCount}>{view.drawCount}</span>
           </button>
           <span className={styles.caption}>Draw</span>
         </div>
@@ -157,12 +169,14 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
               selected === null ? '' : ', play the selected card here'
             }`}
             data-drop={selected === null ? undefined : true}
+            data-zone="discard"
             disabled={selected === null}
             onClick={(event) => {
               if (selected !== null && event.detail <= 1) play(selected);
             }}
           >
             <PileCardFace
+              motion={`card-${view.discardTop.id}`}
               face={top}
               width={wide ? Math.round(pile * 1.2) : compact === 2 ? LOW_TOP_CARD : TOP_CARD}
             />
@@ -183,13 +197,20 @@ function Play(props: { client: PileClient; view: PileTableView; after: ReactNode
         <div className={styles.column}>
           {!over && <TurnTimer />}
           {penalty !== null && (
-            <strong className={styles.badge} role="img" aria-label={`Penalty +${penalty.count}`}>
+            <strong
+              className={styles.badge}
+              style={{ fontSize: 22 + Math.min(penalty.count, 16) }}
+              data-anchor="penalty"
+              role="img"
+              aria-label={`Penalty +${penalty.count}`}
+            >
               +{penalty.count}
             </strong>
           )}
         </div>
       </section>
 
+      {view.recap !== undefined && <p className={styles.recap}>{view.recap}</p>}
       <p className={styles.status} role="status">
         {view.lastEvent}
       </p>

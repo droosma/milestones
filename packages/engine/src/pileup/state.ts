@@ -42,6 +42,10 @@ export type PileGameOptions = {
   passOn?: boolean | undefined;
 };
 
+/** What the cards left in a hand are worth: the sum of the numbers and how many
+ *  cards of 20 and of 50. */
+export type PileHeld = { numbers: number; twenties: number; fifties: number };
+
 export type PileDrawReason = 'turn' | 'penalty' | 'last-card' | 'caught';
 
 export type PileEvent =
@@ -61,7 +65,13 @@ export type PileEvent =
   | { type: 'caught'; player: PlayerIndex; by: PlayerIndex }
   | { type: 'reshuffled'; drawCount: number }
   | { type: 'wentOut'; player: PlayerIndex }
-  | { type: 'handEnded'; handNumber: number; wentOut: PlayerIndex | null; scored: number }
+  | {
+      type: 'handEnded';
+      handNumber: number;
+      wentOut: PlayerIndex | null;
+      scored: number;
+      held?: PileHeld[];
+    }
   | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }
   | { type: 'left'; player: PlayerIndex }
   | { type: 'gameEnded'; winner: PlayerIndex };

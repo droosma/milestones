@@ -24,7 +24,12 @@ export function PileHand(props: {
   const perRow = cards.length > limit ? Math.ceil(cards.length / 2) : limit;
   const rows = [cards.slice(0, perRow), cards.slice(perRow)].filter((row) => row.length > 0);
   return (
-    <div className={styles.hand} role="group" aria-label={`Your hand, ${cards.length} cards`}>
+    <div
+      className={styles.hand}
+      data-zone="hand"
+      role="group"
+      aria-label={`Your hand, ${cards.length} cards`}
+    >
       {rows.map((row, index) => (
         <div
           key={index}
@@ -51,6 +56,7 @@ export function PileHand(props: {
                   }}
                 >
                   <PileCardFace
+                    motion={`card-${card.id}`}
                     face={card.face}
                     width={width}
                     usable={usable}

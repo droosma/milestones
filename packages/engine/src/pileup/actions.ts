@@ -1,12 +1,13 @@
 import { type CardId, type Color } from '../cards.js';
 import { type Result, err, ok } from '../result.js';
 import { type PlayerIndex, nextActive } from '../state.js';
-import { pilePoints } from './cards.js';
+import { type PileCard, pilePoints } from './cards.js';
 import { mayPlay } from './rules.js';
 import {
   PILE_CAUGHT_CARDS,
   PILE_TARGET_POINTS,
   type PileEvent,
+  type PileHeld,
   type PileState,
   pileActiveSeats,
 } from './state.js';
@@ -229,7 +230,13 @@ function goOut(table: PileState, events: PileEvent[]): void {
     ...table.players[player]!,
     points: table.players[player]!.points + scored,
   };
-  events.push({ type: 'handEnded', handNumber: table.handNumber, wentOut: player, scored });
+  events.push({
+    type: 'handEnded',
+    handNumber: table.handNumber,
+    wentOut: player,
+    scored,
+    ...(!table.race && { held: table.players.map((seat) => pileHeld(seat.hand)) }),
+  });
   if (table.race || table.players[player]!.points >= PILE_TARGET_POINTS) {
     finish(table, player, 'completed', events);
   } else {
@@ -285,4 +292,14 @@ function removePilePlayer(
     endTurn(table, events);
   }
   return { state: table, events };
+}
+
+function pileHeld(cards: readonly PileCard[]): PileHeld {
+  const held = { numbers: 0, twenties: 0, fifties: 0 };
+  for (const { face } of cards) {
+    if (face.kind === 'number') held.numbers += face.value;
+    else if (face.color === null) held.fifties += 1;
+    else held.twenties += 1;
+  }
+  return held;
 }

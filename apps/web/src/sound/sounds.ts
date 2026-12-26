@@ -8,6 +8,7 @@ export type SoundName =
   | 'milestone'
   | 'deal'
   | 'block'
+  | 'pass'
   | 'your-turn'
   | 'hand-end'
   | 'win'
@@ -62,6 +63,11 @@ export const SOUNDS: Record<SoundName, readonly Voice[]> = {
   block: [
     { wave: 'triangle', freq: 196, to: 147, at: 0, length: 0.11, peak: 0.14 },
     { wave: 'triangle', freq: 165, to: 123, at: 0.11, length: 0.14, peak: 0.14 },
+  ],
+  // Two knocks that step up: a penalty handed to the next player.
+  pass: [
+    { wave: 'triangle', freq: 247, to: 330, at: 0, length: 0.1, peak: 0.14 },
+    { wave: 'triangle', freq: 370, to: 494, at: 0.09, length: 0.15, peak: 0.14 },
   ],
   'your-turn': [note(587.33, 0, 0.18, 0.14), note(880, 0.12, 0.3, 0.14)],
   'hand-end': [note(659.25, 0, 0.25, 0.1), note(523.25, 0.16, 0.4, 0.1)],

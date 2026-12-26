@@ -127,3 +127,22 @@ The rules:
 The switch **Sound**, in the game menu of the table and on [Profile](account.md#profile), turns all
 sound off on this device, also what plays at that moment. It is apart from
 **Motion and vibration**.
+
+## Pile-up
+
+`usePileMotion.ts` uses the flights and the bursts above. `pileMotions.ts` says
+what moves.
+
+| Change              | What moves                                                         |
+| ------------------- | ------------------------------------------------------------------ |
+| A card is played    | from your hand, or from the seat of its player, to the pile        |
+| Cards are drawn     | one after the other to your hand or their seat, at most 1 s in all |
+| A penalty grows     | the badge pops; it is larger with a larger penalty                 |
+| The direction turns | the direction line turns over                                      |
+| A hand ends         | the points count up; if you won it, a burst from your row          |
+| A new hand          | dealt once the sheet closes                                        |
+| Your turn, you win  | as in the other modes                                              |
+
+`src/sound/pileCues.ts` uses the sounds above and one more: `pass` (0.24 s), when
+a penalty is passed on. The switches, reduced motion and the rules of a failed
+motion or sound are as above.

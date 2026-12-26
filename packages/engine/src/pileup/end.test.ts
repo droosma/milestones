@@ -17,7 +17,17 @@ describe.each([2, 3, 6])('the end of a hand with %i players', (players) => {
     expect(next.players[0]!.points).toBe(scored);
     expect(next).toMatchObject({ status: 'playing', handNumber: 2, handStarter: 1 });
     expect(events).toContainEqual({ type: 'wentOut', player: 0 });
-    expect(events).toContainEqual({ type: 'handEnded', handNumber: 1, wentOut: 0, scored });
+    expect(events).toContainEqual({
+      type: 'handEnded',
+      handNumber: 1,
+      wentOut: 0,
+      scored,
+      held: [
+        { numbers: 0, twenties: 0, fifties: 0 },
+        { numbers: 9, twenties: 3, fifties: 2 },
+        ...Array.from({ length: players - 2 }, () => ({ numbers: 3, twenties: 0, fifties: 0 })),
+      ],
+    });
     expect(events).toContainEqual({ type: 'handStarted', handNumber: 2, starter: 1 });
   });
 

@@ -166,6 +166,10 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     parts: perSeat(PointParts).optional(),
     // A Pile-up hand says what its winner scored.
     scored: z.number().optional(),
+    // And what the cards left in each hand are worth, by seat.
+    held: perSeat(
+      z.object({ numbers: z.number(), twenties: z.number(), fifties: z.number() }),
+    ).optional(),
   }),
   z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
   z.object({ type: z.literal('left'), player: PlayerIndex }),
@@ -209,7 +213,7 @@ type PileOnlyEvent = Extract<
 export type MilestoneViewerEvent =
   | Exclude<ViewerEvent, HandEnded | PileOnlyEvent>
   | Flat<
-      Omit<HandEnded, 'scored' | 'reason' | 'penalties' | 'advanced'> &
+      Omit<HandEnded, 'scored' | 'held' | 'reason' | 'penalties' | 'advanced'> &
         Required<Pick<HandEnded, 'reason' | 'penalties' | 'advanced'>>
     >;
 

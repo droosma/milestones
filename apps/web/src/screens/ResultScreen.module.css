@@ -421,3 +421,25 @@
   font-family: var(--font-heading);
   font-weight: 700;
 }
+
+.hands {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: center;
+}
+
+.hands caption {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.hands th,
+.hands td {
+  overflow: hidden;
+  padding: 3px 2px;
+  border-top: 1px solid var(--color-border-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
