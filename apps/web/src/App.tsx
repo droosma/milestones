@@ -17,6 +17,7 @@ import { InvitedScreen } from './screens/InvitedScreen';
 import { KeptResigns } from './screens/KeptResigns';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { NameSheet } from './screens/NameSheet';
+import { PilePreview } from './screens/pileup/PilePreview';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SearchScreen } from './screens/SearchScreen';
@@ -42,6 +43,8 @@ function screenFor(route: Route, player: SignedInPlayer, onLeft: () => void): JS
       return <ResultScreen scene={route.scene} />;
     case 'cards':
       return <CardsScreen />;
+    case 'pileup':
+      return <PilePreview scene={route.scene} />;
     case 'profile':
       return <ProfileScreen />;
     case 'buddies':
@@ -177,7 +180,7 @@ export function App(): JSX.Element {
   return (
     <AccountProvider client={account}>
       <AppFrame
-        tabs={signedIn && !naming && !['table', 'game', 'search'].includes(route.screen)}
+        tabs={signedIn && !naming && !['table', 'game', 'search', 'pileup'].includes(route.screen)}
         activeTab={activeTab}
         onTabChange={(tab) => {
           navigate(TAB_ROUTES[tab]);

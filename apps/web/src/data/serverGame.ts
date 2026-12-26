@@ -20,7 +20,10 @@ import {
   planMilestone,
 } from '@milestones/engine';
 import { formatTurnTime } from './format';
+import { type PileClient, pileTable } from './pileGame';
 import {
+  type AnyEventsMessage,
+  type AnyStateMessage,
   type ConnectedGame,
   type EventsMessage,
   type GameConnection,
@@ -208,11 +211,12 @@ export type ServerGameClient = GameClient &
   ConnectedGame & {
     /** True once the server sent the first state of the game. */
     dealt(): boolean;
+    pileUp(): PileClient | null;
   };
 
-/** Joins the game `gameId` and follows it on the table of the milestone modes.
- *  `name` is what the screens show until the server sends the seats; the rest
- *  is as in `createGameConnection`. */
+/** Joins the game `gameId` and follows it on the table of its mode, which the
+ *  view of its first state names. `name` is what the screens show until the
+ *  server sends the seats; the rest is as in `createGameConnection`. */
 export function createServerGameClient(
   gameId: string,
   playerId: string,
@@ -220,14 +224,46 @@ export function createServerGameClient(
   checkSession: () => Promise<boolean>,
   socketFactory?: (url: string) => WebSocket,
 ): ServerGameClient {
+  let isPileUp = false;
   const { connection, table } = createGameConnection(
     gameId,
     playerId,
     checkSession,
-    (link) => milestoneTable(link, gameId, playerId, name),
+    (link) => {
+      const milestones = milestoneTable(link, gameId, playerId, name);
+      const pile = pileTable(link, name);
+      return {
+        milestones,
+        pile,
+        state(message: AnyStateMessage, previous: AnyStateMessage | null, joined: boolean) {
+          isPileUp = message.view.profileId === 'pileup';
+          if (isPileUp) {
+            pile.state(message, previous, joined);
+          } else {
+            milestones.state(message as StateMessage, previous as StateMessage | null, joined);
+          }
+        },
+        events(message: AnyEventsMessage) {
+          if (isPileUp) pile.events(message);
+          else milestones.events(message as EventsMessage);
+        },
+        gameOver(message: GameOverMessage) {
+          if (!isPileUp) milestones.gameOver(message);
+        },
+        expired: milestones.expired,
+        changed() {
+          if (isPileUp) pile.changed();
+          else milestones.changed();
+        },
+      };
+    },
     socketFactory,
   );
-  return { ...connection, ...table.client };
+  return {
+    ...connection,
+    ...table.milestones.client,
+    pileUp: () => (isPileUp ? table.pile.client : null),
+  };
 }
 
 /** The table of the milestone modes over the connection `link`. */
@@ -247,8 +283,12 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
   let result: GameResult | null = null;
   let view = render();
 
+  function latestState(): StateMessage | null {
+    return link.latest() as StateMessage | null;
+  }
+
   function render(): TableView {
-    const latest = link.latest();
+    const latest = latestState();
     const errorText = link.error();
     const shared = { joins: link.joins(), connection: link.connection() };
     if (latest === null) {
@@ -423,7 +463,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
   }
 
   function changes(message: EventsMessage): void {
-    const latest = link.latest();
+    const latest = latestState();
     events = message.events;
     endedHand = endedHandOf(events) ?? endedHand;
     // A move of the opponent, or the end of your turn, makes the line old.
@@ -464,7 +504,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
 
   function gameOver(message: GameOverMessage): void {
     closedHands.remove(); // also on a join of a game that ended meanwhile
-    const latest = link.latest();
+    const latest = latestState();
     if (latest === null) {
       return;
     }
@@ -522,7 +562,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
     },
 
     discard(cardId, target) {
-      const latest = link.latest();
+      const latest = latestState();
       if (view.step === 'play' && view.you.hand.some((card) => card.id === cardId)) {
         const seat =
           target === undefined || latest === null
@@ -586,7 +626,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
     },
 
     hit(cardId, owner, meldIndex, end, secondCardId) {
-      const latest = link.latest();
+      const latest = latestState();
       if (latest === null || view.step !== 'play') {
         return err('wrong-step');
       }
@@ -641,7 +681,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
     // The engine's planner stands where the fake's scripted arrangement does.
     arrangement() {
       const milestone = getProfile(view.mode).milestones[view.you.milestone - 1];
-      if (link.latest() === null || milestone === undefined) {
+      if (latestState() === null || milestone === undefined) {
         return null;
       }
       const hand = handBeforeLayDown(view).map((card) => ({

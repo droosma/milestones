@@ -9,6 +9,7 @@ import { gameName, listNames } from '../data/groupNames';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
 import { GameContext, type TableView, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
+import type { PileTableView } from '../data/pileGame';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
 import { closeTurnNotification } from '../data/push';
@@ -36,6 +37,7 @@ import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
 import styles from './GameScreen.module.css';
 import { WaitingRoom } from './WaitingRoom';
+import { PileTable } from './pileup/PileTable';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
 import { MilestoneTable, type TableProps } from './table/MilestoneTable';
@@ -81,7 +83,10 @@ export function GameScreen(props: {
 
 function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element {
   const { client, gameId } = props;
-  const view = useSyncExternalStore(client.subscribe, client.view);
+  const view = useSyncExternalStore(
+    client.subscribe,
+    (): TableView | PileTableView => client.pileUp()?.view() ?? client.view(),
+  );
   const result = client.result();
   const lost = view.connection.you !== 'connected' && view.connection.lostSince !== undefined;
   const answered =
@@ -223,23 +228,29 @@ const TABLES: Record<ProfileId, (props: TableProps) => JSX.Element> = {
 function RunningGame(props: {
   gameId: string;
   client: ServerGameClient;
-  view: TableView;
+  view: TableView | PileTableView;
   tableRef: Ref<HTMLDivElement>;
 }): JSX.Element {
   const { view } = props;
   const games = useMyGames();
+  const next = view.relaxed === true && view.step === 'done' && (
+    <NextGame games={games} current={props.gameId} />
+  );
+  if (view.mode === 'pileup') {
+    return (
+      <PileTable
+        client={props.client.pileUp()!}
+        before={<InviteLine games={games} />}
+        after={next}
+      />
+    );
+  }
   const Table = TABLES[view.mode];
   return (
     <GameContext.Provider value={props.client}>
       <TableFrame ref={props.tableRef} mode={view.mode}>
         <InviteLine games={games} />
-        <Table
-          handNumber={view.handNumber}
-          after={
-            view.relaxed === true &&
-            view.step === 'done' && <NextGame games={games} current={props.gameId} />
-          }
-        />
+        <Table handNumber={view.handNumber} after={next} />
       </TableFrame>
     </GameContext.Provider>
   );

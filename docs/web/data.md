@@ -233,9 +233,12 @@ A table part (`TablePart`) gets:
 | `expired()`                      | when the room of the game is gone                                            |
 | `changed()`                      | when something changed: it draws its view anew before the listeners are told |
 
-To add a mode with another table, write a table part for it, and give
-`GameScreen.tsx` its component in `TABLES`, the one place where the mode picks
-the table.
+The mode of a game is known from the view of its first `state`, not before.
+`createServerGameClient` of `serverGame.ts` gives each message to the table part
+of the milestone modes or to that of [Pile-up](pileup.md) (`pileGame.ts`), and
+`GameScreen.tsx` draws the matching table. The milestone modes pick their
+component in `TABLES`. To add a mode with another table, write a table part for
+it and add it in these two places.
 
 ### Lost connections
 

@@ -23,6 +23,7 @@ export type Route =
   | { screen: 'table'; scene: string; sheet: 'laydown' | null }
   | { screen: 'result'; scene: string }
   | { screen: 'cards' }
+  | { screen: 'pileup'; scene: string }
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
@@ -46,6 +47,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'flip', route: { screen: 'table', scene: 'flip-wild', sheet: null } },
   { name: 'result', route: { screen: 'result', scene: 'standard-win' } },
   { name: 'cards', route: { screen: 'cards' } },
+  { name: 'pileup', route: { screen: 'pileup', scene: 'turn' } },
   { name: 'profile', route: { screen: 'profile' } },
   { name: 'buddies', route: { screen: 'buddies', challenge: null } },
   { name: 'challenge', route: { screen: 'buddies', challenge: 'mira' } },
@@ -65,6 +67,7 @@ const PREVIEW_SCREENS: ReadonlySet<Route['screen']> = new Set<Route['screen']>([
   'table',
   'result',
   'cards',
+  'pileup',
 ]);
 
 /** Parses a location hash such as `#/table?scene=flip-wild&sheet=laydown`.
@@ -135,6 +138,10 @@ function parseAnyRoute(hash: string): Route {
     }
     case 'cards':
       return { screen: 'cards' };
+    case 'pileup': {
+      const scene = params.get('scene');
+      return scene ? { screen: 'pileup', scene } : { screen: 'home' };
+    }
     case 'profile':
       return { screen: 'profile' };
     case 'buddies':
@@ -183,6 +190,8 @@ export function formatRoute(route: Route): string {
       return withQuery('/result', { scene: route.scene });
     case 'cards':
       return '#/cards';
+    case 'pileup':
+      return withQuery('/pileup', { scene: route.scene });
     case 'profile':
       return '#/profile';
     case 'buddies':

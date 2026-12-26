@@ -85,6 +85,9 @@
   --meld-width: 30px;
   --meld-count: 3;
 
+  --card-width: 52px;
+  --card-count: 10;
+
   /* The soft edges of a column of groups that scrolls (Opponents.module.css) */
   --fade-top: 0px;
   --fade-bottom: 0px;
