@@ -49,7 +49,7 @@ export function PileHandSheet(props: {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`${styles.sheet} ${dialog.sheet}`}
+        className={`${styles.sheet} ${dialog.sheet} ${pileStyles.handSheet}`}
         onKeyDown={sheet.onKeyDown}
       >
         <header className={styles.header}>
@@ -63,7 +63,7 @@ export function PileHandSheet(props: {
           </div>
           <ReactionButton you={{ initials: initials(view.you.name), color: YOUR_COLOR }} />
         </header>
-        <ul className={styles.players}>
+        <ul className={`${styles.players} ${pileStyles.scores}`}>
           {scores.map((player, seat) => {
             const gained = seat === wentOut ? summary.scored : 0;
             const held = summary.held?.[seat];

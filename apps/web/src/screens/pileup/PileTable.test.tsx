@@ -375,7 +375,7 @@ describe('last card', () => {
 });
 
 describe('table', () => {
-  it.each([2, 6])('shows the others of %i players and the direction', (players) => {
+  it.each([3, 6])('shows the others of %i players and the direction', (players) => {
     open(pile({}, players));
     const others = within(screen.getByRole('list', { name: 'Other players' })).getAllByRole(
       'listitem',
@@ -386,6 +386,12 @@ describe('table', () => {
     expect(screen.getByRole('img', { name: 'Play goes left to right' })).toBeDefined();
     show(pile({ direction: -1 }, players));
     expect(screen.getByRole('img', { name: 'Play goes right to left' })).toBeDefined();
+  });
+
+  it('shows no arrow for the direction with one opponent', () => {
+    open(pile({}, 2));
+    expect(screen.getByRole('listitem', { name: /^Mira, 4 cards/ })).toBeDefined();
+    expect(screen.queryByRole('img', { name: /^Play goes/ })).toBeNull();
   });
 
   it('names every button', () => {

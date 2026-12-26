@@ -79,6 +79,21 @@
   opacity: 0.6;
 }
 
+/* One opponent: a row, with the cards and points at the end. */
+.alone .player {
+  flex-direction: row;
+  gap: 8px;
+  padding: 6px 12px;
+}
+
+.alone .playerName {
+  margin-right: auto;
+}
+
+.alone .numbers {
+  flex-shrink: 0;
+}
+
 .anchor {
   display: flex;
 }
@@ -133,6 +148,15 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+}
+
+/* The text of the turn ring of a low phone, which is smaller than 92 px. */
+.smallRing {
+  --ring-seconds: 20px;
+  --ring-urgent: 22px;
+  --ring-label: 10px;
+  --ring-mark-text: 11px;
+  --ring-mark-padding: 2px;
 }
 
 .drawPile {
@@ -408,6 +432,17 @@
   box-sizing: border-box;
   border-radius: 24px 24px 0 0;
   background: var(--color-card);
+}
+
+/* The sheet after a hand: the players scroll, Next hand stays below them. */
+.handSheet > .scores {
+  flex-shrink: 1;
+  min-height: 120px;
+  overflow-y: auto;
+}
+
+.handSheet button {
+  flex-shrink: 0;
 }
 
 .sheetTitle {
