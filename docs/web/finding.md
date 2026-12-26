@@ -4,7 +4,9 @@
 
 A race (DESIGN.md section 4) is an option of a game. The **Race** switch
 (`src/screens/RaceSwitch.tsx`) stands below the modes on Home and in the invite
-of Friends. Its line says what a race of the selected mode is. It is off at first and stored on this device
+of Friends. On Home its line says what a race of the selected mode is. The invite
+of Friends asks for the mode afterwards, so its line covers Pile-up and the other
+modes. It is off at first and stored on this device
 (`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
 `race: true` when it is on.
 

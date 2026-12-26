@@ -9,6 +9,14 @@
   padding: var(--space-4);
 }
 
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--color-text);
+}
+
 .title {
   margin: 0;
   font-size: 26px;

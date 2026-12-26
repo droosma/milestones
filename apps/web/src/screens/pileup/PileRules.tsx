@@ -9,6 +9,7 @@ import {
   createPileDeck,
 } from '@milestones/engine';
 
+import { formatRoute } from '../../router';
 import dialog from '../../ui/Dialog.module.css';
 import { useSheetFocus } from '../../ui/useSheetFocus';
 import { NO_PASS_ON } from '../modes';
@@ -55,10 +56,12 @@ const KINDS: { face: PileFace; name: string; text: string }[] = [
   },
 ];
 
-export function PileRules({ passOn }: { passOn?: boolean }): JSX.Element {
+export function PileRules({ passOn, level = 3 }: { passOn?: boolean; level?: 2 | 3 }): JSX.Element {
+  const Heading = level === 2 ? 'h2' : 'h3';
+  const Subheading = level === 2 ? 'h3' : 'h4';
   return (
     <div className={styles.rules}>
-      <h3 className={styles.heading}>How to play</h3>
+      <Heading className={styles.heading}>How to play</Heading>
       <p>
         Everybody starts with {PILE_HAND_SIZE} cards. On your turn, play one card that has the color
         in play or the same number or sign as the top card, or play a Wild. Or draw one card: if it
@@ -69,14 +72,14 @@ export function PileRules({ passOn }: { passOn?: boolean }): JSX.Element {
         their value, Block, Turn and +2 count 20, the Wilds 50. The first to {PILE_TARGET_POINTS}{' '}
         points wins. In a race one hand decides.
       </p>
-      <h4 className={styles.subheading}>The last card</h4>
+      <Subheading className={styles.subheading}>The last card</Subheading>
       <p>
         When you play down to one card, switch on “Last card!” before you play. If you forget and
         another player catches you before the next move, you draw {PILE_CAUGHT_CARDS} cards.
       </p>
-      <h4 className={styles.subheading}>Wild +4</h4>
+      <Subheading className={styles.subheading}>Wild +4</Subheading>
       <p>You may only play it when you hold no card of the color in play.</p>
-      <h4 className={styles.subheading}>Passing on</h4>
+      <Subheading className={styles.subheading}>Passing on</Subheading>
       <p>
         Instead of drawing, you may add your own draw card: a +2 of any color or a Wild +4 on a +2,
         and only a Wild +4 on a Wild +4. The numbers add up and go to the next player. A Wild +4
@@ -84,7 +87,7 @@ export function PileRules({ passOn }: { passOn?: boolean }): JSX.Element {
         game with friends or bots.
       </p>
       {passOn === false && <p className={styles.off}>{NO_PASS_ON} in this game.</p>}
-      <h3 className={styles.heading}>The cards</h3>
+      <Heading className={styles.heading}>The cards</Heading>
       <ul className={styles.cards}>
         {KINDS.map(({ face, name, text }) => (
           <li key={face.kind} className={styles.card}>
@@ -103,8 +106,11 @@ export function PileRules({ passOn }: { passOn?: boolean }): JSX.Element {
 export function PileRulesScreen(): JSX.Element {
   return (
     <div className={styles.screen}>
+      <a className={styles.back} href={formatRoute({ screen: 'home' })}>
+        Back to Home
+      </a>
       <h1 className={styles.title}>Pile-up</h1>
-      <PileRules />
+      <PileRules level={2} />
     </div>
   );
 }

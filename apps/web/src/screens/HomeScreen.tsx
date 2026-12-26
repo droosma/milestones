@@ -27,7 +27,7 @@ import { raceSwitch } from '../data/race';
 import { isAnytime, splitOpenGames } from '../data/relaxed';
 import { useMyGames, useStats, useStatsClient } from '../data/stats';
 import { previewsEnabled } from '../previews';
-import { navigate } from '../router';
+import { formatRoute, navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { useSizes } from '../ui/useSizes';
@@ -225,7 +225,14 @@ export function HomeScreen(): JSX.Element {
 
   const modes = (
     <section className={styles.modes} aria-label="Choose a mode">
-      <h2 className={styles.modesTitle}>Choose a mode</h2>
+      <div className={styles.modesHead}>
+        <h2 className={styles.modesTitle}>Choose a mode</h2>
+        {selectedId === 'pileup' && (
+          <a className={styles.rulesLink} href={formatRoute({ screen: 'cards', mode: 'pileup' })}>
+            How to play Pile-up
+          </a>
+        )}
+      </div>
       <div className={styles.modeList}>
         {MODE_ORDER.map((id) => {
           const mode = MODES[id];
@@ -263,7 +270,7 @@ export function HomeScreen(): JSX.Element {
         })}
       </div>
       <RaceSwitch mode={selectedId} />
-      {selectedId === 'pileup' && <PassOnSwitch />}
+      {selectedId === 'pileup' && <PassOnSwitch mode="pileup" />}
     </section>
   );
 

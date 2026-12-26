@@ -22,7 +22,11 @@ for the menu, the turn timer, the claim and the connection banner.
 and against 1 to 5 bots. While it is selected, **Race** says "One hand: whoever
 is out of cards first wins. No points." and the switch **Pass on draw cards** is
 there too: "Answer a +2 or +4 with your own: the next player takes them all". It
-is on at first and stored on this device (`milestones.passOn`).
+is on at first and stored on this device (`milestones.passOn`). The invite of
+Friends asks for the mode after the switches, so it always has **Pass on draw
+cards**, with "In Pile-up, answer a +2 or +4 with your own and the next player
+takes them all", and **Race** says "First to finish wins, no points: through all
+milestones, or in Pile-up out of cards in one hand."
 
 When it is off, each request for a new game of Pile-up sends `passOn: false`:
 against bots, by link, for a group and with invites, also from the Friends page.
@@ -43,7 +47,9 @@ turn that the 12 minutes of Express stand for. A race takes about 30 turns.
 each card does. **How to play** in the menu of the table opens it in a sheet over
 the game, so the game stays open. The [cards page](cards.md) of the mode is
 `#/cards?mode=pileup`, which exists in a production build too. The preview
-gallery `#/cards` has the same section.
+gallery `#/cards` has the same section. While Pile-up is
+selected, Home links to the cards page (**How to play Pile-up**), and the page
+has **Back to Home**.
 
 ## Layout
 

@@ -47,10 +47,14 @@ export const MODES: Record<ModeId, Mode> = {
 export const modeName = (mode: ModeId, race?: boolean): string =>
   race ? `${MODES[mode].name} · Race` : MODES[mode].name;
 
-export const raceLine = (mode?: ModeId): string =>
-  mode === 'pileup'
+export const raceLine = (mode: ModeId | 'any'): string => {
+  if (mode === 'any') {
+    return 'First to finish wins, no points: through all milestones, or in Pile-up out of cards in one hand.';
+  }
+  return mode === 'pileup'
     ? 'One hand: whoever is out of cards first wins. No points.'
     : 'First through all milestones wins. No points, and a hand ends when you have both laid down.';
+};
 
 export const NO_PASS_ON = 'Draw cards cannot be passed on';
 

@@ -9,9 +9,11 @@ import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/playe
 import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
 import { FakeSocket } from '../data/test-socket';
 import { formatRoute, parseRoute } from '../router';
+import { FriendsScreen } from './FriendsScreen';
 import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { InvitedScreen } from './InvitedScreen';
+import { PileRulesScreen } from './pileup/PileRules';
 
 const PLAYER = createFakeAccountClient().me().id;
 const NOTE = 'Draw cards cannot be passed on';
@@ -146,6 +148,50 @@ describe('Pile-up on Home', () => {
 
     const bots = within(screen.getByRole('combobox', { name: 'Bots:' }));
     expect(bots.getAllByRole('option')).toHaveLength(PILE_MAX_PLAYERS - 1);
+  });
+});
+
+describe('Pile-up in the invite of Friends', () => {
+  async function choose(): Promise<void> {
+    await show(<FriendsScreen />);
+    await press('Invite Ben');
+  }
+
+  it('says what a race is in both kinds of game', async () => {
+    await choose();
+
+    expect(screen.getByRole('switch', { name: 'Race' }).textContent).toContain(
+      'through all milestones, or in Pile-up out of cards in one hand.',
+    );
+  });
+
+  it('has the switch to pass on draw cards, and the invite follows it', async () => {
+    await choose();
+    expect(passSwitch()?.textContent).toContain('In Pile-up, answer a +2 or +4');
+    await toggle('Pass on draw cards');
+    await press('Pile-up');
+
+    expect(posted).toEqual([{ mode: 'pileup', friendshipId: 'f0', passOn: false }]);
+  });
+});
+
+describe('the way to the rules', () => {
+  const rules = () => screen.queryByRole('link', { name: 'How to play Pile-up' });
+
+  it('is on Home while Pile-up is selected', async () => {
+    await show(<HomeScreen />);
+    expect(rules()).toBeNull();
+    await press(/^Pile-up/);
+
+    expect(rules()?.getAttribute('href')).toBe('#/cards?mode=pileup');
+  });
+
+  it('leads back to Home, with no heading level left out', async () => {
+    await show(<PileRulesScreen />);
+
+    expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('#/');
+    expect(screen.getByRole('heading', { level: 2, name: 'How to play' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 3, name: 'The last card' })).toBeDefined();
   });
 });
 
