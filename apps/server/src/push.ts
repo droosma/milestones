@@ -132,14 +132,17 @@ export type Request =
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
-/** The names of the modes on screen: the ids with a capital letter, and
- *  "Pile-up". */
-const modeName = (mode: ModeId) =>
-  mode === 'pileup' ? 'Pile-up' : mode[0]!.toUpperCase() + mode.slice(1);
+/** The names of the modes on screen. */
+const MODE_NAMES: Record<ModeId, string> = {
+  standard: 'Standard',
+  express: 'Express',
+  flip: 'Flip',
+  pileup: 'Pile-up',
+};
 
 /** How a notification names a game, e.g. "Express · Race · Anytime". */
 const gameName = (mode: ModeId, race: boolean | undefined, anytime: boolean) =>
-  [modeName(mode), race && 'Race', anytime && PACE_TEXT.relaxed].filter(Boolean).join(' · ');
+  [MODE_NAMES[mode], race && 'Race', anytime && PACE_TEXT.relaxed].filter(Boolean).join(' · ');
 
 /** The message of a notification and how long it is worth delivering. */
 function messageOf(request: Request, now: number): { message: PushMessage; ttl: number } {

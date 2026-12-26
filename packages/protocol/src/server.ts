@@ -352,7 +352,7 @@ export const ErrorMessage = z.object({
  *  the numbers of the seat that receives the message, never those of the
  *  opponent. `startedAt` (the deal) and `endedAt` are in epoch milliseconds.
  *  `handPenalties` lists the scored hands in play order, each with the penalty
- *  points by seat. */
+ *  points by seat; in Pile-up with the points that each seat won in the hand. */
 export const GameOver = z.object({
   type: z.literal('gameOver'),
   winner: PlayerIndex,
@@ -369,7 +369,8 @@ export const GameOver = z.object({
   handPenalties: z.array(perSeat(z.number())),
   race: z.literal(true).optional(),
   /** With three and more players: the place of each seat, 1 for the winner,
-   *  then by milestones and points. Equal seats share a place. */
+   *  then by milestones and points; in Pile-up by points, and in a Pile-up race
+   *  by the points left in the hand. Equal seats share a place. */
   places: perSeat(z.number().int().positive()).optional(),
   /** In such a game: the seats that resigned or that the others went on
    *  without. Absent until one did. */

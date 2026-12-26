@@ -119,6 +119,20 @@ async function strike(player: SignedIn, count = 3) {
 const matchmaker = () => env.MATCHMAKER.get(env.MATCHMAKER.idFromName('anytime'));
 
 describe('a search', () => {
+  it('gives two strangers an Anytime game of Pile-up, with passing on', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    const body = { mode: 'pileup' };
+
+    await waits(ana!, body);
+    const gameId = await matches(bo!, body);
+
+    expect(await seated(gameId)).toEqual([ana!.id, bo!.id]);
+    const { room, game } = await readStorage(stubOf(gameId));
+    expect(room).toMatchObject({ mode: 'pileup', pace: 'relaxed' });
+    expect(room.passOn).toBeUndefined();
+    expect(game!.state).toMatchObject({ passOn: true });
+  });
+
   it('waits, and the next player gets one dealt game with them', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
 

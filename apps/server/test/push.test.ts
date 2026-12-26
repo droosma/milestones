@@ -419,6 +419,34 @@ describe('each kind of message', () => {
   });
 });
 
+describe('a notification of Pile-up', () => {
+  const game = { from: 'Ana', mode: 'pileup', gameId: 'g' } as const;
+
+  it.each([
+    [{ ...game, kind: 'invite' }, 'Ana invites you to a game of Pile-up'],
+    [
+      { ...game, kind: 'invite', pace: 'relaxed', race: true },
+      'Ana invites you to a game of Pile-up · Race · Anytime',
+    ],
+    [{ ...game, kind: 'rematch' }, 'Ana wants a rematch in Pile-up'],
+    [{ ...game, kind: 'match' }, 'Opponent found: a game of Pile-up · Anytime against Ana'],
+    [{ ...game, kind: 'start' }, 'Your game has started: Pile-up · Anytime with Ana'],
+    [{ ...game, kind: 'turn', endsAt: START }, 'Your turn against Ana · Pile-up · Anytime'],
+    [
+      { ...game, kind: 'turn', endsAt: START, reminder: true },
+      'Your turn against Ana · Pile-up · Anytime: less than 12 hours left',
+    ],
+  ] as const)('names the mode: %o', async (request, body) => {
+    const bo = await signIn('Bo');
+    const device = await subscribed(bo);
+    const sent = pushService();
+
+    await notify(env, bo.id, request);
+
+    expect((await decrypt(device, sent[0]!.body)).body).toBe(body);
+  });
+});
+
 describe('a push service', () => {
   it('that says a device is gone loses it', async () => {
     const bo = await signIn('Bo');

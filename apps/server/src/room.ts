@@ -1481,7 +1481,7 @@ export class GameRoom extends DurableObject<Env> {
     seat: PlayerIndex,
   ): Extract<ServerMessage, { type: 'gameOver' }> {
     room.summaries ??= summarize(listEvents(this.ctx.storage), room.seats.length);
-    room.record ??= recordOf(listEvents(this.ctx.storage));
+    room.record ??= recordOf(listEvents(this.ctx.storage), room.seats.length);
     return {
       type: 'gameOver',
       winner: state.winner!,
@@ -1715,7 +1715,7 @@ export class GameRoom extends DurableObject<Env> {
       // Once, with the last entry: a rejoin does not read the log again.
       const log = listEvents(this.ctx.storage);
       room.summaries = summarize(log, room.seats.length);
-      room.record = recordOf(log);
+      room.record = recordOf(log, room.seats.length);
     }
     await Promise.all([
       putGame(this.ctx.storage, game),

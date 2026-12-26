@@ -1024,7 +1024,7 @@ In the running game:
   `bot`. With two or more people the clock of the pace holds, and the bots move 1
   second apart.
 - `gameOver` has `places` by seat: the winner first, then by milestones, then by
-  points; equal seats share a place.
+  points; equal seats share a place. [Pile-up](#pile-up) orders them otherwise.
 - With three and more there is no one opponent: `POST /api/games/:id/friend`
   takes `?seat=` and `POST /api/me/blocks` takes `seat` in its body. Without
   one, or with your own seat, they answer `404`.
@@ -1149,8 +1149,19 @@ plain move and whether a turn ended.
   calls and catches only on its own turn.
 - The bot moves with `choosePileAction`. When it fails, it takes the penalty,
   keeps the drawn card or draws.
-- `gameOver.handPenalties` is empty: a Pile-up hand has no penalty points. The
-  points are in `view.players`.
+- `gameOver.handPenalties` holds per hand the points that each seat won in it:
+  only the winner of the hand has points, and nobody has any in a race.
+- `gameOver.places` of a group is by points, the most first. In a race it is by
+  the points left in the hand, the fewest first, and who left comes last.
+- The [summary](#game-summary) has the hands, turn times, drops, reconnects and
+  timeouts. `milestones`, `penalty`, `hits` and the Block numbers are 0.
+- [`GET /api/me/stats`](#get-apimestats) counts a Pile-up game as every other
+  one and has its own line in `modes`. It stays out of `milestonesPerHand`,
+  `penaltyPerHand`, `hitsPerGame` and the Block numbers.
+- [Notifications](#notifications) name the mode "Pile-up".
+- The [Anytime search](#searches) and the [live search](#live-searches), with
+  its bot, take the mode. Such a game always allows passing on.
+- `lastHandEnd` and `lastMoves` of [`state`](#state) work as in the other modes.
 - The web app has no Pile-up table yet and drops its `state` messages.
 
 ## Storage of `GameRoom`
@@ -1627,6 +1638,9 @@ The end of the game.
 | `race`?          | `true`                                                    |
 | `places`?        | in a [group](#groups), the place of each seat             |
 | `left`?          | in a group, the seats that resigned or were gone without  |
+
+In [Pile-up](#pile-up), `handPenalties` holds the points won and `places` has
+another order.
 
 `summary` never holds the numbers of the opponent. `startedAt`, `endedAt` and
 `handPenalties` are the same for both seats: `recordOf` in

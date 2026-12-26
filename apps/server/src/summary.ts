@@ -132,7 +132,7 @@ export function summarize(
   return seats;
 }
 
-/** The times of a finished game and the penalties of its hands, for `gameOver`. */
+/** The times of a finished game and the numbers of its hands, for `gameOver`. */
 export type GameRecord = Pick<
   Extract<ServerMessage, { type: 'gameOver' }>,
   'startedAt' | 'endedAt' | 'handPenalties'
@@ -140,15 +140,25 @@ export type GameRecord = Pick<
 
 /** Reads the record of a finished game from its log, which starts with the deal
  *  and ends with the change that ended the game. */
-export function recordOf(log: readonly { at: number; entry: LogEntry }[]): GameRecord {
+export function recordOf(
+  log: readonly { at: number; entry: LogEntry }[],
+  players: number,
+): GameRecord {
   return {
     startedAt: log[0]!.at,
     endedAt: log.findLast(({ entry }) => 'events' in entry)!.at,
     handPenalties: log.flatMap(({ entry }) =>
       'events' in entry
-        ? entry.events.flatMap((event) =>
-            event.type === 'handEnded' && 'penalties' in event ? [event.penalties] : [],
-          )
+        ? entry.events.flatMap((event) => {
+            if (event.type !== 'handEnded') {
+              return [];
+            }
+            if ('penalties' in event) {
+              return [event.penalties];
+            }
+            const { wentOut, scored } = event;
+            return [Array.from({ length: players }, (_, seat) => (seat === wentOut ? scored : 0))];
+          })
         : [],
     ),
   };

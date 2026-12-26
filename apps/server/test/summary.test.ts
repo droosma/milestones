@@ -99,7 +99,7 @@ describe('recordOf', () => {
       move(12000, 1, { type: 'resign' }, [{ type: 'gameEnded', winner: 0 }]),
     ];
 
-    expect(recordOf(log)).toEqual({
+    expect(recordOf(log, 2)).toEqual({
       startedAt: 1000,
       endedAt: 12000,
       handPenalties: [
@@ -376,6 +376,56 @@ describe('summarize a game of Pile-up', () => {
       { ...hand, turnMs: [3000, 700] },
       { ...hand, turnMs: [] },
     ]);
+  });
+});
+
+describe.each([2, 4])('a game of Pile-up of %i', (players) => {
+  const last = (players - 1) as PlayerIndex;
+  const hand = (at: number, wentOut: PlayerIndex, scored: number): Logged => ({
+    at,
+    entry: {
+      type: 'move',
+      seat: wentOut,
+      intent: { type: 'play', cardId: 1 },
+      events: [
+        { type: 'wentOut', player: wentOut },
+        { type: 'turnEnded', player: wentOut },
+        { type: 'handEnded', handNumber: 1, wentOut, scored },
+      ],
+    },
+  });
+  const log = [deal(0), hand(1000, 0, 40), hand(3000, last, 75)];
+  const seats = Array.from({ length: players }, (_, seat) => seat);
+
+  it('gives the points that each seat won in each hand', () => {
+    expect(recordOf(log, players).handPenalties).toEqual([
+      seats.map((seat) => (seat === 0 ? 40 : 0)),
+      seats.map((seat) => (seat === last ? 75 : 0)),
+    ]);
+  });
+
+  it('gives a race no points', () => {
+    const race = [deal(0), hand(1000, last, 0)];
+
+    expect(recordOf(race, players).handPenalties).toEqual([seats.map(() => 0)]);
+  });
+
+  it('sums up hands and turn times, and nothing of the milestone modes', () => {
+    const summaries = summarizeSeats(log, players);
+
+    expect(summaries).toHaveLength(players);
+    for (const summary of summaries) {
+      expect(summary).toMatchObject({
+        hands: 2,
+        milestones: 0,
+        penalty: 0,
+        hits: 0,
+        blocksPlayed: 0,
+        blocksReceived: 0,
+      });
+    }
+    expect(summaries[0]!.turnMs).toEqual([1000]);
+    expect(summaries[last]!.turnMs).toEqual([2000]);
   });
 });
 
