@@ -314,6 +314,13 @@
   cursor: pointer;
 }
 
+.caught {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .call[aria-pressed='true'] {
   border: 2px solid var(--color-gold);
   background: var(--color-gold-dim);

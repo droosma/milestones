@@ -1,8 +1,16 @@
 import { type PileCard, type PileFace, type PileView, createPileDeck } from '@milestones/engine';
 import type { ServerMessage } from '@milestones/protocol';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakePlayerClient, PlayerProvider } from '../../data/player';
 import { createFakeStatsClient, StatsProvider } from '../../data/stats';
@@ -18,6 +26,9 @@ const TEAL_4 = find((f) => f.kind === 'number' && f.color === 'teal' && f.value 
 const WILD = find((f) => f.kind === 'wild');
 const WILD_4 = find((f) => f.kind === 'wildFour');
 const CORAL_2 = find((f) => f.kind === 'plusTwo' && f.color === 'coral');
+const TEAL_BLOCK = find((f) => f.kind === 'block' && f.color === 'teal');
+const AMBER_7 = find((f) => f.kind === 'number' && f.color === 'amber' && f.value === 7);
+const TEAL_3 = find((f) => f.kind === 'number' && f.color === 'teal' && f.value === 3);
 
 const NAMES = ['Ana', 'Mira', 'Ben', 'Noor', 'Sam', 'Ada'];
 
@@ -113,7 +124,43 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(document, 'elementFromPoint');
+});
+
+function pointer(
+  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+  element: Element | Window,
+  x: number,
+): void {
+  const event = createEvent[type](element);
+  for (const [key, value] of Object.entries({
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    clientX: x,
+    clientY: 0,
+  })) {
+    Object.defineProperty(event, key, { value });
+  }
+  fireEvent(element, event);
+}
+
+async function dragToPile(name: string): Promise<void> {
+  vi.useFakeTimers();
+  try {
+    pointer('pointerDown', button(name), 0);
+    pointer('pointerMove', window, 30);
+    const target = button(/play the selected card here$/);
+    expect(target.dataset.drop).toBe('true');
+    document.elementFromPoint = () => target;
+    pointer('pointerUp', window, 30);
+    await act(() => vi.runAllTimersAsync());
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 describe('playing', () => {
   it('lets only the cards that fit be tapped', () => {
@@ -140,6 +187,35 @@ describe('playing', () => {
     expect(moves()).toEqual([]);
     await tap(second);
     expect(moves()).toEqual([{ type: 'play', cardId: TEAL_7.id }]);
+  });
+
+  it('plays a card that is dragged to the pile, once', async () => {
+    open();
+    expect(button(/^Pile, top card/).dataset.drop).toBeUndefined();
+    await dragToPile('teal 7, can be used');
+    expect(moves()).toEqual([{ type: 'play', cardId: TEAL_7.id }]);
+  });
+
+  it('asks the color of a Wild that is dragged to the pile', async () => {
+    open();
+    await dragToPile('wild, can be used');
+    expect(screen.getByRole('dialog', { name: 'Choose a color' })).toBeDefined();
+    expect(moves()).toEqual([]);
+  });
+
+  it('plays nothing with the second click of a double click on the pile', async () => {
+    open();
+    await tap('teal 7, can be used');
+    fireEvent.click(button(/play the selected card here$/), { detail: 2 });
+    expect(moves()).toEqual([]);
+  });
+
+  it('keeps the drawn card only on a click of its own', () => {
+    open(pile({ step: 'drawn', playable: [TEAL_7.id] }));
+    fireEvent.click(button('Keep it'), { detail: 2 });
+    expect(moves()).toEqual([]);
+    fireEvent.click(button('Keep it'), { detail: 1 });
+    expect(moves()).toEqual([{ type: 'keep' }]);
   });
 
   it('asks the color of a Wild by name and shape, in two taps', async () => {
@@ -255,6 +331,23 @@ describe('last card', () => {
     expect(moves()).toEqual([{ type: 'play', cardId: TEAL_7.id, call: true }]);
   });
 
+  it('is off again on a second turn in a row', async () => {
+    open(pile({ hand: [TEAL_BLOCK, AMBER_3], playable: [TEAL_BLOCK.id] }));
+    await tap('Last card!');
+    await tap('teal block, can be used');
+    await tap('Play');
+    show(pile({ hand: [AMBER_3], playable: [] }));
+    await tap('Draw');
+    show(pile({ hand: [AMBER_3, TEAL_7], step: 'drawn', playable: [TEAL_7.id] }));
+    expect(button('Last card!').getAttribute('aria-pressed')).toBe('false');
+    await tap('Play it');
+    expect(moves()).toEqual([
+      { type: 'play', cardId: TEAL_BLOCK.id, call: true },
+      { type: 'draw' },
+      { type: 'play', cardId: TEAL_7.id },
+    ]);
+  });
+
   it('is not offered with more cards or outside your turn', () => {
     open();
     expect(query('Last card!')).toBeNull();
@@ -302,12 +395,12 @@ describe('table', () => {
   });
 
   it('sorts the hand by number or color', async () => {
-    open(pile({ hand: [WILD, TEAL_7, AMBER_3] }));
+    open(pile({ hand: [WILD, TEAL_3, AMBER_7] }));
     const names = () => cardsOfHand().map((card) => card.getAttribute('aria-label')!.split(',')[0]);
-    expect(names()).toEqual(['amber 3', 'teal 7', 'wild']);
+    expect(names()).toEqual(['teal 3', 'amber 7', 'wild']);
     await tap('Sorted by number');
     expect(button('Sorted by color')).toBeDefined();
-    expect(names()).toEqual(['amber 3', 'teal 7', 'wild']);
+    expect(names()).toEqual(['amber 7', 'teal 3', 'wild']);
   });
 
   it('names the winner once the game is over', () => {
