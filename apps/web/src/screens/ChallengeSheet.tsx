@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 
-import { type ProfileId } from '@milestones/engine';
+import { type ModeId } from '@milestones/engine';
 import { PACE_TEXT } from '@milestones/protocol';
 
 import { type Presence, useAccount } from '../data/account';
@@ -19,7 +19,7 @@ export type TurnHours = 8 | 24 | 72;
 
 /** The challenge the player picked on the sheet: the mode, the pace and the
  *  async time per turn. */
-export type ChallengeChoice = { mode: ProfileId; pace: Pace; hours: TurnHours };
+export type ChallengeChoice = { mode: ModeId; pace: Pace; hours: TurnHours };
 
 /** The time-per-turn choices of the async picker, DESIGN.md section 6. */
 const TURN_HOURS: readonly TurnHours[] = [8, 24, 72];
@@ -47,7 +47,7 @@ const SENT_CLOSE_MS = 700;
 
 /** Builds the summary the send button names: the pace and the mode, plus the
  *  async deadline. Live games have no deadline (DESIGN.md sections 6 and 7). */
-export function challengeSummary(mode: ProfileId, pace: Pace, hours: TurnHours): string {
+export function challengeSummary(mode: ModeId, pace: Pace, hours: TurnHours): string {
   const modeName = MODES[mode].name;
   return pace === 'live'
     ? `${PACE_TEXT.live} ${modeName}`
@@ -68,7 +68,7 @@ export function ChallengeSheet(props: {
   const account = useAccount();
   const buddy = account.buddies().find((candidate) => candidate.id === props.buddyId);
   // The design opens on Flip, Async and 24 h, its default state.
-  const [mode, setMode] = useState<ProfileId>('flip');
+  const [mode, setMode] = useState<ModeId>('flip');
   const [pace, setPace] = useState<Pace>('async');
   const [hours, setHours] = useState<TurnHours>(24);
   const [sent, setSent] = useState(false);

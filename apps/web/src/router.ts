@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { type ModeId, type ProfileId, PROFILES } from '@milestones/engine';
+import { type ModeId, MODE_IDS } from '@milestones/engine';
 import type { Pace } from '@milestones/protocol';
 
 import { previewsEnabled } from './previews';
@@ -22,13 +22,13 @@ export type Route =
   | { screen: 'home' }
   | { screen: 'table'; scene: string; sheet: 'laydown' | null }
   | { screen: 'result'; scene: string }
-  | { screen: 'cards' }
+  | { screen: 'cards'; mode?: 'pileup' }
   | { screen: 'pileup'; scene: string }
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
   /** The search for a live game, which starts when the page opens. */
-  | { screen: 'search'; mode: ProfileId; race: boolean }
+  | { screen: 'search'; mode: ModeId; race: boolean }
   | { screen: 'friends' }
   | { screen: 'friend'; code: string }
   | { screen: 'signin'; failed: boolean; returnTo: string }
@@ -57,8 +57,8 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'signin', route: { screen: 'signin', failed: false, returnTo: '#/' } },
 ];
 
-function isProfileId(value: string): value is ProfileId {
-  return Object.hasOwn(PROFILES, value);
+function isModeId(value: string): value is ModeId {
+  return (MODE_IDS as readonly string[]).includes(value);
 }
 
 /** The screens that exist only with previews. */
@@ -75,7 +75,8 @@ const PREVIEW_SCREENS: ReadonlySet<Route['screen']> = new Set<Route['screen']>([
  *  previews are off. */
 export function parseRoute(hash: string): Route {
   const route = parseAnyRoute(hash);
-  return !previewsEnabled() && PREVIEW_SCREENS.has(route.screen) ? { screen: 'home' } : route;
+  const preview = PREVIEW_SCREENS.has(route.screen) && !(route.screen === 'cards' && route.mode);
+  return !previewsEnabled() && preview ? { screen: 'home' } : route;
 }
 
 /** The known words of a game link; unknown values are ignored. Without a mode or
@@ -92,7 +93,7 @@ function linkWords(params: URLSearchParams): LinkWords | undefined {
   const words: LinkWords = {
     ...(from && { from }),
     ...(others.length > 0 && { with: others }),
-    ...(mode !== null && isProfileId(mode) && { mode }),
+    ...(mode !== null && isModeId(mode) && { mode }),
     ...((pace === 'live' || pace === 'relaxed') && { pace }),
     ...(params.get('race') === '1' && { race: true }),
   };
@@ -137,7 +138,9 @@ function parseAnyRoute(hash: string): Route {
       return { screen: 'result', scene };
     }
     case 'cards':
-      return { screen: 'cards' };
+      return params.get('mode') === 'pileup'
+        ? { screen: 'cards', mode: 'pileup' }
+        : { screen: 'cards' };
     case 'pileup': {
       const scene = params.get('scene');
       return scene ? { screen: 'pileup', scene } : { screen: 'home' };
@@ -150,7 +153,7 @@ function parseAnyRoute(hash: string): Route {
       return { screen: 'games' };
     case 'search': {
       const mode = params.get('mode');
-      return mode !== null && isProfileId(mode)
+      return mode !== null && isModeId(mode)
         ? { screen: 'search', mode, race: params.get('race') === '1' }
         : { screen: 'home' };
     }
@@ -189,7 +192,7 @@ export function formatRoute(route: Route): string {
     case 'result':
       return withQuery('/result', { scene: route.scene });
     case 'cards':
-      return '#/cards';
+      return route.mode ? withQuery('/cards', { mode: route.mode }) : '#/cards';
     case 'pileup':
       return withQuery('/pileup', { scene: route.scene });
     case 'profile':

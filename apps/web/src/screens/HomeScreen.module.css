@@ -82,7 +82,7 @@
 .modes {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .modesTitle {
@@ -94,14 +94,27 @@
   color: var(--color-text-muted);
 }
 
+.modeList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .mode,
 .modeSelected {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon name length'
+    'icon description description';
+  align-content: center;
   align-items: center;
-  gap: var(--space-3);
+  column-gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  padding: 14px;
+  min-height: 48px;
+  padding: 4px 10px;
+  line-height: 1.25;
   border-radius: var(--radius-lg);
   color: var(--color-text);
   font-family: var(--font-body);
@@ -124,9 +137,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  grid-area: icon;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-md);
 }
 
@@ -140,27 +153,21 @@
   color: var(--color-on-gold);
 }
 
-.modeText {
-  flex: 1;
-  min-width: 0;
-}
-
 .modeName {
-  display: block;
+  grid-area: name;
   font-family: var(--font-heading);
   font-weight: 600;
   font-size: 17px;
 }
 
 .modeDescription {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
+  grid-area: description;
+  font-size: 12px;
   color: var(--color-text-muted);
 }
 
 .modeLength {
-  flex-shrink: 0;
+  grid-area: length;
   font-size: 12px;
   color: var(--color-text-muted);
   text-align: right;
@@ -357,10 +364,24 @@ label.levelButton {
     font-size: 14px;
   }
 
+  .modeList {
+    gap: 14px;
+  }
+
   .mode,
   .modeSelected {
-    gap: 18px;
-    padding: 22px 20px;
+    grid-template-areas:
+      'icon name length'
+      'icon description length';
+    column-gap: 18px;
+    padding: 14px 20px;
+    line-height: normal;
+  }
+
+  .modeIcon,
+  .modeIconActive {
+    width: 44px;
+    height: 44px;
   }
 
   .modeName {
@@ -368,6 +389,7 @@ label.levelButton {
   }
 
   .modeDescription {
+    margin-top: 2px;
     font-size: 15px;
   }
 
@@ -402,8 +424,8 @@ label.levelButton {
 }
 
 /* A phone window lower than 780 px (ui/useSizes.ts), down to 360 x 640:
-   everything closer together, and the modes without their descriptions, so that
-   the race switch and the buttons stay in view. */
+   everything closer together, and the modes two by two without their
+   descriptions, so that the switches and the buttons stay in view. */
 .screen[data-short] {
   gap: 6px;
   padding: 6px 16px;
@@ -435,16 +457,34 @@ label.levelButton {
   gap: 6px;
 }
 
+.screen[data-short] .modeList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .screen[data-short] .mode,
 .screen[data-short] .modeSelected {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'icon name'
+    'icon length';
+  column-gap: 8px;
   min-height: 44px;
-  padding: 4px 10px;
+  padding: 2px 6px;
+}
+
+.screen[data-short] .modeName {
+  font-size: 15px;
+}
+
+.screen[data-short] .modeLength {
+  text-align: left;
 }
 
 .screen[data-short] .modeIcon,
 .screen[data-short] .modeIconActive {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .screen[data-short] .banner {

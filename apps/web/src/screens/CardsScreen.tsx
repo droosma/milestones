@@ -4,6 +4,7 @@ import { COLORS, type Color, type Face, type Side, createDeck } from '@milestone
 
 import { Card, cardLabel } from '../cards/Card';
 import { ColorShape, SHAPE_NAME } from '../cards/Shapes';
+import { PileRules } from './pileup/PileRules';
 import styles from './CardsScreen.module.css';
 
 /** One face of a deck, with the side it is seen from. */
@@ -176,6 +177,13 @@ export function CardsScreen(): JSX.Element {
           <span className={styles.sideNote}>Star: any number, any color</span>
           <CardRow entries={wildSide.filter((entry) => entry.face.kind === 'wild')} />
         </div>
+      </section>
+
+      <section className={styles.section} aria-labelledby="pileup-deck">
+        <h2 className={styles.sectionTitle} id="pileup-deck">
+          Pile-up
+        </h2>
+        <PileRules />
       </section>
     </div>
   );

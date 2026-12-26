@@ -3,7 +3,7 @@
 // joined here so that the table opens only once the cards are dealt. A match
 // that the other player does not join leaves the search waiting.
 
-import type { BotLevel, ProfileId } from '@milestones/engine';
+import type { BotLevel, ModeId } from '@milestones/engine';
 import { type LiveSearchMessage, parseLiveSearchMessage } from '@milestones/protocol';
 
 import { wsUrl } from './api';
@@ -105,7 +105,7 @@ function sayGoodbye(url: string, socketFactory: (url: string) => WebSocket): voi
 }
 
 export function createLiveSearch(options: {
-  mode: ProfileId;
+  mode: ModeId;
   race: boolean;
   level: BotLevel | null;
   playerId: string;

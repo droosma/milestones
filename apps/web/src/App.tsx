@@ -18,6 +18,7 @@ import { KeptResigns } from './screens/KeptResigns';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { NameSheet } from './screens/NameSheet';
 import { PilePreview } from './screens/pileup/PilePreview';
+import { PileRulesScreen } from './screens/pileup/PileRules';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SearchScreen } from './screens/SearchScreen';
@@ -42,7 +43,7 @@ function screenFor(route: Route, player: SignedInPlayer, onLeft: () => void): JS
     case 'result':
       return <ResultScreen scene={route.scene} />;
     case 'cards':
-      return <CardsScreen />;
+      return route.mode ? <PileRulesScreen /> : <CardsScreen />;
     case 'pileup':
       return <PilePreview scene={route.scene} />;
     case 'profile':

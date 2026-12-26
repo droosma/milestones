@@ -4,7 +4,7 @@
 
 A race (DESIGN.md section 4) is an option of a game. The **Race** switch
 (`src/screens/RaceSwitch.tsx`) stands below the modes on Home and in the invite
-of Friends. It is off at first and stored on this device
+of Friends. Its line says what a race of the selected mode is. It is off at first and stored on this device
 (`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
 `race: true` when it is on.
 
@@ -64,9 +64,10 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
 - The player card shows the name of the account and, from `useStats()`,
   **Games**, **Win rate** and **Streak**. Each shows `–` until the stats load.
   The avatar color comes from `account.me()`.
-- The mode picker lists the three launch modes in `MODE_ORDER` (Express,
-  Flip, Standard), each with its description and typical length. Express is
-  selected by default, the mode the design mock opens with.
+- The mode picker lists the modes in `MODE_ORDER` (Express, Flip, Standard,
+  [Pile-up](pileup.md#starting-a-game)), each with its description and typical
+  length. Express is selected by default, the mode the design mock opens with.
+  In a low phone window the modes stand two by two.
 - The banners follow the open games of `useMyGames()`. Each
   [relaxed game](friends.md#relaxed-games) that waits for you has its own. Of the other
   open games, with one, "Back to your game with <opponent>" ("Back to your game"
@@ -155,7 +156,8 @@ the name of the account; a player without a seat joins as the second player.
 ### Find an opponent
 
 A search for a stranger (DESIGN.md section 8), of the selected mode and with
-the switch **Race**. The sheet of `src/screens/FindOpponent.tsx` first asks the
+the switch **Race**. A Pile-up search always passes on draw cards, see
+[Pile-up](pileup.md#starting-a-game). The sheet of `src/screens/FindOpponent.tsx` first asks the
 way to play, **Live** or **Anytime**, with the last choice marked. It is the
 choice of **Play with friends** (`milestones.pace`), so Live at first. The sheet
 says what happens, with **Search** and **Cancel**.

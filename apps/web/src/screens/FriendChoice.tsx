@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import { MIN_PLAYERS, getProfile, type ProfileId } from '@milestones/engine';
+import { MIN_PLAYERS, maxPlayersOf, type ModeId } from '@milestones/engine';
 import type { ListedFriend, Pace } from '@milestones/protocol';
 
 import { NO_CONNECTION } from '../data/api';
@@ -26,7 +26,7 @@ const TITLE_ID = 'friend-choice-title';
  *  for everybody else. While nobody is checked, each friend has Invite to a game
  *  of `mode`; after that one button invites the checked ones. */
 export function FriendChoice(props: {
-  mode: ProfileId;
+  mode: ModeId;
   race: boolean;
   friends: ListedFriend[] | 'failed';
   /** Why they did not load: no answer of the server. */
@@ -46,7 +46,7 @@ export function FriendChoice(props: {
   const [checked, setChecked] = useState<string[]>([]);
   const [players, setPlayers] = useState<number>(MIN_PLAYERS);
   const busy = props.busy || inviting || grouping;
-  const max = getProfile(props.mode).maxPlayers;
+  const max = maxPlayersOf(props.mode);
   // Only the smallest of the limits needs saying before it is reached.
   const limit = max === 3 ? `${modeName(props.mode)} is for 2 or 3 players` : null;
   const [pace, setPace] = usePace();

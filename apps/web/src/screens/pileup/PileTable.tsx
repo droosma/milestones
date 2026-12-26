@@ -23,6 +23,7 @@ import { COLOR_NAME, ColorChoice } from './ColorChoice';
 import { PileCardFace } from './PileCard';
 import { PileHand } from './PileHand';
 import { PileHandSheet } from './PileHandSheet';
+import { PileHelp } from './PileRules';
 import { sortPileHand } from './pileOrder';
 import styles from './PileTable.module.css';
 import { Players } from './Players';
@@ -79,6 +80,9 @@ function Header({ view }: { view: PileTableView }): JSX.Element {
       <TableMenu
         waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
         severalDays={view.relaxed}
+        help={({ note, item }) => (
+          <PileHelp passOn={view.passOn} noteClass={note} itemClass={item} />
+        )}
       />
       <ConnectionNotice className={styles.headerNotice} />
     </header>

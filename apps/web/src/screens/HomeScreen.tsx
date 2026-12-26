@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import { type BotLevel, getProfile, type ProfileId } from '@milestones/engine';
+import { type BotLevel, maxPlayersOf, type ModeId } from '@milestones/engine';
 import { type ListedFriend, type OpenGameItem, PACE_TEXT, type Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
@@ -35,6 +35,7 @@ import { FriendChoice } from './FriendChoice';
 import { GameName } from './GameName';
 import { LevelSheet } from './LevelSheet';
 import { LEVELS, MODES, MODE_ORDER, modeName } from './modes';
+import { PassOnSwitch } from './PassOnSwitch';
 import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 import { Searches, useFollowedSearches } from './Searches';
@@ -129,14 +130,14 @@ export function HomeScreen(): JSX.Element {
   const others = unkept(openGames);
   const [openGame] = others;
   // The design mock of Home.dc.html opens with Express selected.
-  const [selectedId, setSelectedId] = useState<ProfileId>('express');
+  const [selectedId, setSelectedId] = useState<ModeId>('express');
   const race = raceSwitch.use();
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [level, setLevel] = useState(savedBotLevel);
   const [botCount, setBotCount] = useState(1);
   // Another mode may take fewer.
-  const maxBots = getProfile(selectedId).maxPlayers - 1;
+  const maxBots = maxPlayersOf(selectedId) - 1;
   const bots = Math.min(botCount, maxBots);
   const [choosing, setChoosing] = useState<'play' | 'change' | null>(null);
   // A player who left Home while the game was created stays where they are.
@@ -225,43 +226,44 @@ export function HomeScreen(): JSX.Element {
   const modes = (
     <section className={styles.modes} aria-label="Choose a mode">
       <h2 className={styles.modesTitle}>Choose a mode</h2>
-      {MODE_ORDER.map((id) => {
-        const mode = MODES[id];
-        const isSelected = id === selectedId;
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={isSelected}
-            className={isSelected ? styles.modeSelected : styles.mode}
-            onClick={() => {
-              setSelectedId(id);
-            }}
-          >
-            <span className={isSelected ? styles.modeIconActive : styles.modeIcon}>
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d={mode.icon} />
-              </svg>
-            </span>
-            <span className={styles.modeText}>
+      <div className={styles.modeList}>
+        {MODE_ORDER.map((id) => {
+          const mode = MODES[id];
+          const isSelected = id === selectedId;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={isSelected}
+              className={isSelected ? styles.modeSelected : styles.mode}
+              onClick={() => {
+                setSelectedId(id);
+              }}
+            >
+              <span className={isSelected ? styles.modeIconActive : styles.modeIcon}>
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d={mode.icon} />
+                </svg>
+              </span>
               <span className={styles.modeName}>{modeName(id, race)}</span>
               <span className={styles.modeDescription}>{mode.description}</span>
-            </span>
-            <span className={styles.modeLength}>{mode.typicalLength}</span>
-          </button>
-        );
-      })}
-      <RaceSwitch />
+              <span className={styles.modeLength}>{mode.typicalLength}</span>
+            </button>
+          );
+        })}
+      </div>
+      <RaceSwitch mode={selectedId} />
+      {selectedId === 'pileup' && <PassOnSwitch />}
     </section>
   );
 

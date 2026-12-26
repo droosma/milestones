@@ -7,7 +7,7 @@ import { useMyGames } from '../data/stats';
 import { type LinkWords, navigate, redirect } from '../router';
 import { AnytimeTag, GameName } from './GameName';
 import styles from './GameScreen.module.css';
-import { RACE_LINE } from './modes';
+import { raceLine } from './modes';
 
 /** What a game link opens before the game: what the link says about it, with
  *  **Play**, which joins, and **No thanks**. A player who has a seat in the game
@@ -64,7 +64,7 @@ export function InvitedScreen({
         )}
       </p>
       {words.pace === 'live' && <p className={styles.hint}>{PACE_TEXT.live}</p>}
-      {words.race && <p className={styles.hint}>{RACE_LINE}</p>}
+      {words.race && <p className={styles.hint}>{raceLine(words.mode)}</p>}
       <button type="button" className={styles.copyButton} onClick={join}>
         Play
       </button>

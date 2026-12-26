@@ -426,3 +426,32 @@ describe('table', () => {
     expect(button('Play').disabled).toBe(true);
   });
 });
+
+describe('the menu of a Pile-up table', () => {
+  const NOTE = 'Draw cards cannot be passed on';
+
+  it.each([true, false])('says when passing on is off: %s', async (passOn) => {
+    open(pile({ passOn }));
+
+    await tap('Game menu');
+
+    expect(screen.queryByText(NOTE) === null).toBe(passOn);
+  });
+
+  it('opens the rules over the table and closes them with Escape', async () => {
+    open(pile({ passOn: false }));
+    await tap('Game menu');
+
+    await tap('How to play');
+    const rules = within(screen.getByRole('dialog', { name: 'How to play Pile-up' }));
+    for (const heading of ['The last card', 'Wild +4', 'Passing on']) {
+      expect(rules.getByRole('heading', { name: heading })).toBeDefined();
+    }
+    expect(rules.getByText(`${NOTE} in this game.`)).toBeDefined();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(query('How to play')).not.toBeNull();
+    expect(sockets).toHaveLength(1);
+  });
+});
