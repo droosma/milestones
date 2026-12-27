@@ -112,6 +112,12 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
   const selectedCard = view.you.hand.find((card) => card.id === selectedId) ?? null;
   // Outside your turn no card shows as selected: nothing looks tappable.
   const selected = view.step === 'done' ? null : (selectedCard?.id ?? null);
+  // The drawn card stands up until the first selection of the turn. The turn
+  // lasts as long as the play step, also over a lay down and a take back.
+  const [drawSeen, setDrawSeen] = useState(false);
+  if (drawSeen !== (view.step === 'play' && (drawSeen || selected !== null))) {
+    setDrawSeen(!drawSeen);
+  }
 
   // Melds are targets only in the play step, once your milestone is down
   // (DESIGN.md 4). Which melds take the card is the engine's answer.
@@ -251,7 +257,7 @@ export function TableBody(props: { onLayDown?: () => void; after?: ReactNode }):
             side={view.side}
             selectedId={selected}
             usable={usableCards(view)}
-            raisedId={view.drawnCardId}
+            raisedId={drawSeen ? null : view.drawnCardId}
             disabled={view.step === 'done'}
             onSelect={(id) => {
               if (view.step === 'draw') {

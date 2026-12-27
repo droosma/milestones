@@ -71,8 +71,8 @@ On a low phone the turn ring is smaller than 92 px, and so is its text.
 
 ## Playing
 
-- Only the cards that can be played can be tapped. They stand higher and have a
-  gold edge.
+- Only the cards that can be played can be tapped. They have a gold edge. Only
+  the selected card stands up, with a thicker edge.
 - A tap selects a card. A second tap, **Play**, a tap on the pile or a drag to
   the pile plays it.
 - A tap on a Wild opens the choice of the four colors, each with its shape and

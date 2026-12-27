@@ -1,13 +1,13 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type CardId, faceOf } from '@milestones/engine';
 
-import { createFakeGameClient } from '../../data/game';
+import { type GameClient, GameContext, createFakeGameClient } from '../../data/game';
 import { Hand } from './Hand';
 import { MilestonePanel } from './MilestonePanel';
-import { TableScreen } from './TableScreen';
+import { TableBody, TableScreen } from './TableScreen';
 
 /** The hand of the standard-hand3 scene, before the draw. */
 function sceneHand() {
@@ -30,6 +30,50 @@ function idOf(value: number, color: string): CardId {
 function renderTable(): void {
   window.location.hash = '#/table?scene=standard-hand3';
   render(<TableScreen scene="standard-hand3" sheet={null} />);
+}
+
+/** The table of the standard-hand3 scene, with the teal 7 drawn, on views that
+ *  the test sets. */
+function renderTurns(): {
+  drawn: ReturnType<GameClient['view']>;
+  show: (view: ReturnType<GameClient['view']>) => void;
+} {
+  const fake = createFakeGameClient('standard-hand3');
+  fake.draw('pile');
+  const drawn = fake.view();
+  let view = drawn;
+  let notify = (): void => {};
+  const client: GameClient = {
+    ...fake,
+    view: () => view,
+    subscribe: (listener) => {
+      notify = listener;
+      return () => {};
+    },
+  };
+  render(
+    <GameContext.Provider value={client}>
+      <TableBody />
+    </GameContext.Provider>,
+  );
+  return {
+    drawn,
+    show: (next) => {
+      act(() => {
+        view = next;
+        notify();
+      });
+    },
+  };
+}
+
+/** The names of the hand cards that stand up. */
+function standing(): (string | null)[] {
+  const hand = screen.getByRole('group', { name: 'Your hand' });
+  return within(hand)
+    .getAllByRole('button')
+    .filter((card) => card.style.transform !== '')
+    .map((card) => card.getAttribute('aria-label')?.replace(', can be used', '') ?? null);
 }
 
 afterEach(() => {
@@ -202,6 +246,52 @@ describe('TableScreen hand slot', () => {
     expect((screen.getByRole('button', { name: 'Discard' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it('leaves only the selected card standing after a draw', async () => {
+    const user = userEvent.setup();
+    renderTurns();
+    expect(standing()).toEqual(['teal 7']);
+
+    await user.click(screen.getByRole('button', { name: /^teal 9\b/ }));
+    expect(standing()).toEqual(['teal 9']);
+  });
+
+  it('raises the drawn card when it is selected', async () => {
+    const user = userEvent.setup();
+    renderTurns();
+
+    await user.click(screen.getByRole('button', { name: /^teal 9\b/ }));
+    await user.click(screen.getByRole('button', { name: /^teal 7\b/ }));
+    expect(standing()).toEqual(['teal 7']);
+  });
+
+  it('keeps the drawn card down when the selection goes away in the same turn', async () => {
+    const user = userEvent.setup();
+    const { drawn, show } = renderTurns();
+    await user.click(screen.getByRole('button', { name: /^amber 7\b/ }));
+    const gone = drawn.you.hand.filter((card) => card.id !== idOf(7, 'amber'));
+
+    show({ ...drawn, you: { ...drawn.you, hand: gone } });
+    expect(standing()).toEqual([]);
+
+    // The drawn card leaves the hand and comes back, as with a take back.
+    show({ ...drawn, you: { ...drawn.you, hand: gone }, drawnCardId: null });
+    show({ ...drawn, you: { ...drawn.you, hand: gone } });
+    expect(standing()).toEqual([]);
+  });
+
+  it('raises the card of the next draw again', async () => {
+    const user = userEvent.setup();
+    const { drawn, show } = renderTurns();
+    await user.click(screen.getByRole('button', { name: /^teal 9\b/ }));
+    const hand = drawn.you.hand.filter((card) => card.id !== idOf(9, 'teal'));
+    const next = { ...drawn, you: { ...drawn.you, hand } };
+
+    show({ ...next, step: 'done', drawnCardId: null });
+    show({ ...next, step: 'draw', drawnCardId: null });
+    show(next);
+    expect(standing()).toEqual(['teal 7']);
   });
 
   it('moves the selection to a second card', async () => {

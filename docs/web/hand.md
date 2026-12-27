@@ -5,8 +5,11 @@
 `Hand.tsx`: the player's cards, 52 px on a phone, overlapping so a full hand
 of twelve fits the 390 px reference screen (for the wide window, see [Wide
 window](windows.md#wide-window)). The card drawn this turn
-(`drawnCardId`) is raised; tapping a card selects it and lifts it. With a mouse,
-the card under the pointer rises a little.
+(`drawnCardId`) is raised until the first card is selected in the turn. It does
+not rise again in that turn, also not when the selection goes away. A reload
+can raise it again. Tapping a card selects it and lifts it, so after a selection
+only the selected card stands up. With a mouse (`hover: hover` and
+`pointer: fine`), the card under the pointer rises a little.
 
 The hand is sorted (`handOrder.ts`, a pure function over the faces of the side
 in play): by number, then color (amber, teal, violet, coral), or by color, then
@@ -14,7 +17,7 @@ number. Wild cards and then blocks stand at the right. The numbers of the Flip
 wild side have no color, so both orders sort them by number. The button at the
 hand ("Sorted by number" or "Sorted by color") switches. The device keeps the
 choice; with a blocked storage it holds until the page closes. The drawn card
-stays raised at its sorted place, and the lay-down sheet uses the same order.
+is raised at its sorted place, and the lay-down sheet uses the same order.
 
 ### Dragging
 

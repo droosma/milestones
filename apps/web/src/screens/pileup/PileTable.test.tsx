@@ -169,6 +169,18 @@ describe('playing', () => {
     expect(button('amber 3').disabled).toBe(true);
   });
 
+  it('raises only the selected card', async () => {
+    const standing = () =>
+      cardsOfHand()
+        .filter((card) => (card.firstElementChild as HTMLElement).style.transform !== '')
+        .map((card) => card.getAttribute('aria-label'));
+    open();
+    expect(standing()).toEqual([]);
+
+    await tap('teal 7, can be used');
+    expect(standing()).toEqual(['teal 7, can be used']);
+  });
+
   it('lets no card be tapped outside your turn', () => {
     open(pile({ current: 1, playable: [] }));
     expect(enabledCards()).toEqual([]);
