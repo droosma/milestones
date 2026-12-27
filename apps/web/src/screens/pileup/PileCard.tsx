@@ -2,6 +2,7 @@ import type { CSSProperties, JSX } from 'react';
 
 import type { Color, PileFace } from '@milestones/engine';
 
+import { LIFT } from '../../cards/Card';
 import { BlockMark, ColorShape, WildMark } from '../../cards/Shapes';
 import { pileCardLabel } from '../../data/pileGame';
 import styles from './PileTable.module.css';
@@ -66,6 +67,7 @@ export function PileCardFace(props: {
     height: Math.round((width * 80) / 56),
     borderRadius: Math.round(width * 0.12),
     color: ink,
+    transform: props.selected ? `translateY(-${LIFT}px)` : undefined,
   };
   return (
     <span

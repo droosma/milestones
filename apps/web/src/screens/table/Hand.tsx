@@ -8,8 +8,8 @@ import styles from './Hand.module.css';
 import { useCardDrag } from './useCardDrag';
 
 /** The hand of the player at the bottom of docs/design/Main.dc.html: the
- *  cards overlap, the card drawn this turn is raised, and tapping a card
- *  selects it and lifts it. A card can also be dragged to a target. */
+ *  cards overlap, the card `raisedId` is raised, and tapping a card selects
+ *  it and lifts it. A card can also be dragged to a target. */
 export function Hand(props: {
   cards: EngineCard[];
   side: Side;

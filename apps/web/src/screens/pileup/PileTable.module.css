@@ -261,7 +261,7 @@
 .handRow {
   display: flex;
   justify-content: center;
-  padding-top: 10px;
+  padding-top: 14px;
   container-type: inline-size;
 }
 
@@ -308,13 +308,11 @@
 }
 
 .face[data-usable] {
-  transform: translateY(-6px);
   border: 2px solid var(--color-gold);
   box-shadow: 0 0 0 1px var(--color-gold);
 }
 
 .face[data-selected] {
-  transform: translateY(-10px);
   border-width: 3px;
 }
 
