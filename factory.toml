@@ -1,5 +1,5 @@
 # Factory configuration. Every key is optional. Other tables, such as [repo],
-# [labels], [worktrees] and [shepherd], have defaults that you can override.
+# [labels], [worktrees] and [changes], have defaults that you can override.
 # Relative paths resolve against the repository root.
 #
 # Local overrides: put keys in factory.local.toml next to this file. That file
@@ -50,11 +50,10 @@ remote = "origin"
 main_branch = "main"
 
 [select]
-claimable_kinds = ["task"]
 # Only labeled issues are work: only collaborators can set labels.
 unlabeled_is_task = false
 
-[shepherd]
+[changes]
 merge_method = "rebase"
 # "required": a human approval is needed. "bypass_when_green": merge without
 # approval when CI is green and no review feedback is open.
