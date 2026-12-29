@@ -4,27 +4,21 @@ import type { JSX } from 'react';
 import type { ListedFriend } from '@milestones/protocol';
 
 import { initials } from '../data/game';
-import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
-import { raceSwitch } from '../data/race';
 import { useFriends, useMyGames, useStatsClient } from '../data/stats';
-import { useInvite } from '../data/useInvite';
 import { Avatar } from '../ui/Avatar';
 import { ListRow } from '../ui/ListRow';
 import { PresenceMark } from '../ui/PresenceMark';
 import { Blocked } from './Blocked';
 import styles from './FriendsScreen.module.css';
 import { InviteFriend } from './InviteFriend';
-import { MODE_ORDER, modeName } from './modes';
+import { InviteSheet } from './InviteSheet';
 import { NotificationSetting } from './NotificationSetting';
-import { PaceChoice } from './PaceChoice';
-import { PassOnSwitch } from './PassOnSwitch';
-import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 
 /** The friends screen of `#/friends`: the invites to a game, Invite a friend,
- *  then the friends, who is online first and then by name, each with Invite, which asks for the mode, and Remove friend, which
- *  asks once. */
+ *  then the friends, who is online first and then by name, each with Invite, which opens the invite sheet, and Remove
+ *  friend, which asks once. */
 export function FriendsScreen(): JSX.Element {
   // `useFriends()` loads on mount, so a new key is how "Try again" loads again.
   const [attempt, setAttempt] = useState(0);
@@ -100,9 +94,6 @@ function Friend({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [pace, setPace] = usePace();
-  const race = raceSwitch.use();
-  const { invite, busy: inviting, message } = useInvite();
 
   async function remove(): Promise<void> {
     setBusy(true);
@@ -123,7 +114,7 @@ function Friend({
         title={friend.name}
         subtitle={friend.presence ? <PresenceMark presence={friend.presence} /> : 'Friend'}
       />
-      {!asking && !choosing && (
+      {!asking && (
         <div className={styles.actions}>
           <button
             type="button"
@@ -148,42 +139,12 @@ function Friend({
         </div>
       )}
       {choosing && (
-        <div className={styles.confirm} role="group" aria-label={`Invite ${friend.name}`}>
-          <PaceChoice pace={pace} disabled={inviting} onChange={setPace} />
-          <RaceSwitch mode="any" disabled={inviting} />
-          <PassOnSwitch mode="any" disabled={inviting} />
-          <p className={styles.question}>Which mode?</p>
-          <div className={`${styles.actions} ${styles.modeButtons}`}>
-            {MODE_ORDER.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className={styles.button}
-                disabled={inviting}
-                onClick={() => {
-                  void invite(friend, mode, pace, race);
-                }}
-              >
-                {modeName(mode, race)}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className={styles.button}
-            disabled={inviting}
-            onClick={() => {
-              setChoosing(false);
-            }}
-          >
-            Back
-          </button>
-          {message !== null && (
-            <p className={styles.question} role="alert">
-              {message}
-            </p>
-          )}
-        </div>
+        <InviteSheet
+          friend={friend}
+          onClose={() => {
+            setChoosing(false);
+          }}
+        />
       )}
       {asking && (
         <div className={styles.confirm} role="group" aria-label={`Remove ${friend.name}`}>

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { JSX } from 'react';
 
-import { BOT_LEVELS, type ProfileId } from '@milestones/engine';
-import { type PlayerStats, versionTitle } from '@milestones/protocol';
+import { BOT_LEVELS, type Game, GAMES } from '@milestones/engine';
+import { type PlayerStats, TITLES } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import {
@@ -27,20 +27,12 @@ import { NotificationSetting } from './NotificationSetting';
 import styles from './ProfileScreen.module.css';
 import { RematchRequests } from './RematchRequests';
 
-/** The order of the mode cards, as in docs/design/Profile.dc.html. */
-const MODE_ORDER: ProfileId[] = ['express', 'flip', 'standard'];
-
 const gameCount = (games: number): string => `${games} ${games === 1 ? 'game' : 'games'}`;
 
 const joinMonth = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 
 const statRows = (stats: PlayerStats): [string, string][] => [
   ['Median turn time', formatTurnTime(stats.medianTurnMs)],
-  ['Milestones per hand', formatPerHand(stats.milestonesPerHand)],
-  ['Avg penalty per hand', formatPenalty(stats.penaltyPerHand)],
-  // One decimal, as in the design; `–` when there is nothing to divide by.
-  ['Hits per game', stats.hitsPerGame?.toFixed(1) ?? '–'],
-  ['Blocks played / received', `${stats.blocksPlayed} / ${stats.blocksReceived}`],
   [
     'Win rate starting first / second',
     `${formatRate(stats.winRateStarting)} / ${formatRate(stats.winRateSecond)}`,
@@ -48,32 +40,77 @@ const statRows = (stats: PlayerStats): [string, string][] => [
   ['Longest win streak', String(stats.longestWinStreak)],
 ];
 
-/** The mode cards and the finishing card of a player with games. */
+/** The numbers that only Milestones has; the server counts no other game in them. */
+const milestonesRows = (stats: PlayerStats): [string, string][] => [
+  ['Milestones per hand', formatPerHand(stats.milestonesPerHand)],
+  ['Avg penalty per hand', formatPenalty(stats.penaltyPerHand)],
+  // One decimal, as in the design; `–` when there is nothing to divide by.
+  ['Hits per game', stats.hitsPerGame?.toFixed(1) ?? '–'],
+  ['Blocks played / received', `${stats.blocksPlayed} / ${stats.blocksReceived}`],
+];
+
+function Rows({ rows }: { rows: [string, string][] }): JSX.Element {
+  return (
+    <ul className={styles.statsList}>
+      {rows.map(([label, value]) => (
+        <li className={styles.statRow} key={label}>
+          <span className={styles.statLabel}>{label}</span>
+          <span className={styles.statValue}>{value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The block of one game: the sums over its versions, then a line for each
+ *  version when it has more than one. */
+function GameBlock({ game, stats }: { game: Game; stats: PlayerStats }): JSX.Element | null {
+  const titleId = useId();
+  const games = game.modes.reduce((sum, mode) => sum + stats.modes[mode].games, 0);
+  const wins = game.modes.reduce((sum, mode) => sum + stats.modes[mode].wins, 0);
+  if (games === 0) return null;
+  return (
+    <section className={styles.game} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.gameName}>
+        {TITLES.games[game.id]}
+      </h2>
+      <dl className={styles.sums}>
+        {[
+          ['Games', String(games)],
+          ['Wins', String(wins)],
+          ['Win rate', formatRate(wins / games)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt className={styles.sumLabel}>{label}</dt>
+            <dd className={styles.sumValue}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {game.modes.length > 1 && (
+        <ul className={styles.versions} aria-label={`Versions of ${TITLES.games[game.id]}`}>
+          {game.modes.map((mode) => (
+            <li className={styles.version} key={mode}>
+              <span className={styles.versionName}>{TITLES.versions[mode]}</span>
+              <span className={styles.statValue}>
+                {stats.modes[mode].wins} W · {stats.modes[mode].losses} L
+              </span>
+              <span className={styles.versionGames}>{gameCount(stats.modes[mode].games)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {game.id === 'milestones' && <Rows rows={milestonesRows(stats)} />}
+    </section>
+  );
+}
+
+/** The game blocks and the finishing card of a player with games. */
 function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
   return (
     <>
-      <section aria-label="Modes">
-        <ul className={styles.modes}>
-          {MODE_ORDER.map((mode) => (
-            <li className={styles.modeCard} key={mode}>
-              <div className={styles.modeName}>{versionTitle(mode)}</div>
-              <div className={styles.modeRecord}>
-                {stats.modes[mode].wins} W · {stats.modes[mode].losses} L
-              </div>
-              <div className={styles.modeGames}>{gameCount(stats.modes[mode].games)}</div>
-            </li>
-          ))}
-          {stats.modes.pileup.games > 0 && (
-            <li className={`${styles.modeCard} ${styles.modeLine}`}>
-              <div className={styles.modeName}>{versionTitle('pileup')}</div>
-              <div className={styles.modeRecord}>
-                {stats.modes.pileup.wins} W · {stats.modes.pileup.losses} L
-              </div>
-              <div className={styles.modeGames}>{gameCount(stats.modes.pileup.games)}</div>
-            </li>
-          )}
-        </ul>
-      </section>
+      {GAMES.map((game) => (
+        <GameBlock key={game.id} game={game} stats={stats} />
+      ))}
 
       <section className={styles.finishing} aria-label="Finishing games">
         <h2 className={styles.finishingLabel}>Finishing games</h2>
@@ -101,14 +138,7 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
 function StatList({ stats }: { stats: PlayerStats }): JSX.Element {
   return (
     <section className={styles.stats} aria-label="Stats">
-      <ul className={styles.statsList}>
-        {statRows(stats).map(([label, value]) => (
-          <li className={styles.statRow} key={label}>
-            <span className={styles.statLabel}>{label}</span>
-            <span className={styles.statValue}>{value}</span>
-          </li>
-        ))}
-      </ul>
+      <Rows rows={statRows(stats)} />
     </section>
   );
 }
@@ -176,7 +206,7 @@ function OnlineSwitch(): JSX.Element | null {
 }
 
 /** The profile screen of docs/design/Profile.dc.html: the signed-in player
- *  with avatar, games count and join month, one record card per mode, the
+ *  with avatar, games count and join month, one block per played game, the
  *  finishing games card, the stats list and the way to delete the account. */
 export function ProfileScreen(): JSX.Element {
   // `useStats()` loads on mount, so a new key is how "Try again" loads again.

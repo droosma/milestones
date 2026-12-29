@@ -85,28 +85,62 @@ describe('ProfileScreen', () => {
     expect(remove.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it('shows the record and the games of each mode', async () => {
-    await renderProfileRoute();
-    await screen.findByRole('region', { name: 'Modes' });
+  const none = { games: 0, wins: 0, losses: 0 };
+  const some = { games: 4, wins: 3, losses: 1 };
 
-    expect(texts('Modes', 'li')).toEqual([
+  async function showModes(modes: Partial<PlayerStats['modes']>): Promise<void> {
+    const stats = await fakeStats();
+    await renderProfileRoute({
+      stats: statsClient(async () => ({
+        ...stats,
+        modes: { express: none, flip: none, standard: none, pileup: none, ...modes },
+      })),
+    });
+    await screen.findByRole('region', { name: 'Finishing games' });
+  }
+
+  const block = (name: string) => screen.queryByRole('region', { name });
+  const sums = (name: string) => block(name)!.querySelector('dl')!.textContent;
+
+  it('sums the versions of a game in one block, with a line for each version', async () => {
+    await renderProfileRoute();
+    await screen.findByRole('region', { name: 'Milestones' });
+
+    expect(sums('Milestones')).toBe('Games212Wins123Win rate58%');
+    expect(texts('Milestones', '[aria-label="Versions of Milestones"] li')).toEqual([
       'Express62 W · 44 L106 games',
       'Flip29 W · 31 L60 games',
       'Standard32 W · 14 L46 games',
     ]);
+    expect(block('Pile-up')).toBeNull();
   });
 
-  it.each([
-    [{ games: 7, wins: 4, losses: 3 }, ['Pile-up4 W · 3 L7 games']],
-    [{ games: 0, wins: 0, losses: 0 }, []],
-  ])('shows a line for Pile-up only after a game of it: %o', async (pileup, lines) => {
-    const stats = await fakeStats();
-    await renderProfileRoute({
-      stats: statsClient(async () => ({ ...stats, modes: { ...stats.modes, pileup } })),
-    });
-    await screen.findByRole('region', { name: 'Modes' });
+  it('shows every version of a game of which one was played', async () => {
+    await showModes({ flip: some });
 
-    expect(texts('Modes', 'li').slice(3)).toEqual(lines);
+    expect(sums('Milestones')).toBe('Games4Wins3Win rate75%');
+    expect(texts('Milestones', '[aria-label="Versions of Milestones"] li')).toEqual([
+      'Express0 W · 0 L0 games',
+      'Flip3 W · 1 L4 games',
+      'Standard0 W · 0 L0 games',
+    ]);
+    expect(block('Pile-up')).toBeNull();
+  });
+
+  it('shows only the block of Pile-up, without the numbers of Milestones', async () => {
+    await showModes({ pileup: some });
+
+    expect(sums('Pile-up')).toBe('Games4Wins3Win rate75%');
+    expect(block('Pile-up')!.querySelector('li')).toBeNull();
+    expect(block('Milestones')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/per hand|Hits per game|Blocks played/);
+  });
+
+  it('shows no block of a game never played', async () => {
+    await showModes({});
+
+    expect(block('Milestones')).toBeNull();
+    expect(block('Pile-up')).toBeNull();
   });
 
   it('shows how the player finishes games, without a score', async () => {
@@ -124,12 +158,14 @@ describe('ProfileScreen', () => {
 
     expect(texts('Stats', 'li')).toEqual([
       'Median turn time6.4 s',
+      'Win rate starting first / second61% / 55%',
+      'Longest win streak7',
+    ]);
+    expect(texts('Milestones', 'li').slice(3)).toEqual([
       'Milestones per hand0.62',
       'Avg penalty per hand18 pts',
       'Hits per game9.1',
       'Blocks played / received41 / 37',
-      'Win rate starting first / second61% / 55%',
-      'Longest win streak7',
     ]);
   });
 
@@ -166,7 +202,7 @@ describe('ProfileScreen', () => {
     expect(await screen.findByText('Play your first game to see your stats.')).toBeDefined();
     expect(screen.getByText('0 games · since March')).toBeDefined();
     expect(document.body.textContent).not.toMatch(/NaN|null|0%/);
-    expect(screen.queryByRole('region', { name: 'Modes' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Milestones' })).toBeNull();
   });
 
   it('says that the stats are loading', async () => {

@@ -35,12 +35,19 @@ The numbers come from `useStats()`. While they load, the screen says so; when
 they fail, **Try again** loads them again. A player without a finished game reads
 "Play your first game to see your stats." Otherwise the screen shows:
 
-- One card per mode, Express, Flip and Standard: wins, losses and games.
+- One block per played game, with its name, games, wins and win rate over all
+  its versions. A game with more than one version has one line per version below
+  them, with wins, losses and games. A game with one version has only the block.
+  A game never played is not shown.
+- In the block of Milestones, the numbers that only Milestones has: milestones
+  per hand, average penalty per hand, hits per game, and blocks played and
+  received.
 - **Finishing games**: **Strikes**, the games that ended because you did not
   respond, and reconnects of drops. Only you see them.
-- The stats list: median turn time, milestones per hand, average penalty per
-  hand, hits per game, blocks played and received, win rate starting first and
-  second, and the longest win streak.
+- The stats list: median turn time, win rate starting first and second, and the
+  longest win streak.
+
+The screen makes the sums of a game from `modes` of `GET /api/me/stats`.
 
 The definition of each number is in _Game summary_ of [server.md](../server.md).
 

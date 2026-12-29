@@ -228,7 +228,7 @@ export function HomeScreen(): JSX.Element {
   const games = (
     <GamePicker games={PICKER_GAMES} choice={choice}>
       <RaceSwitch mode={selectedId} />
-      {selectedId === 'pileup' && <PassOnSwitch mode="pileup" />}
+      {selectedId === 'pileup' && <PassOnSwitch />}
     </GamePicker>
   );
 

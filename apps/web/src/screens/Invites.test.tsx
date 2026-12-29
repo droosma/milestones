@@ -319,7 +319,8 @@ describe('the two ways to play', () => {
     await inviteBen();
 
     expect(marked('Anytime')).toBe(true);
-    await press('Milestones · Standard');
+    fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
+    await press('Send invite');
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'relaxed', false);
   });
 
@@ -343,7 +344,8 @@ describe('the two ways to play', () => {
     await press('Anytime');
     expect(marked('Anytime')).toBe(true);
     await press('Live');
-    await press('Milestones · Flip');
+    fireEvent.click(screen.getByRole('radio', { name: /^Flip/ }));
+    await press('Send invite');
 
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', false);
   });
@@ -473,12 +475,13 @@ describe('a request from the choice that is on its way', () => {
 });
 
 describe('Friends', () => {
-  it('asks for the mode and invites', async () => {
+  it('asks for the game and version and invites', async () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     await show(<FriendsScreen />, client({ sendInvite }));
 
     await inviteBen();
-    await press('Milestones · Standard');
+    fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
+    await press('Send invite');
 
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g1');

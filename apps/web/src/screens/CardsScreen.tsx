@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import { COLORS, type Color, type Face, type Side, createDeck } from '@milestones/engine';
+import { TITLES } from '@milestones/protocol';
 
 import { Card, cardLabel } from '../cards/Card';
 import { ColorShape, SHAPE_NAME } from '../cards/Shapes';
@@ -84,8 +85,8 @@ function ColorGroup(props: { color: Color; entries: FaceEntry[] }): JSX.Element 
   );
 }
 
-/** The gallery of docs/design/Cards.dc.html: every distinct face of the
- *  Classic and the Flip deck, built from the engine decks themselves. */
+/** The gallery of docs/design/Cards.dc.html by game: every distinct face of the
+ *  decks of its versions, built from the engine decks themselves. */
 export function CardsScreen(): JSX.Element {
   const classic = distinctFaces(createDeck('classic'));
   const flip = distinctFaces(createDeck('flip'));
@@ -101,87 +102,110 @@ export function CardsScreen(): JSX.Element {
       <header>
         <h1 className={styles.title}>Card faces</h1>
         <p className={styles.intro}>
-          Every distinct face of the Classic and Flip decks, one card each. Each color has its own
-          shape, so a card never relies on color alone. The gold badge marks a flip card.
+          Every distinct face of the decks, by game, one card each. Each color has its own shape, so
+          a card never relies on color alone. The gold badge marks a flip card.
         </p>
       </header>
 
-      <section className={styles.section} aria-labelledby="classic-deck">
-        <h2 className={styles.sectionTitle} id="classic-deck">
-          Classic deck
+      <section className={styles.game} aria-labelledby="milestones-decks">
+        <h2 className={styles.sectionTitle} id="milestones-decks">
+          {TITLES.games.milestones}
         </h2>
-        <p className={styles.note}>
-          108 cards: numbers 1 to 12 in four colors, two of each, 8 Wilds and 4 Blocks.
-        </p>
-        {COLORS.map((color) => (
-          <ColorGroup
-            key={color}
-            color={color}
-            entries={classic.filter(
-              (entry) => entry.face.kind === 'number' && entry.face.color === color,
-            )}
-          />
-        ))}
-        <div className={styles.group}>
-          <div className={styles.specialRow}>
-            {classicWild !== undefined && (
+
+        <section className={styles.section} aria-labelledby="classic-deck">
+          <h3 className={styles.deckTitle} id="classic-deck">
+            Classic deck
+          </h3>
+          <p className={styles.note}>
+            For {TITLES.versions.standard}. 108 cards: numbers 1 to 12 in four colors, two of each,
+            8 Wilds and 4 Blocks.
+          </p>
+          {COLORS.map((color) => (
+            <ColorGroup
+              key={color}
+              color={color}
+              entries={classic.filter(
+                (entry) => entry.face.kind === 'number' && entry.face.color === color,
+              )}
+            />
+          ))}
+          <div className={styles.group}>
+            <div className={styles.specialRow}>
+              {classicWild !== undefined && (
+                <div className={styles.special}>
+                  <Card face={classicWild.face} width={SPECIAL_WIDTH} />
+                  <span className={styles.specialName}>Wild</span>
+                  <span className={styles.specialDesc}>
+                    Any number, any color. A meld needs at least one number card.
+                  </span>
+                </div>
+              )}
+              {classicBlock !== undefined && (
+                <div className={styles.special}>
+                  <Card face={classicBlock.face} width={SPECIAL_WIDTH} />
+                  <span className={styles.specialName}>Block</span>
+                  <span className={styles.specialDesc}>Discard it to take another turn.</span>
+                </div>
+              )}
               <div className={styles.special}>
-                <Card face={classicWild.face} width={SPECIAL_WIDTH} />
-                <span className={styles.specialName}>Wild</span>
+                <Card face={null} width={SPECIAL_WIDTH} />
+                <span className={styles.specialName}>Card back</span>
                 <span className={styles.specialDesc}>
-                  Any number, any color. A meld needs at least one number card.
+                  The milestone marker, in gold on ink navy.
                 </span>
               </div>
-            )}
-            {classicBlock !== undefined && (
-              <div className={styles.special}>
-                <Card face={classicBlock.face} width={SPECIAL_WIDTH} />
-                <span className={styles.specialName}>Block</span>
-                <span className={styles.specialDesc}>Discard it to take another turn.</span>
-              </div>
-            )}
-            <div className={styles.special}>
-              <Card face={null} width={SPECIAL_WIDTH} />
-              <span className={styles.specialName}>Card back</span>
-              <span className={styles.specialDesc}>The milestone marker, in gold on ink navy.</span>
             </div>
           </div>
-        </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="express-deck">
+          <h3 className={styles.deckTitle} id="express-deck">
+            Express deck
+          </h3>
+          <p className={styles.note}>
+            For {TITLES.versions.express}. 54 cards: numbers 1 to 12 in four colors, one of each, 3
+            Wilds and 3 Blocks. The faces are those of the Classic deck.
+          </p>
+        </section>
+
+        <section className={styles.section} aria-labelledby="flip-deck">
+          <h3 className={styles.deckTitle} id="flip-deck">
+            Flip deck
+          </h3>
+          <p className={styles.note}>
+            For {TITLES.versions.flip}. 104 double-sided cards. The gold badge marks a flip card.
+          </p>
+
+          <h4 className={styles.sideTitle}>Color side</h4>
+          {COLORS.map((color) => (
+            <ColorGroup
+              key={color}
+              color={color}
+              entries={colorSide.filter(
+                (entry) =>
+                  (entry.face.kind === 'number' && entry.face.color === color) ||
+                  (entry.face.kind === 'wild' && entry.face.color === color),
+              )}
+            />
+          ))}
+
+          <h4 className={styles.sideTitle}>Wild side</h4>
+          <div className={styles.group}>
+            <span className={styles.sideNote}>
+              Numbers: the number is fixed, you pick the color
+            </span>
+            <CardRow entries={wildSide.filter((entry) => entry.face.kind === 'number')} />
+          </div>
+          <div className={styles.group}>
+            <span className={styles.sideNote}>Star: any number, any color</span>
+            <CardRow entries={wildSide.filter((entry) => entry.face.kind === 'wild')} />
+          </div>
+        </section>
       </section>
 
-      <section className={styles.section} aria-labelledby="flip-deck">
-        <h2 className={styles.sectionTitle} id="flip-deck">
-          Flip deck
-        </h2>
-        <p className={styles.note}>104 double-sided cards. The gold badge marks a flip card.</p>
-
-        <h3 className={styles.sideTitle}>Color side</h3>
-        {COLORS.map((color) => (
-          <ColorGroup
-            key={color}
-            color={color}
-            entries={colorSide.filter(
-              (entry) =>
-                (entry.face.kind === 'number' && entry.face.color === color) ||
-                (entry.face.kind === 'wild' && entry.face.color === color),
-            )}
-          />
-        ))}
-
-        <h3 className={styles.sideTitle}>Wild side</h3>
-        <div className={styles.group}>
-          <span className={styles.sideNote}>Numbers: the number is fixed, you pick the color</span>
-          <CardRow entries={wildSide.filter((entry) => entry.face.kind === 'number')} />
-        </div>
-        <div className={styles.group}>
-          <span className={styles.sideNote}>Star: any number, any color</span>
-          <CardRow entries={wildSide.filter((entry) => entry.face.kind === 'wild')} />
-        </div>
-      </section>
-
-      <section className={styles.section} aria-labelledby="pileup-deck">
+      <section className={styles.game} aria-labelledby="pileup-deck">
         <h2 className={styles.sectionTitle} id="pileup-deck">
-          Pile-up
+          {TITLES.games.pileup}
         </h2>
         <PileRules />
       </section>
