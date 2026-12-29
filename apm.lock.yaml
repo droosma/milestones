@@ -8,9 +8,9 @@ dependencies:
   materialization_repo_url: Xebia/xms-factory
   name: factory
   host: github.com
-  resolved_commit: 74ab00a968418b52689f58357e45af70852a9f5c
-  resolved_ref: v0.13.0
-  version: 0.13.0
+  resolved_commit: 0e485967ab7978fa575e39d24d8d490202bdabc0
+  resolved_ref: v0.14.0
+  version: 0.14.0
   package_type: apm_package
   deployed_files:
   - .agents/skills/chief-of-staff
@@ -1318,7 +1318,7 @@ dependencies:
     .claude/skills/factory-retro/evals/waits-for-the-checks/place-files.sh: sha256:9f8c94f0c2348f69aaab10add3027d3f75538fe3b7caf1e89f29d0035f902dec
     .claude/skills/factory-retro/evals/waits-for-the-checks/prompt.md: sha256:844258c20a47c44fc13a7e3ebd2f1de846fe2314e9346b78fa37f712df646b50
     .claude/skills/factory-setup/SKILL.md: sha256:c54ccbdf6537b88dfbf9a73a8de1b460593cd9f8bcf2ac481e0c946b8bd3f9a8
-  content_hash: sha256:3bc42a43bb99e53322e4d176010d314889711303e4394a12c6c06323e020161a
+  content_hash: sha256:266491c69d510c47544c5bff9bb67feae8b07e141de7489a134d77906a93c49a
   package_targets:
   - agent-skills
   - claude

@@ -7,7 +7,7 @@ targets:
   - agent-skills
 dependencies:
   apm:
-    - Xebia/xms-factory#v0.13.0
+    - Xebia/xms-factory#v0.14.0
   mcp: []
 includes: auto
 scripts: {}
