@@ -21,7 +21,7 @@ async function startGame(context: BrowserContext) {
   const ana = await context.newPage();
   await ana.goto('/');
   await ana.getByRole('button', { name: 'Play as Ana' }).click();
-  await ana.getByRole('button', { name: /^Milestones · Express/ }).click();
+  await ana.getByRole('radio', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play with friends' }).click();
   await ana.getByRole('button', { name: 'Live' }).click();
   await ana.getByRole('button', { name: 'Share a link' }).click();
@@ -202,7 +202,7 @@ test('a friend is invited without a link and plays', async ({ context }, testInf
     await expect(ben.getByText('Ana wants to be friends')).toBeHidden();
   }
 
-  await ana.getByRole('button', { name: /^Milestones · Express/ }).click();
+  await ana.getByRole('radio', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play with friends' }).click();
   const choice = ana.getByRole('dialog');
   await expect(choice.getByRole('button', { name: 'Invite Ben' })).toBeVisible();
@@ -264,7 +264,7 @@ test('an Anytime game is played by link', async ({ context }, testInfo) => {
   };
 
   const ana = await open(`Ada${run}`);
-  await ana.getByRole('button', { name: /^Milestones · Express/ }).click();
+  await ana.getByRole('radio', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play with friends' }).click();
   await ana.getByRole('button', { name: 'Anytime' }).click();
   await expect(ana.getByText(/^No friends yet/)).toBeVisible();
@@ -311,9 +311,10 @@ test('Home of a small phone has the race switch and all buttons in view', async 
   await page.goto('/');
   await page.getByRole('button', { name: 'Play as Ana' }).click();
   for (const control of [
-    page.getByRole('button', { name: /^Milestones · Express/ }),
-    page.getByRole('button', { name: /^Milestones · Flip/ }),
-    page.getByRole('button', { name: /^Milestones · Standard/ }),
+    page.getByRole('radio', { name: /^Express/ }),
+    page.getByRole('radio', { name: /^Flip/ }),
+    page.getByRole('radio', { name: /^Standard/ }),
+    page.getByRole('button', { name: /^Pile-up/ }),
     page.getByRole('switch', { name: 'Race' }),
     page.getByRole('button', { name: 'Find an opponent' }),
     page.getByRole('button', { name: 'Play with friends' }),
@@ -470,7 +471,7 @@ test('friends see each other come and go', async ({ context }, testInfo) => {
 
   const boPage = await open(bo!);
   const casPage = await open(cas!);
-  await casPage.getByRole('button', { name: /^Milestones · Express/ }).click();
+  await casPage.getByRole('radio', { name: /^Express/ }).click();
   await casPage.getByRole('button', { name: 'Play with friends' }).click();
   await casPage.getByRole('button', { name: 'Share a link' }).click();
   const link = await casPage.getByText(/#\/game\//).innerText();
@@ -604,7 +605,7 @@ test('three players make a group, play, one leaves and the game goes on', async 
   };
   const host = `Gia${run}`;
   const ana = await open(host);
-  await ana.getByRole('button', { name: /^Milestones · Express/ }).click();
+  await ana.getByRole('radio', { name: /^Express/ }).click();
   await ana.getByRole('button', { name: 'Play with friends' }).click();
   await ana.getByRole('button', { name: 'Live' }).click();
   await ana.getByRole('combobox', { name: 'Players by link' }).selectOption('3');

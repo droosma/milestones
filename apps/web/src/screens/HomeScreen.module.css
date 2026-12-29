@@ -79,119 +79,17 @@
   font-size: 18px;
 }
 
-.modes {
+/* The news and the ways to start a game. */
+.foot {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.modesHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.rulesLink {
-  margin: -12px 0;
-  padding: 12px 0;
-  font-size: 13px;
-  color: var(--color-text);
-}
-
-.modesTitle {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.modeList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.mode,
-.modeSelected {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    'icon name length'
-    'icon description description';
-  align-content: center;
-  align-items: center;
-  column-gap: 10px;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 48px;
-  padding: 4px 10px;
-  line-height: 1.25;
-  border-radius: var(--radius-lg);
-  color: var(--color-text);
-  font-family: var(--font-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.mode {
-  background: var(--color-card);
-  border: 2px solid var(--color-border-strong);
-}
-
-.modeSelected {
-  background: var(--color-card-selected);
-  border: 2px solid var(--color-gold);
-}
-
-.modeIcon,
-.modeIconActive {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  grid-area: icon;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-}
-
-.modeIcon {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.modeIconActive {
-  background: var(--color-gold);
-  color: var(--color-on-gold);
-}
-
-.modeName {
-  grid-area: name;
-  font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 17px;
-}
-
-.modeDescription {
-  grid-area: description;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.modeLength {
-  grid-area: length;
-  font-size: 12px;
-  color: var(--color-text-muted);
-  text-align: right;
+  gap: var(--space-3);
 }
 
 .banner {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: auto;
   padding: 10px 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: 14px;
@@ -315,6 +213,16 @@ label.levelButton {
   color: var(--color-text-muted);
 }
 
+/* A higher phone window has room to spare: the buttons go to the bottom, where
+   they stay when another card opens. */
+.screen:not([data-short]) {
+  flex: 1;
+}
+
+.screen:not([data-short]) .foot {
+  margin-top: auto;
+}
+
 /* The wide layout (ui/useSizes.ts). */
 @media (min-width: 900px) and (min-height: 640px) {
   .screen {
@@ -370,45 +278,13 @@ label.levelButton {
     font-size: 21px;
   }
 
-  .modes {
-    gap: 14px;
+  .screen:not([data-short]) {
+    flex: none;
   }
 
-  .modesTitle {
-    font-size: 14px;
-  }
-
-  .modeList {
-    gap: 14px;
-  }
-
-  .mode,
-  .modeSelected {
-    grid-template-areas:
-      'icon name length'
-      'icon description length';
-    column-gap: 18px;
-    padding: 14px 20px;
-    line-height: normal;
-  }
-
-  .modeIcon,
-  .modeIconActive {
-    width: 44px;
-    height: 44px;
-  }
-
-  .modeName {
-    font-size: 21px;
-  }
-
-  .modeDescription {
-    margin-top: 2px;
-    font-size: 15px;
-  }
-
-  .modeLength {
-    font-size: 14px;
+  .screen:not([data-short]) .foot {
+    margin-top: 0;
+    gap: 16px;
   }
 
   .banner {
@@ -438,11 +314,15 @@ label.levelButton {
 }
 
 /* A phone window lower than 780 px (ui/useSizes.ts), down to 360 x 640:
-   everything closer together, and the modes two by two without their
-   descriptions, so that the switches and the buttons stay in view. */
+   everything closer together, so that the games and the buttons stay in
+   view. */
 .screen[data-short] {
   gap: 6px;
   padding: 6px 16px;
+}
+
+.screen[data-short] .header {
+  height: 36px;
 }
 
 .screen[data-short] .playerCard {
@@ -450,8 +330,7 @@ label.levelButton {
   padding: 8px 10px;
 }
 
-.screen[data-short] .welcome,
-.screen[data-short] .modeDescription {
+.screen[data-short] .welcome {
   display: none;
 }
 
@@ -460,45 +339,19 @@ label.levelButton {
 }
 
 .screen[data-short] .stat {
-  padding: 4px 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 8px;
 }
 
 .screen[data-short] .statValue {
   font-size: 15px;
 }
 
-.screen[data-short] .modes {
+.screen[data-short] .foot {
   gap: 6px;
-}
-
-.screen[data-short] .modeList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.screen[data-short] .mode,
-.screen[data-short] .modeSelected {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    'icon name'
-    'icon length';
-  column-gap: 8px;
-  min-height: 44px;
-  padding: 2px 6px;
-}
-
-.screen[data-short] .modeName {
-  font-size: 15px;
-}
-
-.screen[data-short] .modeLength {
-  text-align: left;
-}
-
-.screen[data-short] .modeIcon,
-.screen[data-short] .modeIconActive {
-  width: 28px;
-  height: 28px;
 }
 
 .screen[data-short] .banner {

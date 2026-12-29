@@ -117,7 +117,7 @@ The modules of the app shell:
 - `src/cards/Shapes.tsx` — the SVG marks `ColorShape`, `WildMark`,
   `StarMark`, `BlockMark` and `FlipMark`. See [Cards](cards.md#cards).
 - `src/screens/HomeScreen.tsx` — the home screen of `#/`: the player card,
-  the mode picker and the ways to start a game. See [Find a game](finding.md#find-a-game).
+  the games and the ways to start a game. See [Find a game](finding.md#find-a-game).
 - `src/screens/FindOpponent.tsx`, `src/screens/Searches.tsx` — the question
   before a search for a stranger, and the searches on Home and Games. See
   [Find an opponent](finding.md#find-an-opponent).

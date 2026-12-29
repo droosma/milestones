@@ -163,7 +163,7 @@ afterEach(() => {
 describe('Play with friends', () => {
   const sheet = async (mode: RegExp) => {
     await show(<HomeScreen />);
-    await press(mode);
+    fireEvent.click(screen.getByRole('radio', { name: mode }));
     await press('Play with friends');
   };
 
@@ -192,7 +192,7 @@ describe('Play with friends', () => {
   });
 
   it('says who is here for a live game of more than two', async () => {
-    await sheet(/^Milestones · Standard/);
+    await sheet(/^Standard/);
     const two = 'You are both here. 60 seconds per turn.';
     const more = 'Everybody is here. 60 seconds per turn.';
     await check('Ben');
@@ -208,7 +208,7 @@ describe('Play with friends', () => {
   });
 
   it('invites several to a group with a seat for each that the mode takes', async () => {
-    await sheet(/^Milestones · Standard/);
+    await sheet(/^Standard/);
     await check('Ben');
     await check('Mia');
     await check('Noor');
@@ -240,7 +240,7 @@ describe('Play with friends', () => {
   ])('says why no group was made after %s and can be used again', async (_case, answer, text) => {
     const request = vi.fn(async () => answer());
     vi.stubGlobal('fetch', request);
-    await sheet(/^Milestones · Standard/);
+    await sheet(/^Standard/);
     await check('Ben');
     await check('Mia');
 
@@ -271,7 +271,7 @@ describe('Play with friends', () => {
     const chooseIt = async () => {
       await show(<HomeScreen />);
       if ('race' in sent) await turnOn();
-      await press(/^Milestones · Standard/);
+      fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
       await press('Play with friends');
       if ('pace' in sent) await turnOn();
     };
@@ -321,7 +321,7 @@ describe('Play with friends', () => {
           }),
       ),
     );
-    await sheet(/^Milestones · Standard/);
+    await sheet(/^Standard/);
     await check('Ben');
     await check('Mia');
     await press('Invite 2 friends');
@@ -334,7 +334,7 @@ describe('Play with friends', () => {
   });
 
   it('never offers more than 3 players of Express', async () => {
-    await sheet(/^Milestones · Express/);
+    await sheet(/^Express/);
     await check('Ben');
     await check('Mia');
 
@@ -345,7 +345,7 @@ describe('Play with friends', () => {
   });
 
   it('shares a link for the chosen number of players', async () => {
-    await sheet(/^Milestones · Flip/);
+    await sheet(/^Flip/);
     await choose('Players by link', '4');
     await press('Share a link');
 

@@ -27,9 +27,11 @@ the hand. The sheet after a hand and the result page keep their buttons in
 sight too.
 
 Home marks itself `data-short` in a phone window lower than 780 px. It then
-draws everything closer together and leaves out "Welcome back" and the
-descriptions of the modes, so that the race switch, the buttons and the tab bar
-fit 360 x 640.
+draws everything closer together: the header is lower, each number of the player
+card is one line, the cards of the games put their line below "3 versions" and
+the switches their line below the switch. It leaves out "Welcome back" and the
+description of the version, so that the games, the race switch and the buttons
+fit 360 x 640. A higher phone window puts the ways to start at the bottom.
 
 With three and more players on a phone, the tiles of the opponents keep their
 height and the area with the groups takes what is left, at least one line.
@@ -79,7 +81,7 @@ percent larger than on a phone. The sizes are in the style sheet of each screen.
 | ---------------------- | ----------------------------------------------------------- |
 | Tab bar                | at the top, each icon beside its text                       |
 | Home, 1000 px          | the name and rematch requests over two columns: the player, |
-|                        | open games and the buttons, then the modes                  |
+|                        | open games and the buttons, then the games                  |
 | Stats, 960 px          | two columns: the player, the modes and the finishing        |
 |                        | numbers, then the stats list                                |
 | Games, Friends, 760 px | one column                                                  |

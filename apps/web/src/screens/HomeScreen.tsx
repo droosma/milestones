@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import { type BotLevel, maxPlayersOf, type ModeId } from '@milestones/engine';
+import { type BotLevel, maxPlayersOf } from '@milestones/engine';
 import { type ListedFriend, type OpenGameItem, PACE_TEXT, type Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
@@ -17,6 +17,7 @@ import {
   savedBotLevel,
 } from '../data/friendGame';
 import { initials } from '../data/game';
+import { useGameChoice } from '../data/gameChoice';
 import { gameName, turnText } from '../data/groupNames';
 import { MAY_HAVE_MADE, guardedStart } from '../data/lostStart';
 import { usePlayer } from '../data/player';
@@ -27,14 +28,15 @@ import { raceSwitch } from '../data/race';
 import { isAnytime, splitOpenGames } from '../data/relaxed';
 import { useMyGames, useStats, useStatsClient } from '../data/stats';
 import { previewsEnabled } from '../previews';
-import { formatRoute, navigate } from '../router';
+import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
 import { BrandMark } from '../ui/BrandMark';
 import { useSizes } from '../ui/useSizes';
 import { FriendChoice } from './FriendChoice';
 import { GameName } from './GameName';
+import { GamePicker } from './GamePicker';
 import { LevelSheet } from './LevelSheet';
-import { LEVELS, MODES, MODE_ORDER, modeName } from './modes';
+import { LEVELS, PICKER_GAMES } from './modes';
 import { PassOnSwitch } from './PassOnSwitch';
 import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
@@ -79,7 +81,7 @@ function Banner({ text, game, note, onClick }: BannerProps): JSX.Element {
 }
 
 /** The home screen of docs/design/Home.dc.html: the signed-in player and their
- *  totals, the mode picker, the banners and the ways to start a game. A banner
+ *  totals, the games, the banners and the ways to start a game. A banner
  *  leads to each relaxed game that waits for you, and one back to the other
  *  open games. The ways to start are to find an opponent, to play a friend and
  *  to play the bot. */
@@ -129,8 +131,8 @@ export function HomeScreen(): JSX.Element {
     games.filter((game) => !kept.includes(game.gameId));
   const others = unkept(openGames);
   const [openGame] = others;
-  // The design mock of Home.dc.html opens with Express selected.
-  const [selectedId, setSelectedId] = useState<ModeId>('express');
+  const choice = useGameChoice(PICKER_GAMES);
+  const selectedId = choice.version;
   const race = raceSwitch.use();
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -150,7 +152,7 @@ export function HomeScreen(): JSX.Element {
   }, []);
 
   // The friends to choose from; `failed` when they did not load.
-  const [choice, setChoice] = useState<ListedFriend[] | 'failed' | null>(null);
+  const [friends, setFriends] = useState<ListedFriend[] | 'failed' | null>(null);
   const [choiceOffline, setChoiceOffline] = useState(false);
 
   /** Opens the choice behind Play with friends, also without any friends. */
@@ -169,7 +171,7 @@ export function HomeScreen(): JSX.Element {
       expire();
     } else {
       setCreating(false);
-      setChoice(loaded === 'failed' ? loaded : loaded.friends);
+      setFriends(loaded === 'failed' ? loaded : loaded.friends);
     }
   };
 
@@ -223,58 +225,14 @@ export function HomeScreen(): JSX.Element {
     }
   };
 
-  const modes = (
-    <section className={styles.modes} aria-label="Choose a mode">
-      <div className={styles.modesHead}>
-        <h2 className={styles.modesTitle}>Choose a mode</h2>
-        {selectedId === 'pileup' && (
-          <a className={styles.rulesLink} href={formatRoute({ screen: 'cards', mode: 'pileup' })}>
-            How to play Pile-up
-          </a>
-        )}
-      </div>
-      <div className={styles.modeList}>
-        {MODE_ORDER.map((id) => {
-          const mode = MODES[id];
-          const isSelected = id === selectedId;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={isSelected}
-              className={isSelected ? styles.modeSelected : styles.mode}
-              onClick={() => {
-                setSelectedId(id);
-              }}
-            >
-              <span className={isSelected ? styles.modeIconActive : styles.modeIcon}>
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d={mode.icon} />
-                </svg>
-              </span>
-              <span className={styles.modeName}>{modeName(id, race)}</span>
-              <span className={styles.modeDescription}>{mode.description}</span>
-              <span className={styles.modeLength}>{mode.typicalLength}</span>
-            </button>
-          );
-        })}
-      </div>
+  const games = (
+    <GamePicker games={PICKER_GAMES} choice={choice}>
       <RaceSwitch mode={selectedId} />
       {selectedId === 'pileup' && <PassOnSwitch mode="pileup" />}
-    </section>
+    </GamePicker>
   );
 
-  // A wide window has the modes in a column of their own, after the column with
+  // A wide window has the games in a column of their own, after the column with
   // the buttons. The order in the page, and so of the keyboard focus, follows
   // the eye.
   return (
@@ -290,7 +248,11 @@ export function HomeScreen(): JSX.Element {
           <BrandMark size={26} />
           <h1 className={styles.brandName}>Milestones</h1>
         </div>
-        <Avatar initials={initials(name)} color={account.me().avatarColor} size={44} />
+        <Avatar
+          initials={initials(name)}
+          color={account.me().avatarColor}
+          size={compact > 0 ? 36 : 44}
+        />
       </header>
 
       <div className={styles.column}>
@@ -321,161 +283,163 @@ export function HomeScreen(): JSX.Element {
           </p>
         )}
 
-        {!wide && modes}
+        {!wide && games}
 
-        <Searches followed={searches} onChanged={loadAgain} />
+        <div className={styles.foot}>
+          <Searches followed={searches} onChanged={loadAgain} />
 
-        {resigning.map((game) => (
-          <Banner
-            key={game.gameId}
-            text={game.text}
-            note={RESIGNS_LATER}
-            onClick={() => {
-              navigate({ screen: 'game', gameId: game.gameId });
-            }}
-          />
-        ))}
-
-        {unkept(yourTurn)
-          .filter((game) => !found.includes(game.gameId))
-          .map((game) => (
+          {resigning.map((game) => (
             <Banner
               key={game.gameId}
-              text={`Your turn against ${gameName(game) ?? 'Deleted player'}`}
-              game={game}
+              text={game.text}
+              note={RESIGNS_LATER}
               onClick={() => {
                 navigate({ screen: 'game', gameId: game.gameId });
               }}
             />
           ))}
 
-        {openGame === undefined ? null : others.length === 1 ? (
-          <Banner
-            // No name while the friend has not joined, or their account is gone.
-            text={
-              openGame.opponent === null
-                ? 'Back to your game'
-                : [`Back to your game with ${gameName(openGame)}`, turnText(openGame)]
-                    .filter(Boolean)
-                    .join(' · ')
-            }
-            game={isAnytime(openGame) ? openGame : undefined}
-            onClick={() => {
-              navigate({ screen: 'game', gameId: openGame.gameId });
-            }}
-          />
-        ) : (
-          <Banner
-            text={`You have ${others.length} open games`}
-            onClick={() => {
-              navigate({ screen: 'games' });
-            }}
-          />
-        )}
-
-        <div className={styles.actions}>
-          <div className={styles.startRow}>
-            <button
-              type="button"
-              className={styles.findButton}
-              disabled={creating}
-              onClick={() => {
-                setFinding(true);
-              }}
-            >
-              Find an opponent
-            </button>
-          </div>
-          <div className={styles.startRow}>
-            <button
-              type="button"
-              className={styles.halfButton}
-              disabled={creating}
-              onClick={() => {
-                void playFriend();
-              }}
-            >
-              Play with friends
-            </button>
-            <button
-              type="button"
-              className={styles.halfButton}
-              disabled={creating}
-              onClick={() => {
-                if (level === null) {
-                  setChoosing('play');
-                } else {
-                  void play(level);
-                }
-              }}
-            >
-              Play the bot
-            </button>
-          </div>
-          <div className={styles.botRow}>
-            <label className={styles.levelButton}>
-              Bots:{' '}
-              <select
-                className={styles.botSelect}
-                value={bots}
-                disabled={creating}
-                onChange={(event) => {
-                  setBotCount(Number(event.target.value));
-                }}
-              >
-                {Array.from({ length: maxBots }, (_, index) => index + 1).map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {level !== null && (
-              <button
-                type="button"
-                className={styles.levelButton}
+          {unkept(yourTurn)
+            .filter((game) => !found.includes(game.gameId))
+            .map((game) => (
+              <Banner
+                key={game.gameId}
+                text={`Your turn against ${gameName(game) ?? 'Deleted player'}`}
+                game={game}
                 onClick={() => {
-                  setChoosing('change');
+                  navigate({ screen: 'game', gameId: game.gameId });
                 }}
-              >
-                Bot level: {LEVELS[level].name} · Change
-              </button>
-            )}
-          </div>
-          {choice === null && failure !== null && (
-            <p className={styles.error} role="alert">
-              {failure}
-            </p>
-          )}
-          {yourTurn.length > 0 && (
+              />
+            ))}
+
+          {openGame === undefined ? null : others.length === 1 ? (
             <Banner
-              text={`${PACE_TEXT.relaxed} games: ${yourTurn.length} ${yourTurn.length === 1 ? 'waits' : 'wait'} for you`}
+              // No name while the friend has not joined, or their account is gone.
+              text={
+                openGame.opponent === null
+                  ? 'Back to your game'
+                  : [`Back to your game with ${gameName(openGame)}`, turnText(openGame)]
+                      .filter(Boolean)
+                      .join(' · ')
+              }
+              game={isAnytime(openGame) ? openGame : undefined}
+              onClick={() => {
+                navigate({ screen: 'game', gameId: openGame.gameId });
+              }}
+            />
+          ) : (
+            <Banner
+              text={`You have ${others.length} open games`}
               onClick={() => {
                 navigate({ screen: 'games' });
               }}
             />
           )}
-          {previews && (
-            <button
-              type="button"
-              className={styles.challengeButton}
-              onClick={() => {
-                navigate({ screen: 'buddies', challenge: null });
-              }}
-            >
-              Challenge a buddy
-            </button>
-          )}
+
+          <div className={styles.actions}>
+            <div className={styles.startRow}>
+              <button
+                type="button"
+                className={styles.findButton}
+                disabled={creating}
+                onClick={() => {
+                  setFinding(true);
+                }}
+              >
+                Find an opponent
+              </button>
+            </div>
+            <div className={styles.startRow}>
+              <button
+                type="button"
+                className={styles.halfButton}
+                disabled={creating}
+                onClick={() => {
+                  void playFriend();
+                }}
+              >
+                Play with friends
+              </button>
+              <button
+                type="button"
+                className={styles.halfButton}
+                disabled={creating}
+                onClick={() => {
+                  if (level === null) {
+                    setChoosing('play');
+                  } else {
+                    void play(level);
+                  }
+                }}
+              >
+                Play the bot
+              </button>
+            </div>
+            <div className={styles.botRow}>
+              <label className={styles.levelButton}>
+                Bots:{' '}
+                <select
+                  className={styles.botSelect}
+                  value={bots}
+                  disabled={creating}
+                  onChange={(event) => {
+                    setBotCount(Number(event.target.value));
+                  }}
+                >
+                  {Array.from({ length: maxBots }, (_, index) => index + 1).map((count) => (
+                    <option key={count} value={count}>
+                      {count}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {level !== null && (
+                <button
+                  type="button"
+                  className={styles.levelButton}
+                  onClick={() => {
+                    setChoosing('change');
+                  }}
+                >
+                  Bot level: {LEVELS[level].name} · Change
+                </button>
+              )}
+            </div>
+            {friends === null && failure !== null && (
+              <p className={styles.error} role="alert">
+                {failure}
+              </p>
+            )}
+            {yourTurn.length > 0 && (
+              <Banner
+                text={`${PACE_TEXT.relaxed} games: ${yourTurn.length} ${yourTurn.length === 1 ? 'waits' : 'wait'} for you`}
+                onClick={() => {
+                  navigate({ screen: 'games' });
+                }}
+              />
+            )}
+            {previews && (
+              <button
+                type="button"
+                className={styles.challengeButton}
+                onClick={() => {
+                  navigate({ screen: 'buddies', challenge: null });
+                }}
+              >
+                Challenge a buddy
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {wide && modes}
+      {wide && games}
 
-      {choice !== null && (
+      {friends !== null && (
         <FriendChoice
           mode={selectedId}
           race={race}
-          friends={choice}
+          friends={friends}
           offline={choiceOffline}
           busy={creating}
           error={failure}
@@ -483,7 +447,7 @@ export function HomeScreen(): JSX.Element {
             void play(undefined, pace, players);
           }}
           onClose={() => {
-            setChoice(null);
+            setFriends(null);
             setFailure(null);
           }}
         />

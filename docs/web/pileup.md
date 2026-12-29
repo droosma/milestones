@@ -19,8 +19,8 @@ for the menu, the turn timer, the claim and the connection banner.
 ## Starting a game
 
 Pile-up is a game with one version, so its title is "Pile-up" alone.
-[Home](finding.md#home) offers it as its fourth mode, for 2 to 6 players
-and against 1 to 5 bots. While it is selected, **Race** says "One hand: whoever
+[Home](finding.md#home) gives it a card of its own, for 2 to 6 players
+and against 1 to 5 bots. While the card is open, **Race** says "One hand: whoever
 is out of cards first wins. No points." and the switch **Pass on draw cards** is
 there too: "Answer a +2 or +4 with your own: the next player takes them all". It
 is on at first and stored on this device (`milestones.passOn`). The invite of
@@ -48,8 +48,8 @@ turn that the 12 minutes of Express stand for. A race takes about 30 turns.
 each card does. **How to play** in the menu of the table opens it in a sheet over
 the game, so the game stays open. The [cards page](cards.md) of the mode is
 `#/cards?mode=pileup`, which exists in a production build too. The preview
-gallery `#/cards` has the same section. While Pile-up is
-selected, Home links to the cards page (**How to play Pile-up**), and the page
+gallery `#/cards` has the same section. While the card of
+Pile-up is open, Home links to the cards page (**How to play**), and the page
 has **Back to Home**.
 
 ## Layout

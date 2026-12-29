@@ -80,6 +80,7 @@ function resize(width: number, height: number): void {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   resize(1024, 768);
   history.replaceState(null, '', '/');
 });
@@ -178,17 +179,25 @@ describe('HomeScreen', () => {
     expect(screen.queryByText(/async games/)).toBeNull();
   });
 
-  it('selects Express by default', async () => {
+  it('opens with Milestones and Express, and then with what was chosen last', async () => {
+    const user = userEvent.setup();
+    const express = () => screen.getByRole<HTMLInputElement>('radio', { name: /^Express/ });
     await renderHome();
-    expect(
-      screen.getByRole('button', { name: /^Milestones · Express/ }).getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(express().checked).toBe(true);
+    await user.click(screen.getByRole('radio', { name: /^Flip/ }));
+    await user.click(screen.getByRole('button', { name: /^Pile-up/ }));
+    cleanup();
+
+    await renderHome();
+    expect(screen.queryByRole('radio')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Milestones/ }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Flip/ }).checked).toBe(true);
   });
 
-  it('asks about the selected mode on Find an opponent', async () => {
+  it('asks about the chosen version on Find an opponent', async () => {
     const user = userEvent.setup();
     await renderHome();
-    await user.click(screen.getByRole('button', { name: /^Milestones · Standard/ }));
+    await user.click(screen.getByRole('radio', { name: /^Standard/ }));
     await user.click(screen.getByRole('button', { name: 'Find an opponent' }));
     expect(screen.getByRole('dialog').textContent).toContain(
       'wants to play Milestones · Standard now too',
@@ -207,15 +216,15 @@ describe.each([
   { layout: 'phone', width: 390, height: 844, modesFirst: true },
   { layout: 'wide', width: 1440, height: 900, modesFirst: false },
 ])('Home in the $layout layout', ({ width, height, modesFirst }) => {
-  it('puts the modes in the page where they show', async () => {
+  it('puts the games in the page where they show', async () => {
     resize(width, height);
     await renderHome();
 
     const buttons = screen.getAllByRole('button');
     const friend = buttons.indexOf(screen.getByRole('button', { name: 'Play with friends' }));
-    for (const name of [/^Milestones · Express/, /^Milestones · Flip/, /^Milestones · Standard/]) {
-      const mode = buttons.indexOf(screen.getByRole('button', { name }));
-      expect(mode < friend).toBe(modesFirst);
+    for (const name of [/^Milestones/, /^Pile-up/]) {
+      const game = buttons.indexOf(screen.getByRole('button', { name }));
+      expect(game < friend).toBe(modesFirst);
     }
   });
 });
