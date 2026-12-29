@@ -486,6 +486,38 @@ describe('Friends', () => {
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g1');
   });
+
+  it.each([
+    ['Cancel', () => press('Cancel')],
+    [
+      'Escape',
+      async () => {
+        fireEvent.keyDown(document, { key: 'Escape' });
+        await pass();
+      },
+    ],
+  ])('closes the invite on %s without sending it', async (_, close) => {
+    const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
+    await show(<FriendsScreen />, client({ sendInvite }));
+    await inviteBen();
+
+    await close();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sendInvite).not.toHaveBeenCalled();
+  });
+
+  it('keeps the invite open while it is on its way', async () => {
+    await show(<FriendsScreen />, client({ sendInvite: () => new Promise(() => {}) }));
+    await inviteBen();
+    await press('Send invite');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await pass();
+
+    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
+  });
 });
 
 describe('an invite that waits', () => {
