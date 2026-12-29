@@ -21,11 +21,16 @@ describe('test files of the packages', () => {
       config.testTimeout,
       config.hookTimeout,
     ]);
-    const names = ['packages', 'root', 'scripts', 'server', 'server-scripts', 'web'];
+    const names = [
+      '@milestones/server',
+      '@milestones/web',
+      'packages',
+      'root',
+      'scripts',
+      'server-scripts',
+    ];
     expect(limits).toHaveLength(names.length);
-    expect(limits).toEqual(
-      expect.arrayContaining(names.map((name) => [expect.stringContaining(name), 30_000, 30_000])),
-    );
+    expect(limits).toEqual(expect.arrayContaining(names.map((name) => [name, 30_000, 30_000])));
   });
 
   test.each(['packages/engine/src/index.test.ts', 'packages/new/src/deep/new.test.ts'])(
