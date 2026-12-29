@@ -890,6 +890,7 @@ It has its own state, actions, events and view. The mode id `dozen` is not in
 | `dozenViewFor(state, player)`             | What one player may see.                                                    |
 | `createDozenDeck()`, `dozenColor(value)`  | The 144 cards and the color of a number.                                    |
 | `simulateDozenGame(seed, options?)`       | Plays a whole game with random legal moves and checks that no card is lost. |
+| `chooseDozenAction(view, level?)`         | The bot's next action, or `null`. See _The bot of Blind Dozen_.             |
 
 **Also exported**: `dozenActiveSeats(state)`, `allDozenCardIds(state)` and the
 numbers `DOZEN_ROWS` (3), `DOZEN_COLUMNS` (4), `DOZEN_SLOTS` (12),
@@ -918,6 +919,40 @@ events.
 the points; the top of the discard pile; the size of both piles; `drawn` for its
 holder only (the others see `step: 'drawn'`); `closer` and `lastTurns`. A card
 that is face down is in no view, also not in the view of its owner.
+
+### The bot of Blind Dozen
+
+From `dozen/bot/index.ts`. `chooseDozenAction(view, level = 'normal')` reads only
+the `DozenView` of its seat. It is pure: the same view and level give the same
+answer. It returns a `DozenAction`, or `null` when the seat is not on turn or the
+game is over. The levels are the `BOT_LEVELS`.
+
+A "random-looking" card is worked out from public numbers: the hand number, the
+size of both piles, the top card and the seat. The "average" of a face-down card
+is the average of all cards that the seat cannot see.
+
+- **Easy** takes the top of the discard pile only when it is 2 or less. It swaps
+  that card, or the drawn card, with a random-looking card that is face down. It
+  does not look at columns.
+- **Normal** completes a column of numbers above 0 when it can. Else it swaps out
+  its highest card face up when the new card is at least 3 lower. Else it puts a
+  card of 4 or less on a card that is face down. On its last turn it swaps out
+  the card with the highest number, with a face-down card at its average, when
+  the new card is lower.
+- **Hard** compares the expected total after each swap, with face-down cards at
+  their average, and also:
+  - plans columns: it values two equal cards above 0 in a column;
+  - does not turn up a card without a reason, so it swaps out a face-down card
+    only for a clearly low card;
+  - avoids to discard a card that the next player needs to complete a column;
+  - closes a hand only when its expected total is below the expected total of
+    each other player. When it holds a drawn card and has one card face down, it
+    swaps out a card face up instead, unless that costs too much.
+
+`dozen/bot/play.test.ts` measures the levels with fixed seeds: 300 whole games
+for each pair, with the two levels in alternate seats. Normal must win more than
+90 % against Easy, and Hard more than 70 % (2 players) and 65 % (4 players)
+against Normal.
 
 ## Adding a game
 
