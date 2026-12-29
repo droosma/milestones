@@ -21,6 +21,8 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 - **Decided** (owner, 2026-12-25): a further mode,
   [Pile-up](#pile-up) (`pileup`). It has its own rules in code; the milestone
   modes stay data.
+- **Decided** (owner, 2026-12-29): a further game,
+  [Blind Dozen](#blind-dozen) (`dozen`). It has its own rules in code.
 - **Decided** (owner, 2026-12-29): games with versions. A game has one or more
   versions: _Milestones_ has Express, Flip and Standard, and _Pile-up_ has one.
   A version is what the code and the API call a mode. A game named on its own has
@@ -370,6 +372,50 @@ card of their own. Sections 3 to 5 do not apply to it.
 - **Leaving**: as in the other modes: of two the other one wins; in a group the
   hand goes to the bottom of the draw pile, a penalty that the leaver faced goes
   away, and the last one left wins.
+
+### Blind Dozen
+
+**Decided** (owner, 2026-12-29): a mode in which everybody has twelve cards face
+down in a grid and the lowest total wins. Sections 3 to 5 do not apply to it.
+
+**Decided** (Chief of Staff, 2026-12-29):
+
+- **Deck**, 144 cards with a number only: four of -2, ten of -1, and ten each of
+  0 to 12. The four colors mark bands and never matter for the rules: `teal` up
+  to 0, `amber` 1 to 4, `violet` 5 to 8, `coral` 9 to 12. The number is always
+  there, so color is not the only cue.
+- **Deal**: 2 to 6 players, 12 cards each, face down, in 3 rows of 4 columns.
+  Nobody knows their own cards. The engine turns up two cards of each player, in
+  two different columns, by the random source: nobody has to act before the
+  first turn. One card opens the discard pile. In the first hand the player with
+  the highest sum of the two starts, a tie by lot; later hands are started by who
+  closed the last one.
+- **Turn**, 60 seconds: take the top card of the discard pile, and swap it with
+  any own card that still lies there, face up or down. Or draw from the draw pile
+  and look at it: then swap it with any own card, or discard it and turn up one
+  own card that is face down. The card that is swapped out goes face up on the
+  discard pile. A drawn card cannot be put back, and with a card taken from the
+  discard pile you must swap.
+- **Column**: three equal numbers face up in one column leave the game and count
+  nothing: they go under the top card of the discard pile. It happens at once, in
+  the same move.
+- **Closing**: when all cards of a player are face up or gone, that player has
+  closed the hand, and every other player gets one more turn. Then all cards that
+  are still face down are turned up; columns of three equal numbers leave here
+  too. Each player scores the sum of what is left. When the one who closed does
+  not have fewer points than everybody else (a tie counts as not fewer) and has
+  more than 0, their points of this hand are doubled.
+- **End**: after a hand in which somebody reaches 100 points or more, the fewest
+  points win. A tie for the fewest: another hand is dealt, until one player is
+  alone. Everybody still in the game plays it, and the points add up.
+- **Race**: one hand; the fewest points win; a tie is played on in the same way.
+- **Empty draw pile**: all cards of the discard pile but the top one are shuffled
+  into a new draw pile.
+- **Leaving**: as in the other games: of two the other one wins; in a group all
+  cards of the leaver, also one in the hand, go to the bottom of the draw pile
+  and the game goes on; when the one who closed leaves, the others still get
+  their last turn and nothing is doubled, and the next seat starts the next
+  hand; the last one left wins.
 
 ## 6. Turn timer, disconnects and leaving
 

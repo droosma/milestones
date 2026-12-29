@@ -4,6 +4,7 @@ export * from './abandon.js';
 export * from './actions.js';
 export * from './bot/index.js';
 export * from './cards.js';
+export * from './dozen/index.js';
 export * from './hits.js';
 export * from './melds.js';
 export * from './modes.js';
