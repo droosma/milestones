@@ -1,11 +1,11 @@
 // The waiting room of a game made for a number of seats (DESIGN.md section 7),
 // and what such a room asks about its seats. Pure: the room does the I/O.
 
-import type { BotLevel, PlayerIndex } from '@milestones/engine';
+import type { BotLevel, ModeId, PlayerIndex } from '@milestones/engine';
 import { nextBotName, type ServerMessage } from '@milestones/protocol';
 
 import { JOIN_TIMEOUT_MS, RELAXED_INVITE_TTL_MS, inviteTtlMs } from './clock.js';
-import { type AnyState, SERVER_GAMES } from './play.js';
+import { type AnyState, serverGameOf } from './play.js';
 import type { Room, Seat } from './storage.js';
 
 /** Whether the room is a waiting room: its game is not dealt. */
@@ -76,7 +76,4 @@ export function waitingRoom(
 
 /** The place of each seat of a finished game: the winner first, then as its
  *  game ranks them. Equal seats share a place. */
-export const places = (state: AnyState): number[] =>
-  Object.values(SERVER_GAMES)
-    .find((game) => game.owns(state))!
-    .places(state);
+export const places = (mode: ModeId, state: AnyState): number[] => serverGameOf(mode).places(state);

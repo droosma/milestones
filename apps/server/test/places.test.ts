@@ -63,7 +63,7 @@ describe('places', () => {
     [2, [1, 2]],
     [4, [1, 3, 2, 3]],
   ])('places a Pile-up race of %i by the points left in the hand', (players, expected) => {
-    expect(places(pileRace(players))).toEqual(expected);
+    expect(places('pileup', pileRace(players))).toEqual(expected);
   });
 
   it('places who left a Pile-up race last, although their hand is gone', () => {
@@ -71,14 +71,14 @@ describe('places', () => {
     const [first, second, third, fourth] = state.players;
     const gone = { ...state, players: [first!, { ...second!, hand: [] }, third!, fourth!] };
 
-    expect(places({ ...gone, active: [0, 2, 3] })).toEqual([1, 4, 2, 3]);
+    expect(places('pileup', { ...gone, active: [0, 2, 3] })).toEqual([1, 4, 2, 3]);
   });
 
   it('puts the winner of Pile-up first, then orders by points', () => {
     const dealt = newPileGame('places', 0, { players: 4 });
     const points = [100, 300, 520, 300];
 
-    const order = places({
+    const order = places('pileup', {
       ...dealt,
       players: dealt.players.map((player, seat) => ({ ...player, points: points[seat]! })),
       status: 'finished',
@@ -91,13 +91,13 @@ describe('places', () => {
   it('puts the winner first, then orders by milestones and then points', () => {
     const state = table([at(3, 10), at(5, 40), at(2, 90), at(5, 20), at(2, 0)], { winner: 2 });
 
-    expect(places(state)).toEqual([4, 3, 1, 2, 5]);
+    expect(places('standard', state)).toEqual([4, 3, 1, 2, 5]);
   });
 
   it('gives equal seats one place and leaves out the next', () => {
     const state = table([at(4, 20), at(4, 20), at(6, 0), at(4, 30)], { winner: 2 });
 
-    expect(places(state)).toEqual([2, 2, 1, 4]);
+    expect(places('standard', state)).toEqual([2, 2, 1, 4]);
   });
 
   it('places who is out by the same milestones and points', () => {
@@ -106,7 +106,7 @@ describe('places', () => {
     state = leaves(leaves(state, 0), 2);
 
     expect(state.winner).toBe(1);
-    expect(places(state)).toEqual([3, 1, 2]);
+    expect(places('standard', state)).toEqual([3, 1, 2]);
   });
 
   it('counts the last milestone for who plays the deciding hand', () => {
@@ -120,7 +120,7 @@ describe('places', () => {
 
     // Seat 0 stands on the last milestone again, but has completed it.
     expect(over.winner).toBe(1);
-    expect(places(over)).toEqual([2, 1, 4, 3]);
+    expect(places('standard', over)).toEqual([2, 1, 4, 3]);
   });
 
   it('keeps the last milestone of who leaves the deciding hand', () => {
@@ -128,6 +128,6 @@ describe('places', () => {
     const over = leaves(tied([at(LAST - 1, 0)]), 1);
 
     expect(over.winner).toBe(0);
-    expect(places(over)).toEqual([1, 2, 3]);
+    expect(places('standard', over)).toEqual([1, 2, 3]);
   });
 });

@@ -76,7 +76,6 @@ function places(state: PileState): number[] {
 
 export const pileUpGame: ServerGame = {
   engine: () => engine,
-  owns: (state) => !('profileId' in state),
   places: (state) => places(state as PileState),
   options: ['passOn'],
   countsMilestones: false,

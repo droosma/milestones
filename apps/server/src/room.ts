@@ -1492,7 +1492,7 @@ export class GameRoom extends DurableObject<Env> {
       summary: room.summaries[seat]!,
       ...room.record,
       ...(room.race && { race: room.race }),
-      ...(room.seats.length > 2 && { places: places(state) }),
+      ...(room.seats.length > 2 && { places: places(room.mode, state) }),
       ...(left && { left }),
     };
   }
