@@ -73,7 +73,6 @@ function places(state: GameState): number[] {
 
 export const milestonesGame: ServerGame = {
   engine: (mode) => engineFor(mode as ProfileId),
-  owns: (state) => 'profileId' in state,
   places: (state) => places(state as GameState),
   options: [],
   countsMilestones: true,

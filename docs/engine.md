@@ -879,8 +879,10 @@ Normal. This case fails without the rule about the most expensive card.
 ## Adding a game
 
 A game has its own files in each package and one entry in each table by game.
-Each table is a `Record<GameId, ...>`, so the compiler names each missing
-entry.
+Most tables are a `Record` keyed by `GameId`, `ModeId` or `SceneGame`, so the
+compiler names each missing entry. The compiler does not name a missing id in
+`MODE_IDS`, a missing member of the unions in `play/engine.ts` or a missing name
+in the text of `raceLine`.
 
 Add these files:
 
@@ -899,21 +901,21 @@ Add these files:
 
 Extend these tables:
 
-| Where                                    | What                                                        |
-| ---------------------------------------- | ----------------------------------------------------------- |
-| `packages/engine/src/modes.ts`           | `GameId`, `ModeId`, `MODE_IDS`, `GAME_MODES`, `MODE_LIMITS` |
-| `packages/protocol/src/account.ts`       | `Mode`                                                      |
-| `packages/protocol/src/titles.ts`        | `TITLES`                                                    |
-| `packages/protocol/src/views/index.ts`   | `VIEWS`                                                     |
-| `apps/server/src/play.ts`                | `SERVER_GAMES`                                              |
-| `apps/web/src/gameRoutes.ts`             | `SCENE_SAMPLES`, `RULES_NAME_GAME`                          |
-| `apps/web/src/screens/games/index.tsx`   | `GAME_SCREENS`, `PREVIEW_TABLES`                            |
-| `apps/web/src/screens/games/results.ts`  | `GAME_RESULTS`                                              |
-| `apps/web/src/screens/games/options.tsx` | `GAME_CHOICES`                                              |
-| `apps/web/src/screens/modes.ts`          | `MODES`, `GAME_CARDS`                                       |
-| `apps/web/src/data/serverGame.ts`        | the table parts and `pileClients`                           |
-| `apps/web/src/data/passOn.ts`            | `NEW_GAME_FIELDS`                                           |
-| `apps/web/src/data/stats.ts`             | the sample stats of each mode                               |
+| Where                                    | What                                                             |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| `packages/engine/src/modes.ts`           | `GameId`, `ModeId`, `MODE_IDS`, `GAME_MODES`, `MODE_LIMITS`      |
+| `packages/protocol/src/titles.ts`        | `TITLES`                                                         |
+| `packages/protocol/src/views/index.ts`   | `VIEWS`                                                          |
+| `apps/server/src/play.ts`                | `SERVER_GAMES`                                                   |
+| `apps/server/src/play/engine.ts`         | `AnyState`, `AnyEvent`, `MoveError`, the return of `Engine.view` |
+| `apps/web/src/gameRoutes.ts`             | `SCENE_SAMPLES`, `RULES_NAME_GAME`                               |
+| `apps/web/src/screens/games/index.tsx`   | `GAME_SCREENS`, `PREVIEW_TABLES`                                 |
+| `apps/web/src/screens/games/results.ts`  | `GAME_RESULTS`                                                   |
+| `apps/web/src/screens/games/options.tsx` | `GAME_CHOICES`                                                   |
+| `apps/web/src/screens/modes.ts`          | `MODES`, `GAME_CARDS`, the `'any'` text of `raceLine`            |
+| `apps/web/src/data/serverGame.ts`        | the table parts and `pileClients`                                |
+| `apps/web/src/data/passOn.ts`            | `NEW_GAME_FIELDS`                                                |
+| `apps/web/src/data/stats.ts`             | the sample stats of each mode                                    |
 
 A game with a new option of a new game also adds it to `GAME_OPTIONS` in
 `apps/server/src/play/engine.ts` and to `CreateGame` in

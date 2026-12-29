@@ -51,7 +51,6 @@ export type GameOption = (typeof GAME_OPTIONS)[number];
 
 export type ServerGame = {
   engine(mode: ModeId): Engine;
-  owns(state: AnyState): boolean;
   places(state: AnyState): number[];
   options: readonly GameOption[];
   countsMilestones: boolean;
