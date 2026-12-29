@@ -419,11 +419,7 @@ describe('App, session ended during an action', () => {
     await screen.findByText('Opening your game…');
     session.ended = true;
 
-    const link = await screen.findByRole(
-      'link',
-      { name: 'Continue with Google' },
-      { timeout: 4000 },
-    );
+    const link = await screen.findByRole('link', { name: 'Continue with Google' });
     expect(link.getAttribute('href')).toBe('/api/auth/google/start?returnTo=%23%2Fgame%2Fabc');
 
     // The sign-in leaves the app, which then starts again on `returnTo`.
@@ -448,7 +444,7 @@ describe('App, session ended during an action', () => {
     expect(
       await screen.findByRole('link', { name: 'Continue with Google' }, { timeout: 8000 }),
     ).toBeDefined();
-  }, 10_000);
+  });
 
   it.each([
     ['a 500', async () => new Response('Oops', { status: 500 })],
@@ -460,12 +456,9 @@ describe('App, session ended during an action', () => {
     vi.stubGlobal('WebSocket', RefusedSocket);
     await open('/#/game/abc');
 
-    await waitFor(
-      () => {
-        expect(me).toHaveBeenCalledTimes(2);
-      },
-      { timeout: 4000 },
-    );
+    await waitFor(() => {
+      expect(me).toHaveBeenCalledTimes(2);
+    });
     expect(screen.getByText('Opening your game…')).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
   });

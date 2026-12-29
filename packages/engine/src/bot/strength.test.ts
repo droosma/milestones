@@ -39,8 +39,6 @@ describe('the levels', () => {
       const result = simulateGame(mode, seed, levels, undefined, { race });
       expect({ winner: result.winner, actions: result.actions }).toEqual({ winner, actions });
     },
-    // A few games take seconds on a busy machine.
-    30_000,
   );
 
   it('are compared by the share of games, each level once in each seat', () => {

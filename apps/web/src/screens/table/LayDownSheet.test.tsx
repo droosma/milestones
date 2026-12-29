@@ -174,8 +174,7 @@ describe('LayDownSheet', () => {
     expect((screen.getByRole('button', { name: 'Lay down' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    // The first render of the sheet; a loaded machine needs more than the default 5 s.
-  }, 20_000);
+  });
 
   it('adds a tapped hand card to the highlighted group', async () => {
     const user = userEvent.setup();
