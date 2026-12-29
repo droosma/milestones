@@ -412,6 +412,53 @@ pile. When nobody can draw or play, the hand ends without points.
 the bottom of the draw pile, a penalty that you faced goes away, and the last
 player left wins.
 
+## Blind Dozen
+
+Blind Dozen (`dozen`) has its own deck and rules; the sections above do not
+apply to it. The lowest total wins.
+
+**Cards** (144): four of -2, ten of -1 and ten each of 0 to 12. The color marks
+a band and has no rule: teal up to 0, amber 1 to 4, violet 5 to 8, coral 9
+to 12.
+
+**Setup**: 2 to 6 players get 12 cards each, face down, in 3 rows of 4 columns.
+You do not know your own cards. Two cards of each player, in two different
+columns, are turned up by chance. One card opens the discard pile. In the first
+hand the player with the highest sum of these two starts, with a tie by lot.
+Later hands are started by who closed the last one.
+
+**Your turn** (60 seconds): do one of these.
+
+- Take the top card of the discard pile and swap it with one of your cards, face
+  up or down.
+- Draw a card from the draw pile and look at it. Then swap it with one of your
+  cards, or discard it and turn up one of your face-down cards.
+
+The card that you swap out goes face up on the discard pile. You cannot put a
+drawn card back.
+
+**Columns**: three equal numbers face up in one column leave at once and count
+nothing. They go under the top card of the discard pile.
+
+**Closing**: you close the hand when all your cards are face up or gone. Every
+other player gets one more turn. Then all cards are turned up, equal columns
+leave, and each player scores the sum of the cards that are left. If you closed,
+do not have fewer points than every other player and have more than 0, your
+points of this hand are doubled.
+
+**Winning**: after a hand in which somebody reaches 100 points or more, the
+fewest points win. With a tie for the fewest, another hand is dealt, until one
+player is alone. Everybody still in the game plays it, and the points add up. A
+**race** is one hand; a tie is played on in the same way.
+
+**Empty draw pile**: the discard pile under its top card is shuffled into a new
+draw pile.
+
+**Leaving**: with two players the other one wins. In a group your cards, also
+one in your hand, go to the bottom of the draw pile. If you closed the hand, the
+others still get their last turn, nothing is doubled and the next seat starts
+the next hand. The last player left wins.
+
 ## Turn timer
 
 In a live game a turn has 60 seconds, in every mode. When they are over,

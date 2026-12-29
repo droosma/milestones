@@ -876,6 +876,49 @@ race each, with the two levels in alternate seats. Each level must win more than
 plays points games with 2 players: Hard must win more than 67 % of them against
 Normal. This case fails without the rule about the most expensive card.
 
+## Blind Dozen
+
+The folder `dozen/` holds the rules of Blind Dozen (DESIGN.md, "Blind Dozen").
+It has its own state, actions, events and view. The mode id `dozen` is not in
+`MODE_IDS` yet, so no server or client offers the game.
+
+| Function                                  | What it does                                                                |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| `newDozenGame(seed, options?)`            | Deals the first hand and picks the starter. Options: `players`, `race`.     |
+| `applyDozenAction(state, player, action)` | Applies a move and returns `{ state, events }` or a `DozenActionError`.     |
+| `applyDozenForfeit(state)`                | Takes out the player on turn with `endReason: 'timeout-forfeit'`.           |
+| `dozenViewFor(state, player)`             | What one player may see.                                                    |
+| `createDozenDeck()`, `dozenColor(value)`  | The 144 cards and the color of a number.                                    |
+| `simulateDozenGame(seed, options?)`       | Plays a whole game with random legal moves and checks that no card is lost. |
+
+**Also exported**: `dozenActiveSeats(state)`, `allDozenCardIds(state)` and the
+numbers `DOZEN_ROWS` (3), `DOZEN_COLUMNS` (4), `DOZEN_SLOTS` (12),
+`DOZEN_MAX_PLAYERS` (6), `DOZEN_TURN_SECONDS` (60) and `DOZEN_TARGET_POINTS`
+(100).
+
+**State**: `players` holds a `grid` of 12 slots and the `points` of each seat. A
+slot is `{ card, up }`, or `null` when the card is gone; slots count row by row.
+`drawn` is the card held, `closer` who closed the hand and `lastTurns` who still
+has a turn. The piles have their top at the end.
+
+**Actions**: `takeDiscard { slot }`, `draw`, `place { slot }`, `flip { slot }`
+(discards the drawn card and turns that one up), `resign` and `leave`. `resign`
+and `leave` do not need the turn. `step` is `drawn` while a card is held and
+`choose` otherwise. The errors are `game-over`, `player-out`, `not-your-turn`,
+`wrong-step`, `no-such-slot`, `slot-gone` and `card-face-up`.
+
+**Events**: every end of a turn gives `turnEnded`. The `cardId` of `drew` is for
+that player only, so a server removes it for the others. All cards in `swapped`,
+`flipped`, `columnCleared` and `handEnded` lie open. `handEnded` has the grids,
+the points of the hand by seat and `doubled`. The other events are `closed`,
+`reshuffled`, `handStarted`, `left` and `gameEnded`. `newDozenGame` returns no
+events.
+
+**View**: the grids of all seats, where a slot is the card, `'down'` or `null`;
+the points; the top of the discard pile; the size of both piles; `drawn` for its
+holder only (the others see `step: 'drawn'`); `closer` and `lastTurns`. A card
+that is face down is in no view, also not in the view of its owner.
+
 ## Adding a game
 
 A game has its own files in each package and one entry in each table by game.

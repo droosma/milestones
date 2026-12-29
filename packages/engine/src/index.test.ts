@@ -87,6 +87,21 @@ describe('the package entry point', () => {
       'allPileCardIds',
       'simulatePileGame',
       'choosePileAction',
+      'DOZEN_ROWS',
+      'DOZEN_COLUMNS',
+      'DOZEN_SLOTS',
+      'DOZEN_MAX_PLAYERS',
+      'DOZEN_TURN_SECONDS',
+      'DOZEN_TARGET_POINTS',
+      'createDozenDeck',
+      'dozenColor',
+      'newDozenGame',
+      'applyDozenAction',
+      'applyDozenForfeit',
+      'dozenViewFor',
+      'dozenActiveSeats',
+      'allDozenCardIds',
+      'simulateDozenGame',
     ] as const;
     expect(Object.keys(engine).sort()).toEqual([...documented].sort());
   });
