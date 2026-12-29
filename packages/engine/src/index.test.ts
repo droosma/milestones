@@ -102,6 +102,7 @@ describe('the package entry point', () => {
       'dozenActiveSeats',
       'allDozenCardIds',
       'simulateDozenGame',
+      'chooseDozenAction',
     ] as const;
     expect(Object.keys(engine).sort()).toEqual([...documented].sort());
   });
