@@ -123,18 +123,6 @@ describe('the race switch', () => {
     await userEvent.click(await toggle());
     expect(await checked()).toBe('false');
   });
-
-  it('names each mode as a race on Home', async () => {
-    show(<HomeScreen />);
-    await userEvent.click(await toggle());
-    for (const name of [
-      'Milestones · Express · Race',
-      'Milestones · Flip · Race',
-      'Milestones · Standard · Race',
-    ]) {
-      expect(screen.getByText(name)).toBeDefined();
-    }
-  });
 });
 
 describe('the option in each request', () => {

@@ -1,0 +1,297 @@
+/* A card per game, on Home. */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.card,
+.cardOpen {
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+}
+
+.cardOpen {
+  border-color: var(--color-gold);
+  background: var(--color-card-selected);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.cardOpen .icon {
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.line {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.aside {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.versions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.version {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+.version:has(:checked) {
+  border-color: var(--color-gold);
+  background: var(--color-table);
+}
+
+.version:has(:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* Over the whole button, so it takes the tap and the focus. */
+.radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.versionName {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.versionLength {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.description {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.rules {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .body {
+    animation: open 0.2s ease-out;
+  }
+
+  @keyframes open {
+    from {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+}
+
+/* A phone window lower than 780 px (ui/useSizes.ts): closer together, and no
+   description of the version. */
+[data-short] .picker {
+  gap: 4px;
+}
+
+/* The line runs below what stands at the right, so it takes one row. */
+[data-short] .head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon name aside'
+    'icon line line';
+  gap: 0 8px;
+  align-content: center;
+  min-height: 44px;
+  padding: 2px 8px;
+}
+
+[data-short] .text {
+  display: contents;
+}
+
+[data-short] .name {
+  grid-area: name;
+}
+
+[data-short] .line {
+  grid-area: line;
+}
+
+[data-short] .aside {
+  grid-area: aside;
+}
+
+[data-short] .icon {
+  grid-area: icon;
+  width: 28px;
+  height: 28px;
+}
+
+[data-short] .name {
+  font-size: 15px;
+}
+
+[data-short] .line {
+  font-size: 11px;
+}
+
+[data-short] .body {
+  gap: 2px;
+  padding: 0 4px 4px;
+}
+
+/* Into the padding below it. */
+[data-short] .rules {
+  margin: -2px 0 -4px;
+}
+
+[data-short] .description {
+  display: none;
+}
+
+/* With news of a search the heading is for screen readers only. */
+[data-short][data-searching] .title {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* The wide layout (ui/useSizes.ts). */
+@media (min-width: 900px) and (min-height: 640px) {
+  .picker {
+    gap: 14px;
+  }
+
+  .title {
+    font-size: 14px;
+  }
+
+  .head {
+    gap: 18px;
+    padding: 14px 18px;
+  }
+
+  .icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .name {
+    font-size: 21px;
+  }
+
+  .line {
+    font-size: 15px;
+  }
+
+  .aside {
+    font-size: 14px;
+  }
+
+  .body {
+    gap: 10px;
+    padding: 0 14px 14px;
+  }
+
+  .version {
+    min-height: 56px;
+  }
+
+  .versionName {
+    font-size: 17px;
+  }
+
+  .description {
+    font-size: 15px;
+  }
+}

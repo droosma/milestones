@@ -3,8 +3,8 @@
 ## Race
 
 A race (DESIGN.md section 4) is an option of a game. The **Race** switch
-(`src/screens/RaceSwitch.tsx`) stands below the modes on Home and in the invite
-of Friends. On Home its line says what a race of the selected mode is. The invite
+(`src/screens/RaceSwitch.tsx`) stands in the open card on Home and in the invite
+of Friends. On Home its line says what a race of the chosen version is. The invite
 of Friends asks for the mode afterwards, so its line covers Pile-up and the other
 modes. It is off at first and stored on this device
 (`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
@@ -15,7 +15,7 @@ a mode. `modeTitle(mode, race)` of `@milestones/protocol`, which the web app
 calls `modeName` (`src/screens/modes.ts`), names a game in full, "Milestones ·
 Express · Race"; a game with one version is not repeated, "Pile-up · Race".
 `GameName` adds the Anytime tag after it, "Milestones · Express · Race ·
-Anytime". Home, the invites and rematch requests, the searches, the waiting
+Anytime". The banners of Home, the invites and rematch requests, the searches, the waiting
 pages, Games and the result use the full title. The header of a table has the
 version alone, "Express · Race". The view and the lists carry the option. The waiting page
 takes the mode from the list of open games or the remembered invite, and says
@@ -58,22 +58,35 @@ finished games list the game, such as the one who made it, never sees the page.
 ## Find a game
 
 The way from the mode pick to the table starts on Home (`#/`). It reads the
-account with `useAccount`, looks modes up in `MODES` from `src/screens/modes.ts` and moves
+account with `useAccount`, takes the games from `PICKER_GAMES` of `src/screens/modes.ts` and moves
 with `navigate` from `src/router.ts`.
 
 ### Home
 
 `src/screens/HomeScreen.tsx`, the design of `docs/design/Home.dc.html`: the
-player card, the mode picker, a banner and the ways to start a game. Without
+player card, the games, a banner and the ways to start a game. Without
 previews, some of these are gone (see [Hidden screens](running.md#hidden-screens)).
 
 - The player card shows the name of the account and, from `useStats()`,
   **Games**, **Win rate** and **Streak**. Each shows `–` until the stats load.
   The avatar color comes from `account.me()`.
-- The mode picker lists the modes in `MODE_ORDER` (Express, Flip, Standard,
-  [Pile-up](pileup.md#starting-a-game)), each with its description and typical
-  length. Express is selected by default, the mode the design mock opens with.
-  In a low phone window the modes stand two by two.
+- Under **Choose a game**, `src/screens/GamePicker.tsx` shows a card per game
+  of `GAMES`, made to be used by other screens too. One card is open, with a
+  gold edge. A closed card shows the icon, the name, one line, and "3 versions"
+  or, for a game with one version, its length. A tap opens it and closes the
+  other. The open card of a game with several versions has a button per version
+  with its name and length, and the description of the chosen one. Below stand
+  **Race**, **Pass on draw cards** for [Pile-up](pileup.md#starting-a-game),
+  and **How to play** where the game has that page. The cards are buttons with
+  `aria-expanded` and `aria-pressed`, the versions a radio group.
+- The device remembers the game chosen last and the version chosen last of each
+  game (`src/data/gameChoice.ts`, `milestones.gameChoice`). The first time it is
+  Milestones, Express. With a blocked storage the choice holds until a reload.
+- A new game needs its entry in `GAMES`, its title in `TITLES`, its line and
+  icon in `src/screens/modes.ts` and its versions in `MODES` there. The picker
+  needs no change.
+- From 780 px of height the ways to start stand at the bottom of a phone window,
+  so they stay where they are when another card opens.
 - The banners follow the open games of `useMyGames()`. Each
   [relaxed game](friends.md#relaxed-games) that waits for you has its own. Of the other
   open games, with one, "Back to your game with <opponent>" ("Back to your game"
@@ -83,12 +96,12 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
   See _Find an opponent_.
 - **Challenge a buddy** opens Buddies, a preview.
 - **Play with friends** always opens the choice of the pace and the friends to
-  [invite](friends.md#invites). **Share a link** creates a game of the selected mode and
+  [invite](friends.md#invites). **Share a link** creates a game of the chosen version and
   pace on the server and opens it.
 - **Play the bot**, beside it, does the same for a game against the bot. See
   _Play the bot_. **Find an opponent** has a row of its own above the two.
 - In a low window (see [Low phone windows](windows.md#low-phone-windows)) the player card makes room while
-  there is news of a search.
+  there is news of a search, and "Choose a game" is for screen readers only.
 
 ### Play the bot
 
@@ -161,7 +174,7 @@ the name of the account; a player without a seat joins as the second player.
 
 ### Find an opponent
 
-A search for a stranger (DESIGN.md section 8), of the selected mode and with
+A search for a stranger (DESIGN.md section 8), of the chosen version and with
 the switch **Race**. A Pile-up search always passes on draw cards, see
 [Pile-up](pileup.md#starting-a-game). The sheet of `src/screens/FindOpponent.tsx` first asks the
 way to play, **Live** or **Anytime**, with the last choice marked. It is the

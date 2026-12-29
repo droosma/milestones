@@ -1,4 +1,4 @@
-import { PILE_MAX_PLAYERS } from '@milestones/engine';
+import { maxPlayersOf, type ModeId, PILE_MAX_PLAYERS } from '@milestones/engine';
 import type { MyFriends, MyGames, ServerMessage } from '@milestones/protocol';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,15 +109,6 @@ afterEach(() => {
 });
 
 describe('Pile-up on Home', () => {
-  it('is the fourth mode, with what it is and how long it takes', async () => {
-    await show(<HomeScreen />);
-
-    const modes = within(screen.getByRole('region', { name: 'Choose a mode' }));
-    const cards = modes.getAllByRole('button').map((card) => card.textContent);
-    expect(cards).toHaveLength(4);
-    expect(cards[3]).toBe('Pile-upMatch color or number · get rid of your cards~60 min');
-  });
-
   it('has its own race line and offers passing on only while it is selected', async () => {
     await show(<HomeScreen />);
     const race = () => screen.getByRole('switch', { name: 'Race' }).textContent;
@@ -131,7 +122,7 @@ describe('Pile-up on Home', () => {
     );
     expect(race()).toBe('RaceOne hand: whoever is out of cards first wins. No points.');
 
-    await press(/^Milestones · Express/);
+    await press(/^Milestones/);
     expect(passSwitch()).toBeNull();
   });
 
@@ -250,10 +241,48 @@ describe.each([
   });
 });
 
+describe.each<[ModeId, RegExp]>([
+  ['express', /^Express/],
+  ['flip', /^Flip/],
+  ['standard', /^Standard/],
+])('the version %s on Home', (mode, name) => {
+  it('is what is asked for against a bot, by link, for a group and friends, and a search', async () => {
+    localStorage.setItem('milestones.botLevel', 'normal');
+    await show(<HomeScreen />);
+    fireEvent.click(screen.getByRole('radio', { name }));
+    await press('Play the bot');
+    cleanup();
+
+    await show(<HomeScreen />);
+    await press('Play with friends');
+    await press('Share a link');
+    cleanup();
+
+    await show(<HomeScreen />);
+    await press('Play with friends');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ben' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mia' }));
+    await press('Invite 2 friends');
+    cleanup();
+
+    await show(<HomeScreen />);
+    await press('Find an opponent');
+
+    expect(posted).toMatchObject([
+      { mode, opponent: 'bot' },
+      { mode },
+      { mode, seats: maxPlayersOf(mode) },
+    ]);
+    expect(screen.getByRole('dialog').textContent).toContain(
+      `Milestones · ${mode[0]!.toUpperCase()}${mode.slice(1)}`,
+    );
+  });
+});
+
 describe('the other modes', () => {
   it('say nothing about passing on', async () => {
     await pickPileUp(false);
-    await press(/^Milestones · Express/);
+    await press(/^Milestones/);
     await press('Play with friends');
     await press('Share a link');
     await sendInvite('flip', 'f0', 'live');

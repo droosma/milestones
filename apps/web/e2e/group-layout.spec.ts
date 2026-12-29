@@ -36,7 +36,7 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await page.getByRole('button', { name: 'Play as Ana' }).click();
-      await expect(page.getByRole('button', { name: /^Milestones · Express/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
       await page.goto(`/#/table?scene=group-${players}-full`);
       const lines = page.locator('[data-zone="melds"][role="group"] > *');
       await expect(lines).toHaveCount(2 * players);
@@ -90,7 +90,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await page.getByRole('button', { name: 'Play as Ana' }).click();
-    await expect(page.getByRole('button', { name: /^Milestones · Express/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
     await page.goto('/#/table?scene=group-flip-6-full');
     const tiles = page
       .getByRole('list', { name: 'Opponents, in the order of play' })
@@ -113,7 +113,7 @@ test('a long group overlaps and stays in its column', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Play as Ana' }).click();
-  await expect(page.getByRole('button', { name: /^Milestones · Express/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
   await page.goto('/#/table?scene=group-6-long');
   const areas = page.locator('[data-zone="melds"][role="group"]');
   await expect(areas).toHaveCount(6);
@@ -145,7 +145,7 @@ for (const scene of ['group-6', 'group-flip-6']) {
   test(`${scene} keeps the hand and the buttons in view`, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Play as Ana' }).click();
-    await expect(page.getByRole('button', { name: /^Milestones · Express/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
     // The scene whose hand holds the milestone, in the play step.
     await page.goto(`/#/table?scene=${scene}-ready`);
     await expectAllVisible(page);
