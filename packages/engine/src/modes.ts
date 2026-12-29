@@ -9,19 +9,38 @@ export type GameId = 'milestones' | 'pileup';
 
 export type Game = { id: GameId; modes: readonly ModeId[] };
 
-export const GAMES: readonly Game[] = [
-  { id: 'milestones', modes: ['express', 'flip', 'standard'] },
-  { id: 'pileup', modes: ['pileup'] },
-];
+const GAME_MODES: Record<GameId, readonly ModeId[]> = {
+  milestones: ['express', 'flip', 'standard'],
+  pileup: ['pileup'],
+};
+
+export const GAMES: readonly Game[] = (Object.keys(GAME_MODES) as GameId[]).map((id) => ({
+  id,
+  modes: GAME_MODES[id],
+}));
 
 export function gameOf(mode: ModeId): Game {
   return GAMES.find((game) => game.modes.includes(mode))!;
 }
 
+type ModeLimits = { maxPlayers: number; turnSeconds: number };
+
+const profileLimits = (id: ProfileId): ModeLimits => {
+  const { maxPlayers, turnSeconds } = getProfile(id);
+  return { maxPlayers, turnSeconds };
+};
+
+const MODE_LIMITS: Record<ModeId, ModeLimits> = {
+  express: profileLimits('express'),
+  flip: profileLimits('flip'),
+  standard: profileLimits('standard'),
+  pileup: { maxPlayers: PILE_MAX_PLAYERS, turnSeconds: PILE_TURN_SECONDS },
+};
+
 export function maxPlayersOf(mode: ModeId): number {
-  return mode === 'pileup' ? PILE_MAX_PLAYERS : getProfile(mode).maxPlayers;
+  return MODE_LIMITS[mode].maxPlayers;
 }
 
 export function turnSecondsOf(mode: ModeId): number {
-  return mode === 'pileup' ? PILE_TURN_SECONDS : getProfile(mode).turnSeconds;
+  return MODE_LIMITS[mode].turnSeconds;
 }

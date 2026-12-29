@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ModeId } from '@milestones/engine';
+import { gameOf, type ModeId } from '@milestones/engine';
 
-import { passOnSwitch } from '../data/passOn';
 import { usePlayer } from '../data/player';
 import { usePush } from '../data/push';
 import { usePace } from '../data/pace';
 import dialog from '../ui/Dialog.module.css';
 import { useSheetFocus } from '../ui/useSheetFocus';
 import styles from './FindOpponent.module.css';
+import { GAME_CHOICES } from './games/options';
 import { modeName } from './modes';
 import { PaceChoice } from './PaceChoice';
 import { useSearch } from './useSearch';
@@ -56,7 +56,7 @@ export function FindOpponent(props: {
   const { search, searchLive, busy, message } = useSearch();
   const [pace, setPace] = usePace();
   const live = pace === 'live';
-  const passOn = passOnSwitch.use();
+  const { SearchNote } = GAME_CHOICES[gameOf(props.mode).id];
   // A search that is on its way cannot be called off: the sheet stays until
   // the answer, which opens the game or shows the search with Stop.
   const { ref, onKeyDown } = useSheetFocus(() => {
@@ -83,9 +83,7 @@ export function FindOpponent(props: {
             ? 'now too.'
             : 'too. You each get up to 3 days per turn. We tell you when it starts.'}
         </p>
-        {props.mode === 'pileup' && !passOn && (
-          <p className={styles.text}>Against strangers draw cards can be passed on</p>
-        )}
+        {SearchNote && <SearchNote className={styles.text!} />}
         {!live && <PushOffer />}
         {message !== null && (
           <p className={styles.text} role="alert">

@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 
+import { gameOf } from '@milestones/engine';
 import type { ListedFriend } from '@milestones/protocol';
 
 import { useGameChoice } from '../data/gameChoice';
@@ -12,7 +13,7 @@ import styles from './FriendChoice.module.css';
 import { GamePicker } from './GamePicker';
 import { modeName, PICKER_GAMES } from './modes';
 import { PaceChoice } from './PaceChoice';
-import { PassOnSwitch } from './PassOnSwitch';
+import { GAME_CHOICES } from './games/options';
 import { RaceSwitch } from './RaceSwitch';
 
 const TITLE_ID = 'invite-sheet-title';
@@ -26,6 +27,7 @@ export function InviteSheet(props: { friend: ListedFriend; onClose: () => void }
   const race = raceSwitch.use();
   const choice = useGameChoice(PICKER_GAMES);
   const mode = choice.version;
+  const { Switches } = GAME_CHOICES[gameOf(mode).id];
   // A request on its way cannot be taken back, so the sheet stays until it is
   // answered.
   const { ref, onKeyDown } = useSheetFocus(() => {
@@ -48,7 +50,7 @@ export function InviteSheet(props: { friend: ListedFriend; onClose: () => void }
         <PaceChoice pace={pace} disabled={busy} onChange={setPace} />
         <GamePicker games={PICKER_GAMES} choice={choice}>
           <RaceSwitch mode={mode} disabled={busy} />
-          {mode === 'pileup' && <PassOnSwitch disabled={busy} />}
+          {Switches && <Switches disabled={busy} />}
         </GamePicker>
         {message !== null && (
           <p className={styles.note} role="alert">

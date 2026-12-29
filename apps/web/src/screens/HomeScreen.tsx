@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import { type BotLevel, maxPlayersOf } from '@milestones/engine';
+import { type BotLevel, gameOf, maxPlayersOf } from '@milestones/engine';
 import { type ListedFriend, type OpenGameItem, PACE_TEXT, type Pace } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
@@ -37,7 +37,7 @@ import { GameName } from './GameName';
 import { GamePicker } from './GamePicker';
 import { LevelSheet } from './LevelSheet';
 import { LEVELS, PICKER_GAMES } from './modes';
-import { PassOnSwitch } from './PassOnSwitch';
+import { GAME_CHOICES } from './games/options';
 import { RaceSwitch } from './RaceSwitch';
 import { RematchRequests } from './RematchRequests';
 import { Searches, useFollowedSearches } from './Searches';
@@ -133,6 +133,7 @@ export function HomeScreen(): JSX.Element {
   const [openGame] = others;
   const choice = useGameChoice(PICKER_GAMES);
   const selectedId = choice.version;
+  const { Switches } = GAME_CHOICES[gameOf(selectedId).id];
   const race = raceSwitch.use();
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -228,7 +229,7 @@ export function HomeScreen(): JSX.Element {
   const games = (
     <GamePicker games={PICKER_GAMES} choice={choice}>
       <RaceSwitch mode={selectedId} />
-      {selectedId === 'pileup' && <PassOnSwitch />}
+      {Switches && <Switches />}
     </GamePicker>
   );
 

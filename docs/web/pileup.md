@@ -12,8 +12,8 @@ rules and the result. The rules are in [DESIGN.md](../../DESIGN.md#pile-up).
 | `src/data/pileScenes.ts` | made-up tables for the preview route                          |
 | `src/data/passOn.ts`     | the remembered choice to pass on draw cards                   |
 
-`GameScreen` draws `PileTable` when the view of the game has the profile
-`pileup`. The table uses the [shared table context](data.md#shared-table-context)
+`GameScreen` draws `PileTable` for a game of Pile-up, by `GAME_SCREENS` of
+`src/screens/games/`. The table uses the [shared table context](data.md#shared-table-context)
 for the menu, the turn timer, the claim and the connection banner.
 
 ## Starting a game

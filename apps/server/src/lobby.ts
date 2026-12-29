@@ -2,17 +2,10 @@
 // and what such a room asks about its seats. Pure: the room does the I/O.
 
 import type { BotLevel, PlayerIndex } from '@milestones/engine';
-import {
-  activeSeats,
-  getProfile,
-  pileActiveSeats,
-  pilePoints,
-  rankPlaces,
-} from '@milestones/engine';
 import { nextBotName, type ServerMessage } from '@milestones/protocol';
 
 import { JOIN_TIMEOUT_MS, RELAXED_INVITE_TTL_MS, inviteTtlMs } from './clock.js';
-import type { AnyState } from './play.js';
+import { type AnyState, SERVER_GAMES } from './play.js';
 import type { Room, Seat } from './storage.js';
 
 /** Whether the room is a waiting room: its game is not dealt. */
@@ -81,31 +74,9 @@ export function waitingRoom(
   };
 }
 
-/** The place of each seat of a finished game: the winner first, then by
- *  milestones and then points. In Pile-up by points, the most first; in a race
- *  by the points left in the hand, the fewest first, and who left comes last.
- *  Equal seats share a place. */
-export function places(state: AnyState): number[] {
-  if (!('profileId' in state)) {
-    const stayed = pileActiveSeats(state);
-    return rankPlaces(
-      state.players.map(({ hand, points }, seat) => ({
-        winner: seat === state.winner,
-        milestone: state.race ? Number(stayed.includes(seat as PlayerIndex)) : points,
-        penalty: state.race ? hand.reduce((sum, card) => sum + pilePoints(card.face), 0) : 0,
-      })),
-    );
-  }
-  const last = getProfile(state.profileId).milestones.length;
-  return rankPlaces(
-    state.players.map(({ milestone, penalty }, seat) => ({
-      winner: seat === state.winner,
-      // Who played the deciding hand had completed the last milestone.
-      milestone:
-        state.suddenDeath && (state.deciding ?? activeSeats(state)).includes(seat as PlayerIndex)
-          ? last
-          : milestone,
-      penalty,
-    })),
-  );
-}
+/** The place of each seat of a finished game: the winner first, then as its
+ *  game ranks them. Equal seats share a place. */
+export const places = (state: AnyState): number[] =>
+  Object.values(SERVER_GAMES)
+    .find((game) => game.owns(state))!
+    .places(state);

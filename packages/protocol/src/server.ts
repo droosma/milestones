@@ -4,17 +4,19 @@
 // `GameEvent` and `ActionError` field by field, except that `cardId` of `drew`
 // is optional here; the type-level tests in server.test.ts keep them in step.
 
-import { COLORS, MAX_PLAYERS, MIN_PLAYERS, type Result, err, ok } from '@milestones/engine';
+import { MAX_PLAYERS, MIN_PLAYERS, type Result, err, ok } from '@milestones/engine';
 import { z } from 'zod';
 
 import { BotLevel, Mode, SeatSummary } from './account.js';
 import { ReactionId } from './client.js';
 import { PlayerIndex } from './seats.js';
+import { Color, Side, perSeat } from './views/common.js';
+import { View } from './views/index.js';
+import { Direction, PileFace } from './views/pileup.js';
 
-/** One entry per seat, in seat order. */
-const perSeat = <T extends z.ZodType>(entry: T) => z.array(entry).min(MIN_PLAYERS).max(MAX_PLAYERS);
-const Side = z.enum(['color', 'wild']);
-const Color = z.enum(COLORS);
+export { PlayerView } from './views/milestones.js';
+export { PileView } from './views/pileup.js';
+
 const PointParts = z.array(
   z.object({
     kind: z.enum(['low', 'high', 'wild', 'block']),
@@ -23,112 +25,6 @@ const PointParts = z.array(
   }),
 );
 const DrawSource = z.enum(['pile', 'discard']);
-
-const Face = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('number'),
-    value: z.number(),
-    color: Color.nullable(),
-    flip: z.boolean(),
-  }),
-  z.object({ kind: z.literal('wild'), color: Color.nullable(), flip: z.boolean() }),
-  z.object({ kind: z.literal('block') }),
-]);
-
-const VisibleCard = z.object({ id: z.number(), face: Face });
-
-const ViewMeld = z.object({
-  kind: z.enum(['set', 'run', 'colorRun', 'color', 'odd', 'even', 'oddRun', 'evenRun', 'pairRun']),
-  cards: z.array(VisibleCard),
-  faces: z.array(Face),
-  value: z.number().nullable(),
-  color: Color.nullable(),
-  start: z.number().nullable(),
-  end: z.number().nullable(),
-});
-
-const PublicPlayer = z.object({
-  handCount: z.number(),
-  milestone: z.number(),
-  laidDown: z.boolean(),
-  melds: z.array(ViewMeld),
-  penalty: z.number(),
-  blocked: z.literal(true).optional(),
-  out: z.literal(true).optional(),
-  otherSide: z.array(Face).optional(),
-});
-
-const TakeBack = z.object({
-  groups: z.array(z.array(z.number())),
-  added: z.array(z.number()),
-});
-
-/** The engine `PlayerView`: everything one player may see of the game. */
-export const PlayerView = z.object({
-  profileId: z.enum(['standard', 'express', 'flip']),
-  you: PlayerIndex,
-  side: Side,
-  hand: z.array(VisibleCard),
-  // At a table of two; a bigger one has `otherSide` per player.
-  opponentOtherSide: z.array(Face).nullable(),
-  drawTopOtherSide: Face.nullable(),
-  players: perSeat(PublicPlayer),
-  discardTop: VisibleCard.nullable(),
-  discardCount: z.number(),
-  drawCount: z.number(),
-  current: PlayerIndex,
-  step: z.enum(['draw', 'play', 'hand-over']),
-  handNumber: z.number(),
-  handStarter: PlayerIndex,
-  suddenDeath: z.boolean(),
-  status: z.enum(['playing', 'finished']),
-  winner: PlayerIndex.nullable(),
-  endReason: z.enum(['completed', 'resign', 'timeout-forfeit', 'abandon']).nullable(),
-  race: z.literal(true).optional(),
-  takeBack: TakeBack.optional(),
-});
-
-const PileFace = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('number'), color: Color, value: z.number() }),
-  z.object({ kind: z.enum(['block', 'turn', 'plusTwo']), color: Color }),
-  z.object({ kind: z.enum(['wild', 'wildFour']), color: z.null() }),
-]);
-
-const PileCard = z.object({ id: z.number(), face: PileFace });
-
-const Direction = z.union([z.literal(1), z.literal(-1)]);
-
-/** The engine `PileView`: everything one player may see of a Pile-up game. */
-export const PileView = z.object({
-  profileId: z.literal('pileup'),
-  you: PlayerIndex,
-  hand: z.array(PileCard),
-  playable: z.array(z.number()),
-  players: perSeat(
-    z.object({
-      handCount: z.number(),
-      points: z.number(),
-      lacks: z.array(Color).optional(),
-      out: z.literal(true).optional(),
-    }),
-  ),
-  discardTop: PileCard,
-  color: Color.nullable(),
-  direction: Direction,
-  penalty: z.object({ count: z.number(), kind: z.enum(['plusTwo', 'wildFour']) }).nullable(),
-  exposed: PlayerIndex.nullable(),
-  drawCount: z.number(),
-  discardCount: z.number(),
-  current: PlayerIndex,
-  step: z.enum(['play', 'drawn']),
-  passOn: z.boolean(),
-  handNumber: z.number(),
-  handStarter: PlayerIndex,
-  status: z.enum(['playing', 'finished']),
-  winner: PlayerIndex.nullable(),
-  endReason: z.enum(['completed', 'resign', 'timeout-forfeit']).nullable(),
-  race: z.literal(true).optional(),
-});
 
 /** The engine `GameEvent` or `PileEvent` as one viewer receives it: `cardId` is absent on the
  *  opponent's draw from the pile, the one event that would name a hidden card. */
@@ -325,7 +221,7 @@ export const Joined = z.object({
  *  live `events` message held them. */
 export const State = z.object({
   type: z.literal('state'),
-  view: z.discriminatedUnion('profileId', [PlayerView, PileView]),
+  view: View,
   seats: perSeat(SeatInfo),
   deadline: z.number().int().nullable(),
   seedHash: z

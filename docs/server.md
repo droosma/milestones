@@ -1137,9 +1137,10 @@ simulations of the engine was below one second.
 A room of the mode `pileup` plays the rules of DESIGN.md section 5,
 [engine.md](engine.md) and the same room rules as the other modes: seats,
 reconnect, turn time, leaving, bots, rematch and saving.
-`apps/server/src/play.ts` is the one seam: it chooses the engine by the mode of
+`apps/server/src/play.ts` is the one seam: it chooses the engine by the game of
 the room, for the deal, a move, the view, a forfeit, the move of the bot, its
-plain move and whether a turn ended.
+plain move and whether a turn ended. Each engine has its own file in
+`apps/server/src/play/`.
 
 - `passOn: false` of [`POST /api/games`](#post-apigames) makes a game in which
   penalties cannot be passed on. The key `room`, the `deal` entry of the log, a

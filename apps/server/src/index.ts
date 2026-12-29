@@ -28,6 +28,8 @@ import { type Player, getPlayer } from './players.js';
 import { notify } from './push.js';
 import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
 import { changeBlock, deleteBlock, deleteSearch, getMyBlocks, postSearch } from './searchRoutes.js';
+import { serverGameOf } from './play.js';
+import { GAME_OPTIONS } from './play/engine.js';
 import type { AnswerBody, InitBody } from './room.js';
 import type { Group } from './storage.js';
 
@@ -69,7 +71,8 @@ type CreateBody = z.infer<typeof CreateGame>;
 function validGame({ mode, opponent, level, pace, friendshipId, ...body }: CreateBody): boolean {
   const { seats = MIN_PLAYERS, friendshipIds = [], bots = [] } = body;
   const others = friendshipIds.length + bots.length;
-  if (body.passOn !== undefined && mode !== 'pileup') {
+  const { options } = serverGameOf(mode);
+  if (GAME_OPTIONS.some((option) => body[option] !== undefined && !options.includes(option))) {
     return false;
   }
   if (seats === MIN_PLAYERS) {
