@@ -60,7 +60,6 @@
   background: var(--color-gold);
 }
 
-/* The line runs below the track too, so it takes fewer rows. */
 [data-short] .option {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

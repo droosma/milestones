@@ -4,19 +4,17 @@ import { modeTitle, TITLES } from '@milestones/protocol';
 import { formatRoute } from '../router';
 import type { PickerGame } from './GamePicker';
 
-/** One version of a game as screen data: the typical length, and the line
- *  Home shows for a game with more than one version. */
 export type Mode = {
   description?: string;
-  typicalLength: string;
+  length: string;
 };
 
 /** The modes, keyed by their id. */
 export const MODES: Record<ModeId, Mode> = {
-  express: { description: '5-card hand · quick milestones', typicalLength: '~12 min' },
-  flip: { description: 'Double-sided deck · flip to the wild side', typicalLength: '~25 min' },
-  standard: { description: 'All 10 milestones in order', typicalLength: '~30 min' },
-  pileup: { typicalLength: '~60 min' },
+  express: { description: '5-card hand · quick milestones', length: '~12 min' },
+  flip: { description: 'Double-sided deck · flip to the wild side', length: '~25 min' },
+  standard: { description: 'All 10 milestones in order', length: '~30 min' },
+  pileup: { length: '~60 min' },
 };
 
 const GAME_CARDS: Record<GameId, Pick<PickerGame<ModeId>, 'line' | 'icon' | 'rules'>> = {
@@ -31,7 +29,6 @@ const GAME_CARDS: Record<GameId, Pick<PickerGame<ModeId>, 'line' | 'icon' | 'rul
   },
 };
 
-/** The games as the picker of a game shows them. */
 export const PICKER_GAMES: readonly PickerGame<ModeId>[] = GAMES.map(({ id, modes }) => ({
   id,
   name: TITLES.games[id],
@@ -39,7 +36,6 @@ export const PICKER_GAMES: readonly PickerGame<ModeId>[] = GAMES.map(({ id, mode
   versions: modes.map((mode) => ({
     id: mode,
     name: TITLES.versions[mode],
-    length: MODES[mode].typicalLength,
     ...MODES[mode],
   })),
 }));
@@ -58,7 +54,6 @@ export const raceLine = (mode: ModeId | 'any'): string => {
 
 export const NO_PASS_ON = 'Draw cards cannot be passed on';
 
-/** The order of the modes where a screen lists them all. */
 export const MODE_ORDER: readonly ModeId[] = GAMES.flatMap((game) => game.modes);
 
 /** The levels of the bot, as the screens name them. */
