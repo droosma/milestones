@@ -127,7 +127,11 @@ describe('the race switch', () => {
   it('names each mode as a race on Home', async () => {
     show(<HomeScreen />);
     await userEvent.click(await toggle());
-    for (const name of ['Express · Race', 'Flip · Race', 'Standard · Race']) {
+    for (const name of [
+      'Milestones · Express · Race',
+      'Milestones · Flip · Race',
+      'Milestones · Standard · Race',
+    ]) {
       expect(screen.getByText(name)).toBeDefined();
     }
   });
@@ -160,7 +164,9 @@ describe('the option in each request', () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     show(<HomeScreen />, { sendInvite });
     await press('Play with friends');
-    expect(screen.getByRole('dialog').textContent).toContain('Play Express · Race with friends');
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Play Milestones · Express · Race with friends',
+    );
     await inviteBen();
     expect(sendInvite).toHaveBeenCalledWith('express', 'f1', 'live', true);
   });
@@ -170,7 +176,7 @@ describe('the option in each request', () => {
     show(<FriendsScreen />, { sendInvite });
     await inviteBen();
     await userEvent.click(await toggle());
-    await press('Flip · Race');
+    await press('Milestones · Flip · Race');
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', true);
   });
 });
@@ -205,12 +211,12 @@ describe('the lists', () => {
     });
     await screen.findByText('Ben wants a rematch');
     const text = document.body.textContent;
-    expect(text).toContain('Express · Race');
-    expect(text).toContain('Flip · Race · Anytime');
-    expect(text).toContain('Dee · Standard · Race');
+    expect(text).toContain('Milestones · Express · Race');
+    expect(text).toContain('Milestones · Flip · Race · Anytime');
+    expect(text).toContain('Dee · Milestones · Standard · Race');
     // The invite, the request and the open game.
-    expect(screen.getAllByText('Express · Race')).toHaveLength(2);
-    expect(screen.getByText('Flip · Race')).toBeDefined();
+    expect(screen.getAllByText('Milestones · Express · Race')).toHaveLength(2);
+    expect(screen.getByText('Milestones · Flip · Race')).toBeDefined();
   });
 });
 
@@ -290,7 +296,7 @@ describe('the waiting page', () => {
       race: true,
     });
     await game();
-    expect(await screen.findByText('Flip · Race')).toBeDefined();
+    expect(await screen.findByText('Milestones · Flip · Race')).toBeDefined();
   });
 
   it('says that the game of a link is a race', async () => {
@@ -475,7 +481,7 @@ describe('the result of a race', () => {
       race: true,
     });
     expect(screen.getByRole('heading', { name: 'You win the race!' })).toBeDefined();
-    expect(document.body.textContent).toContain('Express · Race · 1 hand');
+    expect(document.body.textContent).toContain('Milestones · Express · Race · 1 hand');
     expect(screen.getByText('3 of 10 milestones')).toBeDefined();
     expect(screen.getByText('4 of 10 milestones')).toBeDefined();
     expect(document.body.textContent).not.toMatch(/penalty|points|pts|tie\b/i);

@@ -310,10 +310,12 @@ describe('Play the bot', () => {
       }),
     });
 
-    const row = await screen.findByRole('button', { name: /Express · Easy · Your turn/ });
+    const row = await screen.findByRole('button', {
+      name: /Milestones · Express · Easy · Your turn/,
+    });
     expect(within(row).getByRole('img', { name: 'Bot' })).toBeDefined();
     const finished = screen.getByRole('region', { name: 'Finished' });
-    expect(finished.textContent).toContain('Won against Milo · Flip · Hard');
+    expect(finished.textContent).toContain('Won against Milo · Milestones · Flip · Hard');
     expect(within(finished).queryByRole('button', { name: 'Add friend' })).toBeNull();
   });
 

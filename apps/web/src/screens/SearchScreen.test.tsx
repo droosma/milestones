@@ -150,7 +150,7 @@ describe('the search for a live game', () => {
     rememberBotLevel('hard');
     await open('#/search?mode=flip&race=1');
     expect(search().url).toMatch(/\/api\/search\/live\?mode=flip&race=1&level=hard$/);
-    expect(text()).toContain('Flip · Race · Live');
+    expect(text()).toContain('Milestones · Flip · Race · Live');
     expect(heading()).toBe('Looking for an opponent');
     expect(text()).toContain('If nobody is there within a minute, you play Milo, the bot');
     expect(screen.queryByRole('navigation')).toBeNull();

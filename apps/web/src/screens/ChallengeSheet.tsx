@@ -7,7 +7,7 @@ import { PACE_TEXT } from '@milestones/protocol';
 import { type Presence, useAccount } from '../data/account';
 import { navigate } from '../router';
 import { Avatar } from '../ui/Avatar';
-import { MODES, MODE_ORDER } from './modes';
+import { MODE_ORDER, modeName } from './modes';
 import dialog from '../ui/Dialog.module.css';
 import styles from './ChallengeSheet.module.css';
 
@@ -48,10 +48,10 @@ const SENT_CLOSE_MS = 700;
 /** Builds the summary the send button names: the pace and the mode, plus the
  *  async deadline. Live games have no deadline (DESIGN.md sections 6 and 7). */
 export function challengeSummary(mode: ModeId, pace: Pace, hours: TurnHours): string {
-  const modeName = MODES[mode].name;
+  const name = modeName(mode);
   return pace === 'live'
-    ? `${PACE_TEXT.live} ${modeName}`
-    : `${PACE_TEXT.relaxed} ${modeName} · ${hours} h`;
+    ? `${PACE_TEXT.live} ${name}`
+    : `${PACE_TEXT.relaxed} ${name} · ${hours} h`;
 }
 
 /** The challenge sheet of docs/design/Challenge.dc.html, shown over the dimmed
@@ -224,7 +224,7 @@ export function ChallengeSheet(props: {
                   setMode(id);
                 }}
               >
-                {MODES[id].name}
+                {modeName(id)}
               </button>
             ))}
           </div>

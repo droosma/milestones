@@ -363,7 +363,7 @@ describe.each([
     ];
     down = false;
     await show(<HomeScreen />);
-    fireEvent.click(screen.getByRole('button', { name: /^Standard/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Milestones · Standard/ }));
     await press('Play with friends');
     for (const name of steps.slice(0, -1)) {
       fireEvent.click(screen.getByRole('checkbox', { name }));

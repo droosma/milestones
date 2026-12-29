@@ -795,6 +795,9 @@ its own state, actions, events and view. `GameState`, `ProfileId` and
 
 `ModeId` is `ProfileId | 'pileup'` and `MODE_IDS` lists all of them.
 `maxPlayersOf(mode)` and `turnSecondsOf(mode)` answer for both kinds.
+`GAMES` lists the games in order, each with the modes that are its versions:
+`milestones` has express, flip and standard, and `pileup` has pileup.
+`gameOf(mode)` gives the game of a mode.
 
 | Function                                 | What it does                                                                |
 | ---------------------------------------- | --------------------------------------------------------------------------- |

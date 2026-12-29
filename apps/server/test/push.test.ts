@@ -306,7 +306,7 @@ describe('each kind of message', () => {
     expect(request!.headers.get('Authorization')).toMatch(/^vapid t=.+, k=/);
     expect(request!.init.redirect).toBe('manual');
     const message = await decrypt(device, request!.body);
-    expect(message.body).toBe('Ana invites you to a game of Express');
+    expect(message.body).toBe('Ana invites you to a game of Milestones · Express');
     expect(message.tag).toBe(`invite:${gameId}`);
     expect(message.endsAt).toBeGreaterThanOrEqual(before + INVITE_TTL_MS);
   });
@@ -320,7 +320,7 @@ describe('each kind of message', () => {
 
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     const message = await decrypt(device, sent[0]!.body);
-    expect(message.body).toBe('Ana invites you to a game of Express · Anytime');
+    expect(message.body).toBe('Ana invites you to a game of Milestones · Express · Anytime');
   });
 
   it('names an Anytime race in the invite, the race first', async () => {
@@ -333,7 +333,7 @@ describe('each kind of message', () => {
 
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     const message = await decrypt(device, sent[0]!.body);
-    expect(message.body).toBe('Ana invites you to a game of Express · Race · Anytime');
+    expect(message.body).toBe('Ana invites you to a game of Milestones · Express · Race · Anytime');
   });
 
   /** Ends the game, so that a rematch can be asked. */
@@ -361,7 +361,7 @@ describe('each kind of message', () => {
     await nextOf(room.creator, 'gameOver');
 
     const message = await decrypt(device, sent[0]!.body);
-    expect(message.body).toBe('Ana wants a rematch in Express');
+    expect(message.body).toBe('Ana wants a rematch in Milestones · Express');
     expect(message.tag).toBe(`rematch:${room.gameId}`);
     expect(sent[0]!.headers.get('TTL')).toBe(String(REMATCH_TTL_MS / 1000));
     expect(sent).toHaveLength(1);
@@ -611,7 +611,7 @@ describe('of a found opponent', () => {
       );
     await vi.waitFor(async () =>
       expect(await found()).toContainEqual({
-        body: 'Opponent found: a game of Express · Anytime against Bo',
+        body: 'Opponent found: a game of Milestones · Express · Anytime against Bo',
         tag: `match:${gameId}`,
       }),
     );
@@ -721,7 +721,7 @@ describe('your turn', () => {
     const name = game.onTurn.name;
     const message = await messageTo(game, game.waiting, game.sent[0]!);
     expect(message).toEqual({
-      body: `Your turn against ${name} · Express · Anytime`,
+      body: `Your turn against ${name} · Milestones · Express · Anytime`,
       tag: `turn:${game.gameId}`,
       endsAt: START + RELAXED_TURN_MS,
     });
@@ -760,7 +760,7 @@ describe('your turn', () => {
     await vi.waitFor(() => expect(game.sent).toHaveLength(1));
     const message = await messageTo(game, game.onTurn, game.sent[0]!);
     expect(message.body).toBe(
-      `Your turn against ${game.waiting.name} · Express · Anytime: less than 12 hours left`,
+      `Your turn against ${game.waiting.name} · Milestones · Express · Anytime: less than 12 hours left`,
     );
     expect(message.tag).toBe(`turn:${game.gameId}`);
     expect((await readStorage(game.stub)).game!.remindAt).toBeUndefined();
@@ -837,7 +837,7 @@ describe('your turn', () => {
 
     await vi.waitFor(() => expect(game.sent).toHaveLength(1));
     const message = await messageTo(game, game.bo, game.sent[0]!);
-    expect(message.body).toBe('Ana wants a rematch in Express · Anytime');
+    expect(message.body).toBe('Ana wants a rematch in Milestones · Express · Anytime');
   });
 
   describe('at the deal of a rematch', () => {

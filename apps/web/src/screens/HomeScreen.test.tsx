@@ -157,7 +157,7 @@ describe('HomeScreen', () => {
   });
 
   it.each([
-    ['a relaxed game with a person', false, 'Back to your gameExpress · Anytime'],
+    ['a relaxed game with a person', false, 'Back to your gameMilestones · Express · Anytime'],
     ['a game against the bot', true, 'Back to your game'],
   ])('tags the banner of %s only when it is Anytime', async (_, bot, content) => {
     const games = async (): Promise<MyGames> => {
@@ -180,17 +180,19 @@ describe('HomeScreen', () => {
 
   it('selects Express by default', async () => {
     await renderHome();
-    expect(screen.getByRole('button', { name: /^Express/ }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: /^Milestones · Express/ }).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('asks about the selected mode on Find an opponent', async () => {
     const user = userEvent.setup();
     await renderHome();
-    await user.click(screen.getByRole('button', { name: /^Standard/ }));
+    await user.click(screen.getByRole('button', { name: /^Milestones · Standard/ }));
     await user.click(screen.getByRole('button', { name: 'Find an opponent' }));
-    expect(screen.getByRole('dialog').textContent).toContain('wants to play Standard now too');
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'wants to play Milestones · Standard now too',
+    );
   });
 
   it('opens the buddies screen from the challenge button', async () => {
@@ -211,7 +213,7 @@ describe.each([
 
     const buttons = screen.getAllByRole('button');
     const friend = buttons.indexOf(screen.getByRole('button', { name: 'Play with friends' }));
-    for (const name of [/^Express/, /^Flip/, /^Standard/]) {
+    for (const name of [/^Milestones · Express/, /^Milestones · Flip/, /^Milestones · Standard/]) {
       const mode = buttons.indexOf(screen.getByRole('button', { name }));
       expect(mode < friend).toBe(modesFirst);
     }

@@ -222,8 +222,8 @@ export function Board(props: Props): JSX.Element {
         )}
         <div className={styles.headerTitles}>
           <h1 className={styles.headerTitle}>
-            <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} /> · Hand{' '}
-            {view.handNumber}
+            <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} short /> ·
+            Hand {view.handNumber}
           </h1>
           <p className={styles.headerPoints}>
             {group

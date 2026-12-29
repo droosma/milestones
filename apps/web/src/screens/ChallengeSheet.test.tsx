@@ -20,9 +20,9 @@ afterEach(() => {
 
 describe('challengeSummary', () => {
   it.each([
-    ['standard', 'live', 24, 'Live Standard'],
-    ['express', 'async', 24, 'Anytime Express · 24 h'],
-    ['flip', 'async', 72, 'Anytime Flip · 72 h'],
+    ['standard', 'live', 24, 'Live Milestones · Standard'],
+    ['express', 'async', 24, 'Anytime Milestones · Express · 24 h'],
+    ['flip', 'async', 72, 'Anytime Milestones · Flip · 72 h'],
   ] as const)('summarises %s %s %s h as "%s"', (mode, pace, hours, expected) => {
     expect(challengeSummary(mode, pace, hours)).toBe(expected);
   });
@@ -40,13 +40,15 @@ describe('ChallengeSheet', () => {
   it('opens on the design defaults: Flip, Anytime and 24 h', () => {
     renderSheet();
 
-    expect(screen.getByRole('button', { name: 'Flip' }).getAttribute('aria-pressed')).toBe('true');
+    expect(
+      screen.getByRole('button', { name: 'Milestones · Flip' }).getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(screen.getByRole('button', { name: /^Anytime/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     expect(screen.getByRole('button', { name: '24 h' }).getAttribute('aria-pressed')).toBe('true');
     expect(
-      screen.getByRole('button', { name: 'Send Anytime Flip · 24 h challenge' }),
+      screen.getByRole('button', { name: 'Send Anytime Milestones · Flip · 24 h challenge' }),
     ).toBeDefined();
   });
 
@@ -54,10 +56,10 @@ describe('ChallengeSheet', () => {
     const user = userEvent.setup();
     renderSheet();
 
-    await user.click(screen.getByRole('button', { name: 'Express' }));
+    await user.click(screen.getByRole('button', { name: 'Milestones · Express' }));
 
     expect(
-      screen.getByRole('button', { name: 'Send Anytime Express · 24 h challenge' }),
+      screen.getByRole('button', { name: 'Send Anytime Milestones · Express · 24 h challenge' }),
     ).toBeDefined();
   });
 
@@ -67,7 +69,9 @@ describe('ChallengeSheet', () => {
 
     await user.click(screen.getByRole('button', { name: /^Live/ }));
 
-    expect(screen.getByRole('button', { name: 'Send Live Flip challenge' })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Send Live Milestones · Flip challenge' }),
+    ).toBeDefined();
   });
 
   it('names the send button after the picked time per turn', async () => {
@@ -77,7 +81,7 @@ describe('ChallengeSheet', () => {
     await user.click(screen.getByRole('button', { name: '72 h' }));
 
     expect(
-      screen.getByRole('button', { name: 'Send Anytime Flip · 72 h challenge' }),
+      screen.getByRole('button', { name: 'Send Anytime Milestones · Flip · 72 h challenge' }),
     ).toBeDefined();
   });
 
@@ -102,7 +106,9 @@ describe('ChallengeSheet', () => {
     history.replaceState(null, '', '/#/buddies?challenge=mira');
     renderSheet();
 
-    await user.click(screen.getByRole('button', { name: 'Send Anytime Flip · 24 h challenge' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Send Anytime Milestones · Flip · 24 h challenge' }),
+    );
 
     expect(screen.getByText('Challenge sent')).toBeDefined();
     await waitFor(() => {
@@ -183,7 +189,9 @@ describe('ChallengeSheet', () => {
     const onSend = vi.fn();
     renderSheet('mira', onSend);
 
-    await user.click(screen.getByRole('button', { name: 'Send Anytime Flip · 24 h challenge' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Send Anytime Milestones · Flip · 24 h challenge' }),
+    );
 
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(onSend).toHaveBeenCalledWith({ mode: 'flip', pace: 'async', hours: 24 });

@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 
 import type { ModeId } from '@milestones/engine';
-import { PACE_TEXT } from '@milestones/protocol';
+import { PACE_TEXT, versionTitle } from '@milestones/protocol';
 
 import styles from './GameName.module.css';
 import { modeName } from './modes';
@@ -29,19 +29,22 @@ export function AnytimeTag(): JSX.Element {
 }
 
 /** How a screen names a game: the mode, "Race" for a race, and the tag of the
- *  slow game, e.g. "Express · Race · Anytime". */
+ *  slow game, e.g. "Milestones · Express · Race · Anytime". A table header is
+ *  `short`: the version alone. */
 export function GameName({
   mode,
   race,
   anytime,
+  short,
 }: {
   mode: ModeId;
   race?: boolean | undefined;
   anytime: boolean;
+  short?: boolean;
 }): JSX.Element {
   return (
     <>
-      {modeName(mode, race)}
+      {short ? versionTitle(mode, race) : modeName(mode, race)}
       {anytime && (
         <>
           {' · '}

@@ -141,7 +141,7 @@ describe('Find an opponent', () => {
     await click('Find an opponent');
     await click(/^Anytime/);
     expect(screen.getByRole('dialog').textContent).toContain(
-      'We look for somebody who wants to play Express too. You each get up to 3 days per turn. ' +
+      'We look for somebody who wants to play Milestones · Express too. You each get up to 3 days per turn. ' +
         'We tell you when it starts.',
     );
     await click('Cancel');
@@ -173,7 +173,7 @@ describe('Find an opponent', () => {
     await show(<HomeScreen />, client);
     await search();
     await waitFor(() => {
-      expect(text()).toContain('Looking for an opponent · Express · Anytime');
+      expect(text()).toContain('Looking for an opponent · Milestones · Express · Anytime');
     });
     expect(screen.queryByRole('dialog')).toBeNull();
     await click('Stop');
@@ -190,7 +190,7 @@ describe('Find an opponent', () => {
     await search();
     expect(client.search).toHaveBeenCalledWith('express', true);
     await waitFor(() => {
-      expect(text()).toContain('Looking for an opponent · Express · Race · Anytime');
+      expect(text()).toContain('Looking for an opponent · Milestones · Express · Race · Anytime');
     });
   });
 
@@ -198,7 +198,7 @@ describe('Find an opponent', () => {
     const searches: SearchItem[] = [{ mode: 'flip', endsAt: Date.now() + 1000 }];
     await show(<GamesScreen />, server({}, { searches }).client);
     await waitFor(() => {
-      expect(text()).toContain('Looking for an opponent · Flip · Anytime');
+      expect(text()).toContain('Looking for an opponent · Milestones · Flip · Anytime');
     });
     expect(button('Stop')).toBeDefined();
   });
@@ -282,12 +282,14 @@ describe('Find an opponent', () => {
     const { client } = server();
     await show(<HomeScreen />, client);
     expect(
-      await screen.findByText('Nobody wanted to play Express this week. Search again?'),
+      await screen.findByText(
+        'Nobody wanted to play Milestones · Express this week. Search again?',
+      ),
     ).toBeDefined();
     await click('Search again');
     expect(client.search).toHaveBeenCalledWith('express', false);
     await waitFor(() => {
-      expect(text()).toContain('Looking for an opponent · Express · Anytime');
+      expect(text()).toContain('Looking for an opponent · Milestones · Express · Anytime');
     });
     expect(text()).not.toContain('Nobody wanted');
   });

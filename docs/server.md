@@ -627,10 +627,11 @@ session that turned it on, with the account, and when the push service answers
 | Your turn        | a turn of a relaxed game starts             | until the turn is over   |
 | Reminder of it   | 12 hours of the turn are left               | until the turn is over   |
 
-A message names the game by its mode, then "Race" for a race and "Anytime"
-(`PACE_TEXT` of `@milestones/protocol`) for an Anytime game, such as "Express ·
-Race · Anytime": "Ana invites you to a game of Express · Anytime", "Your turn
-against Ben · Express · Anytime".
+A message names the game by its full title (`modeTitle` of
+`@milestones/protocol`): the game, its version when it has more than one, and
+"Race" for a race. "Anytime" (`PACE_TEXT`) follows for an Anytime game, such as
+"Milestones · Express · Race · Anytime": "Ana invites you to a game of
+Milestones · Express · Anytime", "Your turn against Ben · Pile-up · Anytime".
 
 "Your turn" goes only to devices stored with `turns` not `false`
 (`migrations/0011_push_turns.sql`), and only when the player on turn has no
@@ -1160,7 +1161,7 @@ plain move and whether a turn ended.
 - [`GET /api/me/stats`](#get-apimestats) counts a Pile-up game as every other
   one and has its own line in `modes`. It stays out of `milestonesPerHand`,
   `penaltyPerHand`, `hitsPerGame` and the Block numbers.
-- [Notifications](#notifications) name the mode "Pile-up".
+- [Notifications](#notifications) name the game "Pile-up", without a version.
 - The [Anytime search](#searches) and the [live search](#live-searches), with
   its bot, take the mode. Such a game always allows passing on.
 - `lastHandEnd` and `lastMoves` of [`state`](#state) work as in the other modes.

@@ -73,7 +73,7 @@ function Header({ view }: { view: PileTableView }): JSX.Element {
       )}
       <div className={styles.titles}>
         <h1 className={styles.title}>
-          <GameName mode="pileup" race={view.race} anytime={view.relaxed === true} /> · Hand{' '}
+          <GameName mode="pileup" race={view.race} anytime={view.relaxed === true} short /> · Hand{' '}
           {view.handNumber}
         </h1>
         {!view.race && <p className={styles.points}>You {view.you.points} pts</p>}
