@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { JSX } from 'react';
 
-import { type ModeId, getProfile } from '@milestones/engine';
+import { type ModeId, gameOf } from '@milestones/engine';
 import type { MyGames } from '@milestones/protocol';
 
 import { strikeText } from '../data/format';
@@ -23,6 +23,7 @@ import { BotAvatar } from '../ui/BotAvatar';
 import { AddFriend } from './AddFriend';
 import { BlockButton } from './Block';
 import { GameName } from './GameName';
+import { GAME_RESULTS } from './games/results';
 import { modeName } from './modes';
 import { RematchRequests } from './RematchRequests';
 import styles from './ResultScreen.module.css';
@@ -109,35 +110,6 @@ function ShuffleLine({ seed, seedHash }: FairShuffle): JSX.Element {
         </dl>
       </details>
     </section>
-  );
-}
-
-/** The points that each player won in each hand. */
-function HandPoints({ hands, names }: { hands: GameResult['hands']; names: string[] }) {
-  return (
-    <table className={styles.hands}>
-      <caption>Points per hand</caption>
-      <thead>
-        <tr>
-          <th scope="col">Hand</th>
-          {names.map((name, seat) => (
-            <th scope="col" key={seat}>
-              {firstName(name)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {hands.map((hand, index) => (
-          <tr key={index}>
-            <th scope="row">{index + 1}</th>
-            {[hand.you, ...hand.opponents].map((points, seat) => (
-              <td key={seat}>{points}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }
 
@@ -255,8 +227,8 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
     !group && !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
       ? strikeText(won, firstName(opponent.name))
       : null;
-  // Pile-up has no milestones; its points are won, not penalties.
-  const milestoneTotal = view.mode === 'pileup' ? null : getProfile(view.mode).milestones.length;
+  const { milestoneTotal: totalOf, Hands } = GAME_RESULTS[gameOf(view.mode).id];
+  const milestoneTotal = totalOf(view.mode);
   // Rematch only asks: the game restarts when both players accept, so the
   // screen stays. When both asked and no game opened yet, the button is free
   // again, so a player can retry.
@@ -347,8 +319,8 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
         ))}
       </section>
 
-      {view.mode === 'pileup' && !view.race && result.hands.length > 0 && (
-        <HandPoints hands={result.hands} names={result.players.map((player) => player.name)} />
+      {Hands && !view.race && result.hands.length > 0 && (
+        <Hands hands={result.hands} names={result.players.map((player) => player.name)} />
       )}
 
       {games !== undefined && gameId !== undefined && !bot && !group && (

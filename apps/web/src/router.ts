@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
 
-import { gameOf, type ModeId, MODE_IDS } from '@milestones/engine';
+import { gameOf, GAMES, type ModeId, MODE_IDS } from '@milestones/engine';
 import type { Pace } from '@milestones/protocol';
 
+import {
+  isSceneGame,
+  RULES_NAME_GAME,
+  SCENE_GAMES,
+  SCENE_SAMPLES,
+  type SceneGame,
+} from './gameRoutes';
 import { previewsEnabled } from './previews';
 
 /** What a game link says about its game, only to show it to who opens the link:
@@ -24,7 +31,7 @@ export type Route =
   | { screen: 'result'; scene: string }
   /** `mode`: How to play the game of that mode; without it the card gallery. */
   | { screen: 'cards'; mode?: ModeId }
-  | { screen: 'pileup'; scene: string }
+  | { screen: SceneGame; scene: string }
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
   | { screen: 'games' }
@@ -48,7 +55,10 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'flip', route: { screen: 'table', scene: 'flip-wild', sheet: null } },
   { name: 'result', route: { screen: 'result', scene: 'standard-win' } },
   { name: 'cards', route: { screen: 'cards' } },
-  { name: 'pileup', route: { screen: 'pileup', scene: 'turn' } },
+  ...SCENE_GAMES.map((game) => ({
+    name: game,
+    route: { screen: game, scene: SCENE_SAMPLES[game] },
+  })),
   { name: 'profile', route: { screen: 'profile' } },
   { name: 'buddies', route: { screen: 'buddies', challenge: null } },
   { name: 'challenge', route: { screen: 'buddies', challenge: 'mira' } },
@@ -68,8 +78,12 @@ const PREVIEW_SCREENS: ReadonlySet<Route['screen']> = new Set<Route['screen']>([
   'table',
   'result',
   'cards',
-  'pileup',
+  ...SCENE_GAMES,
 ]);
+
+/** Whether the route is the preview table of a game. */
+export const isScenePreview = (route: Route): route is Extract<Route, { screen: SceneGame }> =>
+  isSceneGame(route.screen);
 
 /** Parses a location hash such as `#/table?scene=flip-wild&sheet=laydown`.
  *  An unknown or empty hash opens Home, and so does a preview screen when
@@ -101,6 +115,19 @@ function linkWords(params: URLSearchParams): LinkWords | undefined {
   return words.mode === undefined && !words.race ? undefined : words;
 }
 
+function cardsRoute(params: URLSearchParams): Route {
+  const mode = params.get('mode');
+  const known = mode !== null && isModeId(mode) ? mode : undefined;
+  const named = GAMES.find(({ id }) => RULES_NAME_GAME[id] && id === params.get('game'));
+  if (named) {
+    const own = known !== undefined && named.modes.includes(known);
+    return { screen: 'cards', mode: own ? known : named.modes[0]! };
+  }
+  return known !== undefined && !RULES_NAME_GAME[gameOf(known).id]
+    ? { screen: 'cards', mode: known }
+    : { screen: 'cards' };
+}
+
 function parseAnyRoute(hash: string): Route {
   const withoutHash = hash.startsWith('#') ? hash.slice(1) : hash;
   const queryIndex = withoutHash.indexOf('?');
@@ -122,6 +149,11 @@ function parseAnyRoute(hash: string): Route {
     return { screen: 'friend', code };
   }
 
+  if (isSceneGame(path)) {
+    const scene = params.get('scene');
+    return scene ? { screen: path, scene } : { screen: 'home' };
+  }
+
   switch (path) {
     case 'table': {
       const scene = params.get('scene');
@@ -138,18 +170,8 @@ function parseAnyRoute(hash: string): Route {
       }
       return { screen: 'result', scene };
     }
-    case 'cards': {
-      const mode = params.get('mode');
-      if (params.get('game') === 'milestones') {
-        const version = mode !== null && isModeId(mode) && gameOf(mode).id === 'milestones';
-        return { screen: 'cards', mode: version ? mode : 'express' };
-      }
-      return mode === 'pileup' ? { screen: 'cards', mode } : { screen: 'cards' };
-    }
-    case 'pileup': {
-      const scene = params.get('scene');
-      return scene ? { screen: 'pileup', scene } : { screen: 'home' };
-    }
+    case 'cards':
+      return cardsRoute(params);
     case 'profile':
       return { screen: 'profile' };
     case 'buddies':
@@ -184,6 +206,7 @@ function withQuery(path: string, params: Record<string, string> | [string, strin
 
 /** Formats a route as a location hash, e.g. `#/table?scene=standard-hand3&sheet=laydown`. */
 export function formatRoute(route: Route): string {
+  if (isScenePreview(route)) return withQuery(`/${route.screen}`, { scene: route.scene });
   switch (route.screen) {
     case 'home':
       return '#/';
@@ -196,14 +219,11 @@ export function formatRoute(route: Route): string {
     }
     case 'result':
       return withQuery('/result', { scene: route.scene });
-    case 'cards':
+    case 'cards': {
       if (route.mode === undefined) return '#/cards';
-      return withQuery('/cards', {
-        ...(gameOf(route.mode).id === 'milestones' && { game: 'milestones' }),
-        mode: route.mode,
-      });
-    case 'pileup':
-      return withQuery('/pileup', { scene: route.scene });
+      const { id } = gameOf(route.mode);
+      return withQuery('/cards', { ...(RULES_NAME_GAME[id] && { game: id }), mode: route.mode });
+    }
     case 'profile':
       return '#/profile';
     case 'buddies':

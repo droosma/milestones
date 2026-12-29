@@ -1,8 +1,14 @@
-import type { ModeId } from '@milestones/engine';
+import { type GameId, type ModeId, gameOf } from '@milestones/engine';
 
 import { storedSwitch } from '../ui/storedSwitch';
 
 export const passOnSwitch = storedSwitch('milestones.passOn');
 
-export const passOnBody = (mode: ModeId): { passOn?: false } =>
-  mode === 'pileup' && !passOnSwitch.read() ? { passOn: false } : {};
+type GameFields = () => { passOn?: false };
+
+const NEW_GAME_FIELDS: Record<GameId, GameFields> = {
+  milestones: () => ({}),
+  pileup: () => (passOnSwitch.read() ? {} : { passOn: false }),
+};
+
+export const passOnBody = (mode: ModeId): { passOn?: false } => NEW_GAME_FIELDS[gameOf(mode).id]();

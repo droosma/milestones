@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 
-import { type Route, formatRoute, navigate, parseRoute, redirect, useRoute } from './router';
+import { gameOf } from '@milestones/engine';
+
+import {
+  type Route,
+  formatRoute,
+  isScenePreview,
+  navigate,
+  parseRoute,
+  redirect,
+  useRoute,
+} from './router';
 import { AccountProvider, createFakeAccountClient } from './data/account';
 import { takeReturnRoute } from './data/friendLink';
 import { type SignedInPlayer, usePlayer } from './data/player';
@@ -16,10 +26,8 @@ import { HomeScreen } from './screens/HomeScreen';
 import { InvitedScreen } from './screens/InvitedScreen';
 import { KeptResigns } from './screens/KeptResigns';
 import { LoadingScreen } from './screens/LoadingScreen';
-import { MilestoneRulesScreen } from './screens/rules/MilestoneRules';
 import { NameSheet } from './screens/NameSheet';
-import { PilePreview } from './screens/pileup/PilePreview';
-import { PileRulesScreen } from './screens/pileup/PileRules';
+import { GAME_SCREENS, PREVIEW_TABLES } from './screens/games';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { SearchScreen } from './screens/SearchScreen';
@@ -36,6 +44,10 @@ export const LEFT_NOTICE_MS = 5000;
 /** The screen a route opens. Every screen has its own branch, so a new route
  *  screen without a screen here is a type error. */
 function screenFor(route: Route, player: SignedInPlayer, onLeft: () => void): JSX.Element {
+  if (isScenePreview(route)) {
+    const Preview = PREVIEW_TABLES[route.screen];
+    return <Preview scene={route.scene} />;
+  }
   switch (route.screen) {
     case 'home':
       return <HomeScreen />;
@@ -43,15 +55,11 @@ function screenFor(route: Route, player: SignedInPlayer, onLeft: () => void): JS
       return <TableScreen scene={route.scene} sheet={route.sheet} />;
     case 'result':
       return <ResultScreen scene={route.scene} />;
-    case 'cards':
+    case 'cards': {
       if (route.mode === undefined) return <CardsScreen />;
-      return route.mode === 'pileup' ? (
-        <PileRulesScreen />
-      ) : (
-        <MilestoneRulesScreen key={route.mode} mode={route.mode} />
-      );
-    case 'pileup':
-      return <PilePreview scene={route.scene} />;
+      const { Rules } = GAME_SCREENS[gameOf(route.mode).id];
+      return <Rules mode={route.mode} />;
+    }
     case 'profile':
       return <ProfileScreen />;
     case 'buddies':
@@ -187,7 +195,12 @@ export function App(): JSX.Element {
   return (
     <AccountProvider client={account}>
       <AppFrame
-        tabs={signedIn && !naming && !['table', 'game', 'search', 'pileup'].includes(route.screen)}
+        tabs={
+          signedIn &&
+          !naming &&
+          !isScenePreview(route) &&
+          !['table', 'game', 'search'].includes(route.screen)
+        }
         activeTab={activeTab}
         onTabChange={(tab) => {
           navigate(TAB_ROUTES[tab]);

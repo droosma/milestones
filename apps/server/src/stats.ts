@@ -4,6 +4,8 @@
 import { BOT_LEVELS, type BotLevel, MODE_IDS, type ModeId } from '@milestones/engine';
 import type { PlayerStats, SeatSummary } from '@milestones/protocol';
 
+import { serverGameOf } from './play.js';
+
 type Summed = Exclude<keyof SeatSummary, 'turnMs' | 'timeouts'>;
 
 export type StatsTotal = Record<Summed, number> & {
@@ -63,9 +65,9 @@ export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCount
     MODE_IDS.map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
   const total = record(rows);
-  // Pile-up has no milestones, penalty points or hits, so its games stay out of
-  // their averages.
-  const melded = rows.filter((row) => row.mode !== 'pileup');
+  // A game without milestones, penalty points and hits stays out of their
+  // averages.
+  const melded = rows.filter((row) => serverGameOf(row.mode).countsMilestones);
   const hands = sum(melded, (row) => row.hands);
   // A race counts no penalty points, so its hands stay out of their average.
   const scored = melded.filter((row) => !row.race);

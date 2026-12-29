@@ -236,9 +236,9 @@ A table part (`TablePart`) gets:
 The mode of a game is known from the view of its first `state`, not before.
 `createServerGameClient` of `serverGame.ts` gives each message to the table part
 of the milestone modes or to that of [Pile-up](pileup.md) (`pileGame.ts`), and
-`GameScreen.tsx` draws the matching table. The milestone modes pick their
-component in `TABLES`. To add a mode with another table, write a table part for
-it and add it in these two places.
+`GameScreen.tsx` draws the table that `GAME_SCREENS` of `src/screens/games/`
+has for the game of the mode. To add a game, see
+[Adding a game](../engine.md#adding-a-game).
 
 ### Lost connections
 

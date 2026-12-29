@@ -18,6 +18,8 @@ import {
   faceOf,
   otherSeats,
   planMilestone,
+  type GameId,
+  gameOf,
 } from '@milestones/engine';
 import { closedHandStore } from './closedHand';
 import { formatTurnTime } from './format';
@@ -183,6 +185,8 @@ export type ServerGameClient = GameClient &
     /** True once the server sent the first state of the game. */
     dealt(): boolean;
     pileUp(): PileClient | null;
+    /** The client of the table that the game is on. */
+    shown(): GameClient | PileClient;
   };
 
 /** Joins the game `gameId` and follows it on the table of its mode, which the
@@ -195,7 +199,7 @@ export function createServerGameClient(
   checkSession: () => Promise<boolean>,
   socketFactory?: (url: string) => WebSocket,
 ): ServerGameClient {
-  let isPileUp = false;
+  let game: GameId = 'milestones';
   const { connection, table } = createGameConnection(
     gameId,
     playerId,
@@ -203,40 +207,45 @@ export function createServerGameClient(
     (link) => {
       const milestones = milestoneTable(link, gameId, playerId, name);
       const pile = pileTable(link, gameId, playerId, name);
+      const tables: Record<GameId, GameTable> = {
+        milestones: milestones as GameTable,
+        pileup: pile as GameTable,
+      };
       return {
         milestones,
         pile,
         state(message: AnyStateMessage, previous: AnyStateMessage | null, joined: boolean) {
-          isPileUp = message.view.profileId === 'pileup';
-          if (isPileUp) {
-            pile.state(message, previous, joined);
-          } else {
-            milestones.state(message as StateMessage, previous as StateMessage | null, joined);
-          }
+          game = gameOf(message.view.profileId).id;
+          tables[game].state(message, previous, joined);
         },
-        events(message: AnyEventsMessage) {
-          if (isPileUp) pile.events(message);
-          else milestones.events(message as EventsMessage);
-        },
-        gameOver(message: GameOverMessage) {
-          if (isPileUp) pile.gameOver(message);
-          else milestones.gameOver(message);
-        },
+        events: (message: AnyEventsMessage) => tables[game].events(message),
+        gameOver: (message: GameOverMessage) => tables[game].gameOver(message),
         expired: milestones.expired,
-        changed() {
-          if (isPileUp) pile.changed();
-          else milestones.changed();
-        },
+        changed: () => tables[game].changed(),
       };
     },
     socketFactory,
   );
-  return {
+  const pileClients: Record<GameId, PileClient | null> = {
+    milestones: null,
+    pileup: table.pile.client,
+  };
+  const client: ServerGameClient = {
     ...connection,
     ...table.milestones.client,
-    pileUp: () => (isPileUp ? table.pile.client : null),
+    pileUp: () => pileClients[game],
+    shown: () => pileClients[game] ?? client,
   };
+  return client;
 }
+
+/** What the connection asks of the table of a game. */
+type GameTable = {
+  state(message: AnyStateMessage, previous: AnyStateMessage | null, joined: boolean): void;
+  events(message: AnyEventsMessage): void;
+  gameOver(message: GameOverMessage): void;
+  changed(): void;
+};
 
 /** The table of the milestone modes over the connection `link`. */
 function milestoneTable(link: GameConnection, gameId: string, playerId: string, name: string) {

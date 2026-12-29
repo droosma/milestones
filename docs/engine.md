@@ -876,6 +876,49 @@ race each, with the two levels in alternate seats. Each level must win more than
 plays points games with 2 players: Hard must win more than 67 % of them against
 Normal. This case fails without the rule about the most expensive card.
 
+## Adding a game
+
+A game has its own files in each package and one entry in each table by game.
+Each table is a `Record<GameId, ...>`, so the compiler names each missing
+entry.
+
+Add these files:
+
+- Engine: `packages/engine/src/<game>/` with the rules, the view and the bot,
+  and its export in `src/index.ts`.
+- Protocol: `packages/protocol/src/views/<game>.ts` with the schema of its view,
+  told apart by `profileId`. Add its messages and events to `client.ts` and
+  `server.ts`.
+- Server: `apps/server/src/play/<game>.ts` with a `ServerGame`: the engine with
+  the intents it takes (`defineEngine`), the places of a finished game, the
+  options of a new game and whether it counts milestones. The shared check
+  answers `wrong-step` to the intents of other games.
+- Web: `apps/web/src/screens/<game>/` with the running table, the preview, the
+  rules, the card gallery and the result parts, and its table part in
+  `src/data/`.
+
+Extend these tables:
+
+| Where                                    | What                                                        |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| `packages/engine/src/modes.ts`           | `GameId`, `ModeId`, `MODE_IDS`, `GAME_MODES`, `MODE_LIMITS` |
+| `packages/protocol/src/account.ts`       | `Mode`                                                      |
+| `packages/protocol/src/titles.ts`        | `TITLES`                                                    |
+| `packages/protocol/src/views/index.ts`   | `VIEWS`                                                     |
+| `apps/server/src/play.ts`                | `SERVER_GAMES`                                              |
+| `apps/web/src/gameRoutes.ts`             | `SCENE_SAMPLES`, `RULES_NAME_GAME`                          |
+| `apps/web/src/screens/games/index.tsx`   | `GAME_SCREENS`, `PREVIEW_TABLES`                            |
+| `apps/web/src/screens/games/results.ts`  | `GAME_RESULTS`                                              |
+| `apps/web/src/screens/games/options.tsx` | `GAME_CHOICES`                                              |
+| `apps/web/src/screens/modes.ts`          | `MODES`, `GAME_CARDS`                                       |
+| `apps/web/src/data/serverGame.ts`        | the table parts and `pileClients`                           |
+| `apps/web/src/data/passOn.ts`            | `NEW_GAME_FIELDS`                                           |
+| `apps/web/src/data/stats.ts`             | the sample stats of each mode                               |
+
+A game with a new option of a new game also adds it to `GAME_OPTIONS` in
+`apps/server/src/play/engine.ts` and to `CreateGame` in
+`apps/server/src/index.ts`.
+
 ## Timeout and resigning
 
 From `timeout.ts`, `abandon.ts` and `actions.ts`. The engine holds no clock and

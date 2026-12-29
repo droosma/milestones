@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX, ReactNode, Ref } from 'react';
 
-import type { ProfileId } from '@milestones/engine';
+import { gameOf } from '@milestones/engine';
 import type { MyGames } from '@milestones/protocol';
 
 import { foundOpponent } from '../data/found';
 import { gameName, listNames } from '../data/groupNames';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
-import { GameContext, type TableView, initials, seatName } from '../data/game';
+import { type TableView, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import type { PileTableView } from '../data/pileGame';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
@@ -38,13 +38,11 @@ import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
 import styles from './GameScreen.module.css';
 import { WaitingRoom } from './WaitingRoom';
-import { PileTable } from './pileup/PileTable';
 import { RematchRequests } from './RematchRequests';
 import { ResultView } from './ResultScreen';
+import { GAME_SCREENS } from './games';
 import { NO_PASS_ON } from './modes';
-import { MilestoneTable, type TableProps } from './table/MilestoneTable';
 import { ReactionPopups } from './table/ReactionPopups';
-import { TableFrame } from './table/TableScreen';
 import tableStyles from './table/Table.module.css';
 import { Avatar } from '../ui/Avatar';
 import { useCountdown } from '../ui/useCountdown';
@@ -85,12 +83,11 @@ export function GameScreen(props: {
 
 function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element {
   const { client, gameId } = props;
-  const view = useSyncExternalStore(
-    client.subscribe,
-    (): TableView | PileTableView => client.pileUp()?.view() ?? client.view(),
+  const view = useSyncExternalStore(client.subscribe, (): TableView | PileTableView =>
+    client.shown().view(),
   );
-  const pile = client.pileUp();
-  const result = pile ? pile.result() : client.result();
+  const shown = client.shown();
+  const result = shown.result();
   const lost = view.connection.you !== 'connected' && view.connection.lostSince !== undefined;
   const answered =
     client.joined() ||
@@ -190,7 +187,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     result !== null ? (
       <>
         <ConnectionNotice />
-        <ResultView client={pile ?? client} gameId={gameId} />
+        <ResultView client={shown} gameId={gameId} />
       </>
     ) : (
       <RunningGame gameId={gameId} client={client} view={view} tableRef={table} />
@@ -221,13 +218,6 @@ function Opening({ children }: { children?: ReactNode }): JSX.Element {
   );
 }
 
-/** The table of each mode: the one place where the mode picks it. */
-const TABLES: Record<ProfileId, (props: TableProps) => JSX.Element> = {
-  express: MilestoneTable,
-  flip: MilestoneTable,
-  standard: MilestoneTable,
-};
-
 /** The frame around the table of a running game, with what the games of the
  *  player add to it: an invite that waits and, after your turn in a relaxed
  *  game, the way to the next game that waits for you. */
@@ -242,24 +232,15 @@ function RunningGame(props: {
   const next = view.relaxed === true && view.step === 'done' && (
     <NextGame games={games} current={props.gameId} />
   );
-  if (view.mode === 'pileup') {
-    return (
-      <PileTable
-        ref={props.tableRef}
-        client={props.client.pileUp()!}
-        before={<InviteLine games={games} />}
-        after={next}
-      />
-    );
-  }
-  const Table = TABLES[view.mode];
+  const { Table } = GAME_SCREENS[gameOf(view.mode).id];
   return (
-    <GameContext.Provider value={props.client}>
-      <TableFrame ref={props.tableRef} mode={view.mode}>
-        <InviteLine games={games} />
-        <Table handNumber={view.handNumber} after={next} />
-      </TableFrame>
-    </GameContext.Provider>
+    <Table
+      client={props.client}
+      view={view}
+      tableRef={props.tableRef}
+      before={<InviteLine games={games} />}
+      after={next}
+    />
   );
 }
 
