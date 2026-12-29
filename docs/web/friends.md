@@ -11,8 +11,8 @@ then the friends by name, each with a check and, while nobody is checked,
 **Invite**; after a check one button invites the checked ones (see [Groups](groups.md) for more than one), and **Share a link**
 for everybody else. Without friends it says "No friends yet. Share a link, or invite
 a friend on the Friends page", with **Friends page**. When the friends did not
-load it says so; the choice and the link still work. On Friends, **Invite** asks
-for the pace and the mode. `src/data/useInvite.ts` sends the invite and opens
+load it says so; the choice and the link still work. On Friends, **Invite** opens
+the [invite sheet](#invite-sheet). `src/data/useInvite.ts` sends the invite and opens
 the waiting page. When none goes out, the screen says why: 5 open games, a
 friendship that ended, or an open invite of that friend. While the invite or the
 game for the link is on its way, the sheet cannot be closed. An invite that goes
@@ -51,6 +51,15 @@ of a running game an invite is one line above the header, "<name> invites you ·
 <mode>", with the tag for an Anytime invite (for example "Ana invites you ·
 Flip · Anytime"), without
 buttons.
+
+### Invite sheet
+
+`src/screens/InviteSheet.tsx` has the choice of the pace, and the choice of the
+game, the version and the switches of Home
+(`src/screens/GamePicker.tsx`, see [finding.md](finding.md)). It starts with what
+was chosen last, on Home or in this sheet. Its title names the friend and the
+choice in full, such as "Invite Ben to Milestones · Express · Race". **Send
+invite** sends it, **Cancel** closes the sheet.
 
 ## Relaxed games
 
@@ -136,7 +145,7 @@ screen says who is at it.
 
 `src/screens/FriendsScreen.tsx`, the Friends tab, lists the friends, who is
 [online](#who-is-online) first and then by name.
-**Invite** asks for the mode and sends an [invite](#invites).
+**Invite** opens the [invite sheet](#invite-sheet).
 **Remove friend** asks once: **Remove** ends the friendship, **Keep** does not.
 Without friends it says "Add a friend after a game: tap Add friend on the
 result."

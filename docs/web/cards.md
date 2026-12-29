@@ -21,6 +21,12 @@ between Express, Flip and Standard.
 
 ## Cards
 
+The card gallery of `#/cards` (`src/screens/CardsScreen.tsx`) has a heading per
+game, with the decks of its versions below it. **Milestones** has the Classic
+deck (Standard), the Express deck (Express) and the Flip deck (Flip). The faces
+of the Express deck are those of the Classic deck, so the gallery shows them
+once. **Pile-up** has its rules and cards.
+
 Two modules draw cards: `src/cards/Card.tsx` and `src/cards/Shapes.tsx`. The
 colors, sizes and marks follow `docs/design/Card.dc.html`. Every color is a
 token of `src/styles/tokens.css`: no component holds a color value of its own.

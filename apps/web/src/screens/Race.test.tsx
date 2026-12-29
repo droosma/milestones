@@ -163,8 +163,12 @@ describe('the option in each request', () => {
     const sendInvite = vi.fn(async () => ({ ok: true as const, gameId: 'g1' }));
     show(<FriendsScreen />, { sendInvite });
     await inviteBen();
+    await userEvent.click(screen.getByRole('radio', { name: /^Flip/ }));
     await userEvent.click(await toggle());
-    await press('Milestones · Flip · Race');
+    expect(
+      screen.getByRole('dialog', { name: 'Invite Ben to Milestones · Flip · Race' }),
+    ).toBeDefined();
+    await press('Send invite');
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', true);
   });
 });

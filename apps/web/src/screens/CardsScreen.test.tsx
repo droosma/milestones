@@ -66,6 +66,18 @@ describe('CardsScreen', () => {
     }
   });
 
+  it('has a heading per game, with the decks of its versions below', () => {
+    render(<CardsScreen />);
+    const headings = (level: number) =>
+      screen.getAllByRole('heading', { level }).map((heading) => heading.textContent);
+
+    expect(headings(2)).toEqual(['Milestones', 'Pile-up']);
+    const milestones = within(screen.getByRole('region', { name: 'Milestones' }));
+    expect(
+      milestones.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Classic deck', 'Express deck', 'Flip deck']);
+  });
+
   it('renders the card back', () => {
     render(<CardsScreen />);
     expect(cardNameCounts().get('card back')).toBe(1);

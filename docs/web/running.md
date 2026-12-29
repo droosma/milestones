@@ -154,8 +154,8 @@ The modules of the app shell:
   first sign-in and on the profile.
 - `src/screens/DeleteAccountSheet.tsx` — the sheet that deletes the account.
   See [Deleting the account](sign-in.md#deleting-the-account).
-- `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`: one card per
-  distinct face of the Classic and the Flip deck, built from the engine decks.
+- `src/screens/CardsScreen.tsx` — the card gallery of `#/cards`, by game: one
+  card per distinct face of the decks, built from the engine decks.
 - `src/data/` — the data seam. `game.ts` defines the `GameClient` and
   `TableView` types the table screens read and the fake client; `serverGame.ts`
   is the client of a game on the server, over the connection of

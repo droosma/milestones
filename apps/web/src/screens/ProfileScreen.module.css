@@ -143,44 +143,70 @@
   font-size: 14px;
 }
 
-.modes {
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+}
+
+.gameName {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.sums {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.modeCard {
-  padding: 10px 8px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 14px;
-  background: var(--color-card);
-}
-
-.modeLine {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.modeName {
+.sumLabel {
   color: var(--color-text-muted);
   font-size: 12px;
 }
 
-.modeRecord {
+.sumValue {
+  margin: 0;
   font-family: var(--font-heading);
   font-weight: 700;
-  font-size: 16px;
+  font-size: 18px;
 }
 
-.modeGames {
+.versions {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.version {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 6em;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-top: 8px;
+  font-size: 14px;
+}
+
+.versionName,
+.versionGames {
   color: var(--color-text-muted);
-  font-size: 11px;
+}
+
+.versionGames {
+  font-size: 12px;
+  text-align: right;
+}
+
+.game .statsList {
+  border-top: 1px solid var(--color-border);
 }
 
 .finishing {
@@ -334,20 +360,25 @@
     font-size: 16px;
   }
 
-  .modeCard {
-    padding: 14px 12px;
+  .game {
+    padding: 18px;
   }
 
-  .modeName {
+  .gameName {
+    font-size: 20px;
+  }
+
+  .sumLabel,
+  .versionGames {
     font-size: 14px;
   }
 
-  .modeRecord {
-    font-size: 18px;
+  .sumValue {
+    font-size: 20px;
   }
 
-  .modeGames {
-    font-size: 13px;
+  .version {
+    font-size: 16px;
   }
 
   .finishing {

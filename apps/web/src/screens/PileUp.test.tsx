@@ -148,19 +148,33 @@ describe('Pile-up in the invite of Friends', () => {
     await press('Invite Ben');
   }
 
-  it('says what a race is in both kinds of game', async () => {
+  it('says what a race is in the chosen game', async () => {
+    await choose();
+    const race = () => screen.getByRole('switch', { name: 'Race' }).textContent;
+    expect(race()).toContain('First through all milestones wins.');
+    expect(passSwitch()).toBeNull();
+
+    await press(/^Pile-up/);
+
+    expect(race()).toContain('out of cards first wins');
+  });
+
+  it('starts with the game and version that were chosen last', async () => {
+    await show(<HomeScreen />);
+    fireEvent.click(screen.getByRole('radio', { name: /^Flip/ }));
+    cleanup();
+
     await choose();
 
-    expect(screen.getByRole('switch', { name: 'Race' }).textContent).toContain(
-      'through all milestones, or in Pile-up out of cards in one hand.',
-    );
+    expect(screen.getByRole('dialog', { name: 'Invite Ben to Milestones · Flip' })).toBeDefined();
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Flip/ }).checked).toBe(true);
   });
 
   it('has the switch to pass on draw cards, and the invite follows it', async () => {
     await choose();
-    expect(passSwitch()?.textContent).toContain('In Pile-up, answer a +2 or +4');
+    await press(/^Pile-up/);
     await toggle('Pass on draw cards');
-    await press('Pile-up');
+    await press('Send invite');
 
     expect(posted).toEqual([{ mode: 'pileup', friendshipId: 'f0', passOn: false }]);
   });
