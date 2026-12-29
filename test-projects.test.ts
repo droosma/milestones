@@ -9,10 +9,23 @@ describe('test files of the packages', () => {
 
   beforeAll(async () => {
     vitest = await createVitest({ root: import.meta.dirname, watch: false });
-  }, 30_000);
+  });
 
   afterAll(async () => {
     await vitest.close();
+  });
+
+  test('gives each project the same time limits', () => {
+    const limits = vitest.projects.map(({ name, config }) => [
+      name,
+      config.testTimeout,
+      config.hookTimeout,
+    ]);
+    const names = ['packages', 'root', 'scripts', 'server', 'server-scripts', 'web'];
+    expect(limits).toHaveLength(names.length);
+    expect(limits).toEqual(
+      expect.arrayContaining(names.map((name) => [expect.stringContaining(name), 30_000, 30_000])),
+    );
   });
 
   test.each(['packages/engine/src/index.test.ts', 'packages/new/src/deep/new.test.ts'])(

@@ -260,37 +260,33 @@ describe('Flip', () => {
 });
 
 describe('games with take backs', () => {
-  it.each(['standard', 'express', 'flip'] as ProfileId[])(
-    'keep every card (%s)',
-    (profileId) => {
-      let state = newGame(profileId, `take-back-${profileId}`, 0);
-      let taken = 0;
-      let changed = false;
-      for (let step = 0; step < 20_000 && state.status === 'playing'; step++) {
-        const player = state.current;
-        const view = viewFor(state, player);
-        // Once a turn: change to the same groups, or take back and go on.
-        if (state.beforeLayDown && !changed) {
-          const { groups: same } = state.beforeLayDown;
-          const action: Action =
-            taken % 2 === 0
-              ? { type: 'takeBack' }
-              : { type: 'changeLayDown', groups: groups(...same) };
-          state = act(state, action, player).state;
-          taken += 1;
-          changed = true;
-        } else {
-          const action = chooseAction(view, 'normal', recall(view, profileId, []));
-          state = act(state, action, player).state;
-          if (action.type === 'discard') {
-            changed = false;
-          }
+  it.each(['standard', 'express', 'flip'] as ProfileId[])('keep every card (%s)', (profileId) => {
+    let state = newGame(profileId, `take-back-${profileId}`, 0);
+    let taken = 0;
+    let changed = false;
+    for (let step = 0; step < 20_000 && state.status === 'playing'; step++) {
+      const player = state.current;
+      const view = viewFor(state, player);
+      // Once a turn: change to the same groups, or take back and go on.
+      if (state.beforeLayDown && !changed) {
+        const { groups: same } = state.beforeLayDown;
+        const action: Action =
+          taken % 2 === 0
+            ? { type: 'takeBack' }
+            : { type: 'changeLayDown', groups: groups(...same) };
+        state = act(state, action, player).state;
+        taken += 1;
+        changed = true;
+      } else {
+        const action = chooseAction(view, 'normal', recall(view, profileId, []));
+        state = act(state, action, player).state;
+        if (action.type === 'discard') {
+          changed = false;
         }
-        expect(sorted(allCardIds(state))).toEqual(sorted(deckIds(profileId)));
       }
-      expect(state.status).toBe('finished');
-      expect(taken).toBeGreaterThan(1);
-    },
-    30_000,
-  );
+      expect(sorted(allCardIds(state))).toEqual(sorted(deckIds(profileId)));
+    }
+    expect(state.status).toBe('finished');
+    expect(taken).toBeGreaterThan(1);
+  });
 });

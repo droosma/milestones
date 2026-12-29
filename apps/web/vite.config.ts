@@ -5,6 +5,7 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 import { devPorts } from '../../scripts/dev-ports.mjs';
+import { testTimeouts } from '../../scripts/test-timeouts.mjs';
 
 const ports = devPorts();
 const stateDir = process.env['E2E_STATE_DIR'];
@@ -25,6 +26,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    ...testTimeouts,
+    setupFiles: ['./src/testSetup.ts'],
     // Playwright runs these (`npm run e2e`).
     exclude: [...configDefaults.exclude, 'e2e/**'],
   },

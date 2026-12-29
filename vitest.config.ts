@@ -1,5 +1,7 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { testTimeouts } from './scripts/test-timeouts.mjs';
+
 export default defineConfig({
   test: {
     projects: [
@@ -7,15 +9,22 @@ export default defineConfig({
       {
         test: {
           name: 'packages',
+          ...testTimeouts,
           include: ['packages/*/src/**/*.test.ts'],
           exclude: [...configDefaults.exclude, '**/dist/**'],
         },
       },
       'apps/*',
-      { test: { name: 'root', include: ['*.test.ts'] } },
+      { test: { name: 'root', include: ['*.test.ts'], ...testTimeouts } },
       // Node scripts: the server's own project runs in the Workers runtime.
-      { test: { name: 'server-scripts', include: ['apps/server/scripts/**/*.test.ts'] } },
-      { test: { name: 'scripts', include: ['scripts/**/*.test.ts'] } },
+      {
+        test: {
+          name: 'server-scripts',
+          include: ['apps/server/scripts/**/*.test.ts'],
+          ...testTimeouts,
+        },
+      },
+      { test: { name: 'scripts', include: ['scripts/**/*.test.ts'], ...testTimeouts } },
     ],
   },
 });
