@@ -80,7 +80,9 @@ describe('who opens a game link', () => {
   it('reads first what the game is, and joins with Play', async () => {
     visit('#/game/g1?mode=express&pace=relaxed&race=1');
     await invited();
-    expect(screen.getByText('Anytime').parentElement?.textContent).toBe('Express · Race · Anytime');
+    expect(screen.getByText('Anytime').parentElement?.textContent).toBe(
+      'Milestones · Express · Race · Anytime',
+    );
     expect(screen.getByText(/First through all milestones wins/)).toBeDefined();
     expect(sockets).toEqual([]);
 
@@ -93,7 +95,7 @@ describe('who opens a game link', () => {
   it('can say no, and does not join', async () => {
     visit('#/game/g1?mode=flip&pace=live');
     await invited();
-    expect(screen.getByText('Flip')).toBeDefined();
+    expect(screen.getByText('Milestones · Flip')).toBeDefined();
     expect(screen.getByText('Live')).toBeDefined();
     expect(screen.queryByText(/First through/)).toBeNull();
 

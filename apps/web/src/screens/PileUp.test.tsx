@@ -131,7 +131,7 @@ describe('Pile-up on Home', () => {
     );
     expect(race()).toBe('RaceOne hand: whoever is out of cards first wins. No points.');
 
-    await press(/^Express/);
+    await press(/^Milestones · Express/);
     expect(passSwitch()).toBeNull();
   });
 
@@ -253,7 +253,7 @@ describe.each([
 describe('the other modes', () => {
   it('say nothing about passing on', async () => {
     await pickPileUp(false);
-    await press(/^Express/);
+    await press(/^Milestones · Express/);
     await press('Play with friends');
     await press('Share a link');
     await sendInvite('flip', 'f0', 'live');

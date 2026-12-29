@@ -215,7 +215,9 @@ describe('an invite that waits', () => {
       }),
     });
 
-    expect(screen.getByText('Anytime').parentElement?.textContent).toBe('Flip · Anytime');
+    expect(screen.getByText('Anytime').parentElement?.textContent).toBe(
+      'Milestones · Flip · Anytime',
+    );
   });
 });
 
@@ -231,8 +233,8 @@ describe('the games that wait for you', () => {
 
     const banners = screen.getAllByRole('button', { name: /^Your turn against/ });
     expect(banners.map((banner) => banner.textContent)).toEqual([
-      'Your turn against BenExpress · Anytime',
-      'Your turn against CasExpress · Anytime',
+      'Your turn against BenMilestones · Express · Anytime',
+      'Your turn against CasMilestones · Express · Anytime',
     ]);
     await press(/^Your turn against Ben/);
     expect(window.location.hash).toBe('#/game/old');
@@ -315,7 +317,7 @@ describe('the table of a relaxed game', () => {
 
     expect(screen.getByText('Ben can play now. You can leave, your game waits here')).toBeDefined();
     const next = screen.getByRole('button', { name: /^Next: your turn against Dee/ });
-    expect(next.textContent).toBe('Next: your turn against Dee · Express · Anytime');
+    expect(next.textContent).toBe('Next: your turn against Dee · Milestones · Express · Anytime');
     await press(/^Next: your turn against Dee/);
     expect(window.location.hash).toBe('#/game/next');
   });

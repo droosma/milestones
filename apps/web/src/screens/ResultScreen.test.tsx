@@ -39,7 +39,7 @@ describe('ResultScreen', () => {
     renderSample();
 
     expect(screen.getByRole('heading', { level: 1, name: 'You win!' })).toBeDefined();
-    expect(screen.getByText('Standard · 9 hands · 31 min')).toBeDefined();
+    expect(screen.getByText('Milestones · Standard · 9 hands · 31 min')).toBeDefined();
 
     // One row per player: the avatar initials, the milestone count and the
     // total penalty points, as docs/design/Result.dc.html draws them.
@@ -56,7 +56,7 @@ describe('ResultScreen', () => {
 
     // The rating shows the before and after values and the change.
     const rating = screen.getByRole('region', { name: 'Rating' });
-    expect(within(rating).getByText('Standard rating')).toBeDefined();
+    expect(within(rating).getByText('Milestones · Standard rating')).toBeDefined();
     expect(within(rating).getByText('1602 → 1616')).toBeDefined();
     expect(within(rating).getByText('+14')).toBeDefined();
   });
@@ -209,11 +209,11 @@ describe('ResultScreen', () => {
 
     const tags = screen.queryAllByText('Anytime');
     // The mode line of the result and the line about the rematch.
-    expect(tags.map((tag) => tag.parentElement?.textContent?.split(' · ').slice(0, 2))).toEqual(
+    expect(tags.map((tag) => tag.parentElement?.textContent?.split(' · ').slice(0, 3))).toEqual(
       relaxed
         ? [
-            ['Standard', 'Anytime'],
-            ['Rematch: Standard', 'Anytime'],
+            ['Milestones', 'Standard', 'Anytime'],
+            ['Rematch: Milestones', 'Standard', 'Anytime'],
           ]
         : [],
     );

@@ -148,7 +148,7 @@ describe('the choice behind Play with friends', () => {
     await show(<HomeScreen />, client({ sendInvite }));
 
     await press('Play with friends');
-    const sheet = screen.getByRole('dialog', { name: 'Play Express with friends' });
+    const sheet = screen.getByRole('dialog', { name: 'Play Milestones · Express with friends' });
     expect(within(sheet).getByText('Ben')).toBeDefined();
     expect(within(sheet).getByRole('button', { name: 'Share a link' })).toBeDefined();
     await inviteBen();
@@ -319,7 +319,7 @@ describe('the two ways to play', () => {
     await inviteBen();
 
     expect(marked('Anytime')).toBe(true);
-    await press('Standard');
+    await press('Milestones · Standard');
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'relaxed', false);
   });
 
@@ -343,7 +343,7 @@ describe('the two ways to play', () => {
     await press('Anytime');
     expect(marked('Anytime')).toBe(true);
     await press('Live');
-    await press('Flip');
+    await press('Milestones · Flip');
 
     expect(sendInvite).toHaveBeenCalledWith('flip', 'f1', 'live', false);
   });
@@ -352,7 +352,12 @@ describe('the two ways to play', () => {
 describe('the waiting page of a link', () => {
   it.each([
     ['says that a game over several days waits', true as const, false, 'Anytime'],
-    ['names the mode of a game over several days', true as const, true, 'Express · Anytime'],
+    [
+      'names the mode of a game over several days',
+      true as const,
+      true,
+      'Milestones · Express · Anytime',
+    ],
     ['says nothing of days for a live game', undefined, false, undefined],
   ])('%s', async (_, relaxed, listed, tag) => {
     const games = listed
@@ -473,7 +478,7 @@ describe('Friends', () => {
     await show(<FriendsScreen />, client({ sendInvite }));
 
     await inviteBen();
-    await press('Standard');
+    await press('Milestones · Standard');
 
     expect(sendInvite).toHaveBeenCalledWith('standard', 'f1', 'live', false);
     expect(window.location.hash).toBe('#/game/g1');
@@ -493,7 +498,7 @@ describe('an invite that waits', () => {
     await show(element, client({ games: async () => invited() }));
 
     const region = screen.getByText('Ana invites you').closest('[role="status"]') as HTMLElement;
-    expect(region.textContent).toContain('Flip');
+    expect(region.textContent).toContain('Milestones · Flip');
     expect(within(region).getByRole('button', { name: 'No thanks' })).toBeDefined();
     fireEvent.click(within(region).getByRole('button', { name: 'Play' }));
 
@@ -570,8 +575,8 @@ describe('an invite that waits', () => {
   });
 
   it.each([
-    ['live', 'Ana invites you · Flip'],
-    ['relaxed', 'Ana invites you · Flip · Anytime'],
+    ['live', 'Ana invites you · Milestones · Flip'],
+    ['relaxed', 'Ana invites you · Milestones · Flip · Anytime'],
   ] as const)('is one line in a running game, without buttons (%s)', async (pace, text) => {
     await game(client({ games: async () => ({ ...NONE, invites: [{ ...invite(), pace }] }) }));
     await receive({
@@ -702,8 +707,10 @@ describe('the wait for an invited friend', () => {
     });
     await game(client());
 
-    expect(screen.getByText('Anytime').parentElement?.textContent).toBe('Flip · Race · Anytime');
-    expect(screen.queryByText('Flip · Race')).toBeNull();
+    expect(screen.getByText('Anytime').parentElement?.textContent).toBe(
+      'Milestones · Flip · Race · Anytime',
+    );
+    expect(screen.queryByText('Milestones · Flip · Race')).toBeNull();
   });
 
   it.each(['live', 'relaxed'] as const)('tags a %s invite that is over', async (pace) => {

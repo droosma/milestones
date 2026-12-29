@@ -4,7 +4,12 @@
 // Nothing here logs an address or a key.
 
 import type { ModeId } from '@milestones/engine';
-import { PACE_TEXT, type PushMessage, type PushSubscriptionBody } from '@milestones/protocol';
+import {
+  PACE_TEXT,
+  type PushMessage,
+  type PushSubscriptionBody,
+  modeTitle,
+} from '@milestones/protocol';
 
 import { RELAXED_TURN_MS, REMATCH_TTL_MS, inviteTtlMs } from './clock.js';
 import type { Env } from './env.js';
@@ -132,17 +137,9 @@ export type Request =
   | { kind: 'friend'; from: string; friendshipId: string }
   | { kind: 'friend-accepted'; from: string; friendshipId: string };
 
-/** The names of the modes on screen. */
-const MODE_NAMES: Record<ModeId, string> = {
-  standard: 'Standard',
-  express: 'Express',
-  flip: 'Flip',
-  pileup: 'Pile-up',
-};
-
-/** How a notification names a game, e.g. "Express · Race · Anytime". */
+/** How a notification names a game, e.g. "Milestones · Express · Race · Anytime". */
 const gameName = (mode: ModeId, race: boolean | undefined, anytime: boolean) =>
-  [MODE_NAMES[mode], race && 'Race', anytime && PACE_TEXT.relaxed].filter(Boolean).join(' · ');
+  [modeTitle(mode, race), anytime && PACE_TEXT.relaxed].filter(Boolean).join(' · ');
 
 /** The message of a notification and how long it is worth delivering. */
 function messageOf(request: Request, now: number): { message: PushMessage; ttl: number } {

@@ -18,7 +18,8 @@ for the menu, the turn timer, the claim and the connection banner.
 
 ## Starting a game
 
-[Home](finding.md#home) offers Pile-up as its fourth mode, for 2 to 6 players
+Pile-up is a game with one version, so its title is "Pile-up" alone.
+[Home](finding.md#home) offers it as its fourth mode, for 2 to 6 players
 and against 1 to 5 bots. While it is selected, **Race** says "One hand: whoever
 is out of cards first wins. No points." and the switch **Pass on draw cards** is
 there too: "Answer a +2 or +4 with your own: the next player takes them all". It

@@ -89,9 +89,9 @@ describe('GamesScreen', () => {
     const open = within(await screen.findByRole('region', { name: 'Open' }));
     const [joined, waiting] = open.getAllByRole('button');
     expect(joined?.textContent).toContain('Jonas V.');
-    expect(joined?.textContent).toContain('Flip');
+    expect(joined?.textContent).toContain('Milestones · Flip');
     expect(waiting?.textContent).toContain('Waiting for a friend');
-    expect(waiting?.textContent).toContain('Express');
+    expect(waiting?.textContent).toContain('Milestones · Express');
     expect(screen.queryByRole('region', { name: 'Finished' })).toBeNull();
     expect(screen.queryByText('No games yet')).toBeNull();
   });
@@ -108,7 +108,7 @@ describe('GamesScreen', () => {
     );
 
     const waiting = within(await screen.findByRole('region', { name: 'Waiting' }));
-    expect(waiting.getByRole('button').textContent).toContain('Express · Anytime');
+    expect(waiting.getByRole('button').textContent).toContain('Milestones · Express · Anytime');
     const live = within(screen.getByRole('region', { name: 'Open' }));
     expect(live.getByRole('button').textContent).not.toContain('Anytime');
   });
@@ -131,8 +131,8 @@ describe('GamesScreen', () => {
 
     const finished = within(await screen.findByRole('region', { name: 'Finished' }));
     const [anytime, live] = finished.getAllByRole('listitem');
-    expect(anytime!.textContent).toContain('Ben · Express · Anytime');
-    expect(live!.textContent).toContain('Cas · Flip');
+    expect(anytime!.textContent).toContain('Ben · Milestones · Express · Anytime');
+    expect(live!.textContent).toContain('Cas · Milestones · Flip');
     expect(live!.textContent).not.toContain('Anytime');
   });
 
@@ -237,25 +237,29 @@ describe('GamesScreen', () => {
   });
 
   it.each([
-    [true, 'completed', 'Won against Mira K. · Standard'],
-    [false, 'completed', 'Lost against Mira K. · Standard'],
-    [true, 'resign', 'Won against Mira K. · Standard · resigned'],
-    [false, 'resign', 'Lost against Mira K. · Standard · resigned'],
+    [true, 'completed', 'Won against Mira K. · Milestones · Standard'],
+    [false, 'completed', 'Lost against Mira K. · Milestones · Standard'],
+    [true, 'resign', 'Won against Mira K. · Milestones · Standard · resigned'],
+    [false, 'resign', 'Lost against Mira K. · Milestones · Standard · resigned'],
     [
       true,
       'timeout-forfeit',
-      'Won against Mira K. · Standard · Mira did not respond. Mira gets a strike.',
+      'Won against Mira K. · Milestones · Standard · Mira did not respond. Mira gets a strike.',
     ],
     [
       false,
       'timeout-forfeit',
-      'Lost against Mira K. · Standard · You did not respond in time. You get a strike.',
+      'Lost against Mira K. · Milestones · Standard · You did not respond in time. You get a strike.',
     ],
-    [true, 'abandon', 'Won against Mira K. · Standard · Mira did not respond. Mira gets a strike.'],
+    [
+      true,
+      'abandon',
+      'Won against Mira K. · Milestones · Standard · Mira did not respond. Mira gets a strike.',
+    ],
     [
       false,
       'abandon',
-      'Lost against Mira K. · Standard · You did not respond in time. You get a strike.',
+      'Lost against Mira K. · Milestones · Standard · You did not respond in time. You get a strike.',
     ],
   ] as const)('shows a finished game (won: %s, %s)', async (won, endReason, text) => {
     renderGames(listing({ finished: [finishedGame({ won, endReason })] }));
@@ -268,7 +272,9 @@ describe('GamesScreen', () => {
   it('shows a deleted opponent as "Deleted player"', async () => {
     renderGames(listing({ finished: [finishedGame({ opponent: null })] }));
 
-    expect(await screen.findByText(/Won against Deleted player · Standard/)).toBeDefined();
+    expect(
+      await screen.findByText(/Won against Deleted player · Milestones · Standard/),
+    ).toBeDefined();
   });
 
   it('offers to play when there are no games yet', async () => {

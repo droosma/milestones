@@ -21,6 +21,11 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
 - **Decided** (owner, 2026-12-25): a further mode,
   [Pile-up](#pile-up) (`pileup`). It has its own rules in code; the milestone
   modes stay data.
+- **Decided** (owner, 2026-12-29): games with versions. A game has one or more
+  versions: _Milestones_ has Express, Flip and Standard, and _Pile-up_ has one.
+  A version is what the code and the API call a mode. A game named on its own has
+  its full title, such as "Milestones · Express" or "Pile-up"; the header of a
+  table, where space is short, has the version alone.
 - **Decided**: Original work only. Mechanics are free to use. Card art, colors,
   names and rule text are our own.
 

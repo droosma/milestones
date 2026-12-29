@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { BOT_LEVELS, type ProfileId } from '@milestones/engine';
-import type { PlayerStats } from '@milestones/protocol';
+import { type PlayerStats, versionTitle } from '@milestones/protocol';
 
 import { useAccount } from '../data/account';
 import {
@@ -21,7 +21,7 @@ import { useMyGames, useStats } from '../data/stats';
 import { Avatar } from '../ui/Avatar';
 import { useSizes } from '../ui/useSizes';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
-import { LEVELS, MODES } from './modes';
+import { LEVELS } from './modes';
 import { NameSheet } from './NameSheet';
 import { NotificationSetting } from './NotificationSetting';
 import styles from './ProfileScreen.module.css';
@@ -56,7 +56,7 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
         <ul className={styles.modes}>
           {MODE_ORDER.map((mode) => (
             <li className={styles.modeCard} key={mode}>
-              <div className={styles.modeName}>{MODES[mode].name}</div>
+              <div className={styles.modeName}>{versionTitle(mode)}</div>
               <div className={styles.modeRecord}>
                 {stats.modes[mode].wins} W · {stats.modes[mode].losses} L
               </div>
@@ -65,7 +65,7 @@ function Numbers({ stats }: { stats: PlayerStats }): JSX.Element {
           ))}
           {stats.modes.pileup.games > 0 && (
             <li className={`${styles.modeCard} ${styles.modeLine}`}>
-              <div className={styles.modeName}>{MODES.pileup.name}</div>
+              <div className={styles.modeName}>{versionTitle('pileup')}</div>
               <div className={styles.modeRecord}>
                 {stats.modes.pileup.wins} W · {stats.modes.pileup.losses} L
               </div>

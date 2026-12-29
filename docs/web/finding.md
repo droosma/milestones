@@ -10,10 +10,14 @@ modes. It is off at first and stored on this device
 (`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
 `race: true` when it is on.
 
-`modeName(mode, race)` in `src/screens/modes.ts` names a game, "Express · Race",
-and `GameName` adds the Anytime tag after it, "Express · Race · Anytime".
-Home, the invites and rematch requests, the waiting page, Games, the table and
-the result use it. The view and the lists carry the option. The waiting page
+A game has one or more versions (`GAMES` of `@milestones/engine`); a version is
+a mode. `modeTitle(mode, race)` of `@milestones/protocol`, which the web app
+calls `modeName` (`src/screens/modes.ts`), names a game in full, "Milestones ·
+Express · Race"; a game with one version is not repeated, "Pile-up · Race".
+`GameName` adds the Anytime tag after it, "Milestones · Express · Race ·
+Anytime". Home, the invites and rematch requests, the searches, the waiting
+pages, Games and the result use the full title. The header of a table has the
+version alone, "Express · Race". The view and the lists carry the option. The waiting page
 takes the mode from the list of open games or the remembered invite, and says
 "Race" while it knows neither.
 
@@ -45,8 +49,8 @@ The words only show what the game is: the game itself decides. The router keeps
 only known values and ignores the rest, and no text of the link is shown.
 
 A link with a known mode or `race=1` opens `src/screens/InvitedScreen.tsx` before
-the game: "You are invited to a game", the game such as "Express · Race ·
-Anytime", "Live" for a live game, one line about a race when it is one, **Play** and **No thanks**. **Play**
+the game: "You are invited to a game", the game such as "Milestones ·
+Express · Race · Anytime", "Live" for a live game, one line about a race when it is one, **Play** and **No thanks**. **Play**
 opens `#/game/<id>`, which joins. **No thanks** opens Home and tells nobody. A
 bare link, as made before these words, joins at once. A player whose open or
 finished games list the game, such as the one who made it, never sees the page.
@@ -203,11 +207,11 @@ notifications**, once per visit of the tab.
 once. Otherwise the search waits and `src/screens/Searches.tsx` shows it on Home
 and Games:
 
-| News                                                   | Buttons                         |
-| ------------------------------------------------------ | ------------------------------- |
-| Looking for an opponent · Express · Anytime            | **Stop**                        |
-| Your game against Mia has started                      | **Play**                        |
-| Nobody wanted to play Express this week. Search again? | **Search again**, **No thanks** |
+| News                                                                | Buttons                         |
+| ------------------------------------------------------------------- | ------------------------------- |
+| Looking for an opponent · Milestones · Express · Anytime            | **Stop**                        |
+| Your game against Mia has started                                   | **Play**                        |
+| Nobody wanted to play Milestones · Express this week. Search again? | **Search again**, **No thanks** |
 
 A search that does not start says why in the sheet: the limit of 5 open games,
 which counts waiting searches too, or "Could not search. Try again."
