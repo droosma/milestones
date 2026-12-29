@@ -1,6 +1,3 @@
-// The game chosen last and the version chosen last of each game, stored on this
-// device only. With a storage that is blocked, the choice holds until a reload.
-
 import { useState } from 'react';
 
 import { z } from 'zod';
@@ -39,7 +36,6 @@ export type GameChoice<V extends string> = {
   chooseVersion: (version: V) => void;
 };
 
-/** The first game and its first version are chosen until the player chooses. */
 export function useGameChoice<V extends string>(games: readonly Choosable<V>[]): GameChoice<V> {
   const [stored, setStored] = useState(read);
   const game = games.find(({ id }) => id === stored.game) ?? games[0]!;

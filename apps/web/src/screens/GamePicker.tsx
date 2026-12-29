@@ -9,13 +9,10 @@ export type PickerGame<V extends string> = {
   name: string;
   line: string;
   icon: string;
-  /** Where How to play leads, for a game that has such a page. */
   rules?: string;
   versions: readonly { id: V; name: string; length: string; description?: string }[];
 };
 
-/** A card per game. The chosen one is open, with its versions, the `children`
- *  that are the options of the chosen version, and its rules. */
 export function GamePicker<V extends string>({
   games,
   choice,

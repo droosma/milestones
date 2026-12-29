@@ -79,7 +79,6 @@
   font-size: 18px;
 }
 
-/* The news and the ways to start a game. */
 .foot {
   display: flex;
   flex-direction: column;
@@ -213,8 +212,6 @@ label.levelButton {
   color: var(--color-text-muted);
 }
 
-/* A higher phone window has room to spare: the buttons go to the bottom, where
-   they stay when another card opens. */
 .screen:not([data-short]) {
   flex: 1;
 }
