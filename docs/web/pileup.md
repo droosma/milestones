@@ -45,8 +45,9 @@ turn that the 12 minutes of Express stand for. A race takes about 30 turns.
 ## Rules
 
 `src/screens/pileup/PileRules.tsx` holds **How to play** and the deck with what
-each card does. **How to play** in the menu of the table opens it in a sheet over
-the game, so the game stays open. The [cards page](cards.md) of the mode is
+each card does; the page and the sheet are [shared](cards.md#how-to-play).
+**How to play** in the menu of the table opens it in a sheet over the game, so
+the game stays open. The [cards page](cards.md) of the mode is
 `#/cards?mode=pileup`, which exists in a production build too. The preview
 gallery `#/cards` has the same section. While the card of
 Pile-up is open, Home links to the cards page (**How to play**), and the page

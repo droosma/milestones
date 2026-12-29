@@ -1,5 +1,24 @@
 # Milestones web app: cards
 
+## How to play
+
+`src/screens/rules/MilestoneRules.tsx` holds the text of **How to play** for
+Milestones: the aim, a turn, the groups with example cards, Wild and Block, the
+end of a hand with the points, winning, the race, and the chosen version with its
+milestones. The milestones, the card counts, the hand size, the players and the
+points come from the profiles of the engine. The buttons at the top switch
+between Express, Flip and Standard.
+
+- While the card of Milestones is open, Home links to the page of the chosen
+  version (`#/cards?game=milestones&mode=flip`). Without `mode` the page opens
+  with Express. The page exists in a production build too and has **Back to
+  Home**.
+- **How to play** in the menu of a table opens the version of the game in a
+  sheet over the game; see [the table](table.md).
+
+`src/screens/rules/Rules.tsx` holds what Milestones and
+[Pile-up](pileup.md#rules) share: the page, the sheet and the button in the menu.
+
 ## Cards
 
 Two modules draw cards: `src/cards/Card.tsx` and `src/cards/Shapes.tsx`. The

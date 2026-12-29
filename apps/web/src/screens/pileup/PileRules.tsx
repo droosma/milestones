@@ -1,4 +1,4 @@
-import { type JSX, useRef, useState } from 'react';
+import type { JSX } from 'react';
 
 import {
   COLORS,
@@ -8,13 +8,12 @@ import {
   type PileFace,
   createPileDeck,
 } from '@milestones/engine';
+import { TITLES } from '@milestones/protocol';
 
-import { formatRoute } from '../../router';
-import dialog from '../../ui/Dialog.module.css';
-import { useSheetFocus } from '../../ui/useSheetFocus';
 import { NO_PASS_ON } from '../modes';
+import { RulesHelp, type RulesLevel, RulesScreen, ruleHeadings } from '../rules/Rules';
+import styles from '../rules/Rules.module.css';
 import { PileCardFace } from './PileCard';
-import styles from './PileRules.module.css';
 
 const COUNTS = new Map<PileFace['kind'], number>();
 for (const { face } of createPileDeck()) {
@@ -56,9 +55,14 @@ const KINDS: { face: PileFace; name: string; text: string }[] = [
   },
 ];
 
-export function PileRules({ passOn, level = 3 }: { passOn?: boolean; level?: 2 | 3 }): JSX.Element {
-  const Heading = level === 2 ? 'h2' : 'h3';
-  const Subheading = level === 2 ? 'h3' : 'h4';
+export function PileRules({
+  passOn,
+  level = 3,
+}: {
+  passOn?: boolean;
+  level?: RulesLevel;
+}): JSX.Element {
+  const { Heading, Subheading } = ruleHeadings(level);
   return (
     <div className={styles.rules}>
       <Heading className={styles.heading}>How to play</Heading>
@@ -105,42 +109,9 @@ export function PileRules({ passOn, level = 3 }: { passOn?: boolean; level?: 2 |
 
 export function PileRulesScreen(): JSX.Element {
   return (
-    <div className={styles.screen}>
-      <a className={styles.back} href={formatRoute({ screen: 'home' })}>
-        Back to Home
-      </a>
-      <h1 className={styles.title}>Pile-up</h1>
+    <RulesScreen title={TITLES.games.pileup}>
       <PileRules level={2} />
-    </div>
-  );
-}
-
-function RulesSheet(props: { passOn: boolean; onClose: () => void }): JSX.Element {
-  const { ref, onKeyDown } = useSheetFocus(props.onClose);
-  return (
-    <div className={`${styles.overlay} ${dialog.overlay}`}>
-      <section
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label="How to play Pile-up"
-        tabIndex={-1}
-        className={`${styles.sheet} ${dialog.sheet}`}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
-            props.onClose();
-          } else {
-            onKeyDown(event);
-          }
-        }}
-      >
-        <PileRules passOn={props.passOn} />
-        <button type="button" className={styles.close} onClick={props.onClose}>
-          Close
-        </button>
-      </section>
-    </div>
+    </RulesScreen>
   );
 }
 
@@ -149,30 +120,12 @@ export function PileHelp(props: {
   noteClass: string;
   itemClass: string;
 }): JSX.Element {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
   return (
     <>
       {!props.passOn && <p className={props.noteClass}>{NO_PASS_ON}</p>}
-      <button
-        ref={button}
-        type="button"
-        className={props.itemClass}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        How to play
-      </button>
-      {open && (
-        <RulesSheet
-          passOn={props.passOn}
-          onClose={() => {
-            setOpen(false);
-            button.current?.focus();
-          }}
-        />
-      )}
+      <RulesHelp label={`How to play ${TITLES.games.pileup}`} itemClass={props.itemClass}>
+        <PileRules passOn={props.passOn} />
+      </RulesHelp>
     </>
   );
 }

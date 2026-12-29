@@ -22,6 +22,7 @@ import { PointsHelp } from './points';
 import { ReactionButton } from './ReactionButton';
 import { discardTakable } from './StepLine';
 import styles from './Table.module.css';
+import { MilestoneHelp } from '../rules/MilestoneRules';
 import { TableMenu } from './TableMenu';
 import menuStyles from './TableMenu.module.css';
 import { TurnTimer } from './TurnTimer';
@@ -237,8 +238,13 @@ export function Board(props: Props): JSX.Element {
         <TableMenu
           waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
           severalDays={view.relaxed}
-          // A race has no points.
-          help={!view.race && <PointsHelp mode={view.mode} className={menuStyles.points} />}
+          help={({ item }) => (
+            <>
+              <MilestoneHelp mode={view.mode} itemClass={item} />
+              {/* A race has no points. */}
+              {!view.race && <PointsHelp mode={view.mode} className={menuStyles.points} />}
+            </>
+          )}
         />
         <ConnectionNotice className={styles.headerNotice} />
       </header>

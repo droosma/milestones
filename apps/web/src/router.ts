@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { type ModeId, MODE_IDS } from '@milestones/engine';
+import { gameOf, type ModeId, MODE_IDS } from '@milestones/engine';
 import type { Pace } from '@milestones/protocol';
 
 import { previewsEnabled } from './previews';
@@ -22,7 +22,8 @@ export type Route =
   | { screen: 'home' }
   | { screen: 'table'; scene: string; sheet: 'laydown' | null }
   | { screen: 'result'; scene: string }
-  | { screen: 'cards'; mode?: 'pileup' }
+  /** `mode`: How to play the game of that mode; without it the card gallery. */
+  | { screen: 'cards'; mode?: ModeId }
   | { screen: 'pileup'; scene: string }
   | { screen: 'profile' }
   | { screen: 'buddies'; challenge: string | null }
@@ -137,10 +138,14 @@ function parseAnyRoute(hash: string): Route {
       }
       return { screen: 'result', scene };
     }
-    case 'cards':
-      return params.get('mode') === 'pileup'
-        ? { screen: 'cards', mode: 'pileup' }
-        : { screen: 'cards' };
+    case 'cards': {
+      const mode = params.get('mode');
+      if (params.get('game') === 'milestones') {
+        const version = mode !== null && isModeId(mode) && gameOf(mode).id === 'milestones';
+        return { screen: 'cards', mode: version ? mode : 'express' };
+      }
+      return mode === 'pileup' ? { screen: 'cards', mode } : { screen: 'cards' };
+    }
     case 'pileup': {
       const scene = params.get('scene');
       return scene ? { screen: 'pileup', scene } : { screen: 'home' };
@@ -192,7 +197,11 @@ export function formatRoute(route: Route): string {
     case 'result':
       return withQuery('/result', { scene: route.scene });
     case 'cards':
-      return route.mode ? withQuery('/cards', { mode: route.mode }) : '#/cards';
+      if (route.mode === undefined) return '#/cards';
+      return withQuery('/cards', {
+        ...(gameOf(route.mode).id === 'milestones' && { game: 'milestones' }),
+        mode: route.mode,
+      });
     case 'pileup':
       return withQuery('/pileup', { scene: route.scene });
     case 'profile':

@@ -10,7 +10,13 @@ export type PickerGame<V extends string> = {
   line: string;
   icon: string;
   rules?: string;
-  versions: readonly { id: V; name: string; length: string; description?: string }[];
+  versions: readonly {
+    id: V;
+    name: string;
+    length: string;
+    description?: string;
+    rules?: string;
+  }[];
 };
 
 export function GamePicker<V extends string>({
@@ -32,6 +38,7 @@ export function GamePicker<V extends string>({
         const open = game.id === choice.game;
         const only = game.versions.length === 1 ? game.versions[0] : undefined;
         const chosen = game.versions.find((version) => version.id === choice.version);
+        const rules = chosen?.rules ?? game.rules;
         return (
           <div key={game.id} className={open ? styles.cardOpen : styles.card}>
             <button
@@ -100,12 +107,8 @@ export function GamePicker<V extends string>({
                   </>
                 )}
                 {children}
-                {game.rules !== undefined && (
-                  <a
-                    className={styles.rules}
-                    href={game.rules}
-                    aria-label={`How to play ${game.name}`}
-                  >
+                {rules !== undefined && (
+                  <a className={styles.rules} href={rules} aria-label={`How to play ${game.name}`}>
                     How to play
                   </a>
                 )}

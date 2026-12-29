@@ -37,6 +37,7 @@ export const PICKER_GAMES: readonly PickerGame<ModeId>[] = GAMES.map(({ id, mode
     id: mode,
     name: TITLES.versions[mode],
     ...MODES[mode],
+    ...(id === 'milestones' && { rules: formatRoute({ screen: 'cards', mode }) }),
   })),
 }));
 
