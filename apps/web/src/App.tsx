@@ -16,6 +16,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { InvitedScreen } from './screens/InvitedScreen';
 import { KeptResigns } from './screens/KeptResigns';
 import { LoadingScreen } from './screens/LoadingScreen';
+import { MilestoneRulesScreen } from './screens/rules/MilestoneRules';
 import { NameSheet } from './screens/NameSheet';
 import { PilePreview } from './screens/pileup/PilePreview';
 import { PileRulesScreen } from './screens/pileup/PileRules';
@@ -43,7 +44,12 @@ function screenFor(route: Route, player: SignedInPlayer, onLeft: () => void): JS
     case 'result':
       return <ResultScreen scene={route.scene} />;
     case 'cards':
-      return route.mode ? <PileRulesScreen /> : <CardsScreen />;
+      if (route.mode === undefined) return <CardsScreen />;
+      return route.mode === 'pileup' ? (
+        <PileRulesScreen />
+      ) : (
+        <MilestoneRulesScreen key={route.mode} mode={route.mode} />
+      );
     case 'pileup':
       return <PilePreview scene={route.scene} />;
     case 'profile':

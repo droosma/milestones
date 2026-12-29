@@ -201,6 +201,10 @@ adding both ends the hand.
 
 ### Resign
 
+**How to play** in the game menu opens the [rules](cards.md#how-to-play) of the
+version of the game in a sheet over the table, also in a race. **Close** or
+Escape leads back to the running game. **How points work** stays in the menu.
+
 `TableMenu.tsx`, the **Game menu** button of the header, has the switch
 **Sound** (see [Sounds](motion.md#sounds)), **Home** and **Resign**. Above
 **Home**, a line says what leaving does: "You can come back. The clock of your

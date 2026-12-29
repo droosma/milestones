@@ -177,6 +177,19 @@ describe('the way to the rules', () => {
     expect(rules()?.getAttribute('href')).toBe('#/cards?mode=pileup');
   });
 
+  it.each(['Express', 'Flip', 'Standard'])(
+    'of Milestones is on Home for the chosen version %s',
+    async (version) => {
+      await show(<HomeScreen />);
+      fireEvent.click(screen.getByRole('radio', { name: new RegExp(`^${version}`) }));
+      await pass();
+
+      expect(
+        screen.getByRole('link', { name: 'How to play Milestones' }).getAttribute('href'),
+      ).toBe(`#/cards?game=milestones&mode=${version.toLowerCase()}`);
+    },
+  );
+
   it('leads back to Home, with no heading level left out', async () => {
     await show(<PileRulesScreen />);
 
