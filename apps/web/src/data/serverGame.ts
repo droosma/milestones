@@ -185,7 +185,6 @@ export type ServerGameClient = GameClient &
     /** True once the server sent the first state of the game. */
     dealt(): boolean;
     pileUp(): PileClient | null;
-    /** The client of the table that the game is on. */
     shown(): GameClient | PileClient;
   };
 
@@ -239,7 +238,6 @@ export function createServerGameClient(
   return client;
 }
 
-/** What the connection asks of the table of a game. */
 type GameTable = {
   state(message: AnyStateMessage, previous: AnyStateMessage | null, joined: boolean): void;
   events(message: AnyEventsMessage): void;
