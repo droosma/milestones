@@ -81,7 +81,6 @@ const PREVIEW_SCREENS: ReadonlySet<Route['screen']> = new Set<Route['screen']>([
   ...SCENE_GAMES,
 ]);
 
-/** Whether the route is the preview table of a game. */
 export const isScenePreview = (route: Route): route is Extract<Route, { screen: SceneGame }> =>
   isSceneGame(route.screen);
 

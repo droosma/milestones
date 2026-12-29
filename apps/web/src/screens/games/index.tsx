@@ -1,6 +1,3 @@
-// The screens of each game. A game has its table, its preview table, its rules
-// and its part of the card gallery.
-
 import type { GameId, ModeId, ProfileId } from '@milestones/engine';
 import type { JSX, ReactNode, Ref } from 'react';
 

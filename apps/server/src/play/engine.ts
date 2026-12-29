@@ -1,5 +1,3 @@
-// What the server asks of the engine of a game.
-
 import {
   type ActionError,
   type BotLevel,
@@ -47,31 +45,24 @@ export type Engine = {
   notePickups(picked: CardId[], events: readonly AnyEvent[], seat: PlayerIndex): CardId[];
 };
 
-/** A field of a new game that only some games take. */
 export const GAME_OPTIONS = ['passOn'] as const;
 
 export type GameOption = (typeof GAME_OPTIONS)[number];
 
-/** One game, as the server knows it. */
 export type ServerGame = {
   engine(mode: ModeId): Engine;
-  /** Whether `state` is a state of this game. */
   owns(state: AnyState): boolean;
-  /** The place of each seat of a finished game; equal seats share one. */
   places(state: AnyState): number[];
   options: readonly GameOption[];
-  /** Whether its games count in the averages of milestones, points and hits. */
   countsMilestones: boolean;
 };
 
 type Rules<T extends Intent['type']> = Omit<Engine, 'apply'> & {
   intents: readonly T[];
-  /** Whether a draw of this game names the pile it takes from. */
   drawsFrom: boolean;
   apply(state: AnyState, seat: PlayerIndex, intent: Extract<Intent, { type: T }>): Moved;
 };
 
-/** The engine of `rules`, which refuses the intents of other games. */
 export function defineEngine<T extends Intent['type']>({
   intents,
   drawsFrom,

@@ -1,4 +1,3 @@
-// A room refuses the intents of another game (docs/engine.md, "Adding a game").
 import { SELF } from 'cloudflare:test';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
@@ -8,7 +7,6 @@ import type { Intent, ServerMessage } from '@milestones/protocol';
 import { SERVER_GAMES } from '../src/play.js';
 import { ORIGIN, connectAs, signIn } from './helpers.js';
 
-/** Every intent of a game but `resign`, which all games take. */
 const OWN_INTENTS: Record<GameId, Intent[]> = {
   milestones: [
     { type: 'draw', source: 'pile' },

@@ -18,7 +18,6 @@ export const MODES: Record<ModeId, Mode> = {
 };
 
 type GameCard = Pick<PickerGame<ModeId>, 'line' | 'icon' | 'rules'> & {
-  /** Whether each version has rules of its own, and not the game. */
   versionRules?: true;
   raceLine: string;
 };
