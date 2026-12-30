@@ -1733,6 +1733,7 @@ The end of the game.
 | `handWinners`?   | in Pile-up, per hand who went out, or null                |
 | `columns`?       | in Blind Dozen, per seat the columns that left the game   |
 | `handsClosed`?   | in Blind Dozen, per seat the hands that the seat closed   |
+| `cardsPlayed`?   | in Step-up, per seat the cards played on building piles   |
 | `race`?          | `true`                                                    |
 | `places`?        | in a [group](#groups), the place of each seat             |
 | `left`?          | in a group, the seats that resigned or were gone without  |

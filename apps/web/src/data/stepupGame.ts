@@ -7,12 +7,15 @@ import {
   otherSeats,
 } from '@milestones/engine';
 
-import type { GameResult } from './game';
+import { formatTurnTime } from './format';
+import { type GameResult, type KpiTile, initials } from './game';
 import {
   type AnyEventsMessage,
   type AnyStateMessage,
   type GameConnection,
+  type GameOverMessage,
   OPPONENT_COLOR,
+  YOUR_COLOR,
   relativeSeat,
 } from './gameConnection';
 import type { SharedClient, SharedView } from './tableContext';
@@ -31,6 +34,22 @@ export type StepupPlayerView = StepupSeat & {
   serverSeat?: number;
 };
 
+export type StepupStep =
+  | {
+      type: 'built';
+      seat: number;
+      from: StepupSource['kind'];
+      pile?: number;
+      onto: number;
+      card: StepupCard;
+      number: number;
+    }
+  | { type: 'turned'; seat: number }
+  | { type: 'setAside'; seat: number; onto: number; card: StepupCard }
+  | { type: 'discarded'; seat: number; pile: number; card: StepupCard };
+
+export type StepupMove = { id: number; steps: StepupStep[] };
+
 export type StepupTableView = Omit<SharedView, 'mode' | 'you' | 'opponents'> & {
   mode: 'stepup';
   you: StepupSeat & { name: string };
@@ -47,6 +66,7 @@ export type StepupTableView = Omit<SharedView, 'mode' | 'you' | 'opponents'> & {
   race?: true;
   joins: number;
   recap?: string;
+  move?: StepupMove;
 };
 
 export type StepupClient = Omit<SharedClient, 'view'> & {
@@ -135,6 +155,61 @@ export function describeStepupMoves(
   return lines.length === 0 ? null : lines.join('\n');
 }
 
+function stepsOf(events: readonly StepupEvent[], game: StepupView): StepupStep[] {
+  const steps: StepupStep[] = [];
+  for (const event of events) {
+    if (event.type === 'built') {
+      const { from, pile, onto, card, number } = event;
+      const seat = relativeSeat(game, event.player);
+      steps.push({
+        type: 'built',
+        seat,
+        from,
+        ...(pile !== undefined && { pile }),
+        onto,
+        card,
+        number,
+      });
+    } else if (event.type === 'pileTurned') {
+      steps.push({ type: 'turned', seat: relativeSeat(game, event.player) });
+    } else if (event.type === 'setAside') {
+      const built = steps.findLast((step) => step.type === 'built' && step.onto === event.onto);
+      if (built?.type === 'built') {
+        steps.push({ type: 'setAside', seat: built.seat, onto: event.onto, card: built.card });
+      }
+    } else if (event.type === 'discarded' && event.card !== undefined) {
+      const seat = relativeSeat(game, event.player);
+      steps.push({ type: 'discarded', seat, pile: event.pile!, card: event.card });
+    }
+  }
+  return steps;
+}
+
+function kpisOf(message: GameOverMessage, game: StepupView, relaxed: boolean): KpiTile[] {
+  const me = game.you;
+  const { turnMs } = message.summary;
+  const times =
+    turnMs.length === 0
+      ? { average: null, longest: null }
+      : {
+          average: turnMs.reduce((sum, ms) => sum + ms, 0) / turnMs.length,
+          longest: Math.max(...turnMs),
+        };
+  const played = { label: 'Cards played', value: String(message.cardsPlayed?.[me] ?? 0) };
+  const own = {
+    label: 'Own pile',
+    value: message.left?.includes(me) ? '–' : `${game.players[me]!.pileCount} left`,
+  };
+  return relaxed
+    ? [played, own]
+    : [
+        { label: 'Avg turn', value: formatTurnTime(times.average) },
+        played,
+        { label: 'Longest turn', value: formatTurnTime(times.longest) },
+        own,
+      ];
+}
+
 export function stepupTable(link: GameConnection, name: string) {
   let events: StepupEvent[] = [];
   let line: string | null = null;
@@ -142,6 +217,9 @@ export function stepupTable(link: GameConnection, name: string) {
   let secondsLeft = STEPUP_TURN_SECONDS;
   let view: StepupTableView | null = null;
   let held: number | null = null;
+  let move: StepupMove | undefined;
+  let moveId = 0;
+  let result: GameResult | null = null;
   const tally = new Map<PlayerIndex, number>();
   const kept = (): Kept => link.kept<Kept>();
   const keep = (change: Kept): void => link.keep<Kept>(change);
@@ -191,6 +269,7 @@ export function stepupTable(link: GameConnection, name: string) {
       lastEvent: link.error() ?? line,
       joins: link.joins(),
       ...(recap !== null && { recap }),
+      ...(move !== undefined && { move }),
     };
   }
 
@@ -224,7 +303,7 @@ export function stepupTable(link: GameConnection, name: string) {
     resign: link.resign,
     claimTimeout: link.claimTimeout,
     rematch: link.rematch,
-    result: () => null,
+    result: () => result,
     pick,
     drop,
     tap(cardId) {
@@ -299,6 +378,7 @@ export function stepupTable(link: GameConnection, name: string) {
         held = null;
         keep({ stepupCard: undefined, stepupEnding: undefined });
       }
+      move = undefined;
       if (joined) {
         line = null;
         tally.clear();
@@ -318,6 +398,8 @@ export function stepupTable(link: GameConnection, name: string) {
         );
       } else {
         follow(game, message.seats);
+        const steps = stepsOf(events, game);
+        if (steps.length > 0) move = { id: ++moveId, steps };
       }
       events = [];
     },
@@ -326,7 +408,47 @@ export function stepupTable(link: GameConnection, name: string) {
       const me = (link.latest()?.view as StepupView | undefined)?.you;
       if (events.some((each) => 'player' in each && each.player !== me)) recap = null;
     },
-    gameOver(): void {},
+    gameOver(message: GameOverMessage): void {
+      const game = link.latest()?.view as StepupView | undefined;
+      if (game === undefined) return;
+      const seats = link.seats();
+      const them = otherSeats(game.you, game.players.length);
+      const row = (seat: PlayerIndex, color: string): GameResult['players'][number] => {
+        const playerName = seats[seat]!.name ?? (seat === game.you ? name : 'Opponent');
+        return {
+          name: playerName,
+          initials: initials(playerName),
+          avatarColor: color,
+          milestonesDone: 0,
+          points: game.players[seat]!.pileCount,
+          place: message.places?.[seat] ?? (message.winner === seat ? 1 : 2),
+          ...(message.left?.includes(seat) && { out: true as const }),
+        };
+      };
+      result = {
+        winner: relativeSeat(game, message.winner),
+        endReason: message.endReason,
+        rematchAsked: {
+          you: message.rematchVotes[game.you]!,
+          opponents: them.map((seat) => message.rematchVotes[seat]!),
+        },
+        rematchGameId: message.rematchGameId,
+        ...(message.rematchRefused && {
+          rematchRefused: {
+            reason: message.rematchRefused.reason,
+            player: relativeSeat(game, message.rematchRefused.seat),
+          },
+        }),
+        hands: [],
+        minutes: Math.round((message.endedAt - message.startedAt) / 60_000),
+        players: [row(game.you, YOUR_COLOR), ...them.map((seat) => row(seat, OPPONENT_COLOR))],
+        rating: null,
+        kpis: kpisOf(message, game, link.severalDays()),
+        replay: !link.sawPlay(),
+        ...(link.endedAway() && { resumed: true }),
+        fairShuffle: { seed: message.seed, seedHash: link.seedHash() },
+      };
+    },
     changed: render,
   };
 }

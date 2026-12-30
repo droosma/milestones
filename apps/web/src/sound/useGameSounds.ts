@@ -11,6 +11,7 @@ import { dozenCuesBetween } from './dozenCues';
 import { pileCuesBetween } from './pileCues';
 import { soundSwitch } from './preference';
 import { play } from './speaker';
+import { stepupCuesBetween } from './stepupCues';
 
 /** The time between two sounds of one change, in seconds. */
 const STEP = 0.14;
@@ -66,6 +67,22 @@ export function useDozenSounds(client: ServerGameClient): void {
       const next = dozen.view();
       const ended = dozen.result();
       guarded(() => sound([...dozenCuesBetween(view, next), ...resultCues(result, ended)]));
+      view = next;
+      result = ended;
+    });
+  }, [client]);
+}
+
+export function useStepupSounds(client: ServerGameClient): void {
+  useEffect(() => {
+    let view = client.stepup()?.view() ?? null;
+    let result = client.stepup()?.result() ?? null;
+    return client.subscribe(() => {
+      const stepup = client.stepup();
+      if (stepup === null) return;
+      const next = stepup.view();
+      const ended = stepup.result();
+      guarded(() => sound([...stepupCuesBetween(view, next), ...resultCues(result, ended)]));
       view = next;
       result = ended;
     });

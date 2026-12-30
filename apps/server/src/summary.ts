@@ -134,7 +134,13 @@ export function summarize(
 /** The times of a finished game and the numbers of its hands, for `gameOver`. */
 export type GameRecord = Pick<
   Extract<ServerMessage, { type: 'gameOver' }>,
-  'startedAt' | 'endedAt' | 'handPenalties' | 'handWinners' | 'columns' | 'handsClosed'
+  | 'startedAt'
+  | 'endedAt'
+  | 'handPenalties'
+  | 'handWinners'
+  | 'columns'
+  | 'handsClosed'
+  | 'cardsPlayed'
 >;
 
 /** Reads the record of a finished game from its log, which starts with the deal
@@ -159,7 +165,11 @@ export function recordOf(
   const dozen = events.some(
     (event) => event.type === 'columnCleared' || (event.type === 'handEnded' && 'points' in event),
   );
+  const stepup = events.some((event) => event.type === 'built');
   return {
+    ...(stepup && {
+      cardsPlayed: perSeatCount((event) => (event.type === 'built' ? event.player : null)),
+    }),
     ...(dozen && {
       columns: perSeatCount((event) => (event.type === 'columnCleared' ? event.player : null)),
       handsClosed: perSeatCount((event) =>

@@ -55,8 +55,28 @@ export function StepupTable(props: {
         <ConnectionBanner />
         <Players view={view} />
         <Play client={props.client} view={view} after={props.after} />
+        <Flights view={view} />
       </div>
     </TableContext.Provider>
+  );
+}
+
+function Flights({ view }: { view: StepupTableView }): JSX.Element {
+  const { pile } = useWidths();
+  return (
+    <div className={styles.flights} aria-hidden="true">
+      {view.move?.steps.map((step) =>
+        step.type === 'built' || step.type === 'discarded' ? (
+          <span key={step.card.id} data-flight={step.card.id}>
+            <StepupCardFace
+              card={step.card}
+              width={pile}
+              standsFor={step.type === 'built' ? step.number : undefined}
+            />
+          </span>
+        ) : null,
+      )}
+    </div>
   );
 }
 
@@ -163,6 +183,7 @@ function Play(props: {
                 <button
                   type="button"
                   className={styles.building}
+                  data-spot={`build-${onto}`}
                   style={{ width: widths.pile, height: Math.round((widths.pile * 80) / 56) }}
                   aria-label={label}
                   data-target={can || undefined}
@@ -226,6 +247,7 @@ function Play(props: {
         <div className={styles.column}>
           <span
             className={styles.draggable}
+            data-spot="own"
             onPointerDown={ownUsable ? (event) => drag(event, own.id) : undefined}
           >
             <button
@@ -272,6 +294,7 @@ function Play(props: {
               key={pile}
               type="button"
               className={styles.discard}
+              data-spot={`discard-${pile}`}
               aria-label={
                 discarding
                   ? `Discard on your pile ${pile + 1}, ${contents}`
@@ -310,6 +333,7 @@ function Play(props: {
             <span
               key={card.id}
               className={styles.draggable}
+              data-spot={`hand-${card.id}`}
               onPointerDown={mine ? (event) => drag(event, card.id) : undefined}
             >
               <button

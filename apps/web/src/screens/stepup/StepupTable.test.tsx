@@ -519,3 +519,37 @@ describe('the lines', () => {
     expect(button('End turn').disabled).toBe(true);
   });
 });
+
+describe('the motion of a turn of another', () => {
+  const animate = vi.fn(() => ({ cancel: () => {} }) as Animation);
+  const built = {
+    type: 'built',
+    player: 1,
+    from: 'own',
+    onto: 0,
+    card: num(60, 4),
+    number: 4,
+  } as const;
+
+  afterEach(() => {
+    animate.mockClear();
+    Reflect.deleteProperty(Element.prototype, 'animate');
+    Reflect.deleteProperty(window, 'matchMedia');
+  });
+
+  it.each([
+    ['moves the card', false],
+    ['moves nothing with reduced motion', true],
+  ])('%s', (_, reduced) => {
+    window.matchMedia = vi.fn(() => ({ matches: reduced }) as MediaQueryList);
+    Element.prototype.animate = animate;
+    open(stepup({ current: 1, fits: [] }));
+    receive({
+      type: 'events',
+      events: [built, { type: 'pileTurned', player: 1, card: num(61, 5) }],
+    });
+    show(stepup({ current: 1, fits: [] }));
+
+    expect(animate.mock.calls.length > 0).toBe(!reduced);
+  });
+});
