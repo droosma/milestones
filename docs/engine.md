@@ -955,6 +955,53 @@ for each pair, with the two levels in alternate seats. Normal must win more than
 90 % against Easy, and Hard more than 70 % (2 players) and 65 % (4 players)
 against Normal.
 
+## Step-up
+
+The folder `stepup/` holds the rules of Step-up (DESIGN.md, "Step-up"). It has
+its own state, actions, events and view. The mode id `stepup` is not in
+`MODE_IDS` yet, so no server or client offers the game.
+
+| Function                                   | What it does                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| `newStepupGame(seed, options?)`            | Deals the game and picks the starter. Options: `players`, `race`.           |
+| `applyStepupAction(state, player, action)` | Applies a move and returns `{ state, events }` or a `StepupActionError`.    |
+| `applyStepupForfeit(state)`                | Takes out the player on turn with `endReason: 'timeout-forfeit'`.           |
+| `stepupViewFor(state, player)`             | What one player may see.                                                    |
+| `createStepupDeck()`                       | The 160 cards.                                                              |
+| `simulateStepupGame(seed, options?)`       | Plays a whole game with random legal moves and checks that no card is lost. |
+
+**Also exported**: `stepupActiveSeats(state)`, `allStepupCardIds(state)` and the
+numbers `STEPUP_TOP_NUMBER` (12), `STEPUP_HAND_SIZE` (5), `STEPUP_MAX_PLAYERS`
+(6), `STEPUP_TURN_SECONDS` (60), `STEPUP_BUILD_PILES` (4),
+`STEPUP_DISCARD_PILES` (4), `STEPUP_PILE_SIZE` (20),
+`STEPUP_BIG_TABLE_PILE_SIZE` (15) and `STEPUP_RACE_PILE_SIZE` (10).
+
+**State**: `players` holds the `hand`, the own `pile`, the four `discards` and
+the number of `turns` of each seat. `building` holds the four building piles and
+`aside` the cards of full piles. All piles have their top at the end. `stuck` is
+true when the player on turn could neither draw nor play at the start of the
+turn, and `stalled` counts such turns in a row. `step` is always `play`, and
+`handNumber` is always 1.
+
+**Actions**: `build { from, onto }`, where `from` is `{ kind: 'hand', cardId }`,
+`{ kind: 'own' }` or `{ kind: 'discard', pile }`; `endTurn { cardId, pile }`,
+`endTurnEmpty`, `resign` and `leave`. Piles are 0 to 3. `resign` and `leave` do
+not need the turn. The errors are `game-over`, `player-out`, `not-your-turn`,
+`no-such-pile`, `pile-empty`, `card-not-in-hand`, `card-does-not-fit` and
+`hand-not-empty`.
+
+**Events**: `built` (with the `number` that the card counts as), `turnedUp`,
+`setAside`, `drewCards`, `reshuffled`, `discarded`, `turnEnded`, `left` and
+`gameEnded`. Every end of a turn gives `turnEnded`. The `cardIds` of
+`drewCards` are for that player only, so a server removes them for the others.
+`newStepupGame` returns no events.
+
+**View**: the own hand; `fits`, the builds that the player can do now; for each
+seat the number of cards in the hand, the top and the size of the own pile and
+all discard piles; the building piles with their top card and number; and the
+size of the draw pile and of the cards put aside. No view holds another hand or
+a card of a pile face down, also not of the own pile.
+
 ## Adding a game
 
 A game has its own files in each package and one entry in each table by game.

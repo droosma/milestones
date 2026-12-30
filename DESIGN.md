@@ -23,6 +23,8 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
   modes stay data.
 - **Decided** (owner, 2026-12-29): a further game,
   [Blind Dozen](#blind-dozen) (`dozen`). It has its own rules in code.
+- **Decided** (owner, 2026-12-29): a further game,
+  [Step-up](#step-up) (`stepup`). It has its own rules in code.
 - **Decided** (owner, 2026-12-29): games with versions. A game has one or more
   versions: _Milestones_ has Express, Flip and Standard, and _Pile-up_ has one.
   A version is what the code and the API call a mode. A game named on its own has
@@ -416,6 +418,44 @@ down in a grid and the lowest total wins. Sections 3 to 5 do not apply to it.
   and the game goes on; when the one who closed leaves, the others still get
   their last turn and nothing is doubled, and the next seat starts the next
   hand; the last one left wins.
+
+### Step-up
+
+**Decided** (owner, 2026-12-29): a further game in which everybody has an own
+pile to get rid of, by building shared piles from 1 to 12. Sections 3 to 5 do
+not apply to it.
+
+**Decided** (Chief of Staff, 2026-12-29):
+
+- **Deck**, 160 cards: three each of 1 to 12 in each of our four colors (144)
+  and 16 **Wild**. The colors never matter for the rules.
+- **Deal**: 2 to 6 players. Each gets an own pile of 20 cards (15 with 5 or 6
+  players), face down with the top card face up; nobody knows the order, also
+  not the owner. The rest is the draw pile. The hand holds at most 5 cards. The
+  first player is drawn by lot.
+- **Table**: up to 4 shared building piles, and for each player up to 4 discard
+  piles, open for everybody to see, also the cards below the top.
+- **Turn**, 60 seconds: at the start of the turn the engine fills the hand up to 5. Then play as many cards as you like, one after the other, on the building
+  piles: a new pile starts with a 1, and each next card is one higher. A card
+  comes from the hand, from the top of the own pile or from the top of an own
+  discard pile. A Wild counts as the number that is needed. After a card of the
+  own pile the next one turns up. When the hand is empty, it is filled up to 5
+  again and you go on. The turn ends by putting one card of the hand on one of
+  the own discard piles; that is always allowed, also when more cards would fit.
+  A Wild may be discarded.
+- **Full pile**: a building pile with 12 cards is put aside and makes room for a
+  new one. When the draw pile is empty, the piles that were put aside are
+  shuffled into a new one. When there is nothing to draw at all, the hand is
+  filled as far as possible; with an empty hand the player may end the turn
+  without a discard, and the engine does so when no card fits.
+- **End**: who plays the last card of the own pile wins at once. There are no
+  points and no second hand. When every player in a row could neither draw nor
+  play a card, the fewest cards left in the own pile win; a tie goes to who had
+  fewer turns, then by lot.
+- **Race**: the short game: an own pile of 10 cards.
+- **Leaving**: as in the other games: of two the other one wins; in a group the
+  hand, the own pile and the discard piles of the leaver are shuffled and go to
+  the bottom of the draw pile; the last one left wins.
 
 ## 6. Turn timer, disconnects and leaving
 
