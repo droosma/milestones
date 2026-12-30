@@ -2,8 +2,12 @@ import { type JSX, useId } from 'react';
 
 import { DOZEN_TARGET_POINTS } from '@milestones/engine';
 
-import { type DozenClient, type DozenHandSummary, type DozenTableView } from '../../data/dozenGame';
-import { slotPlace } from '../../data/dozenGame';
+import {
+  type DozenClient,
+  type DozenHandSummary,
+  type DozenTableView,
+  slotPlace,
+} from '../../data/dozenGame';
 import { initials, seatName } from '../../data/game';
 import { YOUR_COLOR } from '../../data/gameConnection';
 import { CountUp } from '../../motion/CountUp';
