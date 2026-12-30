@@ -11,7 +11,7 @@ describe('modes', () => {
       { id: 'milestones', modes: ['express', 'flip', 'standard'] },
       { id: 'pileup', modes: ['pileup'] },
       { id: 'dozen', modes: ['dozen'] },
-      { id: 'stepup', modes: ['stepup'], unreleased: true },
+      { id: 'stepup', modes: ['stepup'] },
     ]);
   });
 

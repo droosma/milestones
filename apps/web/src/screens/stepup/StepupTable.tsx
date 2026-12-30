@@ -24,6 +24,7 @@ import { TurnTimer } from '../table/TurnTimer';
 import { useCardDrag } from '../table/useCardDrag';
 import { Players } from './Players';
 import { MiniCard, PileTop, StepupCardFace } from './StepupCard';
+import { StepupHelp } from './StepupRules';
 import styles from './StepupTable.module.css';
 
 type Widths = { hand: number; pile: number; own: number };
@@ -97,6 +98,7 @@ function Header({ view }: { view: StepupTableView }): JSX.Element {
       <TableMenu
         waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
         severalDays={view.relaxed}
+        help={({ item }) => <StepupHelp itemClass={item} />}
       />
       <ConnectionNotice className={styles.headerNotice} />
     </header>

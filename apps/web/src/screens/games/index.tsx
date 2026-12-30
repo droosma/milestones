@@ -13,13 +13,14 @@ import { DozenRulesScreen } from '../dozen/DozenRules';
 import { DozenRunningTable } from '../dozen/DozenRunningTable';
 import { MilestoneCards } from '../milestones/MilestoneCards';
 import { MilestoneRunningTable } from '../milestones/MilestoneRunningTable';
-import { NewGame } from '../NewGame';
 import { PileCards } from '../pileup/PileCards';
 import { PilePreview } from '../pileup/PilePreview';
 import { PileRulesScreen } from '../pileup/PileRules';
 import { PileRunningTable } from '../pileup/PileRunningTable';
 import { MilestoneRulesScreen } from '../rules/MilestoneRules';
+import { StepupCards } from '../stepup/StepupCards';
 import { StepupPreview } from '../stepup/StepupPreview';
+import { StepupRulesScreen } from '../stepup/StepupRules';
 import { StepupRunningTable } from '../stepup/StepupRunningTable';
 
 export type RunningTableProps = {
@@ -54,8 +55,8 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
   },
   stepup: {
     Table: StepupRunningTable,
-    Rules: NewGame,
-    Cards: () => <></>,
+    Rules: StepupRulesScreen,
+    Cards: StepupCards,
   },
 };
 

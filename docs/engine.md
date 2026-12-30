@@ -797,8 +797,7 @@ its own state, actions, events and view. `GameState`, `ProfileId` and
 `maxPlayersOf(mode)` and `turnSecondsOf(mode)` answer for both kinds.
 `GAMES` lists the games in order, each with the modes that are its versions:
 `milestones` has express, flip and standard, `pileup` has pileup, `dozen` has
-dozen and `stepup` has stepup. A game with `unreleased` is not offered by the
-web app: Blind Dozen and Step-up have it until their screens are complete.
+dozen and `stepup` has stepup. The web app offers each of them.
 `gameOf(mode)` gives the game of a mode.
 
 | Function                                 | What it does                                                                |

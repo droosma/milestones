@@ -5,6 +5,7 @@ import {
   gameOf,
   GAMES,
   type ModeId,
+  STEPUP_RACE_PILE_SIZE,
 } from '@milestones/engine';
 import { modeTitle, TITLES } from '@milestones/protocol';
 
@@ -23,7 +24,7 @@ export const MODES: Record<ModeId, Mode> = {
   standard: { description: 'All 10 milestones in order', length: '~30 min' },
   pileup: { length: '~60 min' },
   dozen: { length: '~11 min' },
-  stepup: { length: '~20 min' },
+  stepup: { length: '~13 min' },
 };
 
 type GameCard = Pick<PickerGame<ModeId>, 'line' | 'icon' | 'rules'> & {
@@ -52,15 +53,14 @@ const GAME_CARDS: Record<GameId, GameCard> = {
     raceLine: `One hand, not up to ${DOZEN_TARGET_POINTS} points: the lowest total wins.`,
   },
   stepup: {
-    line: 'Build from 1 to 12 and empty your pile',
-    icon: 'M4 20 H9 V14 H14 V9 H20 V20',
-    raceLine: 'A short game with a pile of 10 cards.',
+    line: 'Build piles from 1 to 12. Empty your own pile first.',
+    icon: 'M4 20 V15 H9.3 V10 H14.7 V5 H20 V20 Z',
+    rules: formatRoute({ screen: 'cards', mode: 'stepup' }),
+    raceLine: `A short game: everybody's own pile has only ${STEPUP_RACE_PILE_SIZE} cards.`,
   },
 };
 
-const OFFERED = GAMES.filter((game) => !game.unreleased);
-
-export const PICKER_GAMES: readonly PickerGame<ModeId>[] = OFFERED.map(({ id, modes }) => {
+export const PICKER_GAMES: readonly PickerGame<ModeId>[] = GAMES.map(({ id, modes }) => {
   const { line, icon, rules, versionRules } = GAME_CARDS[id];
   return {
     id,
@@ -82,14 +82,14 @@ export const modeName = modeTitle;
 
 export const raceLine = (mode: ModeId | 'any'): string => {
   if (mode === 'any') {
-    return 'First to finish wins, no points: through all milestones, or in Pile-up out of cards in one hand. In Blind Dozen the lowest total of one hand wins.';
+    return 'First to finish wins, no points: through all milestones, or in Pile-up out of cards in one hand. In Blind Dozen the lowest total of one hand wins, and in Step-up the own piles are short.';
   }
   return GAME_CARDS[gameOf(mode).id].raceLine;
 };
 
 export const NO_PASS_ON = 'Draw cards cannot be passed on';
 
-export const MODE_ORDER: readonly ModeId[] = OFFERED.flatMap((game) => game.modes);
+export const MODE_ORDER: readonly ModeId[] = GAMES.flatMap((game) => game.modes);
 
 /** The levels of the bot, as the screens name them. */
 export const LEVELS: Record<BotLevel, { name: string; description: string }> = {
