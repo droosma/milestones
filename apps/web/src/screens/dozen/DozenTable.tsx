@@ -124,7 +124,9 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
               aria-label={`Draw pile, ${view.drawCount} cards left`}
               data-usable={(mine && choosing) || undefined}
               disabled={!mine || !choosing}
-              onClick={client.draw}
+              onClick={(event) => {
+                if (event.detail <= 1) client.draw();
+              }}
             >
               <span className={`${styles.pileCard} ${styles.back}`}>{view.drawCount}</span>
             </button>
