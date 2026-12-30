@@ -25,6 +25,8 @@ The table is as high as the window and does not scroll. From the top:
   marks whose turn it is;
 - the draw pile, the discard pile, the place of the held card and the turn timer;
 - after a player closed: who did, and who is still to play;
+- in an Anytime game, the moves of the others since your last visit; when the
+  window is too low for all lines, they scroll;
 - the last move in words and what you can do now, or whose turn it is;
 - your 12 cards;
 - the sum of your open cards, and **Discard it** or **Put it back**.
@@ -55,5 +57,7 @@ and no result page yet.
 ## Preview
 
 `#/dozen?scene=<id>` shows a made-up table, for development only. The scenes are
-`turn`, `held` and `waiting` for two players, and `six`, `sixheld` and
-`sixwaiting` for six. No control does anything in a preview.
+`turn`, `held` and `waiting` for two players, and `six`, `sixheld`,
+`sixwaiting` and `sixrecap` for six. No control does anything in a preview.
+`e2e/dozen-layout.spec.ts` checks that nothing overlaps in the scenes of six
+at 320 x 568, 360 x 640 and 1366 x 768.

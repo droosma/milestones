@@ -216,6 +216,15 @@ describe('the moves', () => {
       () => screen.getByRole('group', { name: 'Held card: 7' }).querySelector('button')!,
       { type: 'place', slot: 1 },
     ],
+    [
+      'the held card of the discard pile',
+      {},
+      () => {
+        fireEvent.click(discardPile());
+        return screen.getByRole('group', { name: 'Held card: 4' }).querySelector('button')!;
+      },
+      { type: 'takeDiscard', slot: 1 },
+    ],
   ] as const)('drags from %s to a slot', async (_, patch, source, sent) => {
     open(dozen(patch));
     vi.useFakeTimers();
@@ -333,7 +342,7 @@ describe('the lines', () => {
       ],
     });
     show(dozen({ discardCount: 2 }));
-    expect(screen.getByText('Mira discarded a 11 and turned up a 3')).toBeDefined();
+    expect(screen.getByText('Mira discarded an 11 and turned up a 3')).toBeDefined();
     expect(screen.queryByText('Mira drew a card.')).toBeNull();
   });
 
