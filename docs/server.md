@@ -1189,8 +1189,10 @@ searches and notifications. `apps/server/src/play/dozen.ts` is its file.
 - The [summary](#game-summary) has the hands, turn times, drops, reconnects and
   timeouts. `milestones`, `penalty`, `hits` and the Block numbers are 0.
 - [`GET /api/me/stats`](#get-apimestats) counts a game as every other one, with
-  its own line in `modes`. It stays out of `milestonesPerHand`,
-  `penaltyPerHand`, `hitsPerGame` and the Block numbers.
+  its own line in `modes`. `modes` has no `dozen` while the player has no such
+  game, so a page that does not know the mode can still read the reply. It
+  stays out of `milestonesPerHand`, `penaltyPerHand`, `hitsPerGame` and the
+  Block numbers.
 - [Notifications](#notifications) name the game "Blind Dozen".
 
 The web app has no table for the mode yet and does not offer it. A page that

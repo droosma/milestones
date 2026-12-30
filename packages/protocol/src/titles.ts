@@ -1,4 +1,4 @@
-import { type GameId, type ModeId, gameOf } from '@milestones/engine';
+import { type GameId, type ListedModeId, type ModeId, gameOf } from '@milestones/engine';
 
 export const TITLES: { games: Record<GameId, string>; versions: Record<ModeId, string> } = {
   games: { milestones: 'Milestones', pileup: 'Pile-up', dozen: 'Blind Dozen' },
@@ -16,17 +16,16 @@ export const NEW_GAME_TITLE = 'New game';
 const joined = (...parts: (string | false | undefined)[]): string =>
   parts.filter(Boolean).join(' · ');
 
-export const versionTitle = (mode: ModeId, race?: boolean): string =>
-  joined(TITLES.versions[mode] ?? NEW_GAME_TITLE, race && 'Race');
+export const versionTitle = (mode: ListedModeId, race?: boolean): string =>
+  joined(
+    (TITLES.versions as Partial<Record<ListedModeId, string>>)[mode] ?? NEW_GAME_TITLE,
+    race && 'Race',
+  );
 
-export function modeTitle(mode: ModeId, race?: boolean): string {
+export function modeTitle(mode: ListedModeId, race?: boolean): string {
   const game = gameOf(mode);
   if (game === undefined) {
     return joined(NEW_GAME_TITLE, race && 'Race');
   }
-  return joined(
-    TITLES.games[game.id],
-    game.modes.length > 1 && TITLES.versions[mode],
-    race && 'Race',
-  );
+  return joined(TITLES.games[game.id], game.modes.length > 1 && versionTitle(mode), race && 'Race');
 }

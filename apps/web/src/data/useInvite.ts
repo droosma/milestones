@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { ModeId } from '@milestones/engine';
+import type { ListedModeId, ModeId } from '@milestones/engine';
 import type { FriendItem, Pace } from '@milestones/protocol';
 
 import { navigate } from '../router';
@@ -41,7 +41,7 @@ export function useInvite(): {
   function remember(
     gameId: string,
     friend: FriendItem,
-    mode: ModeId,
+    mode: ListedModeId,
     pace: Pace,
     endsAt: number,
     race: boolean,
@@ -61,7 +61,7 @@ export function useInvite(): {
   function wait(
     gameId: string,
     friend: FriendItem,
-    mode: ModeId,
+    mode: ListedModeId,
     pace: Pace,
     endsAt: number,
     race: boolean,

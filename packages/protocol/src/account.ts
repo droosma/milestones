@@ -2,7 +2,7 @@
 // asking a player to be a friend, and the numbers of one seat in a game: the one definition of their shape, shared by the server and the web app. The type-level tests in
 // account.test.ts keep the mode and the end reason in step with the engine.
 
-import { MODE_IDS, type ModeId } from '@milestones/engine';
+import { type ListedModeId, MODE_IDS, type ModeId } from '@milestones/engine';
 import { z } from 'zod';
 
 import { PlayerIndex } from './seats.js';
@@ -10,7 +10,7 @@ import { PlayerIndex } from './seats.js';
 /** The id of a mode: the milestone modes, Pile-up and Blind Dozen. */
 export const Mode = z.enum(MODE_IDS as [ModeId, ...ModeId[]]);
 
-const ListedMode = z.custom<ModeId>((value) => typeof value === 'string');
+const ListedMode = z.custom<ListedModeId>((value) => typeof value === 'string');
 
 /** How strong the bot plays. */
 export const BotLevel = z.enum(['easy', 'normal', 'hard']);
@@ -43,9 +43,13 @@ export const PlayerStats = z.object({
   bot: Record3,
   /** The same games, by the level of the bot. */
   botLevels: z.record(BotLevel, Record3),
-  modes: z.object(
-    Object.fromEntries(MODE_IDS.map((mode) => [mode, Record3])) as Record<ModeId, typeof Record3>,
-  ),
+  modes: z.object({
+    ...(Object.fromEntries(MODE_IDS.map((mode) => [mode, Record3])) as Record<
+      ModeId,
+      typeof Record3
+    >),
+    dozen: Record3.default({ games: 0, wins: 0, losses: 0 }),
+  }),
   /** The games of three and more players, which count in no other number here
    *  but `strikes`. */
   group: Record3,

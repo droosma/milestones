@@ -68,7 +68,7 @@ export const ROUTES: { name: string; route: Route }[] = [
   { name: 'signin', route: { screen: 'signin', failed: false, returnTo: '#/' } },
 ];
 
-function isModeId(value: string): value is ModeId {
+export function isModeId(value: string): value is ModeId {
   return (MODE_IDS as readonly string[]).includes(value);
 }
 

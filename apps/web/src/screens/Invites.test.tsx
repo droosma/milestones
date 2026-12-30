@@ -712,6 +712,22 @@ describe('the wait for an invited friend', () => {
     expect(window.location.hash).toBe('#/game/g2');
   });
 
+  it('does not offer to invite again to a mode that it does not know', async () => {
+    rememberInvite(PLAYER, {
+      gameId: 'g1',
+      friendshipId: 'f1',
+      name: 'Ben',
+      mode: 'later',
+      endsAt: Date.now() + INVITE_TTL_MS,
+    });
+    await game(client());
+
+    await receive({ type: 'error', code: 'invite-declined', message: 'server text' });
+
+    expect(screen.getByRole('alert').textContent).toBe('Ben cannot play now');
+    expect(screen.queryByRole('button', { name: 'Invite Ben again' })).toBeNull();
+  });
+
   it('invites again to a race', async () => {
     rememberInvite(PLAYER, {
       gameId: 'g1',
