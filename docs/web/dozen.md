@@ -44,8 +44,9 @@ window, the table scrolls. From the top:
 
 - the header with the reaction button, the hand number, your points and the menu;
 - the other players, each with a grid of 3 x 4, their name and points: one in
-  full width, two or three side by side, four or five in two rows. A gold edge
-  marks whose turn it is;
+  full width, two or three side by side, four or five in two rows. In a wide
+  window all of them stand in one row, and four or five use the full width of
+  the table. A gold edge marks whose turn it is;
 - the draw pile, the discard pile, the place of the held card and the turn timer;
 - after a player closed: who did, and who is still to play;
 - in an Anytime game, the moves of the others since your last visit; when the
@@ -54,7 +55,8 @@ window, the table scrolls. From the top:
 - your 12 cards;
 - the sum of your open cards, and **Discard it** or **Put it back**.
 
-A wide window has larger cards.
+A wide window has larger cards. From 640 px high, a table of six with its
+button and the line of who closed the hand fits without scrolling.
 
 ## Playing
 
@@ -97,7 +99,9 @@ the result at once.
 
 `#/dozen?scene=<id>` shows a made-up table, for development only. The scenes are
 `turn`, `held` and `waiting` for two players, and `six`, `sixheld`,
-`sixwaiting`, `sixrecap` and `sixcrowded` for six. No control does anything in
+`sixwaiting`, `sixrecap`, `sixclosed` and `sixcrowded` for six. No control does anything in
 a preview. `e2e/dozen-layout.spec.ts` checks that nothing overlaps in the scenes
-of six at 320 x 568, 360 x 640 and 1366 x 768, and that the table of
-`sixcrowded` scrolls to its last row at 360 x 640 and 844 x 390.
+of six at 320 x 568, 360 x 640 and 1366 x 768, that the table of `six`,
+`sixheld` and `sixclosed` does not scroll at 1366 x 640 and 1366 x 768, and
+that the table of `sixcrowded` scrolls to its last row at 360 x 640 and
+844 x 390.

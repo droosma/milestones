@@ -422,6 +422,10 @@
     width: min(100%, 900px);
   }
 
+  .players.many {
+    width: 100%;
+  }
+
   .miniGrid {
     grid-template-columns: repeat(4, 32px);
   }

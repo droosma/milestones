@@ -106,6 +106,7 @@ export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
   sixheld: () => scene(5, HELD),
   sixwaiting: () => scene(5, SIX_WAITING),
   sixrecap: () => scene(5, SIX_RECAP),
+  sixclosed: () => scene(5, { ...HELD, closer: 1, lastTurns: [0] }),
   sixcrowded: crowded,
 };
 

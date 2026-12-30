@@ -67,3 +67,26 @@ for (const [width, height] of [
     await expect(page.getByText(/^Open: /)).toBeInViewport({ ratio: 1 });
   });
 }
+
+for (const [width, height] of [
+  [1366, 640],
+  [1366, 768],
+] as const) {
+  for (const scene of ['six', 'sixheld', 'sixclosed']) {
+    test(`the Blind Dozen scene ${scene} fits without scrolling at ${width} x ${height}`, async ({
+      page,
+    }) => {
+      await openScene(page, scene, width, height);
+      const own = page.getByRole('group', { name: 'Your cards' });
+      await expect(own).toBeVisible();
+      await expect(page.getByRole('button').last()).toBeInViewport({ ratio: 1 });
+      expect(
+        await own.evaluate((grid) => {
+          const table = grid.parentElement!;
+          return table.scrollHeight - table.clientHeight;
+        }),
+      ).toBe(0);
+      expect(await overlapsOf(own)).toEqual([]);
+    });
+  }
+}
