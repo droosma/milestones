@@ -36,6 +36,18 @@ export function StepupCardFace(props: {
   );
 }
 
+export function PileTop({ card, width }: { card: StepupCard | null; width: number }): JSX.Element {
+  if (card !== null) return <StepupCardFace card={card} width={width} />;
+  return (
+    <span
+      className={styles.emptyPile}
+      style={{ width, height: Math.round((width * 80) / 56) }}
+      data-empty-pile
+      aria-hidden="true"
+    />
+  );
+}
+
 export function MiniCard({ card }: { card: StepupCard | null }): JSX.Element {
   if (card === null) return <span className={`${styles.mini} ${styles.none}`}>–</span>;
   if (card.kind === 'wild') {

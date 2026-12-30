@@ -23,7 +23,7 @@ import { TableMenu } from '../table/TableMenu';
 import { TurnTimer } from '../table/TurnTimer';
 import { useCardDrag } from '../table/useCardDrag';
 import { Players } from './Players';
-import { MiniCard, StepupCardFace } from './StepupCard';
+import { MiniCard, PileTop, StepupCardFace } from './StepupCard';
 import styles from './StepupTable.module.css';
 
 type Widths = { hand: number; pile: number; own: number };
@@ -83,10 +83,16 @@ function Header({ view }: { view: StepupTableView }): JSX.Element {
   );
 }
 
-function hintOf(view: StepupTableView, offline: boolean, closing: boolean): string {
+function hintOf(
+  view: StepupTableView,
+  offline: boolean,
+  closing: boolean,
+  either: boolean,
+): string {
   if (view.you.out) return 'You are out. You can watch how it ends.';
   if (view.step === 'done') return `${seatName(view, view.turn)}'s turn`;
   if (offline) return 'No connection: you cannot play now';
+  if (either) return 'Choose a building pile or a discard pile';
   if (closing) {
     return view.selected === null
       ? 'Choose a card of your hand to discard'
@@ -211,7 +217,9 @@ function Play(props: {
           </button>
         </section>
       ) : (
-        <p className={styles.hint}>{hintOf(view, offline, closing)}</p>
+        <p className={styles.hint}>
+          {hintOf(view, offline, closing, discarding && targets.length > 0)}
+        </p>
       )}
 
       <div className={styles.own}>
@@ -238,7 +246,7 @@ function Play(props: {
                 tap(own!.id, event.detail);
               }}
             >
-              <StepupCardFace card={own} width={widths.own} />
+              <PileTop card={own} width={widths.own} />
             </button>
           </span>
           <span className={styles.count} aria-hidden="true">

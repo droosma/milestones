@@ -61,7 +61,11 @@ export type StepupClient = Omit<SharedClient, 'view'> & {
   rematch(): void;
 };
 
-type Kept = { stepupCard?: number | undefined; stepupEnding?: true | undefined };
+type Kept = {
+  stepupCard?: number | undefined;
+  stepupEnding?: true | undefined;
+  stepupTurn?: string | undefined;
+};
 
 type StepupEvent = AnyEventsMessage['events'][number];
 
@@ -94,6 +98,11 @@ export function targetsOf(
     .map(({ onto }) => onto);
 }
 
+function turnMark(game: StepupView): string {
+  const { pileTop, discards } = game.players[game.you]!;
+  return JSON.stringify([game.hand, pileTop, discards]);
+}
+
 function playedLine(name: string, count: number, left: number): string {
   const played = count === 0 ? 'no cards' : `${count} ${count === 1 ? 'card' : 'cards'}`;
   return `${name} played ${played}, ${left} left`;
@@ -118,7 +127,9 @@ export function describeStepupMoves(
     }
   }
   const lines = [
-    ...[...counts].map(([seat, count]) => `${playedLine(nameOf(seat), count, leftOf(seat))}.`),
+    ...[...counts]
+      .filter(([seat]) => !gone.has(seat))
+      .map(([seat, count]) => `${playedLine(nameOf(seat), count, leftOf(seat))}.`),
     ...[...gone].map((seat) => `${nameOf(seat)} left the game.`),
   ];
   return lines.length === 0 ? null : lines.join('\n');
@@ -184,7 +195,7 @@ export function stepupTable(link: GameConnection, name: string) {
   }
 
   const choose = (change: Kept): void => {
-    keep(change);
+    keep({ ...change, stepupTurn: turnMark(link.latest()!.view as StepupView) });
     link.notify();
   };
 
@@ -265,7 +276,9 @@ export function stepupTable(link: GameConnection, name: string) {
         tally.set(event.player, count);
         line = playedLine(who, count, left);
       } else if (event.type === 'turnEnded') {
-        line = playedLine(who, tally.get(event.player) ?? 0, left);
+        if (!game.players[event.player]!.out) {
+          line = playedLine(who, tally.get(event.player) ?? 0, left);
+        }
         tally.delete(event.player);
       } else if (event.type === 'left') {
         line = `${who} left the game`;
@@ -281,15 +294,10 @@ export function stepupTable(link: GameConnection, name: string) {
           ? STEPUP_TURN_SECONDS
           : Math.max(0, Math.ceil((message.deadline - Date.now()) / 1000));
       const game = message.view as StepupView;
-      if (game.status !== 'playing' || game.current !== game.you) {
+      const mine = game.status === 'playing' && game.current === game.you;
+      if (!mine || kept().stepupTurn !== turnMark(game)) {
         held = null;
         keep({ stepupCard: undefined, stepupEnding: undefined });
-      } else {
-        const { stepupCard } = kept();
-        const you = { name, ...seatOf(game, game.you) };
-        if (stepupCard !== undefined && sourceOf({ hand: game.hand, you }, stepupCard) === null) {
-          keep({ stepupCard: undefined });
-        }
       }
       if (joined) {
         line = null;
