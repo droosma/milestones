@@ -24,12 +24,17 @@ const spotAt = (root: HTMLElement, spot: Spot): HTMLElement | null =>
       : `[data-spot="${spot}"]`,
   );
 
-function spotRects(root: HTMLElement): Map<Spot, Rect> {
-  const rects = new Map<Spot, Rect>();
+type Old = { rects: Map<Spot, Rect>; tops: Map<Spot, HTMLElement> };
+
+function look(root: HTMLElement): Old {
+  const old: Old = { rects: new Map(), tops: new Map() };
   for (const element of root.querySelectorAll<HTMLElement>('[data-spot]')) {
-    rects.set(element.dataset.spot!, element.getBoundingClientRect());
+    const spot = element.dataset.spot!;
+    old.rects.set(spot, element.getBoundingClientRect());
+    const top = spot.startsWith('build-') ? element.firstElementChild : null;
+    if (top !== null) old.tops.set(spot, top.cloneNode(true) as HTMLElement);
   }
-  return rects;
+  return old;
 }
 
 const centred = (on: Rect, size: Rect): Rect => ({
@@ -39,18 +44,13 @@ const centred = (on: Rect, size: Rect): Rect => ({
   height: size.height,
 });
 
-function staged(
-  flights: readonly Flight[],
-  root: HTMLElement,
-  old: ReadonlyMap<Spot, Rect>,
-  wait: number,
-) {
+function staged(flights: readonly Flight[], root: HTMLElement, old: Old | null, wait: number) {
   const motions: Motion[] = [];
   const before = new Map<string, HTMLElement>();
   const after = new Map<string, HTMLElement>();
   const landings: { face: Element; until: number }[] = [];
   const rectOf = (spot: Spot): Rect | null =>
-    old.get(spot) ?? spotAt(root, spot)?.getBoundingClientRect() ?? null;
+    old?.rects.get(spot) ?? spotAt(root, spot)?.getBoundingClientRect() ?? null;
 
   flights.forEach((flight, index) => {
     const key = String(index);
@@ -74,8 +74,14 @@ function staged(
       const target = spotAt(root, flight.to);
       if (target === null) return;
       to = centred(target.getBoundingClientRect(), size);
-      const landing = target.firstElementChild;
-      if (landing !== null) landings.push({ face: landing, until: delay + TRAVEL_MS });
+      const until = delay + TRAVEL_MS;
+      const landing = target.lastElementChild;
+      if (landing !== null) landings.push({ face: landing, until });
+      const under = old?.tops.get(flight.to);
+      if (under !== undefined) {
+        before.set(`${key}-under`, under);
+        motions.push({ type: 'leave', key: `${key}-under`, from: to, to, duration: until });
+      }
     }
     before.set(key, face);
     motions.push({ type: 'leave', key, from, to, duration: TRAVEL_MS, delay });
@@ -95,7 +101,7 @@ export function useStepupMotion(
 ): void {
   const view = useSyncExternalStore(client.subscribe, () => client.stepup()?.view() ?? null);
   const shown = useRef<StepupTableView | null>(null);
-  const before = useRef<Map<Spot, Rect> | null>(null);
+  const before = useRef<Old | null>(null);
   const free = useRef(0);
   const hidden = useRef<Animation[]>([]);
   const stage = useRef<ReturnType<typeof createStage> | null>(null);
@@ -115,7 +121,7 @@ export function useStepupMotion(
         before.current = null;
         guarded(() => {
           if (client.stepup() !== null && root.current !== null && motionAllowed()) {
-            before.current = spotRects(root.current);
+            before.current = look(root.current);
           }
         });
       }),
@@ -165,7 +171,7 @@ export function useStepupMotion(
         const own = view.move.steps.every((step) => step.seat === 0);
         const wait = own ? 0 : waitFor(now, free.current, lengthOf(flights));
         if (!own) free.current = now + wait + GAP_MS;
-        const { motions, landings, ...pictures } = staged(flights, table, old ?? new Map(), wait);
+        const { motions, landings, ...pictures } = staged(flights, table, old, wait);
         stage.current!.run(motions, pictures.before, pictures.after);
         for (const { face, until } of landings) {
           hidden.current.push(face.animate([{ opacity: 0 }, { opacity: 0 }], { duration: until }));

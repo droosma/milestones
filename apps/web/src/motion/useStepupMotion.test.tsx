@@ -74,10 +74,10 @@ const built = (seat: number, from: 'hand' | 'own' | 'discard' = 'hand'): StepupS
 });
 
 const EVENTS: [string, StepupStep[], number][] = [
-  ['my card from the hand', [built(0)], 2],
-  ['a card of the own pile of another', [built(1, 'own'), { type: 'turned', seat: 1 }], 3],
-  ['a card of my discard pile', [built(0, 'discard')], 2],
-  ['a full pile', [built(1), { type: 'setAside', seat: 1, onto: 0, card }], 3],
+  ['my card from the hand', [built(0)], 3],
+  ['a card of the own pile of another', [built(1, 'own'), { type: 'turned', seat: 1 }], 4],
+  ['a card of my discard pile', [built(0, 'discard')], 3],
+  ['a full pile', [built(1), { type: 'setAside', seat: 1, onto: 0, card }], 4],
   ['the discard of another', [{ type: 'discarded', seat: 1, pile: 0, card }], 2],
 ];
 
@@ -128,7 +128,7 @@ describe('useStepupMotion', () => {
     const starts = Array.from({ length: 10 }, () => {
       delays = [];
       change([built(1)]);
-      return delays[0]!;
+      return Math.max(...delays);
     });
 
     expect(starts.slice(0, 3)).toEqual([0, GAP_MS, 2 * GAP_MS]);
@@ -141,7 +141,7 @@ describe('useStepupMotion', () => {
     change([built(1)]);
     delays = [];
     change([built(0)]);
-    expect(delays[0]).toBe(0);
+    expect(Math.max(...delays)).toBe(0);
   });
 
   it('celebrates my win', () => {
