@@ -1,10 +1,13 @@
 import type { GameId, ModeId, ProfileId } from '@milestones/engine';
 import type { JSX, ReactNode, Ref } from 'react';
 
+import type { DozenTableView } from '../../data/dozenGame';
 import type { TableView } from '../../data/game';
 import type { PileTableView } from '../../data/pileGame';
 import type { ServerGameClient } from '../../data/serverGame';
 import type { SceneGame } from '../../gameRoutes';
+import { DozenPreview } from '../dozen/DozenPreview';
+import { DozenRunningTable } from '../dozen/DozenRunningTable';
 import { MilestoneCards } from '../milestones/MilestoneCards';
 import { MilestoneRunningTable } from '../milestones/MilestoneRunningTable';
 import { NewGame } from '../NewGame';
@@ -16,7 +19,7 @@ import { MilestoneRulesScreen } from '../rules/MilestoneRules';
 
 export type RunningTableProps = {
   client: ServerGameClient;
-  view: TableView | PileTableView;
+  view: TableView | PileTableView | DozenTableView;
   tableRef: Ref<HTMLDivElement>;
   before: ReactNode;
   after: ReactNode;
@@ -40,7 +43,7 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
     Cards: PileCards,
   },
   dozen: {
-    Table: NewGame,
+    Table: DozenRunningTable,
     Rules: NewGame,
     Cards: () => <></>,
   },
@@ -53,4 +56,5 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
 
 export const PREVIEW_TABLES: Record<SceneGame, (props: { scene: string }) => JSX.Element> = {
   pileup: PilePreview,
+  dozen: DozenPreview,
 };

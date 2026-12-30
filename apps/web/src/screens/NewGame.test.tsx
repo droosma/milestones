@@ -57,12 +57,6 @@ afterEach(() => {
 });
 
 describe('a game that this page cannot draw', () => {
-  it('asks to reload for Blind Dozen', async () => {
-    await open(joined, state(dozen));
-    expect(reload()).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeDefined();
-  });
-
   it('asks to reload for Step-up', async () => {
     await open(joined, state(stepupViewFor(newStepupGame('seed'), 0)));
     expect(reload()).not.toBeNull();

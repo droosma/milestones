@@ -1,0 +1,414 @@
+.screen {
+  --card-h: clamp(40px, 8.2dvh, 80px);
+  --card-w: max(44px, calc(var(--card-h) * 0.8));
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 6px 12px 10px;
+}
+
+.screen > * {
+  flex-shrink: 0;
+}
+
+.header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.spacer {
+  width: 44px;
+  flex-shrink: 0;
+}
+
+.titles {
+  flex: 1;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.points {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.header > .headerNotice {
+  position: absolute;
+  z-index: 5;
+  inset: 0 50px 0 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.players {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.player[data-active] {
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 1px var(--color-gold);
+}
+
+.player[data-out] {
+  opacity: 0.6;
+}
+
+.who {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.playerName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.numbers {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.miniGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 20px);
+  grid-auto-rows: clamp(12px, 2.1dvh, 18px);
+  gap: 2px;
+}
+
+.cell {
+  display: flex;
+}
+
+.alone .player {
+  flex-direction: row;
+  justify-content: center;
+  gap: 16px;
+  padding: 4px 12px;
+}
+
+.alone .who {
+  flex-direction: column;
+  font-size: 14px;
+}
+
+.alone .miniGrid {
+  grid-template-columns: repeat(4, 32px);
+  grid-auto-rows: clamp(18px, 3.4dvh, 34px);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-sm);
+  font: 700 22px var(--font-heading);
+  line-height: 1;
+}
+
+.face {
+  background: var(--color-paper);
+  box-shadow: 0 2px 8px var(--color-card-shadow);
+}
+
+.back {
+  border: 3px double var(--color-card-border-dark);
+  background: var(--color-card-back-face);
+  color: var(--color-text);
+}
+
+.gone {
+  border: 1px dashed var(--color-border-strong);
+}
+
+.small {
+  border-radius: 3px;
+  box-shadow: none;
+  font-size: 11px;
+}
+
+.small.back {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.card[data-usable] {
+  border: 2px solid var(--color-gold);
+  box-shadow: 0 0 0 1px var(--color-gold);
+}
+
+.card[data-lifted] {
+  border: 3px solid var(--color-gold);
+  transform: translateY(-6px);
+}
+
+.shape {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+}
+
+.screen > .middle {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.caption {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.pile,
+.heldCard {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.pile:disabled {
+  cursor: default;
+}
+
+.pileCard {
+  display: flex;
+  flex: 1;
+}
+
+.pileCard.back {
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  font: 700 20px var(--font-heading);
+}
+
+.pile[data-usable] .back {
+  border: 3px double var(--color-gold);
+}
+
+.taken:not([data-dragging]) .pileCard {
+  visibility: hidden;
+}
+
+.taken[data-dragging] .putBack {
+  display: none;
+}
+
+.putBack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-gold);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: 600 12px var(--font-body);
+}
+
+.heldPlace {
+  display: flex;
+  box-sizing: border-box;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.heldCard {
+  flex: 1;
+}
+
+.draggable {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.closed,
+.status,
+.hint,
+.recap {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.closed {
+  color: var(--color-gold);
+  font-weight: 600;
+}
+
+.recap {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  white-space: pre-line;
+}
+
+.status {
+  min-height: 1.3em;
+}
+
+.hint {
+  font-weight: 700;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--card-w));
+  grid-auto-rows: var(--card-h);
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.slot {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.slot:disabled {
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.sum {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.button {
+  min-width: 140px;
+  min-height: 44px;
+  padding: 2px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-text);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.button[aria-pressed='true'] {
+  border: 2px solid var(--color-gold);
+  background: var(--color-gold-dim);
+}
+
+.button:disabled {
+  border: 1.5px dashed var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.over {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.overTitle {
+  margin: 0;
+  font-size: 20px;
+}
+
+@media (min-width: 900px) and (min-height: 640px) {
+  .screen {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 1240px;
+    height: auto;
+    margin: 0 auto;
+    padding: 8px 24px 16px;
+  }
+
+  .players {
+    align-self: center;
+    width: min(100%, 900px);
+  }
+
+  .miniGrid {
+    grid-template-columns: repeat(4, 32px);
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .closed,
+  .status,
+  .hint {
+    font-size: 16px;
+  }
+}

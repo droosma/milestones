@@ -76,6 +76,9 @@ const MOVES: ReadonlySet<ClientMessage['type']> = new Set<Intent['type']>([
   'take',
   'call',
   'catch',
+  'takeDiscard',
+  'place',
+  'flip',
   'resign',
 ]);
 /** The close code of a socket that another socket of the same seat replaced:

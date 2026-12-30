@@ -1,0 +1,92 @@
+import type { DozenViewSlot } from '@milestones/engine';
+
+import type { DozenClient, DozenTableView } from './dozenGame';
+import { OPPONENT_COLOR } from './gameConnection';
+
+const NAMES = ['Mira', 'Ben', 'Noor', 'Sam', 'Ada'];
+
+const card = (value: number): DozenViewSlot => ({ id: value + 2, value });
+
+const grid = (shift: number): DozenViewSlot[] =>
+  [5, 'down', -2, 'down', 'down', 12, 'down', 3, 'down', 'down', -1, 'down'].map(
+    (_, place, all) => {
+      const value = all[(place + shift) % all.length]!;
+      return typeof value === 'number' ? card(value) : 'down';
+    },
+  );
+
+const players = (count: number): DozenTableView['opponents'] =>
+  NAMES.slice(0, count).map((name, index) => ({
+    name,
+    avatarColor: OPPONENT_COLOR,
+    grid: index === 1 ? grid(3).map((slot, place) => (place % 4 === 0 ? null : slot)) : grid(index),
+    points: 17 * index,
+    serverSeat: index + 1,
+  }));
+
+function scene(others: number, patch: Partial<DozenTableView> = {}): DozenTableView {
+  return {
+    mode: 'dozen',
+    connection: { you: 'connected', opponents: players(others).map(() => 'connected') },
+    handNumber: 2,
+    step: 'play',
+    turn: 0,
+    secondsLeft: 42,
+    secondsTotal: 60,
+    deadline: null,
+    paused: false,
+    you: { name: 'You', grid: grid(0), points: 31 },
+    opponents: players(others),
+    discardTop: { id: 100, value: 4 },
+    drawCount: 88,
+    held: null,
+    discarding: false,
+    closer: null,
+    lastTurns: [],
+    winner: null,
+    lastEvent: 'Mira put a 2 from the draw pile for a 9',
+    joins: 1,
+    ...patch,
+  };
+}
+
+const HELD: Partial<DozenTableView> = { held: { from: 'draw', card: { id: 101, value: 7 } } };
+
+const WAITING: Partial<DozenTableView> = {
+  step: 'done',
+  turn: 1,
+  closer: 1,
+  lastTurns: [1, 0],
+  lastEvent: 'Mira drew a card',
+};
+
+export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
+  turn: () => scene(1),
+  held: () => scene(1, HELD),
+  waiting: () => scene(1, WAITING),
+  six: () => scene(5),
+  sixheld: () => scene(5, HELD),
+  sixwaiting: () => scene(5, WAITING),
+};
+
+export function createFakeDozenClient(id: string): DozenClient {
+  const factory = DOZEN_SCENES[id];
+  if (factory === undefined) {
+    throw new Error('unknown scene');
+  }
+  const view = factory();
+  const nothing = (): void => {};
+  return {
+    view: () => view,
+    subscribe: () => nothing,
+    result: () => null,
+    rematch: nothing,
+    resign: nothing,
+    claimTimeout: nothing,
+    draw: nothing,
+    hold: nothing,
+    putBack: nothing,
+    discardDrawn: nothing,
+    choose: nothing,
+  };
+}
