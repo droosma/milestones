@@ -181,6 +181,8 @@ or sound are as above.
 
 The plays of another player start 300 ms after each other while earlier ones
 still move, and all of them end within 2 seconds. Your own play starts at once.
+A building pile shows its older top card until the earlier card to it has
+landed.
 `src/sound/stepupCues.ts` uses the sounds above: `add` for a played card,
 `milestone` for a full pile, `discard`, `deal`, `your-turn`, `win` and `lose`.
 The switches, reduced motion and the rules of a failed motion or sound are as

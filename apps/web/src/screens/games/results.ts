@@ -2,10 +2,8 @@ import {
   type GameId,
   type ModeId,
   type ProfileId,
-  STEPUP_BIG_TABLE_PILE_SIZE,
-  STEPUP_PILE_SIZE,
-  STEPUP_RACE_PILE_SIZE,
   getProfile,
+  stepupPileSize,
 } from '@milestones/engine';
 import type { JSX } from 'react';
 
@@ -44,8 +42,7 @@ export const GAME_RESULTS: Record<GameId, GameResults> = {
     oneHand: true,
     unit: (left) => (left === 1 ? 'card left' : 'cards left'),
     madeUp(left, players, race) {
-      const big = players >= 5 ? STEPUP_BIG_TABLE_PILE_SIZE : STEPUP_PILE_SIZE;
-      const size = race ? STEPUP_RACE_PILE_SIZE : big;
+      const size = stepupPileSize(players, race);
       return `${size - left} of ${size} own-pile cards played`;
     },
     note: ({ endReason, players, winner }) =>
