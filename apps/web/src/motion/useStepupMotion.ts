@@ -44,7 +44,16 @@ const centred = (on: Rect, size: Rect): Rect => ({
   height: size.height,
 });
 
-function staged(flights: readonly Flight[], root: HTMLElement, old: Old | null, wait: number) {
+type Landings = Map<Spot, number>;
+
+function staged(
+  flights: readonly Flight[],
+  root: HTMLElement,
+  old: Old | null,
+  wait: number,
+  now: number,
+  lands: Landings,
+) {
   const motions: Motion[] = [];
   const before = new Map<string, HTMLElement>();
   const after = new Map<string, HTMLElement>();
@@ -77,10 +86,13 @@ function staged(flights: readonly Flight[], root: HTMLElement, old: Old | null, 
       const until = delay + TRAVEL_MS;
       const landing = target.lastElementChild;
       if (landing !== null) landings.push({ face: landing, until });
+      const busy = Math.max(0, (lands.get(flight.to) ?? 0) - now);
+      lands.set(flight.to, now + Math.max(busy, until));
       const under = old?.tops.get(flight.to);
-      if (under !== undefined) {
+      if (under !== undefined && busy < until) {
         before.set(`${key}-under`, under);
-        motions.push({ type: 'leave', key: `${key}-under`, from: to, to, duration: until });
+        const duration = until - busy;
+        motions.push({ type: 'leave', key: `${key}-under`, from: to, to, duration, delay: busy });
       }
     }
     before.set(key, face);
@@ -104,6 +116,7 @@ export function useStepupMotion(
   const before = useRef<Old | null>(null);
   const free = useRef(0);
   const hidden = useRef<Animation[]>([]);
+  const lands = useRef<Landings>(new Map());
   const stage = useRef<ReturnType<typeof createStage> | null>(null);
   stage.current ??= createStage();
   const party = useRef<ReturnType<typeof createCelebrations> | null>(null);
@@ -111,6 +124,7 @@ export function useStepupMotion(
 
   const halt = useRef(() => {
     free.current = 0;
+    lands.current.clear();
     for (const animation of hidden.current.splice(0)) animation.cancel();
     stage.current!.remove();
   });
@@ -171,7 +185,14 @@ export function useStepupMotion(
         const own = view.move.steps.every((step) => step.seat === 0);
         const wait = own ? 0 : waitFor(now, free.current, lengthOf(flights));
         if (!own) free.current = now + wait + GAP_MS;
-        const { motions, landings, ...pictures } = staged(flights, table, old, wait);
+        const { motions, landings, ...pictures } = staged(
+          flights,
+          table,
+          old,
+          wait,
+          now,
+          lands.current,
+        );
         stage.current!.run(motions, pictures.before, pictures.after);
         for (const { face, until } of landings) {
           hidden.current.push(face.animate([{ opacity: 0 }, { opacity: 0 }], { duration: until }));

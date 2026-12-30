@@ -56,7 +56,7 @@ function receive(message: ServerMessage): void {
   });
 }
 
-function open(view: StepupView): void {
+function open(view: StepupView, relaxed?: true): void {
   render(
     <PlayerProvider client={createFakePlayerClient()}>
       <StatsProvider client={createFakeStatsClient()}>
@@ -67,7 +67,13 @@ function open(view: StepupView): void {
   act(() => {
     socket.open();
   });
-  receive({ type: 'joined', seat: 0, gameId: 'g1', opponentName: 'Mira' });
+  receive({
+    type: 'joined',
+    seat: 0,
+    gameId: 'g1',
+    opponentName: 'Mira',
+    ...(relaxed && { relaxed }),
+  });
   show(view);
 }
 
@@ -143,6 +149,13 @@ describe('the end of a game of Step-up', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByText(/\d hands?\b/)).toBeNull();
     expect(screen.queryByText(/Nobody could play/)).toBeNull();
+  });
+
+  it('shows no turn times of an Anytime game', () => {
+    open(stepup([0, 7]), true);
+    gameOver(2);
+
+    expect(tiles()).toBe('Cards played30Own pile0 left');
   });
 
   it('lists the places by the fewest cards left, also of two', () => {

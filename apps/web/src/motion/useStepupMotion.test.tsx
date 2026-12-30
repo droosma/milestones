@@ -6,7 +6,7 @@ import type { ServerGameClient } from '../data/serverGame';
 import type { StepupStep, StepupTableView } from '../data/stepupGame';
 import { STEPUP_SCENES } from '../data/stepupScenes';
 import { stepupCuesBetween } from '../sound/stepupCues';
-import { GAP_MS, MAX_MS, stepupFlights, waitFor } from './stepupMotions';
+import { GAP_MS, MAX_MS, TRAVEL_MS, stepupFlights, waitFor } from './stepupMotions';
 import { useStepupMotion } from './useStepupMotion';
 
 const base = STEPUP_SCENES.turn!();
@@ -43,6 +43,7 @@ function Table({ bare }: { bare: boolean }): JSX.Element {
           <ul>
             <li data-seat-place="1" />
           </ul>
+          <span data-anchor="turn" />
           <span data-flight="900">
             <Face />
           </span>
@@ -128,7 +129,7 @@ describe('useStepupMotion', () => {
     const starts = Array.from({ length: 10 }, () => {
       delays = [];
       change([built(1)]);
-      return Math.max(...delays);
+      return delays.at(-2)!;
     });
 
     expect(starts.slice(0, 3)).toEqual([0, GAP_MS, 2 * GAP_MS]);
@@ -142,6 +143,24 @@ describe('useStepupMotion', () => {
     delays = [];
     change([built(0)]);
     expect(Math.max(...delays)).toBe(0);
+  });
+
+  it('keeps the older top until the earlier card of a queued pile has landed', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    render(<Table bare={false} />);
+    change([built(1)]);
+    delays = [];
+    change([built(1)]);
+
+    expect(delays).toEqual([TRAVEL_MS, GAP_MS, 0]);
+  });
+
+  it('celebrates the start of my turn', () => {
+    view = { ...base, step: 'done' };
+    render(<Table bare={false} />);
+    show({ step: 'play' });
+
+    expect(delays).toHaveLength(1);
   });
 
   it('celebrates my win', () => {
@@ -178,6 +197,28 @@ describe('stepupCuesBetween', () => {
   it('plays one sound of a kind, softer for another player', () => {
     expect(stepupCuesBetween(base, moved([built(1), built(1)]))).toEqual([
       { name: 'add', level: 0.45 },
+    ]);
+  });
+
+  it('deals at a first view of a new game', () => {
+    const untouched = (seat: StepupTableView['you']) => ({
+      ...seat,
+      pileCount: 20,
+      discards: [[], [], [], []],
+    });
+    const dealt: StepupTableView = {
+      ...base,
+      you: { ...base.you, ...untouched(base.you) },
+      opponents: base.opponents.map((each) => ({ ...each, ...untouched(each) })),
+      building: base.building.map(() => ({ number: 0, top: null })),
+    };
+
+    expect(stepupCuesBetween(null, dealt)).toEqual([{ name: 'deal', level: 1 }]);
+  });
+
+  it('tells when my turn starts', () => {
+    expect(stepupCuesBetween({ ...base, step: 'done' }, base)).toEqual([
+      { name: 'your-turn', level: 1 },
     ]);
   });
 

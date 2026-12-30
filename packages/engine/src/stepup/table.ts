@@ -115,7 +115,7 @@ function pick<T>(table: StepupState, items: readonly T[]): T {
   return items[index]!;
 }
 
-function pileSize(players: number, race: boolean): number {
+export function stepupPileSize(players: number, race: boolean): number {
   if (race) {
     return STEPUP_RACE_PILE_SIZE;
   }
@@ -136,7 +136,7 @@ export function newStepupGame(
     rng,
     players: Array.from({ length: players }, () => ({
       hand: [],
-      pile: drawPile.splice(-pileSize(players, race)),
+      pile: drawPile.splice(-stepupPileSize(players, race)),
       discards: Array.from({ length: STEPUP_DISCARD_PILES }, () => []),
       turns: 0,
     })),
