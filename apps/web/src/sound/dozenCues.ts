@@ -13,7 +13,6 @@ const STEP_SOUNDS: Record<DozenStep['type'], SoundName> = {
   cleared: 'add',
 };
 
-/** A first hand that nobody has played in. */
 const fresh = (view: DozenTableView): boolean =>
   view.handNumber === 1 &&
   [view.you, ...view.opponents].every(
