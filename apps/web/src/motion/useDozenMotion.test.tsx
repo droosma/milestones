@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { type JSX, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { DozenStep, DozenTableView } from '../data/dozenGame';
+import type { DozenHandSummary, DozenStep, DozenTableView } from '../data/dozenGame';
 import { DOZEN_SCENES } from '../data/dozenScenes';
 import type { ServerGameClient } from '../data/serverGame';
 import { dozenCuesBetween } from '../sound/dozenCues';
@@ -11,16 +11,18 @@ import { useDozenMotion } from './useDozenMotion';
 
 const base = DOZEN_SCENES.turn!();
 let view: DozenTableView;
+let result: { winner: number; replay?: boolean } | null;
 const listeners = new Set<() => void>();
 const client = {
   subscribe: (listener: () => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  dozen: () => ({ view: () => view, result: () => null }),
+  dozen: () => ({ view: () => view, result: () => result }),
 } as unknown as ServerGameClient;
 
 let animated: number;
+let targets: Element[];
 let still = false;
 
 const Face = ({ value }: { value?: number }) => <span data-face data-value={value} />;
@@ -28,6 +30,7 @@ const Face = ({ value }: { value?: number }) => <span data-face data-value={valu
 function Table({ bare }: { bare: boolean }): JSX.Element {
   const root = useRef<HTMLDivElement>(null);
   useDozenMotion(root, client);
+  if (result !== null) return <span data-anchor="cup" />;
   return (
     <div ref={root}>
       {!bare && (
@@ -40,6 +43,8 @@ function Table({ bare }: { bare: boolean }): JSX.Element {
           <ul>
             <li data-seat-place="1" />
           </ul>
+          {view.handSummary !== null &&
+            [0, 1].map((seat) => <span key={seat} data-reveal={seat} />)}
           {[0, 1].flatMap((seat) =>
             Array.from({ length: 12 }, (_, slot) => (
               <span key={`${seat}-${slot}`} data-spot={`${seat}-${slot}`}>
@@ -53,12 +58,34 @@ function Table({ bare }: { bare: boolean }): JSX.Element {
   );
 }
 
-function change(steps: DozenStep[]): void {
-  view = { ...view, move: { id: (view.move?.id ?? 0) + 1, steps } };
+function show(next: Partial<DozenTableView>): void {
+  view = { ...view, ...next };
   act(() => {
     for (const listener of listeners) listener();
   });
 }
+
+function change(steps: DozenStep[]): void {
+  show({ move: { id: (view.move?.id ?? 0) + 1, steps } });
+}
+
+const summaryOf = (handNumber: number): DozenHandSummary => ({
+  handNumber,
+  closer: 1,
+  doubled: false,
+  starter: 1,
+  rows: [],
+});
+
+function end(over: { winner: number; replay?: boolean }): void {
+  result = over;
+  show({});
+  act(() => {
+    vi.advanceTimersByTime(2000);
+  });
+}
+
+const reveals = (): Element[] => [...document.querySelectorAll('[data-reveal]')];
 
 const EVENTS: [string, DozenStep[], number][] = [
   ['my draw', [{ type: 'drew', seat: 0 }], 2],
@@ -70,18 +97,22 @@ const EVENTS: [string, DozenStep[], number][] = [
 
 beforeEach(() => {
   view = base;
+  result = null;
   still = false;
   animated = 0;
+  targets = [];
   listeners.clear();
   window.matchMedia = vi.fn(() => ({ matches: still }) as MediaQueryList);
-  Element.prototype.animate = function () {
+  Element.prototype.animate = function (this: Element) {
     animated += 1;
+    targets.push(this);
     return { cancel: () => {} } as Animation;
   };
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   Reflect.deleteProperty(Element.prototype, 'animate');
 });
 
@@ -104,6 +135,56 @@ describe('useDozenMotion', () => {
     render(<Table bare />);
     change(steps);
     expect(animated).toBe(0);
+  });
+});
+
+describe('useDozenMotion at the end of a hand', () => {
+  it('turns over the revealed cards once for each hand', () => {
+    render(<Table bare={false} />);
+    show({ handSummary: summaryOf(1) });
+    expect(targets).toEqual(reveals());
+    expect(targets).toHaveLength(2);
+
+    show({ handSummary: summaryOf(1) });
+    expect(targets).toHaveLength(2);
+
+    show({ handSummary: null });
+    targets = [];
+    show({ handSummary: summaryOf(2) });
+    expect(targets).toEqual(reveals());
+  });
+
+  it('turns nothing with reduced motion', () => {
+    still = true;
+    render(<Table bare={false} />);
+    show({ handSummary: summaryOf(1) });
+    expect(reveals()).toHaveLength(2);
+    expect(animated).toBe(0);
+  });
+});
+
+describe('useDozenMotion at the end of a game', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('celebrates my win', () => {
+    render(<Table bare={false} />);
+    end({ winner: 0 });
+    expect(animated).toBeGreaterThan(0);
+    expect(document.body.querySelector('[inert]')).not.toBeNull();
+  });
+
+  it.each([
+    ['my win with reduced motion', { winner: 0 }, true],
+    ['the win of another', { winner: 1 }, false],
+    ['a win that I saw before', { winner: 0, replay: true }, false],
+  ])('does not celebrate %s', (_, over, reduced) => {
+    still = reduced;
+    render(<Table bare={false} />);
+    end(over);
+    expect(animated).toBe(0);
+    expect(document.body.querySelector('[inert]')).toBeNull();
   });
 });
 

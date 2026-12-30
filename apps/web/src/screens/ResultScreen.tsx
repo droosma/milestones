@@ -246,7 +246,7 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
       : waiting
         ? `${opponent.name} sees your request when they open Milestones`
         : null;
-  // You are the first row of the players. A group is listed by place.
+  // You are the first row of the players. A group and a ranked game of two are listed by place.
   const rows = result.players.map((player, seat) => ({ player, seat }));
   if (placed) rows.sort((a, b) => (a.player.place ?? 0) - (b.player.place ?? 0));
   return (
