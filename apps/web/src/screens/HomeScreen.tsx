@@ -248,6 +248,13 @@ export function HomeScreen(): JSX.Element {
     </label>
   );
 
+  // The choice with the friends shows its own failure.
+  const startFailure = friends === null && failure !== null && (
+    <p className={styles.error} role="alert">
+      {failure}
+    </p>
+  );
+
   const games = (
     <div className={styles.games}>
       <GamePicker games={PICKER_GAMES} choice={choice}>
@@ -266,7 +273,7 @@ export function HomeScreen(): JSX.Element {
       className={styles.screen}
       data-short={compact > 0 || undefined}
       data-searching={searches.kept.length > 0 || undefined}
-      data-pins-tabs
+      data-pins-tabs={wide ? undefined : true}
     >
       <RematchRequests games={myGames} />
 
@@ -365,6 +372,7 @@ export function HomeScreen(): JSX.Element {
         </div>
 
         <div className={styles.start}>
+          {!wide && startFailure}
           <div className={styles.startRow}>
             <button
               type="button"
@@ -422,11 +430,7 @@ export function HomeScreen(): JSX.Element {
               )}
             </div>
           )}
-          {friends === null && failure !== null && (
-            <p className={styles.error} role="alert">
-              {failure}
-            </p>
-          )}
+          {wide && startFailure}
           {yourTurn.length > 0 && (
             <Banner
               text={`${PACE_TEXT.relaxed} games: ${yourTurn.length} ${yourTurn.length === 1 ? 'waits' : 'wait'} for you`}
