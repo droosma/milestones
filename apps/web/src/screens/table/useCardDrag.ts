@@ -19,10 +19,12 @@ const SCROLL_EVERY_MS = 16;
 
 type Drag = { card: HTMLElement; abort: () => void };
 
-/** The pointer-down handler of a hand card. `disabled` ends a running drag. */
+/** The pointer-down handler of a hand card. `disabled` ends a running drag.
+ *  `onEnd` follows every drag, after the click on the target it was dropped on. */
 export function useCardDrag(
   onSelect: (id: CardId) => void,
   disabled: boolean,
+  onEnd?: () => void,
 ): (event: PointerEvent<HTMLElement>, id: CardId) => void {
   const running = useRef<Drag | null>(null);
 
@@ -101,6 +103,9 @@ export function useCardDrag(
     const abort = (): void => {
       stop();
       rest();
+      if (dragging) {
+        onEnd?.();
+      }
     };
 
     const up = (now: globalThis.PointerEvent): void => {
@@ -117,6 +122,7 @@ export function useCardDrag(
         ?.closest<HTMLElement>('[data-drop]');
       if (target === null || target === undefined) {
         comeBack();
+        onEnd?.();
         return;
       }
       // The flight of the card starts where it was let go.
@@ -125,6 +131,7 @@ export function useCardDrag(
       // After the click of this drag, which must not reach the target's click.
       setTimeout(() => {
         target.click();
+        onEnd?.();
       });
     };
     const cancel = (now: globalThis.PointerEvent): void => {
@@ -134,6 +141,7 @@ export function useCardDrag(
       stop();
       if (dragging) {
         comeBack();
+        onEnd?.();
       }
     };
 

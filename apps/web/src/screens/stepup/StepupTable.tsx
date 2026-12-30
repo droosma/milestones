@@ -83,10 +83,11 @@ function Header({ view }: { view: StepupTableView }): JSX.Element {
   );
 }
 
-function hintOf(view: StepupTableView): string {
+function hintOf(view: StepupTableView, offline: boolean, closing: boolean): string {
   if (view.you.out) return 'You are out. You can watch how it ends.';
   if (view.step === 'done') return `${seatName(view, view.turn)}'s turn`;
-  if (view.ending) {
+  if (offline) return 'No connection: you cannot play now';
+  if (closing) {
     return view.selected === null
       ? 'Choose a card of your hand to discard'
       : 'Choose a discard pile';
@@ -108,14 +109,18 @@ function Play(props: {
   const mine = view.step === 'play' && !offline;
   const { selected, ending, you } = view;
   const over = view.winner !== null;
-  const drag = useCardDrag(client.pick, !mine);
+  const drag = useCardDrag(client.pick, !mine, client.drop);
   const targets = selected === null ? [] : targetsOf(view, selected);
-  const discarding = mine && ending && view.hand.some((card) => card.id === selected);
+  const inHand = view.hand.some((card) => card.id === selected);
+  const holding = inHand && view.held === selected;
+  const closing = ending || (holding && targets.length === 0);
+  const discarding = mine && inHand && (ending || holding);
   const usable = (cardId: number): boolean => mine && targetsOf(view, cardId).length > 0;
   const tap = (cardId: number, detail: number): void => {
     if (detail <= 1) client.tap(cardId);
   };
   const own = you.pileTop;
+  const ownUsable = !ending && own !== null && usable(own.id);
 
   return (
     <>
@@ -206,14 +211,14 @@ function Play(props: {
           </button>
         </section>
       ) : (
-        <p className={styles.hint}>{hintOf(view)}</p>
+        <p className={styles.hint}>{hintOf(view, offline, closing)}</p>
       )}
 
       <div className={styles.own}>
         <div className={styles.column}>
           <span
             className={styles.draggable}
-            onPointerDown={mine && own !== null ? (event) => drag(event, own.id) : undefined}
+            onPointerDown={ownUsable ? (event) => drag(event, own.id) : undefined}
           >
             <button
               type="button"
@@ -222,13 +227,13 @@ function Play(props: {
                 'Your own pile',
                 own === null ? 'empty' : `${stepupCardName(own)} on top`,
                 `${you.pileCount} left`,
-                own !== null && usable(own.id) && 'can be used',
+                ownUsable && 'can be used',
               ]
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={own !== null && own.id === selected}
-              data-usable={(own !== null && usable(own.id)) || undefined}
-              disabled={own === null || ending || !usable(own.id)}
+              data-usable={ownUsable || undefined}
+              disabled={!ownUsable}
               onClick={(event) => {
                 tap(own!.id, event.detail);
               }}
@@ -242,7 +247,7 @@ function Play(props: {
         </div>
         {you.discards.map((cards, pile) => {
           const top = cards.at(-1) ?? null;
-          const playable = !ending && top !== null && usable(top.id);
+          const playable = !ending && !discarding && top !== null && usable(top.id);
           const covered = cards.slice(0, -1);
           const contents =
             top === null
@@ -292,8 +297,7 @@ function Play(props: {
 
       <div className={styles.hand} role="group" aria-label="Your hand">
         {view.hand.map((card) => {
-          const can = usable(card.id);
-          const choosable = mine && (ending || can);
+          const can = mine && (ending || usable(card.id));
           return (
             <span
               key={card.id}
@@ -306,7 +310,7 @@ function Play(props: {
                 aria-label={`${stepupCardName(card)}${can ? ', can be used' : ''}`}
                 aria-pressed={card.id === selected}
                 data-usable={can || undefined}
-                disabled={!choosable}
+                disabled={!can && card.id !== view.held}
                 onClick={(event) => {
                   tap(card.id, event.detail);
                 }}

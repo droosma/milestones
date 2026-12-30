@@ -41,6 +41,7 @@ export type StepupTableView = Omit<SharedView, 'mode' | 'you' | 'opponents'> & {
   drawCount: number;
   selected: number | null;
   ending: boolean;
+  held: number | null;
   winner: number | null;
   lastEvent: string | null;
   race?: true;
@@ -52,6 +53,7 @@ export type StepupClient = Omit<SharedClient, 'view'> & {
   view(): StepupTableView;
   tap(cardId: number): void;
   pick(cardId: number): void;
+  drop(): void;
   build(onto: number): void;
   discard(pile: number): void;
   toggleEnd(): void;
@@ -128,6 +130,7 @@ export function stepupTable(link: GameConnection, name: string) {
   let recap: string | null = null;
   let secondsLeft = STEPUP_TURN_SECONDS;
   let view: StepupTableView | null = null;
+  let held: number | null = null;
   const tally = new Map<PlayerIndex, number>();
   const kept = (): Kept => link.kept<Kept>();
   const keep = (change: Kept): void => link.keep<Kept>(change);
@@ -172,6 +175,7 @@ export function stepupTable(link: GameConnection, name: string) {
       drawCount: game.drawCount,
       selected: mine ? (kept().stepupCard ?? null) : null,
       ending: mine && kept().stepupEnding === true,
+      held: mine ? held : null,
       winner: game.winner === null ? null : relativeSeat(game, game.winner),
       lastEvent: link.error() ?? line,
       joins: link.joins(),
@@ -186,12 +190,21 @@ export function stepupTable(link: GameConnection, name: string) {
 
   function build(cardId: number, onto: number): void {
     const from = sourceOf(view!, cardId);
-    if (from !== null) link.send({ type: 'build', from, onto });
+    if (from === null) return;
+    keep({ stepupCard: undefined, stepupEnding: undefined });
+    link.send({ type: 'build', from, onto });
+    link.notify();
   }
 
   function pick(cardId: number): void {
-    const inHand = view!.hand.some((card) => card.id === cardId);
-    choose({ stepupCard: cardId, stepupEnding: inHand ? true : undefined });
+    held = cardId;
+    choose({ stepupCard: cardId });
+  }
+
+  function drop(): void {
+    if (held === null) return;
+    held = null;
+    choose({ stepupCard: undefined });
   }
 
   const client: StepupClient = {
@@ -202,6 +215,7 @@ export function stepupTable(link: GameConnection, name: string) {
     rematch: link.rematch,
     result: () => null,
     pick,
+    drop,
     tap(cardId) {
       const { selected, ending, hand, building, step } = view!;
       if (step !== 'play') return;
@@ -216,7 +230,6 @@ export function stepupTable(link: GameConnection, name: string) {
       const targets = targetsOf(view!, cardId);
       if (targets.length === 0) return;
       if (new Set(targets.map((onto) => building[onto]!.number)).size === 1) {
-        choose({ stepupCard: undefined });
         build(cardId, targets[0]!);
       } else {
         choose({ stepupCard: cardId });
@@ -227,8 +240,8 @@ export function stepupTable(link: GameConnection, name: string) {
       if (selected !== null && targetsOf(view!, selected).includes(onto)) build(selected, onto);
     },
     discard(pile) {
-      const { selected, ending, hand } = view!;
-      if (ending && hand.some((card) => card.id === selected)) {
+      const { selected, ending, held, hand } = view!;
+      if ((ending || held === selected) && hand.some((card) => card.id === selected)) {
         link.send({ type: 'endTurn', cardId: selected!, pile });
       }
     },
@@ -269,6 +282,7 @@ export function stepupTable(link: GameConnection, name: string) {
           : Math.max(0, Math.ceil((message.deadline - Date.now()) / 1000));
       const game = message.view as StepupView;
       if (game.status !== 'playing' || game.current !== game.you) {
+        held = null;
         keep({ stepupCard: undefined, stepupEnding: undefined });
       } else {
         const { stepupCard } = kept();
@@ -280,6 +294,14 @@ export function stepupTable(link: GameConnection, name: string) {
       if (joined) {
         line = null;
         tally.clear();
+        for (const event of message.lastMoves ?? []) {
+          if (!('player' in event) || event.player === game.you) continue;
+          if (event.type === 'built') {
+            tally.set(event.player, (tally.get(event.player) ?? 0) + 1);
+          } else if (event.type === 'turnEnded') {
+            tally.delete(event.player);
+          }
+        }
         recap = describeStepupMoves(
           message.lastMoves ?? [],
           game.you,
