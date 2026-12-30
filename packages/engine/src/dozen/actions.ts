@@ -75,7 +75,7 @@ export function applyDozenAction(
     const discarded = table.drawn!;
     table.discardPile.push(discarded);
     grid[slot] = { card: held.card, up: true };
-    events.push({ type: 'flipped', player, slot, card: held.card, discarded });
+    events.push({ type: 'turnedUp', player, slot, card: held.card, discarded });
   } else {
     const source = action.type === 'place' ? 'drawn' : 'discard';
     const card = source === 'drawn' ? table.drawn! : table.discardPile.pop()!;
@@ -104,7 +104,7 @@ function draw(table: DozenState, events: DozenEvent[]): void {
   }
   table.drawn = table.drawPile.pop()!;
   table.step = 'drawn';
-  events.push({ type: 'drew', player: table.current, cardId: table.drawn.id });
+  events.push({ type: 'drew', player: table.current, source: 'pile', cardId: table.drawn.id });
 }
 
 function removeDozenPlayer(

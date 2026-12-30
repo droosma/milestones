@@ -12,9 +12,11 @@ import { ReactionId } from './client.js';
 import { PlayerIndex } from './seats.js';
 import { Color, Side, perSeat } from './views/common.js';
 import { View } from './views/index.js';
+import { DozenCard } from './views/dozen.js';
 import { Direction, PileFace } from './views/pileup.js';
 
 export { PlayerView } from './views/milestones.js';
+export { DozenView } from './views/dozen.js';
 export { PileView } from './views/pileup.js';
 
 const PointParts = z.array(
@@ -26,7 +28,7 @@ const PointParts = z.array(
 );
 const DrawSource = z.enum(['pile', 'discard']);
 
-/** The engine `GameEvent` or `PileEvent` as one viewer receives it: `cardId` is absent on the
+/** The engine `GameEvent`, `PileEvent` or `DozenEvent` as one viewer receives it: `cardId` is absent on the
  *  opponent's draw from the pile, the one event that would name a hidden card. */
 export const ViewerEvent = z.discriminatedUnion('type', [
   z.object({
@@ -66,6 +68,10 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     held: perSeat(
       z.object({ numbers: z.number(), twenties: z.number(), fifties: z.number() }),
     ).optional(),
+    // A Blind Dozen hand says what lay in the grids and what each seat got.
+    grids: perSeat(z.array(DozenCard.nullable())).optional(),
+    points: perSeat(z.number()).optional(),
+    doubled: z.boolean().optional(),
   }),
   z.object({ type: z.literal('handStarted'), handNumber: z.number(), starter: PlayerIndex }),
   z.object({ type: z.literal('left'), player: PlayerIndex }),
@@ -90,6 +96,28 @@ export const ViewerEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('directionTurned'), direction: Direction }),
   z.object({ type: z.literal('called'), player: PlayerIndex }),
   z.object({ type: z.literal('caught'), player: PlayerIndex, by: PlayerIndex }),
+  z.object({
+    type: z.literal('swapped'),
+    player: PlayerIndex,
+    slot: z.number(),
+    source: z.enum(['discard', 'drawn']),
+    card: DozenCard,
+    discarded: DozenCard,
+  }),
+  z.object({
+    type: z.literal('turnedUp'),
+    player: PlayerIndex,
+    slot: z.number(),
+    card: DozenCard,
+    discarded: DozenCard,
+  }),
+  z.object({
+    type: z.literal('columnCleared'),
+    player: PlayerIndex,
+    column: z.number(),
+    cards: z.array(DozenCard),
+  }),
+  z.object({ type: z.literal('closed'), player: PlayerIndex }),
 ]);
 
 export type ViewerEvent = z.infer<typeof ViewerEvent>;
@@ -98,18 +126,32 @@ type Flat<T> = { [K in keyof T]: T[K] };
 
 type HandEnded = Extract<ViewerEvent, { type: 'handEnded' }>;
 
-type PileOnlyEvent = Extract<
+type OtherGameEvent = Extract<
   ViewerEvent,
   {
-    type: 'played' | 'drewCards' | 'kept' | 'turnEnded' | 'directionTurned' | 'called' | 'caught';
+    type:
+      | 'played'
+      | 'drewCards'
+      | 'kept'
+      | 'turnEnded'
+      | 'directionTurned'
+      | 'called'
+      | 'caught'
+      | 'swapped'
+      | 'turnedUp'
+      | 'columnCleared'
+      | 'closed';
   }
 >;
 
 /** The events that a game of a milestone mode sends. */
 export type MilestoneViewerEvent =
-  | Exclude<ViewerEvent, HandEnded | PileOnlyEvent>
+  | Exclude<ViewerEvent, HandEnded | OtherGameEvent>
   | Flat<
-      Omit<HandEnded, 'scored' | 'held' | 'reason' | 'penalties' | 'advanced'> &
+      Omit<
+        HandEnded,
+        'scored' | 'held' | 'grids' | 'points' | 'doubled' | 'reason' | 'penalties' | 'advanced'
+      > &
         Required<Pick<HandEnded, 'reason' | 'penalties' | 'advanced'>>
     >;
 
@@ -156,6 +198,10 @@ export const ErrorCode = z.enum([
   'card-does-not-fit',
   'run-is-full',
   'invalid-meld',
+  // DozenActionError
+  'no-such-slot',
+  'slot-gone',
+  'card-face-up',
   // server
   'bad-message',
   'not-joined',

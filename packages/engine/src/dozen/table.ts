@@ -98,9 +98,9 @@ function endHand(table: DozenState, closer: PlayerIndex, events: DozenEvent[]): 
   events.push({
     type: 'handEnded',
     handNumber: table.handNumber,
-    closer,
+    wentOut: closer,
     grids: table.players.map((player) => player.grid.map((slot) => slot?.card ?? null)),
-    scored,
+    points: scored,
     doubled,
   });
 

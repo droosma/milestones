@@ -3,7 +3,7 @@
 // and the reactions. It knows no table: it hands `state`, `events` and
 // `gameOver` messages to a table part, which draws them.
 
-import { type PlayerIndex, type PlayerView, otherSeats } from '@milestones/engine';
+import { MODE_IDS, type PlayerIndex, type PlayerView, otherSeats } from '@milestones/engine';
 import {
   type ClientMessage,
   type Intent,
@@ -12,6 +12,7 @@ import {
   type ServerMessage,
   parseServerMessage,
 } from '@milestones/protocol';
+import { z } from 'zod';
 
 import { wsUrl } from './api';
 import { TOO_MANY_GAMES, isBotGame, rememberBotGame } from './friendGame';
@@ -37,6 +38,22 @@ export type RoomMessage = Extract<ServerMessage, { type: 'room' }>;
 /** What the one who made a waiting room does there. */
 export type RoomIntent = Extract<ClientMessage, { type: 'start' | 'addBot' | 'removeSeat' }>;
 type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
+
+const NewerMode = z.string().refine((mode) => !(MODE_IDS as readonly string[]).includes(mode));
+
+/** A state or a waiting room of a mode that this build does not know. */
+const NewerGame = z.union([
+  z.object({ type: z.literal('state'), view: z.object({ profileId: NewerMode }) }),
+  z.object({ type: z.literal('room'), mode: NewerMode }),
+]);
+
+function ofUnknownGame(data: string): boolean {
+  try {
+    return NewerGame.safeParse(JSON.parse(data)).success;
+  } catch {
+    return false;
+  }
+}
 
 /** How long the other player is gone before the table says so: a page that
  *  changes its socket, as at the start of a game, is back sooner. */
@@ -163,6 +180,8 @@ export type ConnectedGame = {
 
 /** What a table part asks the connection beyond the screens. */
 export type GameConnection = ConnectedGame & {
+  /** True once the server sent a game of a mode that this build does not know. */
+  unknownGame(): boolean;
   /** Sends an intent; false while there is no seat to send it from. */
   send(message: ClientMessage): boolean;
   /** Draws the table anew and tells the listeners. */
@@ -444,7 +463,10 @@ export function createGameConnection<Part extends TablePart>(
     notify();
   }
 
+  let unknownGame = false;
+
   const connection: GameConnection = {
+    unknownGame: () => unknownGame,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -540,6 +562,9 @@ export function createGameConnection<Part extends TablePart>(
       const message = parseServerMessage(data);
       if (!stopped && message.ok) {
         receive(message.value);
+      } else if (!stopped && ofUnknownGame(data)) {
+        unknownGame = true;
+        notify();
       }
     },
     lost,

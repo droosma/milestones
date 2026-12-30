@@ -25,6 +25,12 @@ const OWN_INTENTS: Record<GameId, Intent[]> = {
     { type: 'call' },
     { type: 'catch' },
   ],
+  dozen: [
+    { type: 'draw' },
+    { type: 'takeDiscard', slot: 0 },
+    { type: 'place', slot: 0 },
+    { type: 'flip', slot: 0 },
+  ],
 };
 
 const ROOMS: [ModeId, GameId][] = [
@@ -32,6 +38,8 @@ const ROOMS: [ModeId, GameId][] = [
   ['flip', 'pileup'],
   ['standard', 'pileup'],
   ['pileup', 'milestones'],
+  ['express', 'dozen'],
+  ['dozen', 'milestones'],
 ];
 
 async function refusal(client: Awaited<ReturnType<typeof connectAs>>, intent: Intent) {

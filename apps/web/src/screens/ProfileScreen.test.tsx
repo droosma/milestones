@@ -93,7 +93,7 @@ describe('ProfileScreen', () => {
     await renderProfileRoute({
       stats: statsClient(async () => ({
         ...stats,
-        modes: { express: none, flip: none, standard: none, pileup: none, ...modes },
+        modes: { express: none, flip: none, standard: none, pileup: none, dozen: none, ...modes },
       })),
     });
     await screen.findByRole('region', { name: 'Finishing games' });
@@ -181,7 +181,7 @@ describe('ProfileScreen', () => {
     const empty: PlayerStats = {
       ...(await fakeStats()),
       total: none,
-      modes: { express: none, flip: none, standard: none, pileup: none },
+      modes: { express: none, flip: none, standard: none, pileup: none, dozen: none },
       winRate: null,
       streak: null,
       longestWinStreak: 0,

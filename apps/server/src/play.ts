@@ -11,6 +11,7 @@ import {
 } from '@milestones/engine';
 import type { Intent } from '@milestones/protocol';
 
+import { dozenGame } from './play/dozen.js';
 import type { AnyEvent, Engine, MoveError, ServerGame } from './play/engine.js';
 import { milestonesGame } from './play/milestones.js';
 import { pileUpGame } from './play/pileup.js';
@@ -23,6 +24,7 @@ export { activeSeats } from './play/seats.js';
 export const SERVER_GAMES: Record<GameId, ServerGame> = {
   milestones: milestonesGame,
   pileup: pileUpGame,
+  dozen: dozenGame,
 };
 
 export const serverGameOf = (mode: ModeId): ServerGame => SERVER_GAMES[gameOf(mode).id];

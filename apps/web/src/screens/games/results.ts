@@ -17,4 +17,7 @@ export const GAME_RESULTS: Record<GameId, GameResults> = {
     milestoneTotal: () => null,
     Hands: HandPoints,
   },
+  dozen: {
+    milestoneTotal: () => null,
+  },
 };
