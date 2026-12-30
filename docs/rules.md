@@ -459,6 +459,47 @@ one in your hand, go to the bottom of the draw pile. If you closed the hand, the
 others still get their last turn, nothing is doubled and the next seat starts
 the next hand. The last player left wins.
 
+## Step-up
+
+Step-up (`stepup`) has its own deck and rules; the sections above do not apply
+to it. Get rid of your own pile first.
+
+**Cards** (160): three each of 1 to 12 in each of the four colors, and 16 Wild.
+The colors have no rule.
+
+**Setup**: 2 to 6 players get an own pile of 20 cards each, or 15 with 5 or 6
+players. It lies face down with the top card face up. Nobody knows the order,
+also not the owner. The other cards are the draw pile. The first player is
+chosen by lot.
+
+**Your turn** (60 seconds): your hand is filled up to 5 cards. Then play as many
+cards as you like on the 4 shared building piles. A pile starts with a 1 and
+each next card is one higher. You can play a card from your hand, the top of
+your own pile or the top of one of your discard piles. A Wild is the number that
+is needed. When you play the top of your own pile, the next card turns up. When
+your hand is empty, it is filled up to 5 again and you go on.
+
+**Ending the turn**: put one card of your hand on one of your 4 discard piles.
+You can always do this, also when more cards would fit, and also with a Wild.
+Everybody can see all cards of all discard piles.
+
+**Full piles**: a building pile with 12 cards is put aside. When the draw pile
+is empty, the cards that were put aside are shuffled into a new draw pile. When
+there is nothing to draw, you get as many cards as there are. With an empty hand
+you can end your turn without a discard. When no card fits, the turn ends by
+itself.
+
+**Winning**: play the last card of your own pile and you win at once. There are
+no points. When every player in a row could neither draw nor play a card, the
+player with the fewest cards in their own pile wins. A tie goes to the player
+with fewer turns, then by lot.
+
+**Race**: the short game, with an own pile of 10 cards.
+
+**Leaving**: with two players the other one wins. In a group your hand, own pile
+and discard piles are shuffled and go to the bottom of the draw pile. The last
+player left wins.
+
 ## Turn timer
 
 In a live game a turn has 60 seconds, in every mode. When they are over,

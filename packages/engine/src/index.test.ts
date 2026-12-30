@@ -103,6 +103,23 @@ describe('the package entry point', () => {
       'allDozenCardIds',
       'simulateDozenGame',
       'chooseDozenAction',
+      'STEPUP_TOP_NUMBER',
+      'STEPUP_HAND_SIZE',
+      'STEPUP_MAX_PLAYERS',
+      'STEPUP_TURN_SECONDS',
+      'STEPUP_BUILD_PILES',
+      'STEPUP_DISCARD_PILES',
+      'STEPUP_PILE_SIZE',
+      'STEPUP_BIG_TABLE_PILE_SIZE',
+      'STEPUP_RACE_PILE_SIZE',
+      'createStepupDeck',
+      'newStepupGame',
+      'applyStepupAction',
+      'applyStepupForfeit',
+      'stepupViewFor',
+      'stepupActiveSeats',
+      'allStepupCardIds',
+      'simulateStepupGame',
     ] as const;
     expect(Object.keys(engine).sort()).toEqual([...documented].sort());
   });
