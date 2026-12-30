@@ -84,6 +84,21 @@ const LONG_NAMES = [
   'Bartholomeus Janssen',
 ];
 
+function handEnd(others: number): DozenTableView {
+  const rows = [grid(0), ...players(others).map((player) => player.grid)].map((each, seat) => {
+    const open = each.map((slot, place) =>
+      slot === 'down' ? card(((seat + place) % 3) - 2) : slot,
+    );
+    const sum = open.reduce((total, slot) => total + (slot && slot !== 'down' ? slot.value : 0), 0);
+    const points = seat === 1 ? sum * 2 : sum;
+    return { grid: open, points, total: points + 31, turned: each.map((slot) => slot === 'down') };
+  });
+  return scene(others, {
+    closer: 1,
+    handSummary: { handNumber: 1, closer: 1, doubled: true, starter: 1, rows },
+  });
+}
+
 function crowded(): DozenTableView {
   const opponents = players(5).map((player, index) => ({ ...player, name: LONG_NAMES[index]! }));
   return scene(5, {
@@ -108,6 +123,8 @@ export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
   sixrecap: () => scene(5, SIX_RECAP),
   sixclosed: () => scene(5, { ...HELD, closer: 1, lastTurns: [0] }),
   sixcrowded: crowded,
+  end: () => handEnd(1),
+  sixend: () => handEnd(5),
 };
 
 export function createFakeDozenClient(id: string): DozenClient {

@@ -389,11 +389,44 @@
   font-size: 20px;
 }
 
+/* The sheet after a hand: the players scroll, Next hand stays below them. */
+.handSheet > .endPlayers {
+  display: grid;
+  flex-shrink: 1;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  align-content: start;
+  min-height: 120px;
+  overflow-y: auto;
+}
+
+.handSheet button {
+  flex-shrink: 0;
+}
+
+.endPlayers > .endPlayer {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
 .endGrid {
   display: grid;
-  grid-template-columns: repeat(4, 34px);
-  grid-auto-rows: 42px;
-  gap: 4px;
+  order: -1;
+  flex-shrink: 0;
+  grid-template-columns: repeat(4, 24px);
+  grid-auto-rows: 30px;
+  gap: 3px;
+}
+
+.endInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .doubled {
@@ -424,6 +457,14 @@
 
   .players.many {
     width: 100%;
+  }
+
+  .handSheet {
+    --dialog-width: 640px;
+  }
+
+  .handSheet:has(.endPlayer:nth-child(3)) {
+    --dialog-width: 940px;
   }
 
   .miniGrid {

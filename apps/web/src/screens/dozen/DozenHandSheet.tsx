@@ -48,7 +48,7 @@ export function DozenHandSheet(props: {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`${styles.sheet} ${dialog.sheet}`}
+        className={`${styles.sheet} ${dialog.sheet} ${tableStyles.handSheet}`}
         onKeyDown={sheet.onKeyDown}
       >
         <header className={styles.header}>
@@ -65,56 +65,58 @@ export function DozenHandSheet(props: {
             ? 'The lowest sum wins.'
             : `Fewer points is better. The game ends at ${DOZEN_TARGET_POINTS}.`}
         </p>
-        <ul className={styles.players}>
+        <ul className={`${styles.players} ${tableStyles.endPlayers}`}>
           {summary.rows.map((row, seat) => {
             const name = nameOf(seat);
             const sum = row.grid.reduce((total, card) => total + (card?.value ?? 0), 0);
             const doubled = summary.doubled && seat === closer;
             return (
-              <li key={seat} className={styles.player}>
-                <span className={styles.name}>
-                  {name}
-                  {seat === closer && ' · closed the hand'}
-                  {row.out && ' · Out'}
-                </span>
-                {!row.out && (
-                  <>
-                    <div className={tableStyles.endGrid}>
-                      {row.grid.map((card, place) => (
-                        <span
-                          key={place}
-                          className={tableStyles.cell}
-                          role="img"
-                          aria-label={`${name}, ${slotPlace(place)}: ${slotWord(card)}`}
-                          data-reveal={card && row.turned[place] ? seat : undefined}
-                        >
-                          <DozenCardFace slot={card} />
-                        </span>
-                      ))}
-                    </div>
+              <li key={seat} className={`${styles.player} ${tableStyles.endPlayer}`}>
+                <div className={tableStyles.endInfo}>
+                  <span className={styles.name}>
+                    {name}
+                    {seat === closer && ' · closed the hand'}
+                    {row.out && ' · Out'}
+                  </span>
+                  {!row.out && (
                     <span>
                       Sum {sum}
                       {doubled && (
                         <strong className={tableStyles.doubled}> · Doubled: {row.points}</strong>
                       )}
                     </span>
-                  </>
-                )}
-                {!view.race && (
-                  <>
-                    <span>
-                      {row.points > 0 && '+'}
-                      <CountUp to={row.points} /> points ·{' '}
-                      <CountUp to={row.total} from={row.total - row.points} /> of{' '}
-                      {DOZEN_TARGET_POINTS}
-                    </span>
-                    <progress
-                      className={tableStyles.bar}
-                      aria-label={`${name}: ${row.total} of ${DOZEN_TARGET_POINTS} points, fewer is better`}
-                      max={DOZEN_TARGET_POINTS}
-                      value={Math.max(0, row.total)}
-                    />
-                  </>
+                  )}
+                  {!view.race && (
+                    <>
+                      <span>
+                        {row.points > 0 && '+'}
+                        <CountUp to={row.points} /> points ·{' '}
+                        <CountUp to={row.total} from={row.total - row.points} /> of{' '}
+                        {DOZEN_TARGET_POINTS}
+                      </span>
+                      <progress
+                        className={tableStyles.bar}
+                        aria-label={`${name}: ${row.total} of ${DOZEN_TARGET_POINTS} points, fewer is better`}
+                        max={DOZEN_TARGET_POINTS}
+                        value={Math.max(0, row.total)}
+                      />
+                    </>
+                  )}
+                </div>
+                {!row.out && (
+                  <div className={tableStyles.endGrid}>
+                    {row.grid.map((card, place) => (
+                      <span
+                        key={place}
+                        className={tableStyles.cell}
+                        role="img"
+                        aria-label={`${name}, ${slotPlace(place)}: ${slotWord(card)}`}
+                        data-reveal={card && row.turned[place] ? seat : undefined}
+                      >
+                        <DozenCardFace slot={card} small />
+                      </span>
+                    ))}
+                  </div>
                 )}
               </li>
             );
