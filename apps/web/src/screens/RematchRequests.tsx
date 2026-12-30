@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
-import type { ModeId } from '@milestones/engine';
+import type { ListedModeId } from '@milestones/engine';
 import type { MyGames, Pace } from '@milestones/protocol';
 
 import { MAX_OPEN_GAMES, TOO_MANY_GAMES } from '../data/friendGame';
@@ -39,7 +39,7 @@ function refusal(result: Extract<AcceptResult, { ok: false }>, opponent: string)
 function Request(props: {
   text: string;
   /** The mode of the game; a friend request has none. */
-  mode?: ModeId;
+  mode?: ListedModeId;
   race?: boolean | undefined;
   /** The pace of an invite, or of a rematch over several days. */
   pace?: Pace;

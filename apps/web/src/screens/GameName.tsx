@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 
-import type { ModeId } from '@milestones/engine';
+import type { ListedModeId } from '@milestones/engine';
 import { PACE_TEXT, versionTitle } from '@milestones/protocol';
 
 import styles from './GameName.module.css';
@@ -37,7 +37,7 @@ export function GameName({
   anytime,
   short,
 }: {
-  mode: ModeId;
+  mode: ListedModeId;
   race?: boolean | undefined;
   anytime: boolean;
   short?: boolean;

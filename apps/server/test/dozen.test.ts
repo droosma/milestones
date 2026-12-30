@@ -20,7 +20,7 @@ import {
 import { bot, playBot } from '../src/bot.js';
 import { BOT_DELAY_MS } from '../src/clock.js';
 import { replay } from '../src/replay.js';
-import { type StoredGame, getGame, getRoom, listEvents } from '../src/storage.js';
+import { type StoredGame, getGame, getRoom, listEvents, putGame } from '../src/storage.js';
 import { ORIGIN, START, type SignedIn, connectAs, setClock, signIn } from './helpers.js';
 import { saveRows, statsGame } from './statsGames.js';
 
@@ -301,6 +301,31 @@ describe('a running game of Blind Dozen', () => {
     expect(after.current).not.toBe(state.current);
     await expectReplay(gameId);
   });
+
+  it('places who left a group last, whatever their points', async () => {
+    const table = await seated(['Ana', 'Bo', 'Cy'], { seats: 3, race: true });
+    const dealt = (await stored(table.gameId)).state;
+    const leaver = dealt.current;
+    await runInDurableObject(stubOf(table.gameId), async (_room, { storage }) => {
+      const game = (await getGame(storage))!;
+      const state = game.state as DozenState;
+      state.players[leaver]!.points = -100;
+      await putGame(storage, game);
+    });
+    await move(table.clients, leaver, { type: 'resign' });
+    delete table.clients[leaver];
+    let state = (await stored(table.gameId)).state;
+    while (state.status !== 'finished') {
+      await move(table.clients, state.current, moveOf(state, state.current));
+      state = (await stored(table.gameId)).state;
+    }
+
+    const over = await until(Object.values(table.clients)[0]!, 'gameOver');
+
+    const points = state.players.map((player) => player.points);
+    expect(points[leaver]).toBeLessThan(Math.min(...points.filter((_, seat) => seat !== leaver)));
+    expect(over.places![leaver]).toBe(3);
+  }, 120_000);
 
   it('has turns of days, and the moves of the others without hidden cards', async () => {
     const { gameId, players, clients } = await seated(['Ana', 'Bo', 'Cy'], {

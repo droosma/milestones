@@ -2,7 +2,7 @@
 // what this browser remembers of the invites it sent, so that the waiting page
 // says whom it waits for.
 
-import type { ModeId } from '@milestones/engine';
+import type { ListedModeId, ModeId } from '@milestones/engine';
 import { AlreadyInvited, type Pace } from '@milestones/protocol';
 
 import { apiFetch, isSignedOut } from './api';
@@ -78,7 +78,7 @@ export type SentInvite = {
   gameId: string;
   friendshipId: string;
   name: string;
-  mode: ModeId;
+  mode: ListedModeId;
   endsAt: number;
   /** Absent in what an earlier version stored: a live invite. */
   pace?: Pace;

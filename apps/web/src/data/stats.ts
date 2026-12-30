@@ -1,7 +1,7 @@
 // The stats and the games of the signed-in player: the client seam, its real and
 // fake implementations, and the hooks that load them for a screen.
 
-import type { ModeId } from '@milestones/engine';
+import type { ListedModeId, ModeId } from '@milestones/engine';
 import { createContext, createElement, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -72,8 +72,8 @@ export interface StatsClient {
   endInvite(gameId: string): Promise<EndInviteResult>;
   friends(): Promise<MyFriends | null>; // as `games()`
   /** Searches for a stranger to play an Anytime game. */
-  search(mode: ModeId, race?: boolean): Promise<SearchResult>;
-  stopSearch(mode: ModeId, race?: boolean): Promise<StopSearchResult>;
+  search(mode: ListedModeId, race?: boolean): Promise<SearchResult>;
+  stopSearch(mode: ListedModeId, race?: boolean): Promise<StopSearchResult>;
   /** Blocks the other player of a game. */
   block(gameId: string, seat?: number): Promise<BlockResult>;
   blocks(): Promise<MyBlocks | null>; // as `games()`

@@ -56,6 +56,9 @@ export function computeStats(all: readonly StatsRow[]): PlayerStats {
   const modes = Object.fromEntries(
     MODE_IDS.map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
+  if (modes.dozen.games === 0) {
+    delete (modes as Partial<PlayerStats['modes']>).dozen;
+  }
 
   // A cast, or TypeScript narrows the start value to `null` in the loop.
   let streak = null as PlayerStats['streak'];

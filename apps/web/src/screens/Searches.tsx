@@ -7,7 +7,7 @@ import { rememberFound } from '../data/found';
 import { usePlayer } from '../data/player';
 import { type Followed, followSearches, forgetSearch, writeSearches } from '../data/search';
 import { type Loaded, useStatsClient } from '../data/stats';
-import { navigate } from '../router';
+import { isModeId, navigate } from '../router';
 import { GameName } from './GameName';
 import { modeName } from './modes';
 import styles from './Searches.module.css';
@@ -127,35 +127,41 @@ export function Searches({
           </button>
         </Row>
       ))}
-      {followed.missed.filter(shown).map((item) => (
-        <Row
-          key={idOf(item)}
-          text={`Nobody wanted to play ${modeName(item.mode, item.race)} this week. Search again?`}
-        >
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={searching}
-            onClick={() => {
-              void search(item.mode, item.race === true, onChanged);
-            }}
+      {followed.missed.filter(shown).map((item) => {
+        const { mode } = item;
+        const known = isModeId(mode);
+        return (
+          <Row
+            key={idOf(item)}
+            text={`Nobody wanted to play ${modeName(mode, item.race)} this week.${known ? ' Search again?' : ''}`}
           >
-            Search again
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            disabled={searching}
-            onClick={() => {
-              end(item);
-              // Home lays itself out by the searches it remembers.
-              onChanged();
-            }}
-          >
-            No thanks
-          </button>
-        </Row>
-      ))}
+            {known && (
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={searching}
+                onClick={() => {
+                  void search(mode, item.race === true, onChanged);
+                }}
+              >
+                Search again
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.button}
+              disabled={searching}
+              onClick={() => {
+                end(item);
+                // Home lays itself out by the searches it remembers.
+                onChanged();
+              }}
+            >
+              No thanks
+            </button>
+          </Row>
+        );
+      })}
       {failed && <p className={styles.message}>Could not stop the search. Try again.</p>}
       {message !== null && <p className={styles.message}>{message}</p>}
     </div>

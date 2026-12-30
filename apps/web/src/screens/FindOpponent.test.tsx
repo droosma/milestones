@@ -294,6 +294,13 @@ describe('Find an opponent', () => {
     expect(text()).not.toContain('Nobody wanted');
   });
 
+  it('does not offer to search again for a mode that it does not know', async () => {
+    rememberSearch(await playerId(), { mode: 'later', endsAt: Date.now() - 1 });
+    await show(<HomeScreen />, server().client);
+    expect(await screen.findByText('Nobody wanted to play New game this week.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Search again' })).toBeNull();
+  });
+
   it('names a found opponent who deleted the account', async () => {
     rememberSearch(await playerId(), { mode: 'express', endsAt: Date.now() + SEARCH_TTL_MS - 60 });
     const open = [{ ...FOUND, opponent: null, openedAt: Date.now() + 1 }];

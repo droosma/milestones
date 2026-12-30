@@ -4,6 +4,8 @@ import { type ProfileId, PROFILES, getProfile } from './profiles.js';
 
 export type ModeId = ProfileId | 'pileup' | 'dozen';
 
+export type ListedModeId = ModeId | (string & {});
+
 export const MODE_IDS: readonly ModeId[] = [
   ...(Object.keys(PROFILES) as ProfileId[]),
   'pileup',
@@ -28,8 +30,10 @@ export const GAMES: readonly Game[] = (Object.keys(GAME_MODES) as GameId[]).map(
   ...(UNRELEASED.has(id) && { unreleased: true as const }),
 }));
 
-export function gameOf(mode: ModeId): Game {
-  return GAMES.find((game) => game.modes.includes(mode))!;
+export function gameOf(mode: ModeId): Game;
+export function gameOf(mode: ListedModeId): Game | undefined;
+export function gameOf(mode: ListedModeId): Game | undefined {
+  return GAMES.find((game) => (game.modes as readonly ListedModeId[]).includes(mode));
 }
 
 type ModeLimits = { maxPlayers: number; turnSeconds: number };

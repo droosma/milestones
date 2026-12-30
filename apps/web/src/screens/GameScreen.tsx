@@ -31,7 +31,7 @@ import { type Loaded, useMyGames } from '../data/stats';
 import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { usePileMotion } from '../motion/usePileMotion';
-import { formatRoute, navigate, redirect } from '../router';
+import { formatRoute, navigate, redirect, isModeId } from '../router';
 import { useGameSounds, usePileSounds } from '../sound/useGameSounds';
 import { ConnectionNotice } from './ConnectionNotice';
 import { EndGameButton } from './EndGameButton';
@@ -364,7 +364,7 @@ function Waiting(props: {
       gameId: props.gameId,
       ...((mode !== undefined || race) && {
         words: {
-          ...(mode && { mode }),
+          ...(mode && isModeId(mode) && { mode }),
           pace: relaxed ? 'relaxed' : 'live',
           ...(race && { race: true as const }),
         },
@@ -568,6 +568,7 @@ function InviteOver({
   refusal: string;
   invites: JSX.Element;
 }): JSX.Element {
+  const { mode } = sent;
   const { invite, busy, message } = useInvite();
   // Decided once, when the refusal arrives: the time goes on after it.
   const [declined] = useState(
@@ -589,21 +590,23 @@ function InviteOver({
           {message}
         </p>
       )}
-      <button
-        type="button"
-        className={styles.copyButton}
-        disabled={busy}
-        onClick={() => {
-          void invite(
-            { id: sent.friendshipId, name: sent.name },
-            sent.mode,
-            sent.pace ?? 'live',
-            sent.race,
-          );
-        }}
-      >
-        Invite {sent.name} again
-      </button>
+      {isModeId(mode) && (
+        <button
+          type="button"
+          className={styles.copyButton}
+          disabled={busy}
+          onClick={() => {
+            void invite(
+              { id: sent.friendshipId, name: sent.name },
+              mode,
+              sent.pace ?? 'live',
+              sent.race,
+            );
+          }}
+        >
+          Invite {sent.name} again
+        </button>
+      )}
       <HomeButton />
     </div>
   );
