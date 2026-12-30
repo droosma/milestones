@@ -4,6 +4,8 @@ for (const [width, height] of [
   [320, 568],
   [360, 640],
   [390, 844],
+  [1024, 640],
+  [1366, 640],
   [1366, 768],
 ] as const) {
   for (const scene of ['six', 'sixheld', 'sixwaiting']) {
@@ -41,6 +43,11 @@ for (const [width, height] of [
         });
       });
       expect(overlaps).toEqual([]);
+      const scrolls = await end.evaluate((button) => {
+        const screen = button.parentElement!.parentElement!;
+        return screen.scrollHeight - screen.clientHeight;
+      });
+      expect(scrolls).toBeLessThanOrEqual(0);
     });
   }
 }

@@ -524,3 +524,10 @@
     height: 124px;
   }
 }
+
+@media (min-width: 900px) and (min-height: 640px) and (max-height: 649.98px) {
+  .screen {
+    gap: 2px;
+    padding-block: 4px 8px;
+  }
+}
