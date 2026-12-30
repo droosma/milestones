@@ -75,6 +75,29 @@ describe('Blind Dozen on Home', () => {
     expect(screen.getAllByRole('combobox', { name: 'Bots:' })).toHaveLength(1);
   });
 
+  it.each([
+    { layout: 'phone', width: 390, pinned: true },
+    { layout: 'wide', width: 1366, pinned: false },
+  ])(
+    'shows a failed start with the pinned buttons on a $layout window: $pinned',
+    async ({ width, pinned }) => {
+      vi.stubGlobal('innerWidth', width);
+      localStorage.setItem('milestones.botLevel', 'normal');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(null, { status: 500 })),
+      );
+      await pickDozen();
+
+      await press('Play the bot');
+
+      const start = screen.getByRole('button', { name: 'Play the bot' }).parentElement!;
+      const block = start.parentElement!;
+      expect(block.contains(screen.getByRole('alert'))).toBe(pinned);
+      expect(block.parentElement!.parentElement!.hasAttribute('data-pins-tabs')).toBe(pinned);
+    },
+  );
+
   it('is asked for against one bot and against five', async () => {
     localStorage.setItem('milestones.botLevel', 'normal');
     await pickDozen();
