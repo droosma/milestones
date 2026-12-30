@@ -18,6 +18,7 @@ A task changes only the file of its part.
 - [web/hand.md](web/hand.md): the hand, dragging and the lay-down sheet.
 - [web/pileup.md](web/pileup.md): Pile-up: starting a game, the rules and the table.
 - [web/dozen.md](web/dozen.md): Blind Dozen: starting a game, the rules and the table.
+- [web/stepup.md](web/stepup.md): the table of Step-up.
 - [web/motion.md](web/motion.md): card motion, celebrations and sounds.
 - [web/result.md](web/result.md): the result screen.
 - [web/groups.md](web/groups.md): games of 3 players or more: making one, the waiting room, names and playing again.

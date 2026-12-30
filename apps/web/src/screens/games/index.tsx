@@ -5,6 +5,7 @@ import type { DozenTableView } from '../../data/dozenGame';
 import type { TableView } from '../../data/game';
 import type { PileTableView } from '../../data/pileGame';
 import type { ServerGameClient } from '../../data/serverGame';
+import type { StepupTableView } from '../../data/stepupGame';
 import type { SceneGame } from '../../gameRoutes';
 import { DozenCards } from '../dozen/DozenCards';
 import { DozenPreview } from '../dozen/DozenPreview';
@@ -18,10 +19,12 @@ import { PilePreview } from '../pileup/PilePreview';
 import { PileRulesScreen } from '../pileup/PileRules';
 import { PileRunningTable } from '../pileup/PileRunningTable';
 import { MilestoneRulesScreen } from '../rules/MilestoneRules';
+import { StepupPreview } from '../stepup/StepupPreview';
+import { StepupRunningTable } from '../stepup/StepupRunningTable';
 
 export type RunningTableProps = {
   client: ServerGameClient;
-  view: TableView | PileTableView | DozenTableView;
+  view: TableView | PileTableView | DozenTableView | StepupTableView;
   tableRef: Ref<HTMLDivElement>;
   before: ReactNode;
   after: ReactNode;
@@ -50,7 +53,7 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
     Cards: DozenCards,
   },
   stepup: {
-    Table: NewGame,
+    Table: StepupRunningTable,
     Rules: NewGame,
     Cards: () => <></>,
   },
@@ -59,4 +62,5 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
 export const PREVIEW_TABLES: Record<SceneGame, (props: { scene: string }) => JSX.Element> = {
   pileup: PilePreview,
   dozen: DozenPreview,
+  stepup: StepupPreview,
 };

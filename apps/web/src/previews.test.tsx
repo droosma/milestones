@@ -18,6 +18,7 @@ const PREVIEW_HASHES = [
   '#/cards',
   '#/pileup?scene=turn',
   '#/dozen?scene=turn',
+  '#/stepup?scene=turn',
 ];
 
 function renderApp(hash: string): void {

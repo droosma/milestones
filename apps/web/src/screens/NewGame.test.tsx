@@ -1,4 +1,4 @@
-import { dozenViewFor, newDozenGame, newStepupGame, stepupViewFor } from '@milestones/engine';
+import { dozenViewFor, newDozenGame } from '@milestones/engine';
 import { modeTitle, MyGames, PlayerStats, type ServerMessage } from '@milestones/protocol';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,11 +57,6 @@ afterEach(() => {
 });
 
 describe('a game that this page cannot draw', () => {
-  it('asks to reload for Step-up', async () => {
-    await open(joined, state(stepupViewFor(newStepupGame('seed'), 0)));
-    expect(reload()).not.toBeNull();
-  });
-
   it('asks to reload for the state of a mode it does not know', async () => {
     await open(joined, state({ ...dozen, profileId: 'later' }));
     expect(reload()).not.toBeNull();

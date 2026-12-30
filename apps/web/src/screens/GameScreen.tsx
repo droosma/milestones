@@ -11,6 +11,7 @@ import { type TableView, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
 import type { DozenTableView } from '../data/dozenGame';
 import type { PileTableView } from '../data/pileGame';
+import type { StepupTableView } from '../data/stepupGame';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
 import { closeTurnNotification } from '../data/push';
@@ -88,7 +89,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const { client, gameId } = props;
   const view = useSyncExternalStore(
     client.subscribe,
-    (): TableView | PileTableView | DozenTableView => client.shown().view(),
+    (): TableView | PileTableView | DozenTableView | StepupTableView => client.shown().view(),
   );
   const newer = useSyncExternalStore(client.subscribe, client.newGame);
   const shown = client.shown();
@@ -235,7 +236,7 @@ function Opening({ children }: { children?: ReactNode }): JSX.Element {
 function RunningGame(props: {
   gameId: string;
   client: ServerGameClient;
-  view: TableView | PileTableView | DozenTableView;
+  view: TableView | PileTableView | DozenTableView | StepupTableView;
   tableRef: Ref<HTMLDivElement>;
 }): JSX.Element {
   const { view } = props;
