@@ -262,6 +262,13 @@ type GameTable = {
   changed(): void;
 };
 
+const NO_TABLE: GameTable = {
+  state: () => {},
+  events: () => {},
+  gameOver: () => {},
+  changed: () => {},
+};
+
 /** The table of the milestone modes over the connection `link`. */
 function milestoneTable(link: GameConnection, gameId: string, playerId: string, name: string) {
   const progress = () => link.kept<Progress>();
