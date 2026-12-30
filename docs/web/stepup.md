@@ -45,10 +45,14 @@ A lower window has smaller cards. A wide window has larger cards.
   an empty hand **End turn** ends it at once. The turn does not end by itself
   when nothing fits.
 - A card of the hand or of the own pile can also be dragged to a building pile.
-  A card of the hand can be dragged to a discard pile.
+  A card of the hand can be dragged to a discard pile. A drop outside a target
+  lets go of the card.
+- In **End turn** mode each card of the hand has the gold edge, and the own pile
+  and discard piles do not.
 
 The tab keeps the selected card and **End turn** over a reload or a lost
-connection. Without a connection the controls that move a card are disabled.
+connection. Without a connection the controls that move a card are disabled and
+the table says so.
 
 ## End of a game
 
@@ -59,5 +63,5 @@ The table names the winner and offers Home. The result page is a later task.
 `#/stepup?scene=<id>` shows a made-up table, for development only. The scenes
 are `turn`, `held` and `waiting` for two players, and `six`, `sixheld` and
 `sixwaiting` for six. No control does anything in a preview.
-`e2e/stepup-layout.spec.ts` checks the scenes of six at 320 x 568, 360 x 640 and
-1366 x 768.
+`e2e/stepup-layout.spec.ts` checks the scenes of six at 320 x 568, 360 x 640,
+390 x 844 and 1366 x 768.

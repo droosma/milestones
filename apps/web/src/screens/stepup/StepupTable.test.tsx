@@ -226,7 +226,7 @@ describe('the moves by tap', () => {
     expect(enabled()).toEqual([]);
     expect(moves()).toEqual([]);
     await tap('End turn');
-    await tap('teal 8');
+    await tap('teal 8, can be used');
     await tap('Discard on your pile 1, teal 4 on top, covered teal 5');
     expect(moves()).toEqual([{ type: 'endTurn', cardId: 2, pile: 0 }]);
   });
@@ -258,20 +258,64 @@ describe('the moves by tap', () => {
     ],
   ])('drags a card to %s', async (_, card, place, sent) => {
     open();
-    vi.useFakeTimers();
-    try {
-      pointer('pointerDown', button(card), 0);
-      pointer('pointerMove', window, 30);
-      const target = button(place);
-      document.elementFromPoint = () => target;
-      pointer('pointerUp', window, 30);
-      await act(() => vi.runAllTimersAsync());
-    } finally {
-      vi.useRealTimers();
-    }
+    await dragTo(card, place);
     expect(moves()).toEqual([sent]);
   });
+
+  it('plays with one tap after a card was dragged to a building pile', async () => {
+    open();
+    await dragTo('teal 4, can be used', /^Building pile 1/);
+    show(stepup());
+    expect(button('End turn').getAttribute('aria-pressed')).toBe('false');
+    await tap(/^Your own pile/);
+    expect(moves()).toEqual([
+      { type: 'build', from: { kind: 'hand', cardId: 1 }, onto: 0 },
+      { type: 'build', from: { kind: 'own' }, onto: 1 },
+    ]);
+  });
+
+  it('leaves End turn mode when a card that was selected there is played', async () => {
+    open();
+    await tap('End turn');
+    await tap('teal 4, can be used');
+    await tap(/^Building pile 1/);
+    show(stepup());
+    expect(button('End turn').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it.each(['teal 4, can be used', 'teal 8'])(
+    'lets go of %s when it is dropped outside a target',
+    async (card) => {
+      open();
+      await dragTo(card, null);
+      expect(moves()).toEqual([]);
+      expect(button('End turn').getAttribute('aria-pressed')).toBe('false');
+      expect(button(card).getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByText('Your turn: tap a gold card')).toBeDefined();
+    },
+  );
+
+  it('does not drag the own pile when its top card fits nowhere', () => {
+    open(stepup({ fits: [] }));
+    pointer('pointerDown', button(/^Your own pile/), 0);
+    pointer('pointerMove', window, 30);
+    expect(screen.getByText('Nothing fits: tap End turn')).toBeDefined();
+  });
 });
+
+async function dragTo(card: string, place: RegExp | null): Promise<void> {
+  vi.useFakeTimers();
+  try {
+    pointer('pointerDown', button(card), 0);
+    pointer('pointerMove', window, 30);
+    const target = place === null ? document.body : button(place);
+    document.elementFromPoint = () => target;
+    pointer('pointerUp', window, 30);
+    await act(() => vi.runAllTimersAsync());
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 function pointer(
   type: 'pointerDown' | 'pointerMove' | 'pointerUp',
@@ -292,6 +336,19 @@ function pointer(
 }
 
 describe('what cannot be done', () => {
+  it('marks what can be discarded in End turn mode', async () => {
+    open();
+    await tap('End turn');
+    const own = button('Your own pile, teal 6 on top, 12 left');
+    expect(own.dataset.usable).toBeUndefined();
+    const hand = within(screen.getByRole('group', { name: 'Your hand' })).getAllByRole('button');
+    expect(hand).toHaveLength(HAND.length);
+    for (const card of hand) {
+      expect(card.dataset.usable).toBe('true');
+      expect(card.getAttribute('aria-label')).toMatch(/, can be used$/);
+    }
+  });
+
   it('disables everything in the turn of another', () => {
     open(stepup({ current: 1, fits: [] }));
     expect(enabled()).toEqual([]);
@@ -309,6 +366,7 @@ describe('what cannot be done', () => {
       await act(() => vi.advanceTimersByTimeAsync(1500));
       expect(enabled()).toEqual([]);
       expect(button('End turn').disabled).toBe(true);
+      expect(screen.getByText('No connection: you cannot play now')).toBeDefined();
 
       await act(() => vi.advanceTimersByTimeAsync(20_000));
       join();
@@ -326,12 +384,12 @@ describe('a reload in the middle of a turn', () => {
   it('brings back the same table', async () => {
     open();
     await tap('End turn');
-    await tap('teal 8');
+    await tap('teal 8, can be used');
     cleanup();
 
     open();
     expect(button('End turn').getAttribute('aria-pressed')).toBe('true');
-    expect(button('teal 8').getAttribute('aria-pressed')).toBe('true');
+    expect(button('teal 8, can be used').getAttribute('aria-pressed')).toBe('true');
     expect(button('Discard on your pile 2, empty').disabled).toBe(false);
   });
 
@@ -362,6 +420,14 @@ describe('the lines', () => {
     receive({ type: 'events', events: [built, { type: 'turnEnded', player: 1 }] });
     show(stepup());
     expect(screen.getByText('Mira played 2 cards, 11 left')).toBeDefined();
+  });
+
+  it('keeps the count of a turn that was already running at a join', () => {
+    mount();
+    show(stepup({ current: 1, fits: [] }), [built, built]);
+    receive({ type: 'events', events: [built] });
+    show(stepup({ current: 1, fits: [] }));
+    expect(screen.getByText('Mira played 3 cards, 11 left')).toBeDefined();
   });
 
   it('says what happened in an Anytime game', () => {
