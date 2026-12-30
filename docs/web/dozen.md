@@ -8,7 +8,7 @@ The table of Blind Dozen (`dozen`). The rules are in
 | File                      | Content                                              |
 | ------------------------- | ---------------------------------------------------- |
 | `src/data/dozenGame.ts`   | the table part over `gameConnection.ts` and its text |
-| `src/screens/dozen/`      | the table, the other players and the cards           |
+| `src/screens/dozen/`      | the table, the hand-end sheet and the cards          |
 | `src/data/dozenScenes.ts` | made-up tables for the preview route                 |
 
 `GameScreen` draws `DozenTable` for a game of Blind Dozen, by `GAME_SCREENS` of
@@ -51,10 +51,26 @@ The tab keeps the held discard card and **Discard it** over a reload or a lost
 connection. The server keeps a drawn card. Without a connection all controls are
 disabled.
 
+## End of a hand
+
+A sheet (`DozenHandSheet.tsx`) covers the table. It says who closed the hand
+and shows for each player the grid, the sum, **Doubled** with the doubled
+points where it applies, the points of the hand and the total on a bar to 100.
+The sheet says that fewer points is better. A race has no totals and no bar. A
+player who left has no grid. **Next hand**, Escape or a tap beside the sheet
+closes it. The cards that were face down turn up, one player after the other
+(see [motion](motion.md#blind-dozen)).
+
+The sheet comes back after a reload or a reconnect (`lastHandEnd`) until you
+close it. The browser keeps the closed hand in `localStorage`. After a reload
+no card turns.
+
 ## End of a game
 
-The table names the winner and offers **Home**. There is no sheet after a hand
-and no result page yet.
+The sheet of the last hand names the winner, and **See result** opens the
+[result](result.md#blind-dozen). A game that ends without a last hand, for
+example by a resign or a timeout, and a game that you open after its end go to
+the result at once.
 
 ## Preview
 

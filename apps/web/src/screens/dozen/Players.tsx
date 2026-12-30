@@ -50,6 +50,7 @@ export function Players({ view }: { view: DozenTableView }): JSX.Element {
                 <span
                   key={place}
                   className={styles.cell}
+                  data-spot={`${seat}-${place}`}
                   role="img"
                   aria-label={`${player.name}, ${slotPlace(place)}: ${slotWord(slot)}`}
                 >

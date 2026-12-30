@@ -7,6 +7,7 @@ import type { GameClient } from '../data/game';
 import type { ServerGameClient } from '../data/serverGame';
 import { guarded } from '../motion/guard';
 import { type Cue, cuesBetween, resultCues } from './cues';
+import { dozenCuesBetween } from './dozenCues';
 import { pileCuesBetween } from './pileCues';
 import { soundSwitch } from './preference';
 import { play } from './speaker';
@@ -49,6 +50,22 @@ export function usePileSounds(client: ServerGameClient): void {
       const next = pile.view();
       const ended = pile.result();
       guarded(() => sound([...pileCuesBetween(view, next), ...resultCues(result, ended)]));
+      view = next;
+      result = ended;
+    });
+  }, [client]);
+}
+
+export function useDozenSounds(client: ServerGameClient): void {
+  useEffect(() => {
+    let view = client.dozen()?.view() ?? null;
+    let result = client.dozen()?.result() ?? null;
+    return client.subscribe(() => {
+      const dozen = client.dozen();
+      if (dozen === null) return;
+      const next = dozen.view();
+      const ended = dozen.result();
+      guarded(() => sound([...dozenCuesBetween(view, next), ...resultCues(result, ended)]));
       view = next;
       result = ended;
     });

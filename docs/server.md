@@ -1184,6 +1184,8 @@ searches and notifications. `apps/server/src/play/dozen.ts` is its file.
   drawn card on its first card.
 - `gameOver.handPenalties` holds per hand the points of each seat, after the
   doubling. There is no `handWinners`.
+- `gameOver.columns` holds per seat the columns that left the game, and
+  `gameOver.handsClosed` the hands that the seat closed.
 - `gameOver.places` of a group is by points, the fewest first; who left comes
   last.
 - The [summary](#game-summary) has the hands, turn times, drops, reconnects and
@@ -1729,6 +1731,8 @@ The end of the game.
 | `endedAt`        | the time of the change that ended the game, epoch ms      |
 | `handPenalties`  | per scored hand, in play order, the penalties by seat     |
 | `handWinners`?   | in Pile-up, per hand who went out, or null                |
+| `columns`?       | in Blind Dozen, per seat the columns that left the game   |
+| `handsClosed`?   | in Blind Dozen, per seat the hands that the seat closed   |
 | `race`?          | `true`                                                    |
 | `places`?        | in a [group](#groups), the place of each seat             |
 | `left`?          | in a group, the seats that resigned or were gone without  |

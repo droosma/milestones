@@ -32,6 +32,8 @@ export function DozenCardFace(props: {
       style={color === null ? undefined : { color: INK[color] }}
       data-usable={props.usable || undefined}
       data-lifted={props.lifted || undefined}
+      data-face
+      data-value={slot !== null && slot !== 'down' ? slot.value : undefined}
       aria-hidden="true"
     >
       {color !== null && slot !== null && slot !== 'down' && (

@@ -20,6 +20,7 @@ import { TableMenu } from '../table/TableMenu';
 import { TurnTimer } from '../table/TurnTimer';
 import { useCardDrag } from '../table/useCardDrag';
 import { DozenCardFace, slotWord } from './DozenCard';
+import { DozenHandSheet } from './DozenHandSheet';
 import styles from './DozenTable.module.css';
 import { Players } from './Players';
 
@@ -47,6 +48,9 @@ export function DozenTable(props: {
         <ConnectionBanner />
         <Players view={view} />
         <Play client={props.client} view={view} after={props.after} />
+        {view.handSummary !== null && (
+          <DozenHandSheet client={props.client} view={view} summary={view.handSummary} />
+        )}
       </div>
     </TableContext.Provider>
   );
@@ -121,6 +125,7 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
               type="button"
               className={styles.pile}
               style={pileSize}
+              data-spot="draw"
               aria-label={`Draw pile, ${view.drawCount} cards left`}
               data-usable={(mine && choosing) || undefined}
               disabled={!mine || !choosing}
@@ -128,7 +133,9 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
                 if (event.detail <= 1) client.draw();
               }}
             >
-              <span className={`${styles.pileCard} ${styles.back}`}>{view.drawCount}</span>
+              <span className={`${styles.pileCard} ${styles.back}`} data-face>
+                {view.drawCount}
+              </span>
             </button>
             <span className={styles.caption}>Draw</span>
           </div>
@@ -143,6 +150,7 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
                 type="button"
                 className={`${styles.pile} ${styles.draggable}`}
                 style={pileSize}
+                data-spot="discard"
                 aria-label={
                   taken
                     ? `Put the ${view.discardTop.value} back on the discard pile`
@@ -169,6 +177,7 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
               className={`${styles.heldPlace} ${styles.draggable}`}
               style={pileSize}
               role="group"
+              data-spot="held"
               aria-label={held === null ? 'No held card' : `Held card: ${held.card.value}`}
               onPointerDown={
                 mine && held !== null ? (event) => drag(event, held.card.id) : undefined
@@ -226,7 +235,13 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
           const label = `${slotPlace(place)}: ${slotWord(slot)}`;
           if (slot === null) {
             return (
-              <span key={place} className={styles.slot} role="img" aria-label={label}>
+              <span
+                key={place}
+                className={styles.slot}
+                data-spot={`0-${place}`}
+                role="img"
+                aria-label={label}
+              >
                 <DozenCardFace slot={slot} />
               </span>
             );
@@ -237,6 +252,7 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
               key={place}
               type="button"
               className={styles.slot}
+              data-spot={`0-${place}`}
               aria-label={can ? `${label}, can be used` : label}
               data-drop={can || undefined}
               disabled={!can}

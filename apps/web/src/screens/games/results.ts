@@ -6,6 +6,8 @@ import { HandPoints } from '../pileup/HandPoints';
 
 type GameResults = {
   milestoneTotal(mode: ModeId): number | null;
+  ranked?: true;
+  racePoints?: true;
   Hands?: (props: { hands: GameResult['hands']; names: string[] }) => JSX.Element;
 };
 
@@ -19,6 +21,9 @@ export const GAME_RESULTS: Record<GameId, GameResults> = {
   },
   dozen: {
     milestoneTotal: () => null,
+    ranked: true,
+    racePoints: true,
+    Hands: HandPoints,
   },
   stepup: {
     milestoneTotal: () => null,

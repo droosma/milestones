@@ -46,6 +46,7 @@ function scene(others: number, patch: Partial<DozenTableView> = {}): DozenTableV
     winner: null,
     lastEvent: 'Mira put a 2 from the draw pile for a 9',
     joins: 1,
+    handSummary: null,
     ...patch,
   };
 }
@@ -127,5 +128,6 @@ export function createFakeDozenClient(id: string): DozenClient {
     putBack: nothing,
     discardDrawn: nothing,
     choose: nothing,
+    closeHandSummary: nothing,
   };
 }
