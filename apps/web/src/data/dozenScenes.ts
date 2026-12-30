@@ -75,6 +75,28 @@ const SIX_RECAP: Partial<DozenTableView> = {
   recap: NAMES.map((name) => `${name} put a 2 from the draw pile for a 9.`).join('\n'),
 };
 
+const LONG_NAMES = [
+  'Maximiliaan van der Berg',
+  'Annemarie Vanderstraeten',
+  'Christoffel Oosterhuis',
+  'Wilhelmina de Groot',
+  'Bartholomeus Janssen',
+];
+
+function crowded(): DozenTableView {
+  const opponents = players(5).map((player, index) => ({ ...player, name: LONG_NAMES[index]! }));
+  return scene(5, {
+    ...SIX_WAITING,
+    opponents,
+    connection: {
+      you: 'connected',
+      opponents: opponents.map((_, index) => (index === 1 ? 'reconnecting' : 'connected')),
+    },
+    deadline: 0,
+    lastEvent: `${LONG_NAMES[0]!} put a 2 from the draw pile for a 9 and cleared a column of 2`,
+  });
+}
+
 export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
   turn: () => scene(1),
   held: () => scene(1, HELD),
@@ -83,6 +105,7 @@ export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
   sixheld: () => scene(5, HELD),
   sixwaiting: () => scene(5, SIX_WAITING),
   sixrecap: () => scene(5, SIX_RECAP),
+  sixcrowded: crowded,
 };
 
 export function createFakeDozenClient(id: string): DozenClient {

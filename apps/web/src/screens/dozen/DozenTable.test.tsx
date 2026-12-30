@@ -150,6 +150,30 @@ describe('the names', () => {
   });
 });
 
+describe('the points of the others', () => {
+  it('shows none in a race', () => {
+    open(dozen({ race: true, current: 1 }));
+    const others = within(screen.getByRole('list', { name: 'Other players' }));
+    expect(others.getByRole('listitem', { name: 'Mira, playing now' })).toBeDefined();
+    expect(screen.queryByText(/\bpts\b/)).toBeNull();
+  });
+
+  it('says out instead of the points of a player who left', () => {
+    const view = dozen({}, 3);
+    open({
+      ...view,
+      players: view.players.map((player, seat) =>
+        seat === 1 ? { ...player, out: true as const } : player,
+      ),
+    });
+    const others = within(screen.getByRole('list', { name: 'Other players' }));
+    const gone = within(others.getByRole('listitem', { name: 'Mira, 10 points, out' }));
+    expect(gone.getByText('out')).toBeDefined();
+    expect(gone.queryByText('10 pts')).toBeNull();
+    expect(others.getByText('20 pts')).toBeDefined();
+  });
+});
+
 describe('the moves', () => {
   it('takes the discard card and swaps it with two taps', async () => {
     open();
@@ -188,6 +212,12 @@ describe('the moves', () => {
 
     await tap('row 1, column 1: 5, can be used');
     expect(moves().at(-1)).toEqual({ type: 'place', slot: 0 });
+  });
+
+  it('draws once on a double tap', async () => {
+    open();
+    await userEvent.dblClick(drawPile());
+    expect(moves()).toEqual([{ type: 'draw' }]);
   });
 
   it('discards the drawn card and turns up a face-down card only', async () => {
@@ -288,6 +318,38 @@ describe('what cannot be done', () => {
       show(dozen());
       expect(screen.getByRole('group', { name: 'Held card: 4' })).toBeDefined();
       expect(usable()).toHaveLength(9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('a move that did not arrive', () => {
+  it.each([
+    ['takeDiscard', dozen(), () => userEvent.click(discardPile()), 9],
+    ['place', dozen(DRAWN), () => Promise.resolve(), 9],
+    ['flip', dozen(DRAWN), () => tap('Discard it'), 6],
+  ])('is told of after a lost %s, which can be sent again', async (type, view, take, count) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      open(view);
+      await take();
+      await tap('row 1, column 2: face down, can be used');
+      expect(moves()).toEqual([{ type, slot: 1 }]);
+      act(() => {
+        socket().drop();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      join();
+      show(view);
+
+      expect(
+        screen.getByText('You are back. Your last move did not arrive, play it again.'),
+      ).toBeDefined();
+      expect(moves()).toEqual([]);
+      expect(usable()).toHaveLength(count);
+      await tap('row 1, column 2: face down, can be used');
+      expect(moves()).toEqual([{ type, slot: 1 }]);
     } finally {
       vi.useRealTimers();
     }
