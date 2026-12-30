@@ -25,6 +25,7 @@ import { closedHandStore } from './closedHand';
 import { type DozenClient, dozenTable } from './dozenGame';
 import { formatTurnTime } from './format';
 import { type PileClient, pileTable } from './pileGame';
+import { type StepupClient, stepupTable } from './stepupGame';
 import {
   type AnyEventsMessage,
   type AnyStateMessage,
@@ -187,8 +188,9 @@ export type ServerGameClient = GameClient &
     dealt(): boolean;
     pileUp(): PileClient | null;
     dozen(): DozenClient | null;
+    stepup(): StepupClient | null;
     newGame(): boolean;
-    shown(): GameClient | PileClient | DozenClient;
+    shown(): GameClient | PileClient | DozenClient | StepupClient;
   };
 
 /** Joins the game `gameId` and follows it on the table of its mode, which the
@@ -210,16 +212,18 @@ export function createServerGameClient(
       const milestones = milestoneTable(link, gameId, playerId, name);
       const pile = pileTable(link, gameId, playerId, name);
       const dozen = dozenTable(link, gameId, playerId, name);
+      const stepup = stepupTable(link, name);
       const tables: Record<GameId, GameTable> = {
         milestones: milestones as GameTable,
         pileup: pile as GameTable,
         dozen: dozen as GameTable,
-        stepup: NO_TABLE,
+        stepup: stepup as GameTable,
       };
       return {
         milestones,
         pile,
         dozen,
+        stepup,
         state(message: AnyStateMessage, previous: AnyStateMessage | null, joined: boolean) {
           game = gameOf(message.view.profileId).id;
           tables[game].state(message, previous, joined);
@@ -244,13 +248,20 @@ export function createServerGameClient(
     dozen: table.dozen.client,
     stepup: null,
   };
+  const stepupClients: Record<GameId, StepupClient | null> = {
+    milestones: null,
+    pileup: null,
+    dozen: null,
+    stepup: table.stepup.client,
+  };
   const client: ServerGameClient = {
     ...connection,
     ...table.milestones.client,
     pileUp: () => pileClients[game],
     dozen: () => dozenClients[game],
-    newGame: () => connection.unknownGame() || game === 'stepup',
-    shown: () => pileClients[game] ?? dozenClients[game] ?? client,
+    stepup: () => stepupClients[game],
+    newGame: () => connection.unknownGame(),
+    shown: () => pileClients[game] ?? dozenClients[game] ?? stepupClients[game] ?? client,
   };
   return client;
 }
@@ -260,13 +271,6 @@ type GameTable = {
   events(message: AnyEventsMessage): void;
   gameOver(message: GameOverMessage): void;
   changed(): void;
-};
-
-const NO_TABLE: GameTable = {
-  state: () => {},
-  events: () => {},
-  gameOver: () => {},
-  changed: () => {},
 };
 
 /** The table of the milestone modes over the connection `link`. */
