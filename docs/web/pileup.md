@@ -26,8 +26,7 @@ there too: "Answer a +2 or +4 with your own: the next player takes them all". It
 is on at first and stored on this device (`milestones.passOn`). The invite of
 Friends asks for the mode after the switches, so it always has **Pass on draw
 cards**, with "In Pile-up, answer a +2 or +4 with your own and the next player
-takes them all", and **Race** says "First to finish wins, no points: through all
-milestones, or in Pile-up out of cards in one hand."
+takes them all", and **Race** says what a race of the chosen game is.
 
 When it is off, each request for a new game of Pile-up sends `passOn: false`:
 against bots, by link, for a group and with invites, also from the Friends page.

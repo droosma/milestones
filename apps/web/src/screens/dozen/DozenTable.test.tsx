@@ -414,3 +414,18 @@ describe('the lines', () => {
     expect(query(/^Draw pile/)).toBeNull();
   });
 });
+
+describe('the menu of a Blind Dozen table', () => {
+  it('opens the rules over the table and closes them with Escape', async () => {
+    open();
+    await tap('Game menu');
+
+    await tap('How to play');
+    const rules = within(screen.getByRole('dialog', { name: 'How to play Blind Dozen' }));
+    expect(rules.getByRole('heading', { name: 'Doubling' })).toBeDefined();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sockets).toHaveLength(1);
+  });
+});

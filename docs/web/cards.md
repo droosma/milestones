@@ -17,7 +17,8 @@ between Express, Flip and Standard.
   sheet over the game; see [the table](table.md).
 
 `src/screens/rules/Rules.tsx` holds what Milestones and
-[Pile-up](pileup.md#rules) share: the page, the sheet and the button in the menu.
+[Pile-up](pileup.md#rules) and [Blind Dozen](dozen.md#rules) share: the page, the
+sheet and the button in the menu.
 
 ## Cards
 
@@ -25,7 +26,8 @@ The card gallery of `#/cards` (`src/screens/CardsScreen.tsx`) has a heading per
 game, with the decks of its versions below it. **Milestones** has the Classic
 deck (Standard), the Express deck (Express) and the Flip deck (Flip). The faces
 of the Express deck are those of the Classic deck, so the gallery shows them
-once. **Pile-up** has its rules and cards.
+once. **Pile-up** and **Blind Dozen** each have their rules and cards. The deck
+of Blind Dozen has numbers only: four of -2, ten of -1 and ten of each from 0 to 12.
 
 Two modules draw cards: `src/cards/Card.tsx` and `src/cards/Shapes.tsx`. The
 colors, sizes and marks follow `docs/design/Card.dc.html`. Every color is a

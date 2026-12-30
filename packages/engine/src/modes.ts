@@ -25,7 +25,7 @@ const GAME_MODES: Record<GameId, readonly ModeId[]> = {
   stepup: ['stepup'],
 };
 
-const UNRELEASED: ReadonlySet<GameId> = new Set<GameId>(['dozen', 'stepup']);
+const UNRELEASED: ReadonlySet<GameId> = new Set<GameId>(['stepup']);
 
 export const GAMES: readonly Game[] = (Object.keys(GAME_MODES) as GameId[]).map((id) => ({
   id,

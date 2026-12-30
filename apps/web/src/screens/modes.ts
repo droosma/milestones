@@ -1,4 +1,11 @@
-import { type BotLevel, type GameId, gameOf, GAMES, type ModeId } from '@milestones/engine';
+import {
+  type BotLevel,
+  DOZEN_TARGET_POINTS,
+  type GameId,
+  gameOf,
+  GAMES,
+  type ModeId,
+} from '@milestones/engine';
 import { modeTitle, TITLES } from '@milestones/protocol';
 
 import { formatRoute } from '../router';
@@ -15,7 +22,7 @@ export const MODES: Record<ModeId, Mode> = {
   flip: { description: 'Double-sided deck · flip to the wild side', length: '~25 min' },
   standard: { description: 'All 10 milestones in order', length: '~30 min' },
   pileup: { length: '~60 min' },
-  dozen: { length: '~20 min' },
+  dozen: { length: '~11 min' },
   stepup: { length: '~20 min' },
 };
 
@@ -39,9 +46,10 @@ const GAME_CARDS: Record<GameId, GameCard> = {
     raceLine: 'One hand: whoever is out of cards first wins. No points.',
   },
   dozen: {
-    line: 'Keep your twelve cards low',
-    icon: 'M4 5 H20 V19 H4 Z M4 12 H20 M9.5 5 V19 M14.5 5 V19',
-    raceLine: 'One hand: the lowest total wins.',
+    line: 'Twelve cards face down. The lowest total wins.',
+    icon: 'M3 4 H21 V20 H3 Z M3 9.3 H21 M3 14.7 H21 M7.5 4 V20 M12 4 V20 M16.5 4 V20',
+    rules: formatRoute({ screen: 'cards', mode: 'dozen' }),
+    raceLine: `One hand, not up to ${DOZEN_TARGET_POINTS} points: the lowest total wins.`,
   },
   stepup: {
     line: 'Build from 1 to 12 and empty your pile',
@@ -74,7 +82,7 @@ export const modeName = modeTitle;
 
 export const raceLine = (mode: ModeId | 'any'): string => {
   if (mode === 'any') {
-    return 'First to finish wins, no points: through all milestones, or in Pile-up out of cards in one hand.';
+    return 'First to finish wins, no points: through all milestones, or in Pile-up out of cards in one hand. In Blind Dozen the lowest total of one hand wins.';
   }
   return GAME_CARDS[gameOf(mode).id].raceLine;
 };

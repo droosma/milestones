@@ -21,6 +21,7 @@ import { TurnTimer } from '../table/TurnTimer';
 import { useCardDrag } from '../table/useCardDrag';
 import { DozenCardFace, slotWord } from './DozenCard';
 import { DozenHandSheet } from './DozenHandSheet';
+import { DozenHelp } from './DozenRules';
 import styles from './DozenTable.module.css';
 import { Players } from './Players';
 
@@ -75,6 +76,7 @@ function Header({ view }: { view: DozenTableView }): JSX.Element {
       <TableMenu
         waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
         severalDays={view.relaxed}
+        help={({ item }) => <DozenHelp itemClass={item} />}
       />
       <ConnectionNotice className={styles.headerNotice} />
     </header>

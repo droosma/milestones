@@ -1,7 +1,28 @@
 # Milestones web app: Blind Dozen
 
 The table of Blind Dozen (`dozen`). The rules are in
-[DESIGN.md](../../DESIGN.md#blind-dozen). The game is not on Home yet.
+[DESIGN.md](../../DESIGN.md#blind-dozen).
+
+## Starting a game
+
+Blind Dozen is a game with one version, so its title is "Blind Dozen" alone.
+[Home](finding.md#home) gives it a card of its own, after Pile-up, for 2 to 6
+players and against 1 to 5 bots. It can be played with friends, by link, in a
+group and with a stranger, live and Anytime. While the card is open, **Race** says
+"One hand, not up to 100 points: the lowest total wins."
+
+The length on Home, about 11 minutes, comes from 400 simulated games of two
+Normal bots: a game to 100 points takes about 110 turns, at the 6 seconds per
+turn that the 12 minutes of Express stand for. A race takes about 30 turns.
+
+## Rules
+
+`src/screens/dozen/DozenRules.tsx` holds **How to play** and the deck, from -2 to
+12 with the number of cards of each. The page and the sheet are
+[shared](cards.md#how-to-play). While the card of Blind Dozen is open, Home links
+to the rules page, `#/cards?mode=dozen`, which exists in a production build too.
+**How to play** in the menu of the table opens the rules in a sheet over the
+game. The preview gallery `#/cards` has the same section.
 
 ## Parts
 

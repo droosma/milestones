@@ -1,12 +1,11 @@
 import { maxPlayersOf, type ModeId, PILE_MAX_PLAYERS } from '@milestones/engine';
-import type { MyFriends, MyGames, ServerMessage } from '@milestones/protocol';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ServerMessage } from '@milestones/protocol';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AccountProvider, createFakeAccountClient } from '../data/account';
+import { createFakeAccountClient } from '../data/account';
 import { sendInvite } from '../data/invite';
-import { createFakePlayerClient, PlayerProvider, usePlayer } from '../data/player';
-import { createFakeStatsClient, type StatsClient, StatsProvider } from '../data/stats';
+import { type StatsClient } from '../data/stats';
 import { FakeSocket } from '../data/test-socket';
 import { formatRoute, parseRoute } from '../router';
 import { FriendsScreen } from './FriendsScreen';
@@ -14,31 +13,11 @@ import { GameScreen } from './GameScreen';
 import { HomeScreen } from './HomeScreen';
 import { InvitedScreen } from './InvitedScreen';
 import { PileRulesScreen } from './pileup/PileRules';
+import { client, pass, press, show } from './test-home';
 
 const PLAYER = createFakeAccountClient().me().id;
 const NOTE = 'Draw cards cannot be passed on';
 const STRANGERS = 'Against strangers draw cards can be passed on';
-
-const NONE: MyGames = {
-  open: [],
-  finished: [],
-  rematches: [],
-  friendRequests: [],
-  invites: [],
-  searches: [],
-};
-
-const FRIENDS: MyFriends = {
-  friends: ['Ben', 'Mia'].map((name, index) => ({ id: `f${index}`, name })),
-  requests: [],
-};
-
-const client = (overrides: Partial<StatsClient> = {}): StatsClient => ({
-  ...createFakeStatsClient(),
-  games: async () => NONE,
-  friends: async () => FRIENDS,
-  ...overrides,
-});
 
 let posted: unknown[];
 let socket: FakeSocket;
@@ -47,29 +26,6 @@ const factory = (url: string): WebSocket => {
   return socket as unknown as WebSocket;
 };
 
-function SignedIn({ children }: { children: React.ReactNode }) {
-  return usePlayer().state.status === 'signed-in' ? children : null;
-}
-
-const pass = () => act(() => vi.advanceTimersByTimeAsync(0));
-
-async function show(element: React.ReactNode, stats = client()): Promise<void> {
-  render(
-    <PlayerProvider client={createFakePlayerClient()}>
-      <StatsProvider client={stats}>
-        <AccountProvider client={createFakeAccountClient()}>
-          <SignedIn>{element}</SignedIn>
-        </AccountProvider>
-      </StatsProvider>
-    </PlayerProvider>,
-  );
-  await pass();
-}
-
-const press = async (name: string | RegExp) => {
-  fireEvent.click(screen.getByRole('button', { name }));
-  await pass();
-};
 const toggle = async (name: string) => {
   fireEvent.click(screen.getByRole('switch', { name }));
   await pass();

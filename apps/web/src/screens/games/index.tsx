@@ -6,7 +6,9 @@ import type { TableView } from '../../data/game';
 import type { PileTableView } from '../../data/pileGame';
 import type { ServerGameClient } from '../../data/serverGame';
 import type { SceneGame } from '../../gameRoutes';
+import { DozenCards } from '../dozen/DozenCards';
 import { DozenPreview } from '../dozen/DozenPreview';
+import { DozenRulesScreen } from '../dozen/DozenRules';
 import { DozenRunningTable } from '../dozen/DozenRunningTable';
 import { MilestoneCards } from '../milestones/MilestoneCards';
 import { MilestoneRunningTable } from '../milestones/MilestoneRunningTable';
@@ -44,8 +46,8 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
   },
   dozen: {
     Table: DozenRunningTable,
-    Rules: NewGame,
-    Cards: () => <></>,
+    Rules: DozenRulesScreen,
+    Cards: DozenCards,
   },
   stepup: {
     Table: NewGame,
