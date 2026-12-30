@@ -553,3 +553,18 @@ describe('the motion of a turn of another', () => {
     expect(animate.mock.calls.length > 0).toBe(!reduced);
   });
 });
+
+describe('the menu of a Step-up table', () => {
+  it('opens the rules over the table and closes them with Escape', async () => {
+    open();
+    await tap('Game menu');
+
+    await tap('How to play');
+    const rules = within(screen.getByRole('dialog', { name: 'How to play Step-up' }));
+    expect(rules.getByRole('heading', { name: 'Discarding' })).toBeDefined();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sockets).toHaveLength(1);
+  });
+});

@@ -26,7 +26,8 @@ normal game copies the link alone. Either link also says it to whoever opens it,
 see [Game links](#game-links).
 
 A race of [Blind Dozen](dozen.md#starting-a-game) is one hand, and the lowest
-total wins. A race of Milestones shows no points:
+total wins. A race of [Step-up](stepup.md#starting-a-game) has own piles of 10
+cards. A race of Milestones shows no points:
 
 - The table header counts the milestones done, "You 3 · Ben 4".
 - After your lay down the step line says that you are done while you wait for
@@ -80,7 +81,8 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
   **Race**, **Pass on draw cards** for [Pile-up](pileup.md#starting-a-game),
   on a phone **Bots:** (see [Play the bot](#play-the-bot)),
   and **How to play** where the game has that page. The games are Milestones,
-  Pile-up and [Blind Dozen](dozen.md#starting-a-game), in that order. The cards are buttons with
+  Pile-up, [Blind Dozen](dozen.md#starting-a-game) and
+  [Step-up](stepup.md#starting-a-game), in that order. The cards are buttons with
   `aria-expanded` and `aria-pressed`, the versions a radio group.
 - The device remembers the game chosen last and the version chosen last of each
   game (`src/data/gameChoice.ts`, `milestones.gameChoice`). The first time it is

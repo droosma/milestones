@@ -261,7 +261,8 @@ the screenshots) and false in a production build. Without previews:
 - The hashes of `buddies` (the Challenge sheet too),
   `table`, `laydown`, `flip`, `result` and `cards` open Home. `#/game/<id>`, with
   its table and result, is not affected, and neither is the
-  [rules page of Pile-up](pileup.md#rules), `#/cards?mode=pileup`, or of
-  [Blind Dozen](dozen.md#rules), `#/cards?mode=dozen`.
+  [rules page of Pile-up](pileup.md#rules), `#/cards?mode=pileup`, of
+  [Blind Dozen](dozen.md#rules), `#/cards?mode=dozen`, or of
+  [Step-up](stepup.md#rules), `#/cards?mode=stepup`.
 - Home has no **Challenge a buddy**. **Find an opponent**, **Play with friends** and
   **Play the bot** are the ways to start a game.

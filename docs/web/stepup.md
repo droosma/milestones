@@ -1,7 +1,28 @@
 # Milestones web app: Step-up
 
-The table of Step-up (`stepup`). The rules are in
-[DESIGN.md](../../DESIGN.md#step-up). The game is not on Home yet.
+Step-up (`stepup`). The rules are in [DESIGN.md](../../DESIGN.md#step-up).
+
+## Starting a game
+
+Step-up is a game with one version, so its title is "Step-up" alone.
+[Home](finding.md#home) gives it a card of its own, after Pile-up and Blind
+Dozen, for 2 to 6 players and against 1 to 5 bots. It can be played with
+friends, by link, in a group and with a stranger, live and Anytime. While the
+card is open, **Race** says "A short game: everybody's own pile has only 10
+cards."
+
+The length on Home, about 13 minutes, comes from 400 simulated games of two
+Normal bots: a game takes about 130 turns, at the 6 seconds per turn that the
+12 minutes of Express stand for.
+
+## Rules
+
+`src/screens/stepup/StepupRules.tsx` holds **How to play** and the deck: 1 to 12
+and Wild with the number of cards of each. The page and the sheet are
+[shared](cards.md#how-to-play). While the card of Step-up is open, Home links to
+the rules page, `#/cards?mode=stepup`, which exists in a production build too.
+**How to play** in the menu of the table opens the rules in a sheet over the
+game. The preview gallery `#/cards` has the same section.
 
 ## Parts
 

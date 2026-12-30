@@ -3,18 +3,6 @@ import { type Page, expect, test } from '@playwright/test';
 const GAMES = ['Milestones', 'Pile-up', 'Blind Dozen', 'Step-up'];
 const BUTTONS = ['Find an opponent', 'Play with friends', 'Play the bot'];
 
-/** Offers the games that the engine holds back, so that Home lists them all. */
-async function releaseAllGames(page: Page) {
-  await page.route(/\/packages\/engine\/src\/modes\.ts/, async (route) => {
-    const response = await route.fetch();
-    const source = await response.text();
-    const unreleased = /(UNRELEASED[^=]*= (?:\/\*.*?\*\/ )?new Set\()\[[^\]]*\]/;
-    expect(source).toMatch(unreleased);
-    const released = source.replace(unreleased, '$1[]');
-    await route.fulfill({ response, body: released });
-  });
-}
-
 async function expectButtonsInView(page: Page) {
   const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   expect(tabs.y + tabs.height).toBeLessThanOrEqual(page.viewportSize()!.height + 0.5);
@@ -34,7 +22,6 @@ for (const [width, height] of [
 ] as const) {
   test(`the start buttons of Home stay in view at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await releaseAllGames(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'Play as Ana' }).click();
     for (const name of GAMES) {
@@ -63,7 +50,6 @@ for (const [width, height] of [
 
 test('every option of the open game is reached above the start buttons', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await releaseAllGames(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Play as Ana' }).click();
   for (const name of GAMES) {
@@ -72,10 +58,8 @@ test('every option of the open game is reached above the start buttons', async (
       ...(await page.getByRole('radiogroup').locator('label').all()),
       page.getByRole('switch', { name: 'Race' }),
       page.getByRole('combobox', { name: 'Bots:' }),
+      page.getByRole('link', { name: `How to play ${name}` }),
     ];
-    if (name !== 'Step-up') {
-      options.push(page.getByRole('link', { name: `How to play ${name}` }));
-    }
     if (name === 'Pile-up') {
       options.push(page.getByRole('switch', { name: 'Pass on draw cards' }));
     }
@@ -88,7 +72,6 @@ test('every option of the open game is reached above the start buttons', async (
 
 test('a failed start shows above the pinned buttons of a page that scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await releaseAllGames(page);
   await page.route(
     (url) => url.pathname === '/api/games',
     async (route) => {

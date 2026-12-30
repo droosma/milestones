@@ -16,7 +16,7 @@ export const MODE_IDS: readonly ModeId[] = [
 
 export type GameId = 'milestones' | 'pileup' | 'dozen' | 'stepup';
 
-export type Game = { id: GameId; modes: readonly ModeId[]; unreleased?: true };
+export type Game = { id: GameId; modes: readonly ModeId[] };
 
 const GAME_MODES: Record<GameId, readonly ModeId[]> = {
   milestones: ['express', 'flip', 'standard'],
@@ -25,12 +25,9 @@ const GAME_MODES: Record<GameId, readonly ModeId[]> = {
   stepup: ['stepup'],
 };
 
-const UNRELEASED: ReadonlySet<GameId> = new Set<GameId>(['stepup']);
-
 export const GAMES: readonly Game[] = (Object.keys(GAME_MODES) as GameId[]).map((id) => ({
   id,
   modes: GAME_MODES[id],
-  ...(UNRELEASED.has(id) && { unreleased: true as const }),
 }));
 
 export function gameOf(mode: ModeId): Game;

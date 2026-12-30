@@ -17,7 +17,7 @@ export function CardsScreen(): JSX.Element {
         </p>
       </header>
 
-      {GAMES.filter((game) => !game.unreleased).map(({ id }) => {
+      {GAMES.map(({ id }) => {
         const { Cards } = GAME_SCREENS[id];
         return <Cards key={id} />;
       })}

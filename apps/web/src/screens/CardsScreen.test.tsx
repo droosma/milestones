@@ -71,7 +71,7 @@ describe('CardsScreen', () => {
     const headings = (level: number) =>
       screen.getAllByRole('heading', { level }).map((heading) => heading.textContent);
 
-    expect(headings(2)).toEqual(['Milestones', 'Pile-up', 'Blind Dozen']);
+    expect(headings(2)).toEqual(['Milestones', 'Pile-up', 'Blind Dozen', 'Step-up']);
     const milestones = within(screen.getByRole('region', { name: 'Milestones' }));
     expect(
       milestones.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),

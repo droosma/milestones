@@ -7,7 +7,6 @@ import { createFakePlayerClient, PlayerProvider } from '../data/player';
 import { createFakeStatsClient, StatsProvider } from '../data/stats';
 import { FakeSocket } from '../data/test-socket';
 import { GameScreen } from './GameScreen';
-import { PICKER_GAMES, MODE_ORDER } from './modes';
 
 let socket: FakeSocket;
 const factory = (url: string): WebSocket => {
@@ -103,12 +102,5 @@ describe('a list with a game of a mode this page does not know', () => {
     const record = { games: 1, wins: 1, losses: 0 };
     const read = PlayerStats.parse({ ...stats, modes: { ...stats.modes, later: record } });
     expect(read.modes).toEqual(stats.modes);
-  });
-});
-
-describe('Step-up', () => {
-  it('is not offered yet', () => {
-    expect(PICKER_GAMES.map((game) => game.id)).toEqual(['milestones', 'pileup', 'dozen']);
-    expect(MODE_ORDER).not.toContain('stepup');
   });
 });

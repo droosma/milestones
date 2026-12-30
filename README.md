@@ -13,6 +13,7 @@ each one a combination of sets and runs to lay down.
 - **Pile-up**: match the color or number and be the first without cards. A +2
   or +4 can be passed on with your own draw card.
 - **Blind Dozen**: twelve cards face down, and the lowest total wins.
+- **Step-up**: build piles from 1 to 12 and empty your own pile first.
 
 ## How to play
 
