@@ -46,13 +46,17 @@ function runTo(view: StepupView, onto: number): Run | undefined {
   return plays[0] && { first: plays[0], wilds, length: plays.length };
 }
 
-export function leadToOwn(view: StepupView): StepupBuild | undefined {
+export function shortestRun(view: StepupView): Run | undefined {
   if (view.players[view.you]!.pileTop?.kind !== 'number') {
     return undefined;
   }
   return view.building
     .flatMap((_, onto) => runTo(view, onto) ?? [])
-    .sort((a, b) => a.wilds - b.wilds || a.length - b.length)[0]?.first;
+    .sort((a, b) => a.wilds - b.wilds || a.length - b.length)[0];
+}
+
+export function leadToOwn(view: StepupView): StepupBuild | undefined {
+  return shortestRun(view)?.first;
 }
 
 export function emptiesHand(
