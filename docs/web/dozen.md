@@ -81,7 +81,13 @@ and shows for each player the grid, the sum, **Doubled** with the doubled
 points where it applies, the points of the hand and the total on a bar to 100.
 The sheet says that fewer points is better. A race has no totals and no bar. A
 player who left has no grid. **Next hand**, Escape or a tap beside the sheet
-closes it. The cards that were face down turn up, one player after the other
+closes it.
+
+The title and **Next hand** or **See result**, with the lines that go with it,
+stay in view. Only the list of players scrolls. You come first. In each row the
+grid, with small cards, is on the left, and the name, the sum, the points and
+the bar are to its right. In a wide window two or three rows are side by side.
+A card that turns up out of view does not scroll the list. The cards that were face down turn up, one player after the other
 (see [motion](motion.md#blind-dozen)).
 
 The sheet comes back after a reload or a reconnect (`lastHandEnd`) until you
@@ -98,10 +104,13 @@ the result at once.
 ## Preview
 
 `#/dozen?scene=<id>` shows a made-up table, for development only. The scenes are
-`turn`, `held` and `waiting` for two players, and `six`, `sixheld`,
-`sixwaiting`, `sixrecap`, `sixclosed` and `sixcrowded` for six. No control does anything in
+`turn`, `held`, `waiting` and `end` for two players, and `six`, `sixheld`,
+`sixwaiting`, `sixrecap`, `sixclosed`, `sixcrowded` and `sixend` for six. `end`
+and `sixend` show the sheet at the end of a hand. No control does anything in
 a preview. `e2e/dozen-layout.spec.ts` checks that nothing overlaps in the scenes
 of six at 320 x 568, 360 x 640 and 1366 x 768, that the table of `six`,
 `sixheld` and `sixclosed` does not scroll at 1366 x 640 and 1366 x 768, and
 that the table of `sixcrowded` scrolls to its last row at 360 x 640 and
-844 x 390.
+844 x 390. It checks that the sheet of `end` and
+`sixend` keeps **Next hand** in view at 320 x 568, 360 x 640, 390 x 664 and
+1366 x 640.

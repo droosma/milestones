@@ -173,6 +173,13 @@ describe('the end of a hand', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('keeps Next hand outside the list of players, which scrolls', () => {
+    open(dozen(2, { handNumber: 2 }, [14, 8]), { lastHandEnd: handEnd(2, [14, 8], true) });
+
+    const list = sheet().getByRole('list');
+    expect(list.contains(sheet().getByRole('button', { name: 'Next hand' }))).toBe(false);
+  });
+
   it('turns only the cards that were face down', () => {
     open(dozen(2));
     receive({ type: 'events', events: handEnd(2, [14, 0], true) });
