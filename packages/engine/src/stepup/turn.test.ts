@@ -21,7 +21,7 @@ describe('building', () => {
     expect(names(state.players[0]!.pile)).toEqual([7]);
     expect(events.slice(0, 2)).toMatchObject([
       { type: 'built', from: 'own', number: 1 },
-      { type: 'turnedUp', card: { value: 7 } },
+      { type: 'pileTurned', card: { value: 7 } },
     ]);
   });
 

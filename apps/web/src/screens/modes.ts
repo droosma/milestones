@@ -16,6 +16,7 @@ export const MODES: Record<ModeId, Mode> = {
   standard: { description: 'All 10 milestones in order', length: '~30 min' },
   pileup: { length: '~60 min' },
   dozen: { length: '~20 min' },
+  stepup: { length: '~20 min' },
 };
 
 type GameCard = Pick<PickerGame<ModeId>, 'line' | 'icon' | 'rules'> & {
@@ -41,6 +42,11 @@ const GAME_CARDS: Record<GameId, GameCard> = {
     line: 'Keep your twelve cards low',
     icon: 'M4 5 H20 V19 H4 Z M4 12 H20 M9.5 5 V19 M14.5 5 V19',
     raceLine: 'One hand: the lowest total wins.',
+  },
+  stepup: {
+    line: 'Build from 1 to 12 and empty your pile',
+    icon: 'M4 20 H9 V14 H14 V9 H20 V20',
+    raceLine: 'A short game with a pile of 10 cards.',
   },
 };
 

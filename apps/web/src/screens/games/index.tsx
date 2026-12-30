@@ -44,6 +44,11 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
     Rules: NewGame,
     Cards: () => <></>,
   },
+  stepup: {
+    Table: NewGame,
+    Rules: NewGame,
+    Cards: () => <></>,
+  },
 };
 
 export const PREVIEW_TABLES: Record<SceneGame, (props: { scene: string }) => JSX.Element> = {

@@ -211,6 +211,7 @@ export function createServerGameClient(
         milestones: milestones as GameTable,
         pileup: pile as GameTable,
         dozen: NO_TABLE,
+        stepup: NO_TABLE,
       };
       return {
         milestones,
@@ -231,12 +232,13 @@ export function createServerGameClient(
     milestones: null,
     pileup: table.pile.client,
     dozen: null,
+    stepup: null,
   };
   const client: ServerGameClient = {
     ...connection,
     ...table.milestones.client,
     pileUp: () => pileClients[game],
-    newGame: () => connection.unknownGame() || game === 'dozen',
+    newGame: () => connection.unknownGame() || game === 'dozen' || game === 'stepup',
     shown: () => pileClients[game] ?? client,
   };
   return client;

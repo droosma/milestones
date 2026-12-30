@@ -31,6 +31,11 @@ const OWN_INTENTS: Record<GameId, Intent[]> = {
     { type: 'place', slot: 0 },
     { type: 'flip', slot: 0 },
   ],
+  stepup: [
+    { type: 'build', from: { kind: 'own' }, onto: 0 },
+    { type: 'endTurn', cardId: 0, pile: 0 },
+    { type: 'endTurnEmpty' },
+  ],
 };
 
 const ROOMS: [ModeId, GameId][] = [
@@ -40,6 +45,8 @@ const ROOMS: [ModeId, GameId][] = [
   ['pileup', 'milestones'],
   ['express', 'dozen'],
   ['dozen', 'milestones'],
+  ['express', 'stepup'],
+  ['stepup', 'dozen'],
 ];
 
 async function refusal(client: Awaited<ReturnType<typeof connectAs>>, intent: Intent) {

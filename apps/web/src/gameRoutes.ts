@@ -1,6 +1,6 @@
 import type { GameId } from '@milestones/engine';
 
-export type SceneGame = Exclude<GameId, 'milestones' | 'dozen'>;
+export type SceneGame = Exclude<GameId, 'milestones' | 'dozen' | 'stepup'>;
 
 export const SCENE_SAMPLES: Record<SceneGame, string> = { pileup: 'turn' };
 
@@ -13,4 +13,5 @@ export const RULES_NAME_GAME: Record<GameId, boolean> = {
   milestones: true,
   pileup: false,
   dozen: false,
+  stepup: false,
 };

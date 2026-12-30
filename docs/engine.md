@@ -793,12 +793,12 @@ The folder `pileup/` holds the rules of Pile-up (DESIGN.md, "Pile-up"). It has
 its own state, actions, events and view. `GameState`, `ProfileId` and
 `PROFILES` are for the milestone modes only.
 
-`ModeId` is `ProfileId | 'pileup' | 'dozen'` and `MODE_IDS` lists all of them.
+`ModeId` is `ProfileId | 'pileup' | 'dozen' | 'stepup'` and `MODE_IDS` lists all of them.
 `maxPlayersOf(mode)` and `turnSecondsOf(mode)` answer for both kinds.
 `GAMES` lists the games in order, each with the modes that are its versions:
-`milestones` has express, flip and standard, `pileup` has pileup and `dozen`
-has dozen. A game with `unreleased` is not offered by the web app: Blind Dozen
-has it until its screens are complete.
+`milestones` has express, flip and standard, `pileup` has pileup, `dozen` has
+dozen and `stepup` has stepup. A game with `unreleased` is not offered by the
+web app: Blind Dozen and Step-up have it until their screens are complete.
 `gameOf(mode)` gives the game of a mode.
 
 | Function                                 | What it does                                                                |
@@ -961,8 +961,8 @@ against Normal.
 ## Step-up
 
 The folder `stepup/` holds the rules of Step-up (DESIGN.md, "Step-up"). It has
-its own state, actions, events and view. The mode id `stepup` is not in
-`MODE_IDS` yet, so no server or client offers the game.
+its own state, actions, events and view. The server plays the mode `stepup`;
+the web app does not offer it yet.
 
 | Function                                   | What it does                                                                |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
@@ -993,10 +993,12 @@ not need the turn. The errors are `game-over`, `player-out`, `not-your-turn`,
 `no-such-pile`, `pile-empty`, `card-not-in-hand`, `card-does-not-fit` and
 `hand-not-empty`.
 
-**Events**: `built` (with the `number` that the card counts as), `turnedUp`,
-`setAside`, `drewCards`, `reshuffled`, `discarded`, `turnEnded`, `left` and
-`gameEnded`. Every end of a turn gives `turnEnded`. The `cardIds` of
-`drewCards` are for that player only, so a server removes them for the others.
+**Events**: `built` (with the `number` that the card counts as), `pileTurned`,
+`setAside`, `drewCards` (with the `reason` `turn`), `reshuffled`, `discarded`,
+`turnEnded`, `left`, `handEnded` and `gameEnded`. A completed game gives one
+`handEnded` with `wentOut`, which is null when nobody emptied their pile. Every
+end of a turn gives `turnEnded`. The `cardIds` of `drewCards` are for that
+player only, so a server removes them for the others.
 `newStepupGame` returns no events.
 
 **View**: the own hand; `fits`, the builds that the player can do now; for each

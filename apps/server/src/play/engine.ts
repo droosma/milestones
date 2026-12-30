@@ -17,18 +17,23 @@ import {
   type PlayerIndex,
   type PlayerView,
   type Result,
+  type StepupActionError,
+  type StepupEvent,
+  type StepupState,
+  type StepupView,
   chooseAction,
   chooseDozenAction,
   choosePileAction,
+  chooseStepupAction,
   err,
 } from '@milestones/engine';
 import type { Intent } from '@milestones/protocol';
 
 import type { StoredGame } from '../storage.js';
 
-export type AnyState = GameState | PileState | DozenState;
-export type AnyEvent = GameEvent | PileEvent | DozenEvent;
-export type MoveError = ActionError | PileActionError | DozenActionError;
+export type AnyState = GameState | PileState | DozenState | StepupState;
+export type AnyEvent = GameEvent | PileEvent | DozenEvent | StepupEvent;
+export type MoveError = ActionError | PileActionError | DozenActionError | StepupActionError;
 export type Moved = Result<{ state: AnyState; events: AnyEvent[] }, MoveError>;
 
 /** How the bot chooses; a test replaces it to make it fail. */
@@ -36,12 +41,13 @@ export const bot = {
   choose: chooseAction,
   choosePile: choosePileAction,
   chooseDozen: chooseDozenAction,
+  chooseStepup: chooseStepupAction,
 };
 
 export type Engine = {
   deal(seed: string, starter: PlayerIndex, options: PileGameOptions): AnyState;
   apply(state: AnyState, seat: PlayerIndex, intent: Intent): Moved;
-  view(state: AnyState, seat: PlayerIndex): PlayerView | PileView | DozenView;
+  view(state: AnyState, seat: PlayerIndex): PlayerView | PileView | DozenView | StepupView;
   /** Ends the game of the player on turn, who did not respond. */
   forfeit(state: AnyState): Moved;
   /** What the bot in `seat` chooses. */

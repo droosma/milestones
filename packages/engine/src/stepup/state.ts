@@ -56,13 +56,14 @@ export type StepupEvent =
       card: StepupCard;
       number: number;
     }
-  | { type: 'turnedUp'; player: PlayerIndex; card: StepupCard }
+  | { type: 'pileTurned'; player: PlayerIndex; card: StepupCard }
   | { type: 'setAside'; onto: number }
-  | { type: 'drewCards'; player: PlayerIndex; count: number; cardIds: CardId[] }
+  | { type: 'drewCards'; player: PlayerIndex; count: number; reason: 'turn'; cardIds: CardId[] }
   | { type: 'reshuffled'; drawCount: number }
-  | { type: 'discarded'; player: PlayerIndex; pile: number; card: StepupCard }
+  | { type: 'discarded'; player: PlayerIndex; cardId: CardId; pile: number; card: StepupCard }
   | { type: 'turnEnded'; player: PlayerIndex }
   | { type: 'left'; player: PlayerIndex }
+  | { type: 'handEnded'; handNumber: number; wentOut: PlayerIndex | null }
   | { type: 'gameEnded'; winner: PlayerIndex };
 
 export function stepupActiveSeats(state: StepupState): readonly PlayerIndex[] {
