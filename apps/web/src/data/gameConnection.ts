@@ -41,7 +41,6 @@ type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 
 const NewerMode = z.string().refine((mode) => !(MODE_IDS as readonly string[]).includes(mode));
 
-/** A state or a waiting room of a mode that this build does not know. */
 const NewerGame = z.union([
   z.object({ type: z.literal('state'), view: z.object({ profileId: NewerMode }) }),
   z.object({ type: z.literal('room'), mode: NewerMode }),
@@ -180,7 +179,6 @@ export type ConnectedGame = {
 
 /** What a table part asks the connection beyond the screens. */
 export type GameConnection = ConnectedGame & {
-  /** True once the server sent a game of a mode that this build does not know. */
   unknownGame(): boolean;
   /** Sends an intent; false while there is no seat to send it from. */
   send(message: ClientMessage): boolean;

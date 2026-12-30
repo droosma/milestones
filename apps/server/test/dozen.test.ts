@@ -1,4 +1,3 @@
-// Blind Dozen through the API (DESIGN.md section 5, "Blind Dozen").
 import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -150,7 +149,6 @@ function checkFrames(frames: string[], seat: number, state: DozenState) {
     if (message.type === 'state') {
       expect(leaked(message.view)).toEqual([]);
     }
-    // After a new deal the ids of the last hand name other cards.
     if (message.type === 'events' && !events.some((event) => event.type === 'handStarted')) {
       expect(leaked(events)).toEqual([]);
     }

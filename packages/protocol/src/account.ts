@@ -10,8 +10,6 @@ import { PlayerIndex } from './seats.js';
 /** The id of a mode: the milestone modes, Pile-up and Blind Dozen. */
 export const Mode = z.enum(MODE_IDS as [ModeId, ...ModeId[]]);
 
-/** The mode of a listed game, which can be one that this build does not know:
- *  the titles name it "New game". */
 const ListedMode = z.custom<ModeId>((value) => typeof value === 'string');
 
 /** How strong the bot plays. */

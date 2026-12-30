@@ -46,14 +46,10 @@ export const Catch = z.object({ type: z.literal('catch') });
 
 const slot = z.number().int().min(0);
 
-/** Blind Dozen: swaps the top card of the discard pile with the own card in
- *  `slot`, counted row by row from 0. */
 export const TakeDiscard = z.object({ type: z.literal('takeDiscard'), slot });
 
-/** Blind Dozen: swaps the drawn card with the own card in `slot`. */
 export const Place = z.object({ type: z.literal('place'), slot });
 
-/** Blind Dozen: discards the drawn card and turns up the own card in `slot`. */
 export const Flip = z.object({ type: z.literal('flip'), slot });
 
 /** One group of cards laid down at once: a set, or a run with an optional

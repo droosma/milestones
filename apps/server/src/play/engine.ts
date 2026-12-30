@@ -61,7 +61,6 @@ export type GameOption = (typeof GAME_OPTIONS)[number];
 export type ServerGame = {
   engine(mode: ModeId): Engine;
   places(state: AnyState): number[];
-  /** Who starts the first hand, for a game that does not take the coin toss. */
   starter?(state: AnyState): PlayerIndex;
   options: readonly GameOption[];
   countsMilestones: boolean;
