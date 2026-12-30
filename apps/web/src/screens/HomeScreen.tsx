@@ -226,11 +226,36 @@ export function HomeScreen(): JSX.Element {
     }
   };
 
+  // On a phone the choice stands with the options of the open game, so that
+  // only the start buttons stay at the bottom of the window.
+  const botChoice = maxBots > 1 && (
+    <label className={styles.botChoice}>
+      Bots:{' '}
+      <select
+        className={styles.botSelect}
+        value={bots}
+        disabled={creating}
+        onChange={(event) => {
+          setBotCount(Number(event.target.value));
+        }}
+      >
+        {Array.from({ length: maxBots }, (_, index) => index + 1).map((count) => (
+          <option key={count} value={count}>
+            {count}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   const games = (
-    <GamePicker games={PICKER_GAMES} choice={choice}>
-      <RaceSwitch mode={selectedId} />
-      {Switches && <Switches />}
-    </GamePicker>
+    <div className={styles.games}>
+      <GamePicker games={PICKER_GAMES} choice={choice}>
+        <RaceSwitch mode={selectedId} />
+        {Switches && <Switches />}
+        {!wide && botChoice}
+      </GamePicker>
+    </div>
   );
 
   // A wide window has the games in a column of their own, after the column with
@@ -241,6 +266,7 @@ export function HomeScreen(): JSX.Element {
       className={styles.screen}
       data-short={compact > 0 || undefined}
       data-searching={searches.kept.length > 0 || undefined}
+      data-pins-tabs
     >
       <RematchRequests games={myGames} />
 
@@ -286,7 +312,7 @@ export function HomeScreen(): JSX.Element {
 
         {!wide && games}
 
-        <div className={styles.foot}>
+        <div className={styles.news}>
           <Searches followed={searches} onChanged={loadAgain} />
 
           {resigning.map((game) => (
@@ -336,64 +362,53 @@ export function HomeScreen(): JSX.Element {
               }}
             />
           )}
+        </div>
 
-          <div className={styles.actions}>
-            <div className={styles.startRow}>
-              <button
-                type="button"
-                className={styles.findButton}
-                disabled={creating}
-                onClick={() => {
-                  setFinding(true);
-                }}
-              >
-                Find an opponent
-              </button>
-            </div>
-            <div className={styles.startRow}>
-              <button
-                type="button"
-                className={styles.halfButton}
-                disabled={creating}
-                onClick={() => {
-                  void playFriend();
-                }}
-              >
-                Play with friends
-              </button>
-              <button
-                type="button"
-                className={styles.halfButton}
-                disabled={creating}
-                onClick={() => {
-                  if (level === null) {
-                    setChoosing('play');
-                  } else {
-                    void play(level);
-                  }
-                }}
-              >
-                Play the bot
-              </button>
-            </div>
+        <div className={styles.start}>
+          <div className={styles.startRow}>
+            <button
+              type="button"
+              className={styles.findButton}
+              disabled={creating}
+              onClick={() => {
+                setFinding(true);
+              }}
+            >
+              Find an opponent
+            </button>
+          </div>
+          <div className={styles.startRow}>
+            <button
+              type="button"
+              className={styles.halfButton}
+              disabled={creating}
+              onClick={() => {
+                void playFriend();
+              }}
+            >
+              Play with friends
+            </button>
+            <button
+              type="button"
+              className={styles.halfButton}
+              disabled={creating}
+              onClick={() => {
+                if (level === null) {
+                  setChoosing('play');
+                } else {
+                  void play(level);
+                }
+              }}
+            >
+              Play the bot
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.actions}>
+          {(wide || level !== null) && (
             <div className={styles.botRow}>
-              <label className={styles.levelButton}>
-                Bots:{' '}
-                <select
-                  className={styles.botSelect}
-                  value={bots}
-                  disabled={creating}
-                  onChange={(event) => {
-                    setBotCount(Number(event.target.value));
-                  }}
-                >
-                  {Array.from({ length: maxBots }, (_, index) => index + 1).map((count) => (
-                    <option key={count} value={count}>
-                      {count}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {wide && botChoice}
               {level !== null && (
                 <button
                   type="button"
@@ -406,31 +421,31 @@ export function HomeScreen(): JSX.Element {
                 </button>
               )}
             </div>
-            {friends === null && failure !== null && (
-              <p className={styles.error} role="alert">
-                {failure}
-              </p>
-            )}
-            {yourTurn.length > 0 && (
-              <Banner
-                text={`${PACE_TEXT.relaxed} games: ${yourTurn.length} ${yourTurn.length === 1 ? 'waits' : 'wait'} for you`}
-                onClick={() => {
-                  navigate({ screen: 'games' });
-                }}
-              />
-            )}
-            {previews && (
-              <button
-                type="button"
-                className={styles.challengeButton}
-                onClick={() => {
-                  navigate({ screen: 'buddies', challenge: null });
-                }}
-              >
-                Challenge a buddy
-              </button>
-            )}
-          </div>
+          )}
+          {friends === null && failure !== null && (
+            <p className={styles.error} role="alert">
+              {failure}
+            </p>
+          )}
+          {yourTurn.length > 0 && (
+            <Banner
+              text={`${PACE_TEXT.relaxed} games: ${yourTurn.length} ${yourTurn.length === 1 ? 'waits' : 'wait'} for you`}
+              onClick={() => {
+                navigate({ screen: 'games' });
+              }}
+            />
+          )}
+          {previews && (
+            <button
+              type="button"
+              className={styles.challengeButton}
+              onClick={() => {
+                navigate({ screen: 'buddies', challenge: null });
+              }}
+            >
+              Challenge a buddy
+            </button>
+          )}
         </div>
       </div>
 

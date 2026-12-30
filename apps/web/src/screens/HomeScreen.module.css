@@ -79,7 +79,12 @@
   font-size: 18px;
 }
 
-.foot {
+.games {
+  display: flex;
+  flex-direction: column;
+}
+
+.news {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -110,11 +115,35 @@
   color: var(--color-text-muted);
 }
 
+/* The start buttons stay at the bottom of a phone window, above the tab bar,
+   and the games scroll behind them. */
+.start {
+  position: sticky;
+  bottom: var(--tab-bar-height);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--color-table);
+  box-shadow: 0 -6px 0 var(--color-table);
+}
+
 .actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   align-items: center;
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.news:empty,
+.actions:empty {
+  display: none;
+}
+
+/* What the browser scrolls to stays clear of the pinned rows. */
+:global(html):has(.screen) {
+  scroll-padding-bottom: calc(var(--tab-bar-height) + 124px);
 }
 
 .startRow {
@@ -172,11 +201,14 @@
   gap: var(--space-4);
 }
 
-label.levelButton {
+.botChoice {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  cursor: default;
+  min-height: 44px;
+  color: var(--color-text-muted);
+  font-size: 13px;
 }
 
 .botSelect {
@@ -216,8 +248,8 @@ label.levelButton {
   flex: 1;
 }
 
-.screen:not([data-short]) .foot {
-  margin-top: auto;
+.screen:not([data-short]) .games {
+  flex: 1 0 auto;
 }
 
 /* The wide layout (ui/useSizes.ts). */
@@ -279,9 +311,26 @@ label.levelButton {
     flex: none;
   }
 
-  .screen:not([data-short]) .foot {
-    margin-top: 0;
+  .screen:not([data-short]) .games {
+    flex: none;
+  }
+
+  .news {
     gap: 16px;
+  }
+
+  .start {
+    position: static;
+    background: none;
+    box-shadow: none;
+  }
+
+  .actions {
+    margin-top: calc(-1 * var(--space-2));
+  }
+
+  :global(html):has(.screen) {
+    scroll-padding-bottom: 0;
   }
 
   .banner {
@@ -347,7 +396,7 @@ label.levelButton {
   font-size: 15px;
 }
 
-.screen[data-short] .foot {
+.screen[data-short] .news {
   gap: 6px;
 }
 
@@ -366,6 +415,7 @@ label.levelButton {
   display: none;
 }
 
+.screen[data-short] .start,
 .screen[data-short] .actions {
   gap: 2px;
 }

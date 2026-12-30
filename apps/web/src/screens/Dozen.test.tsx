@@ -63,6 +63,18 @@ describe('Blind Dozen on Home', () => {
     expect(rules.getAttribute('href')).toBe('#/cards?mode=dozen');
   });
 
+  it.each([
+    { layout: 'phone', width: 390, inCard: true },
+    { layout: 'wide', width: 1366, inCard: false },
+  ])('puts Bots: in the open game on a $layout window: $inCard', async ({ width, inCard }) => {
+    vi.stubGlobal('innerWidth', width);
+    await pickDozen();
+
+    const games = screen.getByRole('region', { name: 'Choose a game' });
+    expect(within(games).queryByRole('combobox', { name: 'Bots:' }) !== null).toBe(inCard);
+    expect(screen.getAllByRole('combobox', { name: 'Bots:' })).toHaveLength(1);
+  });
+
   it('is asked for against one bot and against five', async () => {
     localStorage.setItem('milestones.botLevel', 'normal');
     await pickDozen();
