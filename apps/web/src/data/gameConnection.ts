@@ -64,23 +64,26 @@ const CLOSES_BEFORE_SESSION_CHECK = 3;
 /** The line after a connection that was lost before the server had a move. */
 const MOVE_LOST_TEXT = 'You are back. Your last move did not arrive, play it again.';
 /** The messages that are moves of the game, which change the view. */
-const MOVES: ReadonlySet<ClientMessage['type']> = new Set<Intent['type']>([
-  'draw',
-  'layDown',
-  'takeBack',
-  'changeLayDown',
-  'hit',
-  'discard',
-  'play',
-  'keep',
-  'take',
-  'call',
-  'catch',
-  'takeDiscard',
-  'place',
-  'flip',
-  'resign',
-]);
+const MOVES: Record<Intent['type'], true> = {
+  draw: true,
+  layDown: true,
+  takeBack: true,
+  changeLayDown: true,
+  hit: true,
+  discard: true,
+  play: true,
+  keep: true,
+  take: true,
+  call: true,
+  catch: true,
+  takeDiscard: true,
+  place: true,
+  flip: true,
+  build: true,
+  endTurn: true,
+  endTurnEmpty: true,
+  resign: true,
+};
 /** The close code of a socket that another socket of the same seat replaced:
  *  reconnecting would only take the seat back from that one. */
 const REPLACED_CLOSE_CODE = 4000;
@@ -300,7 +303,7 @@ export function createGameConnection<Part extends TablePart>(
     }
     errorText = null;
     lostMoveView = null;
-    if (MOVES.has(message.type) && latest !== null) {
+    if (Object.hasOwn(MOVES, message.type) && latest !== null) {
       unanswered = { view: JSON.stringify(latest.view), resign: message.type === 'resign' };
     }
     socket.moved();

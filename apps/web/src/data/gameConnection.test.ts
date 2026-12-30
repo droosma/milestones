@@ -1,5 +1,12 @@
-import { newGame, newPileGame, pileViewFor, viewFor } from '@milestones/engine';
-import type { ServerMessage } from '@milestones/protocol';
+import {
+  newGame,
+  newPileGame,
+  newStepupGame,
+  pileViewFor,
+  stepupViewFor,
+  viewFor,
+} from '@milestones/engine';
+import type { Intent, ServerMessage } from '@milestones/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createGameConnection } from './gameConnection';
@@ -482,5 +489,40 @@ describe('a move without an answer', () => {
     vi.advanceTimersByTime(500);
     comeBack();
     expect(connection.error()).toBeNull();
+  });
+
+  describe.each<Intent>([
+    { type: 'build', from: { kind: 'own' }, onto: 0 },
+    { type: 'endTurn', cardId: 1, pile: 0 },
+    { type: 'endTurnEmpty' },
+  ])('of Step-up: $type', (move) => {
+    const before = stepupViewFor(newStepupGame('seed'), 0);
+    const dealt = { ...state, view: before } as ServerMessage;
+    const after = {
+      ...state,
+      view: { ...before, drawCount: before.drawCount - 1 },
+    } as ServerMessage;
+
+    function moveAndLose() {
+      const game = pinged();
+      socket().receive(dealt);
+      game.connection.send(move);
+      vi.advanceTimersByTime(8500);
+      return game;
+    }
+
+    it('is told of when it did not arrive, until the next move', () => {
+      const { connection } = moveAndLose();
+      comeBack(dealt);
+      expect(connection.error()).toBe(LOST);
+      connection.send(move);
+      expect(connection.error()).toBeNull();
+    });
+
+    it('is not told of when it arrived', () => {
+      const { connection } = moveAndLose();
+      comeBack(after);
+      expect(connection.error()).toBeNull();
+    });
   });
 });
