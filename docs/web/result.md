@@ -50,6 +50,20 @@ Wilds used, Milestones), the rating before and after, the player avatars and the
 shuffle seed are fake sample values in the seam, in the shape the real data
 has. The seed comes with its real hash, so the check passes.
 
+## Blind Dozen
+
+[Blind Dozen](dozen.md) uses the same screen, without milestones and rating.
+The rows are listed by place, fewest points first, also in a game of two. A race
+shows its points too. The table **Points per hand** shows each hand. The tiles
+are Avg turn (not in an Anytime game), Best hand (the fewest points of a hand),
+Columns (the columns that you cleared) and Hands closed. A player who left a
+group, and a game without a scored hand, have no Best hand. The counts come from
+`gameOver.columns` and `gameOver.handsClosed`. The rematch, **Add friend** and
+the shuffle check are as in the other modes.
+
+The **Stats** tab has a block for Blind Dozen once you played a game of it, and
+**Games** names it like each other game.
+
 ## Pile-up
 
 [Pile-up](pileup.md) uses the same screen. It has no milestones, trail or hits.

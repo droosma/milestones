@@ -1,5 +1,6 @@
 import {
   DOZEN_COLUMNS,
+  DOZEN_SLOTS,
   DOZEN_TURN_SECONDS,
   type DozenCard,
   type DozenView,
@@ -8,14 +9,18 @@ import {
   otherSeats,
 } from '@milestones/engine';
 
+import { closedHandStore } from './closedHand';
+import { formatTurnTime } from './format';
+import { type GameResult, type KpiTile, initials } from './game';
 import {
   type AnyEventsMessage,
   type AnyStateMessage,
   type GameConnection,
+  type GameOverMessage,
   OPPONENT_COLOR,
+  YOUR_COLOR,
   relativeSeat,
 } from './gameConnection';
-import type { GameResult } from './game';
 import type { SharedClient, SharedView } from './tableContext';
 
 export type DozenPlayerView = {
@@ -29,6 +34,30 @@ export type DozenPlayerView = {
 };
 
 export type DozenHeld = { from: 'draw' | 'discard'; card: DozenCard };
+
+export type DozenStep =
+  | { type: 'drew'; seat: number }
+  | { type: 'swapped'; seat: number; slot: number; from: 'draw' | 'discard' }
+  | { type: 'turnedUp'; seat: number; slot: number }
+  | { type: 'cleared'; seat: number; column: number; value: number };
+
+export type DozenMove = { id: number; steps: DozenStep[] };
+
+export type DozenHandRow = {
+  grid: (DozenCard | null)[];
+  points: number;
+  total: number;
+  turned: boolean[];
+  out?: true;
+};
+
+export type DozenHandSummary = {
+  handNumber: number;
+  closer: number;
+  doubled: boolean;
+  starter: number | null;
+  rows: DozenHandRow[];
+};
 
 export type DozenTableView = Omit<SharedView, 'mode' | 'you' | 'opponents'> & {
   mode: 'dozen';
@@ -46,6 +75,8 @@ export type DozenTableView = Omit<SharedView, 'mode' | 'you' | 'opponents'> & {
   race?: true;
   joins: number;
   recap?: string;
+  move?: DozenMove;
+  handSummary: DozenHandSummary | null;
 };
 
 export type DozenClient = Omit<SharedClient, 'view'> & {
@@ -55,6 +86,7 @@ export type DozenClient = Omit<SharedClient, 'view'> & {
   putBack(): void;
   discardDrawn(on: boolean): void;
   choose(slot: number): void;
+  closeHandSummary(): void;
   result(): GameResult | null;
   rematch(): void;
 };
@@ -141,12 +173,107 @@ export function describeDozenMoves(
   return lines.length === 0 ? null : lines.join('\n');
 }
 
-export function dozenTable(link: GameConnection, name: string) {
+type Find<T extends DozenEvent['type']> = Extract<DozenEvent, { type: T }>;
+
+type EndedHand = { event: Find<'handEnded'>; starter: PlayerIndex | null; turned: boolean[][] };
+
+function endedHandOf(events: readonly DozenEvent[], turned: boolean[][]): EndedHand | null {
+  const event = events.find((each): each is Find<'handEnded'> => each.type === 'handEnded');
+  if (event?.grids === undefined) return null;
+  const next = events.find((each): each is Find<'handStarted'> => each.type === 'handStarted');
+  return { event, starter: next?.starter ?? null, turned };
+}
+
+function turnedBy(events: readonly DozenEvent[], before: DozenTableView, game: DozenView) {
+  return [game.you, ...otherSeats(game.you, game.players.length)].map((seat, row) => {
+    const grid = row === 0 ? before.you.grid : before.opponents[row - 1]!.grid;
+    return grid.map(
+      (slot, place) =>
+        slot === 'down' &&
+        !events.some(
+          (event) =>
+            (event.type === 'swapped' || event.type === 'turnedUp') &&
+            event.player === seat &&
+            event.slot === place,
+        ),
+    );
+  });
+}
+
+function summaryOf(ended: EndedHand | null, game: DozenView): DozenHandSummary | null {
+  if (ended === null) return null;
+  const { event, starter, turned } = ended;
+  const current =
+    starter === null
+      ? game.status === 'finished' && game.handNumber === event.handNumber
+      : game.status === 'playing' && game.handNumber === event.handNumber + 1;
+  if (!current) return null;
+  return {
+    handNumber: event.handNumber,
+    closer: relativeSeat(game, event.wentOut!),
+    doubled: event.doubled === true,
+    starter: starter === null ? null : relativeSeat(game, starter),
+    rows: [game.you, ...otherSeats(game.you, game.players.length)].map((seat, row) => {
+      const grid = event.grids![seat]!;
+      return {
+        grid,
+        points: event.points![seat]!,
+        total: game.players[seat]!.points,
+        turned: turned[row] ?? Array<boolean>(DOZEN_SLOTS).fill(false),
+        ...(game.players[seat]!.out && { out: true as const }),
+      };
+    }),
+  };
+}
+
+function stepsOf(events: readonly DozenEvent[], game: DozenView): DozenStep[] {
+  if (events.some((event) => event.type === 'handEnded')) return [];
+  return events.flatMap((event): DozenStep[] => {
+    if (event.type === 'drew') {
+      return [{ type: 'drew', seat: relativeSeat(game, event.player) }];
+    }
+    if (event.type === 'swapped') {
+      const from = event.source === 'discard' ? 'discard' : 'draw';
+      const seat = relativeSeat(game, event.player);
+      return [{ type: 'swapped', seat, slot: event.slot, from }];
+    }
+    if (event.type === 'turnedUp') {
+      return [{ type: 'turnedUp', seat: relativeSeat(game, event.player), slot: event.slot }];
+    }
+    if (event.type === 'columnCleared') {
+      const seat = relativeSeat(game, event.player);
+      return [{ type: 'cleared', seat, column: event.column, value: event.cards[0]!.value }];
+    }
+    return [];
+  });
+}
+
+function kpisOf(message: GameOverMessage, me: PlayerIndex, relaxed: boolean): KpiTile[] {
+  const { turnMs } = message.summary;
+  const average =
+    turnMs.length === 0 ? null : turnMs.reduce((sum, ms) => sum + ms, 0) / turnMs.length;
+  const mine = message.left?.includes(me) ? [] : message.handPenalties.map((hand) => hand[me]!);
+  return [
+    ...(relaxed ? [] : [{ label: 'Avg turn', value: formatTurnTime(average) }]),
+    { label: 'Best hand', value: mine.length === 0 ? '–' : String(Math.min(...mine)) },
+    { label: 'Columns', value: String(message.columns?.[me] ?? 0) },
+    { label: 'Hands closed', value: String(message.handsClosed?.[me] ?? 0) },
+  ];
+}
+
+export function dozenTable(link: GameConnection, gameId: string, playerId: string, name: string) {
   let events: DozenEvent[] = [];
   let line: string | null = null;
   let recap: string | null = null;
   let secondsLeft = DOZEN_TURN_SECONDS;
   let view: DozenTableView | null = null;
+  let endedHand: EndedHand | null = null;
+  let move: DozenMove | undefined;
+  let moveId = 0;
+  let result: GameResult | null = null;
+  const closedHands = closedHandStore(playerId, gameId);
+  let closedHand = closedHands.read();
+  let closedLast = false;
   const kept = (): Kept => link.kept<Kept>();
   const keep = (change: Kept): void => link.keep<Kept>(change);
 
@@ -212,7 +339,16 @@ export function dozenTable(link: GameConnection, name: string) {
       lastEvent: link.error() ?? line,
       joins: link.joins(),
       ...(recap !== null && { recap }),
+      ...(move !== undefined && { move }),
+      handSummary: shownSummary(game),
     };
+  }
+
+  function shownSummary(game: DozenView): DozenHandSummary | null {
+    const summary = summaryOf(endedHand, game);
+    if (summary === null) return null;
+    const closed = summary.starter === null ? closedLast : summary.handNumber === closedHand;
+    return closed ? null : summary;
   }
 
   const change = (next: Kept): void => {
@@ -235,7 +371,17 @@ export function dozenTable(link: GameConnection, name: string) {
       const type = held.from === 'discard' ? 'takeDiscard' : discarding ? 'flip' : 'place';
       link.send({ type, slot });
     },
-    result: () => null,
+    closeHandSummary() {
+      if (endedHand === null) return;
+      if (endedHand.starter === null) {
+        closedLast = true;
+      } else {
+        closedHand = endedHand.event.handNumber;
+        closedHands.write(closedHand);
+      }
+      link.notify();
+    },
+    result: () => (view?.handSummary?.starter === null ? null : result),
     rematch: link.rematch,
   };
 
@@ -255,11 +401,18 @@ export function dozenTable(link: GameConnection, name: string) {
         keep({ dozenDiscard: undefined });
       }
       const nameOf = (seat: PlayerIndex): string => nameIn(message.seats, seat);
+      endedHand = endedHandOf(message.lastHandEnd ?? [], []) ?? endedHand;
+      move = undefined;
       if (joined) {
         line = null;
         recap = describeDozenMoves(message.lastMoves ?? [], game.you, nameOf);
       } else if (events.length > 0) {
         line = describeDozenMove(events, game.you, nameOf) ?? line;
+        if (view !== null) {
+          endedHand = endedHandOf(events, turnedBy(events, view, game)) ?? endedHand;
+        }
+        const steps = stepsOf(events, game);
+        if (steps.length > 0) move = { id: ++moveId, steps };
       }
       events = [];
     },
@@ -268,7 +421,51 @@ export function dozenTable(link: GameConnection, name: string) {
       const me = (link.latest()?.view as DozenView | undefined)?.you;
       if (events.some((each) => 'player' in each && each.player !== me)) recap = null;
     },
-    gameOver(): void {},
+    gameOver(message: GameOverMessage): void {
+      closedHands.remove();
+      const game = link.latest()?.view as DozenView | undefined;
+      if (game === undefined) return;
+      const seats = link.seats();
+      const them = otherSeats(game.you, game.players.length);
+      const row = (seat: PlayerIndex, color: string): GameResult['players'][number] => {
+        const playerName = seats[seat]!.name ?? (seat === game.you ? name : 'Opponent');
+        return {
+          name: playerName,
+          initials: initials(playerName),
+          avatarColor: color,
+          milestonesDone: 0,
+          points: game.players[seat]!.points,
+          place: message.places?.[seat] ?? (message.winner === seat ? 1 : 2),
+          ...(message.left?.includes(seat) && { out: true as const }),
+        };
+      };
+      result = {
+        winner: relativeSeat(game, message.winner),
+        endReason: message.endReason,
+        rematchAsked: {
+          you: message.rematchVotes[game.you]!,
+          opponents: them.map((seat) => message.rematchVotes[seat]!),
+        },
+        rematchGameId: message.rematchGameId,
+        ...(message.rematchRefused && {
+          rematchRefused: {
+            reason: message.rematchRefused.reason,
+            player: relativeSeat(game, message.rematchRefused.seat),
+          },
+        }),
+        hands: message.handPenalties.map((hand) => ({
+          you: hand[game.you]!,
+          opponents: them.map((seat) => hand[seat]!),
+        })),
+        minutes: Math.round((message.endedAt - message.startedAt) / 60_000),
+        players: [row(game.you, YOUR_COLOR), ...them.map((seat) => row(seat, OPPONENT_COLOR))],
+        rating: null,
+        kpis: kpisOf(message, game.you, link.severalDays()),
+        replay: !link.sawPlay(),
+        ...(link.endedAway() && { resumed: true }),
+        fairShuffle: { seed: message.seed, seedHash: link.seedHash() },
+      };
+    },
     changed: render,
   };
 }

@@ -209,7 +209,7 @@ export function createServerGameClient(
     (link) => {
       const milestones = milestoneTable(link, gameId, playerId, name);
       const pile = pileTable(link, gameId, playerId, name);
-      const dozen = dozenTable(link, name);
+      const dozen = dozenTable(link, gameId, playerId, name);
       const tables: Record<GameId, GameTable> = {
         milestones: milestones as GameTable,
         pileup: pile as GameTable,

@@ -227,7 +227,9 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
     !group && !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
       ? strikeText(won, firstName(opponent.name))
       : null;
-  const { milestoneTotal: totalOf, Hands } = GAME_RESULTS[gameOf(view.mode).id];
+  const { milestoneTotal: totalOf, Hands, ranked, racePoints } = GAME_RESULTS[gameOf(view.mode).id];
+  const placed = group || ranked === true;
+  const pointed = !view.race || racePoints === true;
   const milestoneTotal = totalOf(view.mode);
   // Rematch only asks: the game restarts when both players accept, so the
   // screen stays. When both asked and no game opened yet, the button is free
@@ -246,7 +248,7 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
         : null;
   // You are the first row of the players. A group is listed by place.
   const rows = result.players.map((player, seat) => ({ player, seat }));
-  if (group) rows.sort((a, b) => (a.player.place ?? 0) - (b.player.place ?? 0));
+  if (placed) rows.sort((a, b) => (a.player.place ?? 0) - (b.player.place ?? 0));
   return (
     <div className={styles.screen}>
       {games !== undefined && <RematchRequests games={games} invitesOnly />}
@@ -288,7 +290,7 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
         {rows.map(({ player, seat }) => (
           // Two friends may give the same name; the rows never reorder.
           <div className={styles.playerRow} key={seat}>
-            {group && <span className={styles.place}>{player.place}.</span>}
+            {placed && <span className={styles.place}>{player.place}.</span>}
             <span className={styles.anchor} data-reaction-anchor={seat}>
               {seat > 0 && view.opponents[seat - 1]!.bot ? (
                 <BotAvatar size={36} initial={player.initials.charAt(0)} />
@@ -307,7 +309,7 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
                 </div>
               )}
             </div>
-            {!view.race && (
+            {pointed && (
               <div className={styles.playerPoints}>
                 <div className={styles.pointsValue}>{player.points}</div>
                 <div className={styles.pointsLabel}>
@@ -319,7 +321,7 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
         ))}
       </section>
 
-      {Hands && !view.race && result.hands.length > 0 && (
+      {Hands && pointed && result.hands.length > 0 && (
         <Hands hands={result.hands} names={result.players.map((player) => player.name)} />
       )}
 

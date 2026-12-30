@@ -123,6 +123,12 @@ describe('ProfileScreen', () => {
     expect(block('Pile-up')).toBeNull();
   });
 
+  it('has a block for Blind Dozen once a game of it was played', async () => {
+    await showModes({ dozen: some });
+
+    expect(sums('Blind Dozen')).toBe('Games4Wins3Win rate75%');
+  });
+
   it('shows every version of a game of which one was played', async () => {
     await showModes({ flip: some });
 

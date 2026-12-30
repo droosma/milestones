@@ -110,6 +110,41 @@ describe('recordOf', () => {
   });
 });
 
+describe('recordOf of Blind Dozen', () => {
+  const column = (player: PlayerIndex) => ({
+    type: 'columnCleared' as const,
+    player,
+    column: 0,
+    cards: [],
+  });
+  const ended = (wentOut: PlayerIndex) => ({
+    type: 'handEnded' as const,
+    handNumber: 1,
+    wentOut,
+    grids: [[], []],
+    points: [4, 9],
+    doubled: false,
+  });
+  const placed = (at: number, events: object[]) =>
+    move(at, 0, { type: 'draw', source: 'pile' }, events as Parameters<typeof move>[3]);
+
+  it('counts the cleared columns and the closed hands of each seat', () => {
+    const log = [
+      deal(0),
+      placed(1000, [column(0), ended(1)]),
+      placed(2000, [column(1), column(0), ended(1)]),
+    ];
+
+    expect(recordOf(log, 2)).toMatchObject({ columns: [2, 1], handsClosed: [0, 2] });
+  });
+
+  it('counts the columns of a game that ended within its first hand', () => {
+    const log = [deal(0), placed(1000, [column(1)])];
+
+    expect(recordOf(log, 2)).toMatchObject({ columns: [0, 1], handsClosed: [0, 0] });
+  });
+});
+
 describe('summarize', () => {
   it('counts a Block and a hand for each of three seats', () => {
     const seats = summarizeSeats(

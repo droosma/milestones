@@ -146,3 +146,22 @@ what moves.
 `src/sound/pileCues.ts` uses the sounds above and one more: `pass` (0.24 s), when
 a penalty is passed on. The switches, reduced motion and the rules of a failed
 motion or sound are as above.
+
+## Blind Dozen
+
+`useDozenMotion.ts` uses the flights and the celebrations above.
+`dozenMotions.ts` says what moves, from the events of the move.
+
+| Change              | What moves                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| A card is drawn     | from the draw pile to your held place, turning over, or to the panel of its player             |
+| A card is swapped   | the new one from the held place or its pile to the slot, the old one to the discard pile       |
+| A card is turned up | it turns over, and the drawn card goes to the discard pile                                     |
+| A column is cleared | after the card landed, its three cards lift off to the discard pile                            |
+| A hand ends         | on the sheet, the face-down cards turn up, one player after the other, and the points count up |
+| Your turn, you win  | as in the other modes                                                                          |
+
+`src/sound/dozenCues.ts` uses the sounds above: `draw`, `discard` for a swap or
+a card turned up, `add` for a cleared column, `deal`, `hand-end`, `your-turn`,
+`win` and `lose`. The switches, reduced motion and the rules of a failed motion
+or sound are as above.
