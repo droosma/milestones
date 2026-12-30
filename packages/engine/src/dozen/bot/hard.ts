@@ -31,7 +31,7 @@ export function hardSwap(view: DozenView): number | null {
   }
   const flips = flipChoices(view, average);
   if (flips.length > 0) {
-    const flipCost = needs(view, card.value) ? NEEDED_COST : 0;
+    const flipCost = nextPlays(view) && needs(view, card.value) ? NEEDED_COST : 0;
     return best !== undefined && best.cost < flipCost ? best.slot : null;
   }
   return best !== undefined && best.cost <= WORST_STALL ? best.slot : null;
@@ -92,7 +92,7 @@ function swapCost(view: DozenView, slot: number, value: number, average: number)
     return cost;
   }
   cost -= pairValue(next, slot) - pairValue(grid, slot);
-  cost += grid[slot] === 'down' ? OPENING_COST : 0;
+  cost += grid[slot] === 'down' && next[slot] !== null ? OPENING_COST : 0;
   const out = upValue(grid[slot]);
   if (out !== null && needs(view, out)) {
     cost += NEEDED_COST;
@@ -108,6 +108,10 @@ function pairValue(grid: readonly DozenViewSlot[], slot: number): number {
   const values = column.flatMap((other) => upValue(grid[other]) ?? []);
   const pair = values.find((value, index) => values.indexOf(value) !== index);
   return pair !== undefined && pair > 0 ? pair * PAIR_SHARE : 0;
+}
+
+function nextPlays(view: DozenView): boolean {
+  return view.closer === null || view.lastTurns.includes(nextSeat(view));
 }
 
 function needs(view: DozenView, value: number): boolean {

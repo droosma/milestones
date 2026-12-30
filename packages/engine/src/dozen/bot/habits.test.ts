@@ -77,6 +77,39 @@ describe('the hard bot of Blind Dozen', () => {
     expect(action?.type).toBe('place');
   });
 
+  it('does not block a player who has no turn left', () => {
+    const grids = [grid({ 0: 5, 1: 5 }), grid({ 0: 9, 4: 9, 8: 3 })];
+    const action = choose('hard', { grids, drawn: 9, closer: 1, lastTurns: [0] });
+    expect(action?.type).toBe('flip');
+  });
+
+  it('keeps a card face up that the next player needs for a column', () => {
+    const own = grid({ 0: 9, 1: 8 });
+    expect(choose('hard', { grids: [own, other], drawn: 1 })).toEqual({ type: 'place', slot: 0 });
+    const action = choose('hard', { grids: [own, grid({ 0: 9, 4: 9 })], drawn: 1 });
+    expect(action).toEqual({ type: 'place', slot: 1 });
+  });
+
+  it('turns up a card in a column with a pair', () => {
+    const grids = [grid({ 2: 6, 6: 6 }), other];
+    for (let handNumber = 1; handNumber <= 20; handNumber++) {
+      const action = choose('hard', { grids, drawn: 12, handNumber });
+      expect(action).toEqual({ type: 'flip', slot: 10 });
+    }
+  });
+
+  it('closes behind another player when each other swap costs too much', () => {
+    const own = [-1, -1, null, null, null, null, null, null, null, null, null, '?5'] as const;
+    const grids = [[...own], Array<null>(12).fill(null)];
+    expect(choose('hard', { grids, drawn: 11 })?.type).toBe('place');
+    expect(choose('hard', { grids, drawn: 12 })).toEqual({ type: 'flip', slot: 11 });
+  });
+
+  it('takes the card that completes a column on a card face down', () => {
+    const grids = [grid({ 0: 1, 4: 1 }), other];
+    expect(choose('hard', { grids, top: 1 })).toEqual({ type: 'takeDiscard', slot: 8 });
+  });
+
   it('closes when its expected total is below what the others show', () => {
     const own = open(Array(12).fill(1) as number[], 11).map((spec, slot) => (slot < 4 ? 2 : spec));
     const grids = [own, other];
