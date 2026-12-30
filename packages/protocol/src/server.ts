@@ -345,6 +345,7 @@ export const GameOver = z.object({
   handWinners: z.array(PlayerIndex.nullable()).optional(),
   columns: perSeat(z.number().int().nonnegative()).optional(),
   handsClosed: perSeat(z.number().int().nonnegative()).optional(),
+  cardsPlayed: perSeat(z.number().int().nonnegative()).optional(),
   race: z.literal(true).optional(),
   /** With three and more players: the place of each seat, 1 for the winner,
    *  then by milestones and points; in Pile-up by points, and in a Pile-up race

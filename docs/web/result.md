@@ -75,3 +75,22 @@ the shuffle check are as in the other modes.
 
 The **Stats** tab has a line of its own for Pile-up, below the three modes, once
 you played a Pile-up game.
+
+## Step-up
+
+[Step-up](stepup.md) uses the same screen, without milestones, rating and the
+table **Points per hand**. A game has one hand, so the mode line has no hand
+count. The rows are listed by place, the fewest cards left in the own pile
+first, also in a game of two. Each row shows the cards left and how many of the
+own pile were played ("12 of 20 own-pile cards played"). A player who left a
+group has neither. A line below the mode says when nobody could play any more
+and the fewest cards left won.
+
+The tiles are Avg turn, Cards played (on the building piles), Longest turn (the
+longest time of one of your turns) and Own pile (the cards left). An Anytime game
+has no Avg turn and no Longest turn. The count of the cards comes from
+`gameOver.cardsPlayed`. The rematch, **Add friend**, the shuffle check and the
+end by a timeout are as in the other modes.
+
+The **Stats** tab has a block for Step-up once you played a game of it, and
+**Games** names it like each other game.

@@ -34,8 +34,14 @@ import { useInvite } from '../data/useInvite';
 import { useCardMotion } from '../motion/useCardMotion';
 import { useDozenMotion } from '../motion/useDozenMotion';
 import { usePileMotion } from '../motion/usePileMotion';
+import { useStepupMotion } from '../motion/useStepupMotion';
 import { formatRoute, navigate, redirect, isModeId } from '../router';
-import { useDozenSounds, useGameSounds, usePileSounds } from '../sound/useGameSounds';
+import {
+  useDozenSounds,
+  useGameSounds,
+  usePileSounds,
+  useStepupSounds,
+} from '../sound/useGameSounds';
 import { ConnectionNotice } from './ConnectionNotice';
 import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
@@ -120,9 +126,11 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   useCardMotion(table, client);
   usePileMotion(table, client);
   useDozenMotion(table, client);
+  useStepupMotion(table, client);
   useGameSounds(client);
   usePileSounds(client);
   useDozenSounds(client);
+  useStepupSounds(client);
   const rematchGameId = result?.rematchGameId ?? null;
   const { state } = usePlayer();
   const playerId = state.status === 'signed-in' ? state.player.id : null;

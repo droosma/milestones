@@ -227,7 +227,9 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
     !group && !bot && (result.endReason === 'timeout-forfeit' || result.endReason === 'abandon')
       ? strikeText(won, firstName(opponent.name))
       : null;
-  const { milestoneTotal: totalOf, Hands, ranked, racePoints } = GAME_RESULTS[gameOf(view.mode).id];
+  const game = GAME_RESULTS[gameOf(view.mode).id];
+  const { milestoneTotal: totalOf, Hands, ranked, racePoints, madeUp } = game;
+  const note = game.note?.(result) ?? null;
   const placed = group || ranked === true;
   const pointed = !view.race || racePoints === true;
   const milestoneTotal = totalOf(view.mode);
@@ -280,10 +282,12 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
         <h1 className={styles.title}>{headline}</h1>
         {strike !== null && <p className={styles.strike}>{strike}</p>}
         <p className={styles.meta}>
-          <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} /> ·{' '}
-          {result.hands.length} {result.hands.length === 1 ? 'hand' : 'hands'}
+          <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} />
+          {!game.oneHand &&
+            ` · ${result.hands.length} ${result.hands.length === 1 ? 'hand' : 'hands'}`}
           {!view.relaxed && ` · ${result.minutes} min`}
         </p>
+        {note !== null && <p className={styles.meta}>{note}</p>}
       </section>
 
       <section className={styles.players} aria-label="Players">
@@ -308,12 +312,18 @@ function Result({ client, gameId, games }: ResultProps & { games?: Loaded<MyGame
                   {player.milestonesDone} of {milestoneTotal} milestones
                 </div>
               )}
+              {madeUp && !player.out && (
+                <div className={styles.playerMilestones}>
+                  {madeUp(player.points, result.players.length, view.race === true)}
+                </div>
+              )}
             </div>
-            {pointed && (
+            {pointed && !(game.unit && player.out) && (
               <div className={styles.playerPoints}>
                 <div className={styles.pointsValue}>{player.points}</div>
                 <div className={styles.pointsLabel}>
-                  {milestoneTotal === null ? 'points' : 'penalty pts'}
+                  {game.unit?.(player.points) ??
+                    (milestoneTotal === null ? 'points' : 'penalty pts')}
                 </div>
               </div>
             )}

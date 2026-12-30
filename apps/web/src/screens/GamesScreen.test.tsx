@@ -96,6 +96,14 @@ describe('GamesScreen', () => {
     expect(screen.queryByText('No games yet')).toBeNull();
   });
 
+  it('names a game of Step-up', async () => {
+    const item = { openedAt: 1, yourTurn: false, endsAt: null, opponent: 'Jonas V.' };
+    renderGames(listing({ open: [{ ...item, gameId: 'a', mode: 'stepup', pace: 'live' }] }));
+
+    const open = within(await screen.findByRole('region', { name: 'Open' }));
+    expect(open.getByRole('button').textContent).toContain('Step-up');
+  });
+
   it('names the pace of a game over several days, not of a live one', async () => {
     const item = { openedAt: 1, yourTurn: false, endsAt: null };
     renderGames(

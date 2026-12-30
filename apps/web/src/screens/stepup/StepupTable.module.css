@@ -115,9 +115,23 @@
   width: 100%;
 }
 
-.tops > .mini {
+.spot {
+  display: flex;
   flex: 0 1 20px;
   min-width: 0;
+}
+
+.spot > .mini {
+  flex: 1;
+  min-width: 0;
+}
+
+.flights {
+  position: absolute;
+  visibility: hidden;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .face {

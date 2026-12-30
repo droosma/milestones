@@ -145,6 +145,24 @@ describe('recordOf of Blind Dozen', () => {
   });
 });
 
+describe('recordOf of Step-up', () => {
+  const built = (player: PlayerIndex) => ({
+    type: 'built' as const,
+    player,
+    from: 'own' as const,
+    onto: 0,
+    card: { id: 1, kind: 'wild' as const },
+    number: 1,
+  });
+
+  it('counts the cards that each seat played', () => {
+    const events = [built(1), built(0), built(1)] as unknown as Parameters<typeof move>[3];
+    const log = [deal(0), move(1000, 0, { type: 'draw', source: 'pile' }, events)];
+
+    expect(recordOf(log, 3)).toMatchObject({ cardsPlayed: [1, 2, 0] });
+  });
+});
+
 describe('summarize', () => {
   it('counts a Block and a hand for each of three seats', () => {
     const seats = summarizeSeats(

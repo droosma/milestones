@@ -165,3 +165,23 @@ motion or sound are as above.
 a card turned up, `add` for a cleared column, `deal`, `hand-end`, `your-turn`,
 `win` and `lose`. The switches, reduced motion and the rules of a failed motion
 or sound are as above.
+
+## Step-up
+
+`useStepupMotion.ts` uses the flights and the celebrations above.
+`stepupMotions.ts` says what moves, from the events of the move.
+
+| Change                    | What moves                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| A card is played          | from your hand or pile, or from the panel of its player, to the building pile |
+| The own pile shows a card | the next card turns over                                                      |
+| A building pile is full   | after its last card landed, the pile lifts off                                |
+| A card is discarded       | from your hand, or from the panel of its player, to the discard pile          |
+| Your turn, you win        | as in the other modes                                                         |
+
+The plays of another player start 300 ms after each other while earlier ones
+still move, and all of them end within 2 seconds. Your own play starts at once.
+`src/sound/stepupCues.ts` uses the sounds above: `add` for a played card,
+`milestone` for a full pile, `discard`, `deal`, `your-turn`, `win` and `lose`.
+The switches, reduced motion and the rules of a failed motion or sound are as
+above.

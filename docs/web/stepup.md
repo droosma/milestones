@@ -10,6 +10,8 @@ The table of Step-up (`stepup`). The rules are in
 | `src/data/stepupGame.ts`   | the table part over `gameConnection.ts` and its text |
 | `src/screens/stepup/`      | the table, the other players and the cards           |
 | `src/data/stepupScenes.ts` | made-up tables for the preview route                 |
+| `src/motion/`              | `useStepupMotion.ts` and `stepupMotions.ts`          |
+| `src/sound/stepupCues.ts`  | which sounds a change brings                         |
 
 `GameScreen` draws `StepupTable` for a game of Step-up, by `GAME_SCREENS` of
 `src/screens/games/`. The table uses the [shared table context](data.md#shared-table-context)
@@ -56,7 +58,9 @@ the table says so.
 
 ## End of a game
 
-The table names the winner and offers Home. The result page is a later task.
+A game of Step-up has one hand, so no sheet opens after it. The
+[result](result.md#step-up) takes the place of the table. The
+[motion and the sounds](motion.md#step-up) of the table are in that page.
 
 ## Preview
 
