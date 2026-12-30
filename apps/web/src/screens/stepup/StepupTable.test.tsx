@@ -295,6 +295,23 @@ describe('the moves by tap', () => {
     },
   );
 
+  it.each([
+    ['a dragged card', 'Choose a building pile or a discard pile', false],
+    ['a card in End turn mode', 'Choose a building pile or a discard pile', true],
+  ])('names both kinds of place for %s that fits', async (_, hint, ending) => {
+    open();
+    if (ending) {
+      await tap('End turn');
+      await tap('teal 4, can be used');
+    } else {
+      pointer('pointerDown', button('teal 4, can be used'), 0);
+      pointer('pointerMove', window, 30);
+    }
+    expect(screen.getByText(hint)).toBeDefined();
+    expect(button(/^Building pile 1.*can be chosen/)).toBeDefined();
+    expect(button('Discard on your pile 2, empty')).toBeDefined();
+  });
+
   it('does not drag the own pile when its top card fits nowhere', () => {
     open(stepup({ fits: [] }));
     pointer('pointerDown', button(/^Your own pile/), 0);
@@ -393,6 +410,19 @@ describe('a reload in the middle of a turn', () => {
     expect(button('Discard on your pile 2, empty').disabled).toBe(false);
   });
 
+  it('forgets the selection after a reconnect in a later turn', async () => {
+    open();
+    await tap('End turn');
+    await tap('teal 8, can be used');
+    cleanup();
+
+    const later = stepup({ hand: [num(1, 4), WILD, num(3, 1), num(4, 9)] });
+    later.players[0]!.discards = [[num(30, 5), num(40, 4)], [num(2, 8)], [], []];
+    open(later);
+    expect(button('End turn').getAttribute('aria-pressed')).toBe('false');
+    expect(button(/^Your own pile/).disabled).toBe(false);
+  });
+
   it('forgets the selection once the turn is over', async () => {
     open();
     await tap('End turn');
@@ -434,6 +464,53 @@ describe('the lines', () => {
     mount();
     show(stepup(), [built, { type: 'turnEnded', player: 1 }]);
     expect(screen.getByText('Mira played 1 card, 11 left.')).toBeDefined();
+  });
+
+  const left = { type: 'left', player: 1 } as const;
+  const withOut = (seat: number, patch: Partial<StepupView> = {}): StepupView => {
+    const view = stepup(patch, 3);
+    view.players[seat] = {
+      handCount: 0,
+      pileTop: null,
+      pileCount: 0,
+      discards: [[], [], [], []],
+      out: true,
+    };
+    return view;
+  };
+
+  it.each([
+    ['alone', [left]],
+    ['with the end of the turn', [left, { type: 'turnEnded', player: 1 } as const]],
+  ])('says that another left, %s', (_, events) => {
+    open(stepup({ current: 1, fits: [] }, 3));
+    receive({ type: 'events', events: [...events] });
+    show(withOut(1));
+    expect(screen.getByText('Mira left the game')).toBeDefined();
+    expect(screen.queryByText(/Mira played/)).toBeNull();
+  });
+
+  it('says only that another left after a join', () => {
+    mount();
+    show(withOut(1), [left, { type: 'turnEnded', player: 1 }]);
+    expect(screen.getByText('Mira left the game.')).toBeDefined();
+    expect(screen.queryByText(/Mira played/)).toBeNull();
+  });
+
+  it('marks another who is out, with an empty own pile', () => {
+    open(withOut(1));
+    const mira = button('Mira, out. Show the discard piles');
+    expect(mira.dataset.out).toBe('true');
+    expect(within(mira).getByText('out')).toBeDefined();
+    expect(mira.querySelector('[data-empty-pile]')).not.toBeNull();
+  });
+
+  it('lets you only watch when you are out', () => {
+    open(withOut(0, { current: 1, hand: [], fits: [] }));
+    expect(screen.getByText('You are out. You can watch how it ends.')).toBeDefined();
+    expect(enabled()).toEqual([]);
+    expect(button('End turn').disabled).toBe(true);
+    expect(button(/^Your own pile, empty/).querySelector('[data-empty-pile]')).not.toBeNull();
   });
 
   it('names the winner of a finished game', () => {

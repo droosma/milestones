@@ -125,6 +125,13 @@
   pointer-events: none;
 }
 
+.emptyPile {
+  display: block;
+  box-sizing: border-box;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
 .mini {
   display: flex;
   flex-shrink: 0;

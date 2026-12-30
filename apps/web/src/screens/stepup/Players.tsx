@@ -5,7 +5,7 @@ import { type StepupPlayerView, type StepupTableView, stepupCardName } from '../
 import { Avatar } from '../../ui/Avatar';
 import dialog from '../../ui/Dialog.module.css';
 import { useSheetFocus } from '../../ui/useSheetFocus';
-import { MiniCard, StepupCardFace } from './StepupCard';
+import { MiniCard, PileTop } from './StepupCard';
 import styles from './StepupTable.module.css';
 
 const COLUMNS: Record<number, number> = { 1: 1, 2: 2, 3: 3, 4: 2, 5: 3 };
@@ -56,7 +56,7 @@ export function Players({ view }: { view: StepupTableView }): JSX.Element {
                     {player.name}
                   </span>
                 </span>
-                <StepupCardFace card={player.pileTop} width={24} />
+                <PileTop card={player.pileTop} width={24} />
                 <span className={styles.theirs}>
                   <span className={styles.left}>{player.out ? 'out' : player.pileCount}</span>
                   <span className={styles.tops} aria-hidden="true">
