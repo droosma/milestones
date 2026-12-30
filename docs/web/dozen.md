@@ -1,0 +1,59 @@
+# Milestones web app: Blind Dozen
+
+The table of Blind Dozen (`dozen`). The rules are in
+[DESIGN.md](../../DESIGN.md#blind-dozen). The game is not on Home yet.
+
+## Parts
+
+| File                      | Content                                              |
+| ------------------------- | ---------------------------------------------------- |
+| `src/data/dozenGame.ts`   | the table part over `gameConnection.ts` and its text |
+| `src/screens/dozen/`      | the table, the other players and the cards           |
+| `src/data/dozenScenes.ts` | made-up tables for the preview route                 |
+
+`GameScreen` draws `DozenTable` for a game of Blind Dozen, by `GAME_SCREENS` of
+`src/screens/games/`. The table uses the [shared table context](data.md#shared-table-context)
+for the menu, the turn timer, the claim and the connection banner.
+
+## Layout
+
+The table is as high as the window and does not scroll. From the top:
+
+- the header with the reaction button, the hand number, your points and the menu;
+- the other players, each with a grid of 3 x 4, their name and points: one in
+  full width, two or three side by side, four or five in two rows. A gold edge
+  marks whose turn it is;
+- the draw pile, the discard pile, the place of the held card and the turn timer;
+- after a player closed: who did, and who is still to play;
+- the last move in words and what you can do now, or whose turn it is;
+- your 12 cards;
+- the sum of your open cards, and **Discard it** or **Put it back**.
+
+A wide window has larger cards.
+
+## Playing
+
+- A tap on a pile takes a card. The card then lies held beside the piles.
+- The cards that can be used have a gold edge. One tap on a card swaps it.
+- A card of the discard pile can be put back until it is placed: tap the pile
+  again or **Put it back**. The client sends nothing before the swap, and then
+  only `takeDiscard` with the slot.
+- After a draw, **Discard it** leaves only the face-down cards to tap. The tap
+  turns one up (`flip`).
+- A card can also be dragged from the discard pile or from the held place to a
+  slot.
+
+The tab keeps the held discard card and **Discard it** over a reload or a lost
+connection. The server keeps a drawn card. Without a connection all controls are
+disabled.
+
+## End of a game
+
+The table names the winner and offers **Home**. There is no sheet after a hand
+and no result page yet.
+
+## Preview
+
+`#/dozen?scene=<id>` shows a made-up table, for development only. The scenes are
+`turn`, `held` and `waiting` for two players, and `six`, `sixheld` and
+`sixwaiting` for six. No control does anything in a preview.

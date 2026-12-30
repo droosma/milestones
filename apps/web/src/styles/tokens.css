@@ -88,6 +88,10 @@
   --card-width: 52px;
   --card-count: 10;
 
+  /* A card of the own grid in Blind Dozen, which DozenTable sets */
+  --card-w: 44px;
+  --card-h: 52px;
+
   /* The soft edges of a column of groups that scrolls (Opponents.module.css) */
   --fade-top: 0px;
   --fade-bottom: 0px;

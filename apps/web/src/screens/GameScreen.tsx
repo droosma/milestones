@@ -9,6 +9,7 @@ import { gameName, listNames } from '../data/groupNames';
 import { madeLinkWords, rememberBotGame } from '../data/friendGame';
 import { type TableView, initials, seatName } from '../data/game';
 import { type SentInvite, forgetInvite, sentInvite } from '../data/invite';
+import type { DozenTableView } from '../data/dozenGame';
 import type { PileTableView } from '../data/pileGame';
 import { formatTimeLeft, splitOpenGames } from '../data/relaxed';
 import { usePlayer } from '../data/player';
@@ -84,8 +85,9 @@ export function GameScreen(props: {
 
 function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element {
   const { client, gameId } = props;
-  const view = useSyncExternalStore(client.subscribe, (): TableView | PileTableView =>
-    client.shown().view(),
+  const view = useSyncExternalStore(
+    client.subscribe,
+    (): TableView | PileTableView | DozenTableView => client.shown().view(),
   );
   const newer = useSyncExternalStore(client.subscribe, client.newGame);
   const shown = client.shown();
@@ -230,7 +232,7 @@ function Opening({ children }: { children?: ReactNode }): JSX.Element {
 function RunningGame(props: {
   gameId: string;
   client: ServerGameClient;
-  view: TableView | PileTableView;
+  view: TableView | PileTableView | DozenTableView;
   tableRef: Ref<HTMLDivElement>;
 }): JSX.Element {
   const { view } = props;
