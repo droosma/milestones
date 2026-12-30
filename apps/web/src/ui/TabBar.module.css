@@ -5,6 +5,16 @@
   padding: 6px 8px 10px;
 }
 
+/* A screen with `data-pins-tabs` keeps the bar at the bottom of the window and
+   pins its own buttons above it. */
+:global(main):has([data-pins-tabs]) + .bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  height: var(--tab-bar-height);
+}
+
 .tab,
 .active {
   flex: 1;

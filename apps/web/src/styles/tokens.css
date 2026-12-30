@@ -103,6 +103,9 @@
   /* The width of a dialog on a wide window (ui/Dialog.module.css) */
   --dialog-width: 480px;
 
+  /* The phone tab bar (ui/TabBar.module.css), where a screen pins it */
+  --tab-bar-height: 67px;
+
   /* Radii */
   --radius-sm: 8px;
   --radius-md: 12px;

@@ -32,6 +32,10 @@ card is one line, the cards of the games put their line below "3 versions" and
 the switches their line below the switch. It leaves out "Welcome back" and the
 description of the version, so that the games, the race switch and the buttons
 fit 360 x 640. A higher phone window puts the ways to start at the bottom.
+When the games do not fit, the start buttons and the tab bar stay at the bottom
+of the window and the games scroll behind them, see [Home](finding.md#home). The
+tab bar then has the height `--tab-bar-height` of `tokens.css`.
+`e2e/home-layout.spec.ts` checks this with all games of the engine.
 
 With three and more players on a phone, the tiles of the opponents keep their
 height and the area with the groups takes what is left, at least one line.

@@ -78,6 +78,7 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
   other. The open card of a game with several versions has a button per version
   with its name and length, and the description of the chosen one. Below stand
   **Race**, **Pass on draw cards** for [Pile-up](pileup.md#starting-a-game),
+  on a phone **Bots:** (see [Play the bot](#play-the-bot)),
   and **How to play** where the game has that page. The games are Milestones,
   Pile-up and [Blind Dozen](dozen.md#starting-a-game), in that order. The cards are buttons with
   `aria-expanded` and `aria-pressed`, the versions a radio group.
@@ -87,8 +88,11 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
 - A new game needs its entry in `GAMES`, its title in `TITLES`, its line and
   icon in `src/screens/modes.ts` and its versions in `MODES` there. The picker
   needs no change.
-- From 780 px of height the ways to start stand at the bottom of a phone window,
-  so they stay where they are when another card opens.
+- On a phone, **Find an opponent**, **Play with friends** and **Play the bot**
+  stay at the bottom of the window, right above the tab bar, and the games
+  scroll behind them (`position: sticky`). The tab bar stays in view on Home
+  too. When the page fits, the buttons stand where they would without this:
+  from 780 px of height at the bottom of the window.
 - The banners follow the open games of `useMyGames()`. Each
   [relaxed game](friends.md#relaxed-games) that waits for you has its own. Of the other
   open games, with one, "Back to your game with <opponent>" ("Back to your game"
@@ -109,7 +113,8 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
 
 The first time, **Play the bot** opens a sheet, `src/screens/LevelSheet.tsx`,
 that asks for the level: Easy, Normal or Hard. The device remembers the choice.
-**Bots:** sets how many, 1 at first; more make a [group](groups.md).
+**Bots:** sets how many, 1 at first; more make a [group](groups.md). On a phone
+it stands with the options of the open game, on a wide window below the buttons.
 After that one tap starts the game, and **Bot level: <level> · Change** below
 the button opens the sheet again; a change there starts no game. The app sends
 `POST /api/games` with `mode`, `"opponent": "bot"` and `level` and opens
