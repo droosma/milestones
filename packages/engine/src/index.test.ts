@@ -115,6 +115,7 @@ describe('the package entry point', () => {
       'STEPUP_RACE_PILE_SIZE',
       'createStepupDeck',
       'newStepupGame',
+      'stepupPileSize',
       'applyStepupAction',
       'applyStepupForfeit',
       'stepupViewFor',
