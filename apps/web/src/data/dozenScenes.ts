@@ -89,7 +89,7 @@ function handEnd(others: number): DozenTableView {
     const open = each.map((slot, place) =>
       slot === 'down' ? card(((seat + place) % 3) - 2) : slot,
     );
-    const sum = open.reduce((total, slot) => total + (slot && slot !== 'down' ? slot.value : 0), 0);
+    const sum = open.reduce((total, slot) => total + (slot?.value ?? 0), 0);
     const points = seat === 1 ? sum * 2 : sum;
     return { grid: open, points, total: points + 31, turned: each.map((slot) => slot === 'down') };
   });
