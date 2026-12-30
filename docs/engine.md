@@ -967,6 +967,7 @@ the web app does not offer it yet.
 | Function                                   | What it does                                                                |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
 | `newStepupGame(seed, options?)`            | Deals the game and picks the starter. Options: `players`, `race`.           |
+| `stepupPileSize(players, race)`            | The cards of each own pile at the deal.                                     |
 | `applyStepupAction(state, player, action)` | Applies a move and returns `{ state, events }` or a `StepupActionError`.    |
 | `applyStepupForfeit(state)`                | Takes out the player on turn with `endReason: 'timeout-forfeit'`.           |
 | `stepupViewFor(state, player)`             | What one player may see.                                                    |
