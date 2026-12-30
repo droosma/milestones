@@ -17,7 +17,9 @@ for the menu, the turn timer, the claim and the connection banner.
 
 ## Layout
 
-The table is as high as the window and does not scroll. From the top:
+The table is as high as the window and does not scroll while its content fits.
+When it does not fit, for example with a claim and a connection banner on a low
+window, the table scrolls. From the top:
 
 - the header with the reaction button, the hand number, your points and the menu;
 - the other players, each with a grid of 3 x 4, their name and points: one in
@@ -58,6 +60,7 @@ and no result page yet.
 
 `#/dozen?scene=<id>` shows a made-up table, for development only. The scenes are
 `turn`, `held` and `waiting` for two players, and `six`, `sixheld`,
-`sixwaiting` and `sixrecap` for six. No control does anything in a preview.
-`e2e/dozen-layout.spec.ts` checks that nothing overlaps in the scenes of six
-at 320 x 568, 360 x 640 and 1366 x 768.
+`sixwaiting`, `sixrecap` and `sixcrowded` for six. No control does anything in
+a preview. `e2e/dozen-layout.spec.ts` checks that nothing overlaps in the scenes
+of six at 320 x 568, 360 x 640 and 1366 x 768, and that the table of
+`sixcrowded` scrolls to its last row at 360 x 640 and 844 x 390.
