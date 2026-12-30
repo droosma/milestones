@@ -45,7 +45,8 @@ From the top:
 
 - the header with the reaction button and the menu;
 - the other players, each with their name, the top card of their own pile, the
-  number of cards left in it and the tops of their four discard piles. A tap
+  number of cards left in it and the tops of their four discard piles. That top
+  card shows one number with its shape, and is larger than the discard tops. A tap
   opens those piles with all cards. A gold edge marks whose turn it is;
 - the draw pile, the four building piles with the number that each needs next,
   and the turn timer;

@@ -19,7 +19,7 @@ const players = (count: number): StepupTableView['opponents'] =>
     name,
     avatarColor: OPPONENT_COLOR,
     serverSeat: index + 1,
-    pileTop: card(index + 3),
+    pileTop: card(12 - index),
     pileCount: 14 - index,
     discards: [[card(8), card(7)], [card(12)], index % 2 === 0 ? [wild()] : [], [card(2)]],
   }));

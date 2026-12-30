@@ -497,6 +497,34 @@ describe('the lines', () => {
     expect(screen.queryByText(/Mira played/)).toBeNull();
   });
 
+  const topCardOfMira = (pileTop: StepupCard | null): HTMLElement => {
+    const view = stepup();
+    open({
+      ...view,
+      players: view.players.map((player, seat) => (seat === 1 ? { ...player, pileTop } : player)),
+    });
+    return document.querySelector<HTMLElement>('[data-spot="seat-own-1"]')!;
+  };
+
+  it.each([10, 11, 12])('shows %i on the top card of another once', (value) => {
+    expect(within(topCardOfMira(num(60, value))).getAllByText(String(value))).toHaveLength(1);
+  });
+
+  it('shows a Wild on top of the pile of another without a number', () => {
+    const top = topCardOfMira(WILD);
+    expect(within(top).queryByText(/\d/)).toBeNull();
+    expect(top.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('shows an empty pile of another', () => {
+    expect(topCardOfMira(null).querySelector('[data-empty-pile]')).not.toBeNull();
+  });
+
+  it('says how many cards another has left', () => {
+    open();
+    expect(within(button(/^Mira, /)).getByText('11 left')).toBeDefined();
+  });
+
   it('marks another who is out, with an empty own pile', () => {
     open(withOut(1));
     const mira = button('Mira, out. Show the discard piles');
