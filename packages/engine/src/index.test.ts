@@ -103,6 +103,7 @@ describe('the package entry point', () => {
       'allDozenCardIds',
       'simulateDozenGame',
       'chooseDozenAction',
+      'chooseStepupAction',
       'STEPUP_TOP_NUMBER',
       'STEPUP_HAND_SIZE',
       'STEPUP_MAX_PLAYERS',

@@ -1002,6 +1002,43 @@ all discard piles; the building piles with their top card and number; and the
 size of the draw pile and of the cards put aside. No view holds another hand or
 a card of a pile face down, also not of the own pile.
 
+### The bot of Step-up
+
+From `stepup/bot/index.ts`. `chooseStepupAction(view, level = 'normal')` reads
+only the `StepupView` of its seat. It is pure: the same view and level give the
+same answer. It returns one `StepupAction`, or `null` when the seat is not on
+turn or the game is over. The levels are the `BOT_LEVELS`.
+
+A "random-looking" choice is worked out from public numbers: the seat, the hand
+number, the size of the draw pile and of the cards put aside, and for each seat
+the size of the own pile and of the discard piles.
+
+All levels play the own pile when it fits. When the hand is empty, there is
+nothing to draw, so each level then plays a card from a discard pile that fits,
+and takes a Wild only when nothing else fits. This rule makes each game end.
+
+- **Easy** else plays the first card of the hand that fits. It discards a
+  random-looking card on a random-looking pile.
+- **Normal** else plays cards from the hand or the discard tops only when they
+  make a run on one building pile up to its own pile, or when they empty the
+  hand. A run takes a card with the right number first, and a Wild only when no
+  such card is there. It discards a number on the same number, else one lower
+  on a higher one, else on an empty pile, else on any higher number. It keeps
+  its Wilds.
+- **Hard** plays like Normal, and also:
+  - searches all rows of plays over the hand, the discard piles, the Wilds and
+    all building piles that free the own pile. It prefers fewer Wilds. The
+    search has a limit of 500 steps;
+  - does not leave a building pile one below the top card of the own pile of the
+    next player, when it can avoid it: it raises such a pile with a card that is
+    not a Wild, and chooses where its own card goes.
+
+`stepup/bot/play.test.ts` plays 200 whole games for each level with 2 to 6
+players. `stepup/bot/strength.test.ts` measures the levels with fixed seeds: 100
+games for each pair and number of players. With 4 players, two seats have one
+level and two seats the other. Normal must win more than 80 % against Easy, and
+Hard more than 70 % (2 players) and 65 % (4 players) against Normal.
+
 ## Adding a game
 
 A game has its own files in each package and one entry in each table by game.

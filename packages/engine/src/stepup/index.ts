@@ -5,3 +5,4 @@ export * from './simulate.js';
 export * from './state.js';
 export { newStepupGame } from './table.js';
 export * from './view.js';
+export * from './bot/index.js';
