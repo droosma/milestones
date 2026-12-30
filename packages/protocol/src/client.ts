@@ -52,6 +52,26 @@ export const Place = z.object({ type: z.literal('place'), slot });
 
 export const Flip = z.object({ type: z.literal('flip'), slot });
 
+const pile = z.number().int().min(0);
+
+/** Step-up: plays one card on the building pile `onto`: a card of the hand, or
+ *  the top card of the own pile or of an own discard pile. */
+export const Build = z.object({
+  type: z.literal('build'),
+  from: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('hand'), cardId: z.number() }),
+    z.object({ kind: z.literal('own') }),
+    z.object({ kind: z.literal('discard'), pile }),
+  ]),
+  onto: pile,
+});
+
+/** Step-up: ends the turn with one card of the hand on an own discard pile. */
+export const EndTurn = z.object({ type: z.literal('endTurn'), cardId: z.number(), pile });
+
+/** Step-up: ends the turn with an empty hand. */
+export const EndTurnEmpty = z.object({ type: z.literal('endTurnEmpty') });
+
 /** One group of cards laid down at once: a set, or a run with an optional
  *  start. The same shape as the engine `MeldGroup`. */
 export const MeldGroup = z.object({
@@ -156,6 +176,9 @@ export const ClientMessage = z.discriminatedUnion('type', [
   TakeDiscard,
   Place,
   Flip,
+  Build,
+  EndTurn,
+  EndTurnEmpty,
   LayDown,
   TakeBack,
   ChangeLayDown,
@@ -176,7 +199,8 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 /** The client messages that carry a game intent: everything except `join`,
  *  `claimTimeout`, `rematch`, `react`, `visibility` and those of the waiting
  *  room, which the server handles itself. Every intent has the same
- *  shape as the engine `Action`, `PileAction` or `DozenAction`; the type-level test in client.test.ts keeps
+ *  shape as the engine `Action`, `PileAction`, `DozenAction` or
+ *  `StepupAction`; the type-level test in client.test.ts keeps
  *  the two in step. */
 export type Intent = Exclude<
   ClientMessage,

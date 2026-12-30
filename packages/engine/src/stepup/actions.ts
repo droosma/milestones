@@ -16,7 +16,7 @@ import {
 import { copyStepup, endEmptyTurn, endTurn, fillHand, finish, startTurn } from './table.js';
 
 export type StepupAction =
-  | ({ type: 'build' } & StepupBuild)
+  | { type: 'build'; from: StepupSource; onto: number }
   | { type: 'endTurn'; cardId: CardId; pile: number }
   | { type: 'endTurnEmpty' }
   | { type: 'resign' }
@@ -68,7 +68,7 @@ export function applyStepupAction(
       }
       const [card] = seat.hand.splice(index, 1) as [StepupCard];
       seat.discards[action.pile]!.push(card);
-      events.push({ type: 'discarded', player, pile: action.pile, card });
+      events.push({ type: 'discarded', player, cardId: card.id, pile: action.pile, card });
       endTurn(table, events);
       return ok({ state: table, events });
     }
@@ -148,7 +148,7 @@ function build(
     return ok({ state: table, events });
   }
   if (from.kind === 'own') {
-    events.push({ type: 'turnedUp', player, card: seat.pile.at(-1)! });
+    events.push({ type: 'pileTurned', player, card: seat.pile.at(-1)! });
   }
   if (seat.hand.length === 0) {
     fillHand(table, events);

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { GAMES, MODE_IDS, gameOf, maxPlayersOf, turnSecondsOf } from './index.js';
 
 describe('modes', () => {
-  it('lists the milestone modes, Pile-up and Blind Dozen', () => {
-    expect(MODE_IDS).toEqual(['standard', 'express', 'flip', 'pileup', 'dozen']);
+  it('lists the milestone modes, Pile-up, Blind Dozen and Step-up', () => {
+    expect(MODE_IDS).toEqual(['standard', 'express', 'flip', 'pileup', 'dozen', 'stepup']);
   });
 
   it('lists the games in order, each with its versions', () => {
@@ -11,6 +11,7 @@ describe('modes', () => {
       { id: 'milestones', modes: ['express', 'flip', 'standard'] },
       { id: 'pileup', modes: ['pileup'] },
       { id: 'dozen', modes: ['dozen'], unreleased: true },
+      { id: 'stepup', modes: ['stepup'], unreleased: true },
     ]);
   });
 

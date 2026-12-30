@@ -447,6 +447,26 @@ describe('a notification of Pile-up', () => {
   });
 });
 
+describe('a notification of Step-up', () => {
+  it('names the game', async () => {
+    const bo = await signIn('Bo');
+    const device = await subscribed(bo);
+    const sent = pushService();
+
+    await notify(env, bo.id, {
+      kind: 'turn',
+      from: 'Ana',
+      mode: 'stepup',
+      gameId: 'g',
+      endsAt: START,
+    });
+
+    expect((await decrypt(device, sent[0]!.body)).body).toBe(
+      'Your turn against Ana · Step-up · Anytime',
+    );
+  });
+});
+
 describe('a push service', () => {
   it('that says a device is gone loses it', async () => {
     const bo = await signIn('Bo');

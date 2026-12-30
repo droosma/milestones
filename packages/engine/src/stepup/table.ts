@@ -49,7 +49,7 @@ export function fillHand(table: StepupState, events: StepupEvent[]): number {
     cardIds.push(card.id);
   }
   if (cardIds.length > 0) {
-    events.push({ type: 'drewCards', player, count: cardIds.length, cardIds });
+    events.push({ type: 'drewCards', player, count: cardIds.length, reason: 'turn', cardIds });
   }
   return cardIds.length;
 }
@@ -102,6 +102,10 @@ export function finish(
   table.status = 'finished';
   table.winner = winner;
   table.endReason = endReason;
+  if (endReason === 'completed') {
+    const wentOut = table.players[winner]!.pile.length === 0 ? winner : null;
+    events.push({ type: 'handEnded', handNumber: table.handNumber, wentOut });
+  }
   events.push({ type: 'gameEnded', winner });
 }
 

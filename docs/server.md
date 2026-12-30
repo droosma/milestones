@@ -105,18 +105,18 @@ A new migration must also become `NEWEST_MIGRATION` in `health.ts`;
 
 Creates a game room with the caller in seat 0. The request body is JSON:
 
-| Field           | Type            | Rule                                                                           |
-| --------------- | --------------- | ------------------------------------------------------------------------------ |
-| `mode`          | string          | `standard`, `express`, `flip`, [`pileup`](#pile-up) or [`dozen`](#blind-dozen) |
-| `friendshipId`  | string, absent  | the [friend](#friends) to [invite](#game-invites), by id                       |
-| `opponent`      | string, absent  | `bot`: a game against the [bot](#the-bot)                                      |
-| `level`         | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only                     |
-| `pace`          | string, absent  | `live` (default) or `relaxed`, not with `opponent`                             |
-| `race`          | boolean, absent | `true`: a [race](#race), in any mode and with any opponent                     |
-| `passOn`        | boolean, absent | `pileup` only: `false` for no passing on of penalties                          |
-| `seats`         | number, absent  | 3 or more: a [group](#groups); at most what the mode takes                     |
-| `friendshipIds` | list, absent    | friends to invite to a group                                                   |
-| `bots`          | list, absent    | a level for each seat of a group that the bot takes                            |
+| Field           | Type            | Rule                                                                                                 |
+| --------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| `mode`          | string          | `standard`, `express`, `flip`, [`pileup`](#pile-up), [`dozen`](#blind-dozen) or [`stepup`](#step-up) |
+| `friendshipId`  | string, absent  | the [friend](#friends) to [invite](#game-invites), by id                                             |
+| `opponent`      | string, absent  | `bot`: a game against the [bot](#the-bot)                                                            |
+| `level`         | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only                                           |
+| `pace`          | string, absent  | `live` (default) or `relaxed`, not with `opponent`                                                   |
+| `race`          | boolean, absent | `true`: a [race](#race), in any mode and with any opponent                                           |
+| `passOn`        | boolean, absent | `pileup` only: `false` for no passing on of penalties                                                |
+| `seats`         | number, absent  | 3 or more: a [group](#groups); at most what the mode takes                                           |
+| `friendshipIds` | list, absent    | friends to invite to a group                                                                         |
+| `bots`          | list, absent    | a level for each seat of a group that the bot takes                                                  |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -1199,6 +1199,39 @@ The web app has no table for the mode yet and does not offer it. A page that
 opens such a game asks to reload, as it does for a mode that it does not know.
 In the lists, a mode that a page does not know is named "New game".
 
+## Step-up
+
+A room of the mode `stepup` plays the rules of DESIGN.md section 5,
+[engine.md](engine.md#step-up) and the same room rules as the other modes:
+seats (2 to 6), reconnect, turn time, leaving, bots, rematch, saving, both
+searches and notifications. `apps/server/src/play/stepup.ts` is its file.
+
+- The intents are `build`, `endTurn`, `endTurnEmpty` and `resign`. Those of
+  other games answer `wrong-step`.
+- The engine draws the starter by lot, so the `starter` of the `deal` entry is
+  that seat.
+- A card in another hand, in the draw pile or face down in an own pile is in no
+  message. The `cardIds` of `drewCards` go only to who drew, also in
+  `lastMoves`.
+- The bot moves with `chooseStepupAction`, one move at a time. When it fails, it
+  puts its first card on its first discard pile, or ends the turn with an empty
+  hand.
+- A game has one hand and no points: `gameOver.handPenalties` is empty and there
+  is no `handWinners`.
+- `gameOver.places` of a group is by the cards left in the own pile, the fewest
+  first; who left comes last.
+- The [summary](#game-summary) has the hands, turn times, drops, reconnects and
+  timeouts. A completed game has one hand, and a game that a resign or a forfeit
+  ends has none. `milestones`, `penalty`, `hits` and the Block numbers are 0.
+- [`GET /api/me/stats`](#get-apimestats) counts a game as every other one, with
+  its own line in `modes`. `modes` has no `stepup` while the player has no such
+  game. It stays out of `milestonesPerHand`, `penaltyPerHand`, `hitsPerGame` and
+  the Block numbers.
+- [Notifications](#notifications) name the game "Step-up".
+
+The web app has no table for the mode yet and does not offer it. A page that
+opens such a game asks to reload, as it does for a mode that it does not know.
+
 ## Storage of `GameRoom`
 
 Each game has one `GameRoom` with its own SQLite storage. The types are in
@@ -1212,7 +1245,7 @@ Written when the game is created.
 | Field            | Type            | Meaning                                                               |
 | ---------------- | --------------- | --------------------------------------------------------------------- |
 | `gameId`         | string          | the id of the Durable Object                                          |
-| `mode`           | mode id         | `standard`, `express`, `flip`, `pileup` or `dozen`                    |
+| `mode`           | mode id         | `standard`, `express`, `flip`, `pileup`, `dozen` or `stepup`          |
 | `createdAt`      | number          | creation time, epoch milliseconds                                     |
 | `waitingSince`   | number, absent  | when the second player took the seat                                  |
 | `seats`          | `Seat` per seat | seat 0 is the creator                                                 |
@@ -1462,6 +1495,9 @@ is `0` to `5`, and `0` or `1` in a game of two. A `side` is `color` or `wild`. A
 | `takeDiscard`   | `slot`: 0 to 11                                         | Blind Dozen: swap the discard top with that card   |
 | `place`         | `slot`                                                  | Blind Dozen: swap the drawn card with that card    |
 | `flip`          | `slot`                                                  | Blind Dozen: discard the draw, turn that card up   |
+| `build`         | `from`, `onto`: 0 to 3                                  | Step-up: play a card on a building pile            |
+| `endTurn`       | `cardId`, `pile`: 0 to 3                                | Step-up: discard a card, which ends the turn       |
+| `endTurnEmpty`  |                                                         | Step-up: end the turn with an empty hand           |
 | `layDown`       | `groups`: list of meld groups                           | lay down the milestone                             |
 | `takeBack`      | none                                                    | take back the lay down of this turn                |
 | `changeLayDown` | `groups`: list of meld groups                           | change the lay down of this turn                   |
@@ -1527,7 +1563,7 @@ end.
 `lastHandEnd` comes only in the first `state` of a socket that
 [joins](#joining) a running game after its first hand. It holds the
 `discarded`, `wentOut`, `handEnded` and `handStarted` [events](#events) (and
-the card events of Pile-up and Blind Dozen) of the
+the card events of Pile-up, Blind Dozen and Step-up) of the
 change that ended the last hand, filtered for the receiving player. So it holds
 nothing that the live `events` message did not hold.
 
@@ -1605,7 +1641,7 @@ Each game event has its own `type`:
 | `reshuffled`  | `drawCount`                                                                           |
 | `laidDown`    | `player`, `milestone`                                                                 |
 | `hit`         | `player`, `owner`, `meldIndex`, `cardId`, `secondCardId`?                             |
-| `discarded`   | `player`, `cardId`                                                                    |
+| `discarded`   | `player`, `cardId`; in Step-up also `pile`, `card`                                    |
 | `flipped`     | `player`, `side`                                                                      |
 | `blocked`     | `player`                                                                              |
 | `turnSkipped` | `player`                                                                              |
@@ -1671,6 +1707,7 @@ The error codes:
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
 - From the engine of Blind Dozen: `no-such-slot`, `slot-gone`, `card-face-up`.
+- From the engine of Step-up: `no-such-pile`, `pile-empty`, `hand-not-empty`.
 - From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
   `not-started`, `claim-too-early`, `claim-own-turn`, `expired`, `unavailable`,
   `invite-declined`, `invite-expired` (see [Game invites](#game-invites)).

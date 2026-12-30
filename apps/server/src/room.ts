@@ -196,6 +196,9 @@ const ERROR_TEXT = {
   'no-such-slot': 'That place does not exist',
   'slot-gone': 'There is no card in that place',
   'card-face-up': 'That card lies face up already',
+  'no-such-pile': 'That pile does not exist',
+  'pile-empty': 'That pile has no card',
+  'hand-not-empty': 'You still have cards in your hand',
   'too-few-cards': 'A group has too few cards',
   'contains-block': 'A Block cannot be part of a meld',
   'no-number-card': 'A meld needs at least one number card',
@@ -270,6 +273,9 @@ const HAND_END_EVENTS: readonly AnyEvent['type'][] = [
   'turnedUp',
   'columnCleared',
   'closed',
+  'built',
+  'pileTurned',
+  'setAside',
 ];
 
 /** A logged `handEnded` from before it said why: without a race, a hand ends by

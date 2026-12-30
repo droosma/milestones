@@ -15,6 +15,7 @@ import { dozenGame } from './play/dozen.js';
 import type { AnyEvent, Engine, MoveError, ServerGame } from './play/engine.js';
 import { milestonesGame } from './play/milestones.js';
 import { pileUpGame } from './play/pileup.js';
+import { stepupGame } from './play/stepup.js';
 import type { StoredGame } from './storage.js';
 
 export { type AnyEvent, type AnyState, type MoveError, bot } from './play/engine.js';
@@ -25,6 +26,7 @@ export const SERVER_GAMES: Record<GameId, ServerGame> = {
   milestones: milestonesGame,
   pileup: pileUpGame,
   dozen: dozenGame,
+  stepup: stepupGame,
 };
 
 export const serverGameOf = (mode: ModeId): ServerGame => SERVER_GAMES[gameOf(mode).id];

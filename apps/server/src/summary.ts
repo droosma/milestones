@@ -165,6 +165,9 @@ export function recordOf(
             if ('points' in event) {
               return [event.points];
             }
+            if (!('scored' in event)) {
+              return [];
+            }
             const { wentOut, scored } = event;
             return [Array.from({ length: players }, (_, seat) => (seat === wentOut ? scored : 0))];
           })

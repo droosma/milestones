@@ -14,10 +14,12 @@ import { Color, Side, perSeat } from './views/common.js';
 import { View } from './views/index.js';
 import { DozenCard } from './views/dozen.js';
 import { Direction, PileFace } from './views/pileup.js';
+import { StepupCard, StepupSourceKind } from './views/stepup.js';
 
 export { PlayerView } from './views/milestones.js';
 export { DozenView } from './views/dozen.js';
 export { PileView } from './views/pileup.js';
+export { StepupView } from './views/stepup.js';
 
 const PointParts = z.array(
   z.object({
@@ -28,8 +30,8 @@ const PointParts = z.array(
 );
 const DrawSource = z.enum(['pile', 'discard']);
 
-/** The engine `GameEvent`, `PileEvent` or `DozenEvent` as one viewer receives it: `cardId` is absent on the
- *  opponent's draw from the pile, the one event that would name a hidden card. */
+/** The engine `GameEvent`, `PileEvent`, `DozenEvent` or `StepupEvent` as one
+ *  viewer receives it: the card ids of the draws of others are absent. */
 export const ViewerEvent = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('drew'),
@@ -48,7 +50,14 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     cardId: z.number(),
     secondCardId: z.number().optional(),
   }),
-  z.object({ type: z.literal('discarded'), player: PlayerIndex, cardId: z.number() }),
+  z.object({
+    type: z.literal('discarded'),
+    player: PlayerIndex,
+    cardId: z.number(),
+    // Step-up says on which discard pile the card lies, and which card it is.
+    pile: z.number().optional(),
+    card: StepupCard.optional(),
+  }),
   z.object({ type: z.literal('flipped'), player: PlayerIndex, side: Side }),
   z.object({ type: z.literal('blocked'), player: PlayerIndex }),
   z.object({ type: z.literal('turnSkipped'), player: PlayerIndex }),
@@ -117,6 +126,17 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     cards: z.array(DozenCard),
   }),
   z.object({ type: z.literal('closed'), player: PlayerIndex }),
+  z.object({
+    type: z.literal('built'),
+    player: PlayerIndex,
+    from: StepupSourceKind,
+    pile: z.number().optional(),
+    onto: z.number(),
+    card: StepupCard,
+    number: z.number(),
+  }),
+  z.object({ type: z.literal('pileTurned'), player: PlayerIndex, card: StepupCard }),
+  z.object({ type: z.literal('setAside'), onto: z.number() }),
 ]);
 
 export type ViewerEvent = z.infer<typeof ViewerEvent>;
@@ -124,6 +144,7 @@ export type ViewerEvent = z.infer<typeof ViewerEvent>;
 type Flat<T> = { [K in keyof T]: T[K] };
 
 type HandEnded = Extract<ViewerEvent, { type: 'handEnded' }>;
+type Discarded = Extract<ViewerEvent, { type: 'discarded' }>;
 
 type OtherGameEvent = Extract<
   ViewerEvent,
@@ -139,13 +160,17 @@ type OtherGameEvent = Extract<
       | 'swapped'
       | 'turnedUp'
       | 'columnCleared'
-      | 'closed';
+      | 'closed'
+      | 'built'
+      | 'pileTurned'
+      | 'setAside';
   }
 >;
 
 /** The events that a game of a milestone mode sends. */
 export type MilestoneViewerEvent =
-  | Exclude<ViewerEvent, HandEnded | OtherGameEvent>
+  | Exclude<ViewerEvent, HandEnded | Discarded | OtherGameEvent>
+  | Flat<Omit<Discarded, 'pile' | 'card'>>
   | Flat<
       Omit<
         HandEnded,
@@ -200,6 +225,10 @@ export const ErrorCode = z.enum([
   'no-such-slot',
   'slot-gone',
   'card-face-up',
+  // StepupActionError
+  'no-such-pile',
+  'pile-empty',
+  'hand-not-empty',
   // server
   'bad-message',
   'not-joined',

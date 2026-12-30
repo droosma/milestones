@@ -64,8 +64,10 @@ export function statsOf({ totals, streak, longestWinStreak, turnMs }: StatsCount
   const modes = Object.fromEntries(
     MODE_IDS.map((mode) => [mode, record(rows.filter((row) => row.mode === mode))]),
   ) as PlayerStats['modes'];
-  if (modes.dozen.games === 0) {
-    delete (modes as Partial<PlayerStats['modes']>).dozen;
+  for (const mode of ['dozen', 'stepup'] as const) {
+    if (modes[mode].games === 0) {
+      delete (modes as Partial<PlayerStats['modes']>)[mode];
+    }
   }
   const total = record(rows);
   // A game without milestones, penalty points and hits stays out of their

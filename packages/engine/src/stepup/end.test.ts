@@ -8,7 +8,12 @@ describe('the end of Step-up', () => {
     const start = table({ seats: [{ hand: [5, 6], pile: [1] }, {}] });
     const { state, events } = apply(start, { type: 'build', from: { kind: 'own' }, onto: 0 });
     expect(state).toMatchObject({ status: 'finished', winner: 0, endReason: 'completed' });
-    expect(events.map((event) => event.type)).toEqual(['built', 'turnEnded', 'gameEnded']);
+    expect(events.map((event) => event.type)).toEqual([
+      'built',
+      'turnEnded',
+      'handEnded',
+      'gameEnded',
+    ]);
     expect(applyStepupAction(state, 0, { type: 'endTurnEmpty' })).toEqual({
       ok: false,
       error: 'game-over',
@@ -26,6 +31,26 @@ describe('the end of Step-up', () => {
     expect(second.status).toBe('playing');
     const { state } = discard(second, 7);
     expect(state).toMatchObject({ status: 'finished', winner: 1, endReason: 'completed' });
+  });
+
+  it('counts a hand when the game is completed, with who went out', () => {
+    const out = table({ seats: [{ hand: [5], pile: [1] }, {}] });
+    expect(apply(out, { type: 'build', from: { kind: 'own' }, onto: 0 }).events).toContainEqual({
+      type: 'handEnded',
+      handNumber: 1,
+      wentOut: 0,
+    });
+    const stuck = bare({ seats: [{ hand: [5] }, { hand: [6] }], stuck: true, stalled: 1 });
+    expect(discard(stuck, 5).events).toContainEqual({
+      type: 'handEnded',
+      handNumber: 1,
+      wentOut: null,
+    });
+  });
+
+  it('counts no hand for a game that a resign ends', () => {
+    const { events } = apply(table({ seats: [{}, {}] }), { type: 'resign' });
+    expect(events.map((event) => event.type)).toEqual(['gameEnded']);
   });
 
   it('does not count a turn in which the player could play', () => {

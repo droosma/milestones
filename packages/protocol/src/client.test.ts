@@ -1,4 +1,9 @@
-import { type DozenAction, type PileAction, type PlayerAction } from '@milestones/engine';
+import {
+  type DozenAction,
+  type PileAction,
+  type PlayerAction,
+  type StepupAction,
+} from '@milestones/engine';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { type Intent, PlayerName, parseClientMessage } from './index.js';
@@ -55,6 +60,16 @@ describe('parseClientMessage', () => {
     { type: 'call' },
     { type: 'catch' },
   ])('parses the intent $type of Pile-up', (message) => {
+    expect(parseJson(message)).toEqual({ ok: true, value: message });
+  });
+
+  it.each([
+    { type: 'build', from: { kind: 'hand', cardId: 3 }, onto: 0 },
+    { type: 'build', from: { kind: 'own' }, onto: 1 },
+    { type: 'build', from: { kind: 'discard', pile: 2 }, onto: 3 },
+    { type: 'endTurn', cardId: 3, pile: 1 },
+    { type: 'endTurnEmpty' },
+  ])('parses the intent $type of Step-up', (message) => {
     expect(parseJson(message)).toEqual({ ok: true, value: message });
   });
 
@@ -195,10 +210,12 @@ describe('Intent', () => {
     type Draw = Extract<PlayerAction, { type: 'draw' }>;
     type PilePlayerAction = Exclude<PileAction, { type: 'draw' | 'resign' | 'leave' }>;
     type DozenPlayerAction = Exclude<DozenAction, { type: 'draw' | 'resign' | 'leave' }>;
+    type StepupPlayerAction = Exclude<StepupAction, { type: 'resign' | 'leave' }>;
     expectTypeOf<Intent>().toEqualTypeOf<
       | Exclude<PlayerAction, Draw>
       | PilePlayerAction
       | DozenPlayerAction
+      | StepupPlayerAction
       | { type: 'draw'; source?: Draw['source'] | undefined }
     >();
   });

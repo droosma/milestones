@@ -1,13 +1,14 @@
 import { type GameId, type ListedModeId, type ModeId, gameOf } from '@milestones/engine';
 
 export const TITLES: { games: Record<GameId, string>; versions: Record<ModeId, string> } = {
-  games: { milestones: 'Milestones', pileup: 'Pile-up', dozen: 'Blind Dozen' },
+  games: { milestones: 'Milestones', pileup: 'Pile-up', dozen: 'Blind Dozen', stepup: 'Step-up' },
   versions: {
     express: 'Express',
     flip: 'Flip',
     standard: 'Standard',
     pileup: 'Pile-up',
     dozen: 'Blind Dozen',
+    stepup: 'Step-up',
   },
 };
 

@@ -3,6 +3,9 @@ import {
   type DozenActionError,
   type DozenEvent,
   type DozenView,
+  type StepupActionError,
+  type StepupEvent,
+  type StepupView,
   type GameEvent,
   type GameState,
   type PileActionError,
@@ -230,7 +233,9 @@ describe('ServerMessage types', () => {
     type DrewCards = Extract<PileEvent, { type: 'drewCards' }>;
     type ViewerDrewCards = Extract<ViewerEvent, { type: 'drewCards' }>;
     type Ended = { type: 'handEnded' };
-    expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<PlayerView | PileView | DozenView>();
+    expectTypeOf<Message<'state'>['view']>().toEqualTypeOf<
+      PlayerView | PileView | DozenView | StepupView
+    >();
     expectTypeOf<Message<'events'>['events'][number]>().toEqualTypeOf<ViewerEvent>();
     // A viewer event is an engine event, but for the optional `cardId` of `drew`.
     expectTypeOf<Exclude<MilestoneViewerEvent, ViewerDrew>>().toEqualTypeOf<
@@ -241,12 +246,13 @@ describe('ServerMessage types', () => {
     expectTypeOf<Exclude<PileEvent, DrewCards | Ended>>().toExtend<ViewerEvent>();
     expectTypeOf<PileEvent>().toExtend<ViewerEvent>();
     expectTypeOf<DozenEvent>().toExtend<ViewerEvent>();
+    expectTypeOf<StepupEvent>().toExtend<ViewerEvent>();
     expectTypeOf<Required<ViewerDrew>>().toEqualTypeOf<Drew>();
     expectTypeOf<Omit<ViewerDrew, 'cardId'>>().toEqualTypeOf<Omit<Drew, 'cardId'>>();
     expectTypeOf<GameEvent>().toExtend<ViewerEvent>();
     // Every code is an engine error or one of the server's own, so a code the
     // engine drops does not stay behind.
-    type EngineError = ActionError | PileActionError | DozenActionError;
+    type EngineError = ActionError | PileActionError | DozenActionError | StepupActionError;
     expectTypeOf<Extract<ErrorCode, EngineError>>().toEqualTypeOf<EngineError>();
     expectTypeOf<Exclude<ErrorCode, EngineError>>().toEqualTypeOf<
       | 'bad-message'

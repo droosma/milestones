@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { PlayerIndex } from './seats.js';
 
-/** The id of a mode: the milestone modes, Pile-up and Blind Dozen. */
+/** The id of a mode: the milestone modes, Pile-up, Blind Dozen and Step-up. */
 export const Mode = z.enum(MODE_IDS as [ModeId, ...ModeId[]]);
 
 const ListedMode = z.custom<ListedModeId>((value) => typeof value === 'string');
@@ -49,6 +49,7 @@ export const PlayerStats = z.object({
       typeof Record3
     >),
     dozen: Record3.default({ games: 0, wins: 0, losses: 0 }),
+    stepup: Record3.default({ games: 0, wins: 0, losses: 0 }),
   }),
   /** The games of three and more players, which count in no other number here
    *  but `strikes`. */
