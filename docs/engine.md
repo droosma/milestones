@@ -1028,7 +1028,8 @@ and takes a Wild only when nothing else fits. This rule makes each game end.
 - **Hard** plays like Normal, and also:
   - searches all rows of plays over the hand, the discard piles, the Wilds and
     all building piles that free the own pile. It prefers fewer Wilds. The
-    search has a limit of 500 steps;
+    search starts from the row of Normal and has a limit of 500 steps, so at the
+    limit it still has a row that is at least as good;
   - does not leave a building pile one below the top card of the own pile of the
     next player, when it can avoid it: it raises such a pile with a card that is
     not a Wild, and chooses where its own card goes.

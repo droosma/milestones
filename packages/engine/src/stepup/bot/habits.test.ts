@@ -173,3 +173,20 @@ describe('the bot of Step-up out of turn', () => {
     expect(chooseStepupAction(view)).toBeNull();
   });
 });
+
+describe('the search limit of the hard bot of Step-up', () => {
+  it('still takes the row of normal when the limit stops the search first', () => {
+    const run = (from: number, to: number) =>
+      Array.from({ length: from - to + 1 }, (_, step) => from - step);
+    const seats = [
+      {
+        hand: ['W' as const],
+        pile: [12, 9],
+        discards: [run(9, 5), run(6, 2), run(7, 3), run(5, 1)],
+      },
+      {},
+    ];
+    const { state, action } = choose('hard', { seats, building: [0, 4, 10, 2] });
+    expect(action).toEqual(held(state, 'W', 2));
+  });
+});

@@ -1,6 +1,7 @@
 import { type StepupCard } from '../cards.js';
 import { type StepupBuild } from '../rules.js';
 import { type StepupView } from '../view.js';
+import { shortestRun } from './normal.js';
 import { fitsNumber, nextTop, numberOf, raised } from './seen.js';
 
 const SEARCH_STEPS = 500;
@@ -35,6 +36,7 @@ function moves({ hand, discards, numbers }: Table): Move[] {
           ];
     }),
   ];
+  sources.sort((a, b) => Number(a.card.kind === 'wild') - Number(b.card.kind === 'wild'));
   return sources.flatMap(({ from, card, ...left }) =>
     numbers.flatMap((number, onto) =>
       numbers.indexOf(number) === onto && fitsNumber(card, number)
@@ -53,23 +55,52 @@ function moves({ hand, discards, numbers }: Table): Move[] {
   );
 }
 
+function stateKey({ hand, discards, numbers }: Table): string {
+  const values = (items: number[]) => items.sort((a, b) => a - b).join();
+  return [
+    values(hand.map(numberOf)),
+    discards.map((cards) => cards.length).join(),
+    values([...numbers]),
+  ].join('|');
+}
+
 export function rowToOwn(view: StepupView): StepupBuild | undefined {
   const { pileTop, discards } = view.players[view.you]!;
   if (pileTop === null) {
     return undefined;
   }
   const threat = nextTop(view) - 1;
+  const costAfter = (numbers: number[], onto: number): number =>
+    numbers.map((other, pile) => (pile === onto ? raised(other) : other)).includes(threat)
+      ? THREAT_COST
+      : 0;
+  const numbers = view.building.map((pile) => pile.number);
+  const run = shortestRun(view);
+  let best: { play: StepupBuild; cost: number } | undefined = run && {
+    play: run.first,
+    cost:
+      run.length +
+      run.wilds * WILD_COST +
+      costAfter(
+        numbers.map((other, pile) => (pile === run.first.onto ? numberOf(pileTop) - 1 : other)),
+        run.first.onto,
+      ),
+  };
+  const seen = new Map<string, number>();
   let steps = 0;
-  let best: { play: StepupBuild; cost: number } | undefined;
   const look = (table: Table, first: StepupBuild | undefined, cost: number): void => {
     steps += 1;
     if (steps > SEARCH_STEPS || (best !== undefined && cost >= best.cost)) {
       return;
     }
+    const key = stateKey(table);
+    if (first !== undefined && cost >= (seen.get(key) ?? Infinity)) {
+      return;
+    }
+    seen.set(key, cost);
     table.numbers.forEach((number, onto) => {
       if (first !== undefined && fitsNumber(pileTop, number)) {
-        const left = table.numbers.map((other, pile) => (pile === onto ? raised(other) : other));
-        const total = cost + (left.includes(threat) ? THREAT_COST : 0);
+        const total = cost + costAfter(table.numbers, onto);
         if (best === undefined || total < best.cost) {
           best = { play: first, cost: total };
         }
@@ -79,7 +110,6 @@ export function rowToOwn(view: StepupView): StepupBuild | undefined {
       look(after, first ?? play, cost + 1 + (card.kind === 'wild' ? WILD_COST : 0));
     }
   };
-  const numbers = view.building.map((pile) => pile.number);
   look({ hand: view.hand, discards, numbers }, undefined, 0);
   return best?.play;
 }
