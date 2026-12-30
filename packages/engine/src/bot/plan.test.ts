@@ -5,7 +5,7 @@ import { type Milestone, type ProfileId, getProfile } from '../profiles.js';
 import { newGame } from '../state.js';
 import { type VisibleCard, viewFor } from '../view.js';
 import { currentMilestoneForView, planMilestone } from './plan.js';
-import { expectGroupIsLayDown, num, star } from './test-helpers.js';
+import { bestCpuMs, expectGroupIsLayDown, num, star } from './test-helpers.js';
 
 function milestoneOf(profileId: ProfileId, id: number): Milestone {
   const milestone = getProfile(profileId).milestones.find((m) => m.id === id);
@@ -626,25 +626,15 @@ describe('planMilestone', () => {
     ];
     const milestone = milestoneOf('flip', 10);
 
-    // Warm up the JIT, then time 5 rounds of 100 calls and keep the best
-    // round. A round on a busy machine carries scheduling and GC noise that
-    // only slows it down, so the best round is the honest per-call cost; the
-    // test fails only when every round is over the budget.
     for (let i = 0; i < 25; i++) {
       planMilestone(hand, milestone);
     }
-    let bestPerCall = Number.POSITIVE_INFINITY;
-    for (let round = 0; round < 5; round++) {
-      const start = performance.now();
+    const bestRound = bestCpuMs(5, () => {
       for (let i = 0; i < 100; i++) {
         planMilestone(hand, milestone);
       }
-      const perCall = (performance.now() - start) / 100;
-      if (perCall < bestPerCall) {
-        bestPerCall = perCall;
-      }
-    }
-    expect(bestPerCall).toBeLessThan(5);
+    });
+    expect(bestRound / 100).toBeLessThan(5);
   }, 60_000);
 });
 

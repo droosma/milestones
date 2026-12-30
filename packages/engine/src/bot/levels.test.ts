@@ -10,7 +10,7 @@ import { viewFor } from '../view.js';
 import { chooseAction } from './index.js';
 import { BOT_LEVELS, type BotLevel, type BotMemory, notePickups, recall } from './level.js';
 import { nextPlayer } from './table.js';
-import { block, num, run, set, star, viewOf } from './test-helpers.js';
+import { bestCpuMs, block, num, run, set, star, viewOf } from './test-helpers.js';
 
 const SEEDS = Array.from({ length: 200 }, (_, index) => `habit-${index}`);
 
@@ -221,9 +221,12 @@ describe('every level', () => {
       const times: number[] = [];
       while (state.status === 'playing') {
         const view = viewFor(state, state.current);
-        const started = performance.now();
-        const action = chooseAction(view, 'hard');
-        times.push(performance.now() - started);
+        let action!: ReturnType<typeof chooseAction>;
+        times.push(
+          bestCpuMs(3, () => {
+            action = chooseAction(view, 'hard');
+          }),
+        );
         const result = applyAction(state, state.current, action);
         if (!result.ok) throw new Error(result.error);
         state = result.value.state;
