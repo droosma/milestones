@@ -11,7 +11,6 @@ export const TITLES: { games: Record<GameId, string>; versions: Record<ModeId, s
   },
 };
 
-/** What a game is called when this build does not know its mode. */
 export const NEW_GAME_TITLE = 'New game';
 
 const joined = (...parts: (string | false | undefined)[]): string =>

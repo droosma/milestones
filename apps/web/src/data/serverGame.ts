@@ -185,7 +185,6 @@ export type ServerGameClient = GameClient &
     /** True once the server sent the first state of the game. */
     dealt(): boolean;
     pileUp(): PileClient | null;
-    /** True for a game that this build cannot draw. */
     newGame(): boolean;
     shown(): GameClient | PileClient;
   };
@@ -250,7 +249,6 @@ type GameTable = {
   changed(): void;
 };
 
-/** For a game that this build cannot draw. */
 const NO_TABLE: GameTable = {
   state: () => {},
   events: () => {},

@@ -3,7 +3,6 @@ import type { JSX } from 'react';
 import { navigate } from '../router';
 import styles from './GameScreen.module.css';
 
-/** What this build shows of a game that it cannot draw. */
 export function NewGame(): JSX.Element {
   return (
     <div className={styles.screen}>

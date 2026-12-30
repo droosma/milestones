@@ -68,7 +68,6 @@ export const ViewerEvent = z.discriminatedUnion('type', [
     held: perSeat(
       z.object({ numbers: z.number(), twenties: z.number(), fifties: z.number() }),
     ).optional(),
-    // A Blind Dozen hand says what lay in the grids and what each seat got.
     grids: perSeat(z.array(DozenCard.nullable())).optional(),
     points: perSeat(z.number()).optional(),
     doubled: z.boolean().optional(),
@@ -198,7 +197,6 @@ export const ErrorCode = z.enum([
   'card-does-not-fit',
   'run-is-full',
   'invalid-meld',
-  // DozenActionError
   'no-such-slot',
   'slot-gone',
   'card-face-up',

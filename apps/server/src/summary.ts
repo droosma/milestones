@@ -81,7 +81,6 @@ export function summarize(
       } else if (event.type === 'left') {
         left.add(event.player);
       } else if (event.type === 'handEnded') {
-        // Only a milestone hand has milestones and penalty points.
         for (const [seat, summary] of seats.entries()) {
           if (left.has(seat)) {
             continue;

@@ -5,8 +5,6 @@ import { perSeat } from './common.js';
 
 export const DozenCard = z.object({ id: z.number(), value: z.number() });
 
-/** The engine `DozenView`: everything one player may see of a Blind Dozen game.
- *  A card that lies face down is only `down`, without its id. */
 export const DozenView = z.object({
   profileId: z.literal('dozen'),
   you: PlayerIndex,

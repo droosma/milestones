@@ -13,7 +13,6 @@ import { BOT_DELAY_MS } from '../clock.js';
 import { type ServerGame, bot, defineEngine } from './engine.js';
 
 const engine = defineEngine({
-  // The engine chooses the starter itself, by the cards that lie face up.
   deal: (seed, _starter, options) => newDozenGame(seed, options),
   intents: ['draw', 'takeDiscard', 'place', 'flip', 'resign'],
   drawsFrom: false,
@@ -46,7 +45,6 @@ const engine = defineEngine({
   notePickups: (picked) => picked,
 });
 
-/** By points, the fewest first; who left comes last. */
 function places(state: DozenState): number[] {
   const stayed = dozenActiveSeats(state);
   return rankPlaces(
