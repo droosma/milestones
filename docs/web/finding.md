@@ -5,8 +5,8 @@
 A race (DESIGN.md section 4) is an option of a game. The **Race** switch
 (`src/screens/RaceSwitch.tsx`) stands in the open card on Home and in the invite
 of Friends. On Home its line says what a race of the chosen version is. The invite
-of Friends asks for the mode afterwards, so its line covers Pile-up and the other
-modes. It is off at first and stored on this device
+of Friends asks for the mode afterwards, so its line follows that choice. A race link
+without a mode has one line for all games. It is off at first and stored on this device
 (`src/data/race.ts`, `milestones.race`). `createGame` and `sendInvite` send
 `race: true` when it is on.
 
@@ -25,7 +25,8 @@ takes the mode from the list of open games or the remembered invite, and says
 normal game copies the link alone. Either link also says it to whoever opens it,
 see [Game links](#game-links).
 
-A race shows no points:
+A race of [Blind Dozen](dozen.md#starting-a-game) is one hand, and the lowest
+total wins. A race of Milestones shows no points:
 
 - The table header counts the milestones done, "You 3 · Ben 4".
 - After your lay down the step line says that you are done while you wait for
@@ -77,7 +78,8 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
   other. The open card of a game with several versions has a button per version
   with its name and length, and the description of the chosen one. Below stand
   **Race**, **Pass on draw cards** for [Pile-up](pileup.md#starting-a-game),
-  and **How to play** where the game has that page. The cards are buttons with
+  and **How to play** where the game has that page. The games are Milestones,
+  Pile-up and [Blind Dozen](dozen.md#starting-a-game), in that order. The cards are buttons with
   `aria-expanded` and `aria-pressed`, the versions a radio group.
 - The device remembers the game chosen last and the version chosen last of each
   game (`src/data/gameChoice.ts`, `milestones.gameChoice`). The first time it is

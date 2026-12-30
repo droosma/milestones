@@ -10,7 +10,7 @@ describe('modes', () => {
     expect(GAMES).toEqual([
       { id: 'milestones', modes: ['express', 'flip', 'standard'] },
       { id: 'pileup', modes: ['pileup'] },
-      { id: 'dozen', modes: ['dozen'], unreleased: true },
+      { id: 'dozen', modes: ['dozen'] },
       { id: 'stepup', modes: ['stepup'], unreleased: true },
     ]);
   });

@@ -71,7 +71,7 @@ describe('CardsScreen', () => {
     const headings = (level: number) =>
       screen.getAllByRole('heading', { level }).map((heading) => heading.textContent);
 
-    expect(headings(2)).toEqual(['Milestones', 'Pile-up']);
+    expect(headings(2)).toEqual(['Milestones', 'Pile-up', 'Blind Dozen']);
     const milestones = within(screen.getByRole('region', { name: 'Milestones' }));
     expect(
       milestones.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
@@ -97,12 +97,13 @@ describe('CardsScreen', () => {
     'shows the deck of Pile-up with what each card does (%o)',
     (Screen) => {
       render(<Screen />);
-      const lists = screen.getAllByRole('list');
+      const pileUp = screen.queryByRole('region', { name: 'Pile-up' }) ?? document.body;
+      const lists = within(pileUp).getAllByRole('list');
+      expect(within(pileUp).getByRole('heading', { name: 'How to play' })).toBeDefined();
       const cards = within(lists.at(-1)!)
         .getAllByRole('listitem')
         .map((card) => card.textContent);
 
-      expect(screen.getByRole('heading', { name: 'How to play' })).toBeDefined();
       expect(cards).toHaveLength(6);
       expect(cards.join()).toContain('Numbers 0 to 9 · 76 cards');
       expect(cards.join()).toContain('Wild +4 · 4 cards');

@@ -111,16 +111,9 @@ describe('a list with a game of a mode this page does not know', () => {
   });
 });
 
-describe('Blind Dozen', () => {
-  it('is not offered yet', () => {
-    expect(PICKER_GAMES.map((game) => game.id)).toEqual(['milestones', 'pileup']);
-    expect(MODE_ORDER).not.toContain('dozen');
-  });
-});
-
 describe('Step-up', () => {
   it('is not offered yet', () => {
-    expect(PICKER_GAMES.map((game) => game.id)).toEqual(['milestones', 'pileup']);
+    expect(PICKER_GAMES.map((game) => game.id)).toEqual(['milestones', 'pileup', 'dozen']);
     expect(MODE_ORDER).not.toContain('stepup');
   });
 });
