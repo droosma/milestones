@@ -944,7 +944,8 @@ is the average of all cards that the seat cannot see.
   - plans columns: it values two equal cards above 0 in a column;
   - does not turn up a card without a reason, so it swaps out a face-down card
     only for a clearly low card;
-  - avoids to discard a card that the next player needs to complete a column;
+  - avoids to discard a card that the next player needs to complete a column,
+    when that player still has a turn;
   - closes a hand only when its expected total is below the expected total of
     each other player. When it holds a drawn card and has one card face down, it
     swaps out a card face up instead, unless that costs too much.
