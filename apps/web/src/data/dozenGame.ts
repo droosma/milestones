@@ -71,15 +71,18 @@ export function openSum(grid: readonly DozenViewSlot[]): number {
   return grid.reduce((sum, slot) => sum + (slot && slot !== 'down' ? slot.value : 0), 0);
 }
 
+const card = ({ value }: DozenCard): string =>
+  `${value === 8 || value === 11 ? 'an' : 'a'} ${value}`;
+
 function phraseOf(events: readonly DozenEvent[], player: PlayerIndex): string | null {
   const parts: string[] = [];
   for (const event of events) {
     if (!('player' in event) || event.player !== player) continue;
     if (event.type === 'swapped') {
       const from = event.source === 'discard' ? 'from the discard pile' : 'from the draw pile';
-      parts.push(`put a ${event.card.value} ${from} for a ${event.discarded.value}`);
+      parts.push(`put ${card(event.card)} ${from} for ${card(event.discarded)}`);
     } else if (event.type === 'turnedUp') {
-      parts.push(`discarded a ${event.discarded.value} and turned up a ${event.card.value}`);
+      parts.push(`discarded ${card(event.discarded)} and turned up ${card(event.card)}`);
     } else if (event.type === 'columnCleared') {
       parts.push(`cleared a column of ${event.cards[0]!.value}`);
     } else if (event.type === 'left') {

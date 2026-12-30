@@ -55,9 +55,24 @@ const HELD: Partial<DozenTableView> = { held: { from: 'draw', card: { id: 101, v
 const WAITING: Partial<DozenTableView> = {
   step: 'done',
   turn: 1,
-  closer: 1,
-  lastTurns: [1, 0],
+  closer: 0,
+  lastTurns: [1],
   lastEvent: 'Mira drew a card',
+};
+
+const SIX_WAITING: Partial<DozenTableView> = {
+  step: 'done',
+  turn: 2,
+  closer: 1,
+  lastTurns: [2, 3, 4, 5, 0],
+  lastEvent: 'Ben drew a card',
+};
+
+const SIX_RECAP: Partial<DozenTableView> = {
+  closer: 1,
+  lastTurns: [0],
+  lastEvent: 'Ada drew a card',
+  recap: NAMES.map((name) => `${name} put a 2 from the draw pile for a 9.`).join('\n'),
 };
 
 export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
@@ -66,7 +81,8 @@ export const DOZEN_SCENES: Record<string, () => DozenTableView> = {
   waiting: () => scene(1, WAITING),
   six: () => scene(5),
   sixheld: () => scene(5, HELD),
-  sixwaiting: () => scene(5, WAITING),
+  sixwaiting: () => scene(5, SIX_WAITING),
+  sixrecap: () => scene(5, SIX_RECAP),
 };
 
 export function createFakeDozenClient(id: string): DozenClient {

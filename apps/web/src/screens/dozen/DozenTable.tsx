@@ -169,7 +169,7 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
               role="group"
               aria-label={held === null ? 'No held card' : `Held card: ${held.card.value}`}
               onPointerDown={
-                mine && held?.from === 'draw' ? (event) => drag(event, held.card.id) : undefined
+                mine && held !== null ? (event) => drag(event, held.card.id) : undefined
               }
             >
               {held !== null && (
@@ -189,7 +189,11 @@ function Play(props: { client: DozenClient; view: DozenTableView; after: ReactNo
       )}
 
       {view.closer !== null && !over && <Closed view={view} closer={view.closer} />}
-      {view.recap !== undefined && <p className={styles.recap}>{view.recap}</p>}
+      {view.recap !== undefined && (
+        <p className={styles.recap} tabIndex={0}>
+          {view.recap}
+        </p>
+      )}
       <p className={styles.status} role="status">
         {view.lastEvent}
       </p>
