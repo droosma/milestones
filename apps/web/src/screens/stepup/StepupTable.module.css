@@ -491,21 +491,19 @@
   }
 
   .theirTop > .mini {
-    --grow: clamp(0px, 100dvh - 697px, 9px);
-
-    width: calc(26px + var(--grow) * 2 / 3);
-    height: calc(37px + var(--grow));
-    font-size: calc(16px + var(--grow) * 4 / 9);
+    width: clamp(26px, 100dvh - 674px, 32px);
+    height: clamp(37px, 100dvh - 660px, 46px);
+    font-size: clamp(16px, 100dvh - 686px, 20px);
   }
 
   .theirTop > .mini svg {
-    width: calc(10px + var(--grow) * 2 / 9);
-    height: calc(10px + var(--grow) * 2 / 9);
+    width: clamp(10px, 100dvh - 694px, 12px);
+    height: clamp(10px, 100dvh - 694px, 12px);
   }
 
   .theirTop > .miniWild svg {
-    width: calc(16px + var(--grow) * 4 / 9);
-    height: calc(16px + var(--grow) * 4 / 9);
+    width: clamp(16px, 100dvh - 686px, 20px);
+    height: clamp(16px, 100dvh - 686px, 20px);
   }
 
   .screen > .middle {
