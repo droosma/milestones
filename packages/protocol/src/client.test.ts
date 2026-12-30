@@ -1,4 +1,4 @@
-import { type PileAction, type PlayerAction } from '@milestones/engine';
+import { type DozenAction, type PileAction, type PlayerAction } from '@milestones/engine';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { type Intent, PlayerName, parseClientMessage } from './index.js';
@@ -194,9 +194,11 @@ describe('Intent', () => {
     // `draw` of both kinds is one message, so its `source` is optional.
     type Draw = Extract<PlayerAction, { type: 'draw' }>;
     type PilePlayerAction = Exclude<PileAction, { type: 'draw' | 'resign' | 'leave' }>;
+    type DozenPlayerAction = Exclude<DozenAction, { type: 'draw' | 'resign' | 'leave' }>;
     expectTypeOf<Intent>().toEqualTypeOf<
       | Exclude<PlayerAction, Draw>
       | PilePlayerAction
+      | DozenPlayerAction
       | { type: 'draw'; source?: Draw['source'] | undefined }
     >();
   });

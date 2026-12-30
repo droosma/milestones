@@ -793,10 +793,12 @@ The folder `pileup/` holds the rules of Pile-up (DESIGN.md, "Pile-up"). It has
 its own state, actions, events and view. `GameState`, `ProfileId` and
 `PROFILES` are for the milestone modes only.
 
-`ModeId` is `ProfileId | 'pileup'` and `MODE_IDS` lists all of them.
+`ModeId` is `ProfileId | 'pileup' | 'dozen'` and `MODE_IDS` lists all of them.
 `maxPlayersOf(mode)` and `turnSecondsOf(mode)` answer for both kinds.
 `GAMES` lists the games in order, each with the modes that are its versions:
-`milestones` has express, flip and standard, and `pileup` has pileup.
+`milestones` has express, flip and standard, `pileup` has pileup and `dozen`
+has dozen. A game with `unreleased` is not offered by the web app: Blind Dozen
+has it until its screens are complete.
 `gameOf(mode)` gives the game of a mode.
 
 | Function                                 | What it does                                                                |
@@ -879,8 +881,8 @@ Normal. This case fails without the rule about the most expensive card.
 ## Blind Dozen
 
 The folder `dozen/` holds the rules of Blind Dozen (DESIGN.md, "Blind Dozen").
-It has its own state, actions, events and view. The mode id `dozen` is not in
-`MODE_IDS` yet, so no server or client offers the game.
+It has its own state, actions, events and view. The server plays the mode
+`dozen`; the web app does not offer it yet.
 
 | Function                                  | What it does                                                                |
 | ----------------------------------------- | --------------------------------------------------------------------------- |
@@ -910,8 +912,9 @@ and `leave` do not need the turn. `step` is `drawn` while a card is held and
 
 **Events**: every end of a turn gives `turnEnded`. The `cardId` of `drew` is for
 that player only, so a server removes it for the others. All cards in `swapped`,
-`flipped`, `columnCleared` and `handEnded` lie open. `handEnded` has the grids,
-the points of the hand by seat and `doubled`. The other events are `closed`,
+`turnedUp`, `columnCleared` and `handEnded` lie open. `drew` has the `source`
+`pile`. `handEnded` has `wentOut` (who closed), the `grids`, the `points` of the
+hand by seat and `doubled`. The other events are `closed`,
 `reshuffled`, `handStarted`, `left` and `gameEnded`. `newDozenGame` returns no
 events.
 

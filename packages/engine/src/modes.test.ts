@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { GAMES, MODE_IDS, gameOf, maxPlayersOf, turnSecondsOf } from './index.js';
 
 describe('modes', () => {
-  it('lists the milestone modes and Pile-up', () => {
-    expect(MODE_IDS).toEqual(['standard', 'express', 'flip', 'pileup']);
+  it('lists the milestone modes, Pile-up and Blind Dozen', () => {
+    expect(MODE_IDS).toEqual(['standard', 'express', 'flip', 'pileup', 'dozen']);
   });
 
   it('lists the games in order, each with its versions', () => {
     expect(GAMES).toEqual([
       { id: 'milestones', modes: ['express', 'flip', 'standard'] },
       { id: 'pileup', modes: ['pileup'] },
+      { id: 'dozen', modes: ['dozen'], unreleased: true },
     ]);
   });
 

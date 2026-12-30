@@ -68,7 +68,7 @@ describe('leaving a game of Blind Dozen', () => {
     ({ state } = apply(state, { type: 'flip', slot: 0 }));
     ({ state } = apply(state, { type: 'draw' }));
     const last = apply(state, { type: 'flip', slot: 0 });
-    expect(handEnded(last.events)).toMatchObject({ scored: [0, 18, 18], doubled: false });
+    expect(handEnded(last.events)).toMatchObject({ points: [0, 18, 18], doubled: false });
     expect(last.state).toMatchObject({ handNumber: 2, current: 1, handStarter: 1 });
     expect(last.state.players[0]!.grid.every((slot) => slot === null)).toBe(true);
   });
@@ -83,7 +83,7 @@ describe('leaving a game of Blind Dozen', () => {
       slot: 0,
     });
     const { state, events } = apply(first, { type: 'leave' });
-    expect(handEnded(events).closer).toBe(0);
+    expect(handEnded(events).wentOut).toBe(0);
     expect(state).toMatchObject({ handNumber: 2, current: 0 });
     expect(seats(state)).toEqual([0, 1]);
   });

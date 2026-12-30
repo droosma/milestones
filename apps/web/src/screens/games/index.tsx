@@ -7,6 +7,7 @@ import type { ServerGameClient } from '../../data/serverGame';
 import type { SceneGame } from '../../gameRoutes';
 import { MilestoneCards } from '../milestones/MilestoneCards';
 import { MilestoneRunningTable } from '../milestones/MilestoneRunningTable';
+import { NewGame } from '../NewGame';
 import { PileCards } from '../pileup/PileCards';
 import { PilePreview } from '../pileup/PilePreview';
 import { PileRulesScreen } from '../pileup/PileRules';
@@ -37,6 +38,11 @@ export const GAME_SCREENS: Record<GameId, GameScreens> = {
     Table: PileRunningTable,
     Rules: PileRulesScreen,
     Cards: PileCards,
+  },
+  dozen: {
+    Table: NewGame,
+    Rules: NewGame,
+    Cards: () => <></>,
   },
 };
 

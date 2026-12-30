@@ -2,6 +2,10 @@ import {
   type ActionError,
   type BotLevel,
   type CardId,
+  type DozenActionError,
+  type DozenEvent,
+  type DozenState,
+  type DozenView,
   type GameEvent,
   type GameState,
   type ModeId,
@@ -14,6 +18,7 @@ import {
   type PlayerView,
   type Result,
   chooseAction,
+  chooseDozenAction,
   choosePileAction,
   err,
 } from '@milestones/engine';
@@ -21,18 +26,22 @@ import type { Intent } from '@milestones/protocol';
 
 import type { StoredGame } from '../storage.js';
 
-export type AnyState = GameState | PileState;
-export type AnyEvent = GameEvent | PileEvent;
-export type MoveError = ActionError | PileActionError;
+export type AnyState = GameState | PileState | DozenState;
+export type AnyEvent = GameEvent | PileEvent | DozenEvent;
+export type MoveError = ActionError | PileActionError | DozenActionError;
 export type Moved = Result<{ state: AnyState; events: AnyEvent[] }, MoveError>;
 
 /** How the bot chooses; a test replaces it to make it fail. */
-export const bot = { choose: chooseAction, choosePile: choosePileAction };
+export const bot = {
+  choose: chooseAction,
+  choosePile: choosePileAction,
+  chooseDozen: chooseDozenAction,
+};
 
 export type Engine = {
   deal(seed: string, starter: PlayerIndex, options: PileGameOptions): AnyState;
   apply(state: AnyState, seat: PlayerIndex, intent: Intent): Moved;
-  view(state: AnyState, seat: PlayerIndex): PlayerView | PileView;
+  view(state: AnyState, seat: PlayerIndex): PlayerView | PileView | DozenView;
   /** Ends the game of the player on turn, who did not respond. */
   forfeit(state: AnyState): Moved;
   /** What the bot in `seat` chooses. */
@@ -52,6 +61,8 @@ export type GameOption = (typeof GAME_OPTIONS)[number];
 export type ServerGame = {
   engine(mode: ModeId): Engine;
   places(state: AnyState): number[];
+  /** Who starts the first hand, for a game that does not take the coin toss. */
+  starter?(state: AnyState): PlayerIndex;
   options: readonly GameOption[];
   countsMilestones: boolean;
 };

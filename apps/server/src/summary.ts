@@ -81,7 +81,7 @@ export function summarize(
       } else if (event.type === 'left') {
         left.add(event.player);
       } else if (event.type === 'handEnded') {
-        // A Pile-up hand has no milestones and no penalty points.
+        // Only a milestone hand has milestones and penalty points.
         for (const [seat, summary] of seats.entries()) {
           if (left.has(seat)) {
             continue;
@@ -147,7 +147,7 @@ export function recordOf(
   const handWinners = log.flatMap(({ entry }) =>
     'events' in entry
       ? entry.events.flatMap((event) =>
-          event.type === 'handEnded' && !('penalties' in event) ? [event.wentOut] : [],
+          event.type === 'handEnded' && 'scored' in event ? [event.wentOut] : [],
         )
       : [],
   );
@@ -162,6 +162,9 @@ export function recordOf(
             }
             if ('penalties' in event) {
               return [event.penalties];
+            }
+            if ('points' in event) {
+              return [event.points];
             }
             const { wentOut, scored } = event;
             return [Array.from({ length: players }, (_, seat) => (seat === wentOut ? scored : 0))];

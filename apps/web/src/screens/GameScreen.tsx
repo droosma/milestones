@@ -36,6 +36,7 @@ import { useGameSounds, usePileSounds } from '../sound/useGameSounds';
 import { ConnectionNotice } from './ConnectionNotice';
 import { EndGameButton } from './EndGameButton';
 import { AnytimeTag, GameName } from './GameName';
+import { NewGame } from './NewGame';
 import styles from './GameScreen.module.css';
 import { WaitingRoom } from './WaitingRoom';
 import { RematchRequests } from './RematchRequests';
@@ -86,6 +87,7 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
   const view = useSyncExternalStore(client.subscribe, (): TableView | PileTableView =>
     client.shown().view(),
   );
+  const newer = useSyncExternalStore(client.subscribe, client.newGame);
   const shown = client.shown();
   const result = shown.result();
   const lost = view.connection.you !== 'connected' && view.connection.lostSince !== undefined;
@@ -158,6 +160,10 @@ function Game(props: { gameId: string; client: ServerGameClient }): JSX.Element 
     }
     redirect({ screen: 'game', gameId: rematchGameId });
   }, [rematchGameId, follows, bot]);
+
+  if (newer) {
+    return <NewGame />;
+  }
 
   if (!client.dealt()) {
     // Who was turned away reads why on the waiting screen below.

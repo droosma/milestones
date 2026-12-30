@@ -17,8 +17,8 @@ export const PlayerName = z.string().trim().min(1).max(20);
  *  player. */
 export const Join = z.object({ type: z.literal('join') });
 
-/** Takes the top card of the draw pile or of the discard pile. Pile-up has no
- *  `source`: its cards come from the draw pile. */
+/** Takes the top card of the draw pile or of the discard pile. Pile-up and Blind
+ *  Dozen have no `source`: they draw from the draw pile. */
 export const Draw = z.object({
   type: z.literal('draw'),
   source: z.enum(['pile', 'discard']).optional(),
@@ -43,6 +43,18 @@ export const Call = z.object({ type: z.literal('call') });
 
 /** Pile-up: catches the player who did not call their last card. */
 export const Catch = z.object({ type: z.literal('catch') });
+
+const slot = z.number().int().min(0);
+
+/** Blind Dozen: swaps the top card of the discard pile with the own card in
+ *  `slot`, counted row by row from 0. */
+export const TakeDiscard = z.object({ type: z.literal('takeDiscard'), slot });
+
+/** Blind Dozen: swaps the drawn card with the own card in `slot`. */
+export const Place = z.object({ type: z.literal('place'), slot });
+
+/** Blind Dozen: discards the drawn card and turns up the own card in `slot`. */
+export const Flip = z.object({ type: z.literal('flip'), slot });
 
 /** One group of cards laid down at once: a set, or a run with an optional
  *  start. The same shape as the engine `MeldGroup`. */
@@ -145,6 +157,9 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Take,
   Call,
   Catch,
+  TakeDiscard,
+  Place,
+  Flip,
   LayDown,
   TakeBack,
   ChangeLayDown,
@@ -165,7 +180,7 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 /** The client messages that carry a game intent: everything except `join`,
  *  `claimTimeout`, `rematch`, `react`, `visibility` and those of the waiting
  *  room, which the server handles itself. Every intent has the same
- *  shape as the engine `Action` or `PileAction`; the type-level test in client.test.ts keeps
+ *  shape as the engine `Action`, `PileAction` or `DozenAction`; the type-level test in client.test.ts keeps
  *  the two in step. */
 export type Intent = Exclude<
   ClientMessage,

@@ -39,7 +39,7 @@ export type DozenGameOptions = {
 };
 
 export type DozenEvent =
-  | { type: 'drew'; player: PlayerIndex; cardId: CardId }
+  | { type: 'drew'; player: PlayerIndex; source: 'pile'; cardId: CardId }
   | {
       type: 'swapped';
       player: PlayerIndex;
@@ -48,7 +48,7 @@ export type DozenEvent =
       card: DozenCard;
       discarded: DozenCard;
     }
-  | { type: 'flipped'; player: PlayerIndex; slot: number; card: DozenCard; discarded: DozenCard }
+  | { type: 'turnedUp'; player: PlayerIndex; slot: number; card: DozenCard; discarded: DozenCard }
   | { type: 'columnCleared'; player: PlayerIndex; column: number; cards: DozenCard[] }
   | { type: 'closed'; player: PlayerIndex }
   | { type: 'turnEnded'; player: PlayerIndex }
@@ -56,9 +56,9 @@ export type DozenEvent =
   | {
       type: 'handEnded';
       handNumber: number;
-      closer: PlayerIndex;
+      wentOut: PlayerIndex;
       grids: (DozenCard | null)[][];
-      scored: number[];
+      points: number[];
       doubled: boolean;
     }
   | { type: 'handStarted'; handNumber: number; starter: PlayerIndex }

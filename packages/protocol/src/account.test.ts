@@ -15,7 +15,7 @@ describe('the account replies', () => {
   it('need the record of every mode', () => {
     const record = { games: 0, wins: 0, losses: 0 };
     const modes = PlayerStats.shape.modes;
-    const all = { standard: record, express: record, flip: record, pileup: record };
+    const all = { standard: record, express: record, flip: record, pileup: record, dozen: record };
     expect(modes.safeParse(all).success).toBe(true);
     expect(modes.safeParse({ standard: record, express: record }).success).toBe(false);
   });

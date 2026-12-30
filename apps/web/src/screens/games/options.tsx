@@ -12,4 +12,5 @@ type GameChoices = {
 export const GAME_CHOICES: Record<GameId, GameChoices> = {
   milestones: {},
   pileup: { Switches: PassOnSwitch, SearchNote: PassOnSearchNote },
+  dozen: {},
 };

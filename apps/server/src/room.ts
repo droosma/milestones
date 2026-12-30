@@ -55,7 +55,7 @@ import {
   removeOpenGameOf,
 } from './openGames.js';
 import { answerPings } from './pings.js';
-import { type AnyEvent, activeSeats, applyIntent, engineOf } from './play.js';
+import { type AnyEvent, activeSeats, applyIntent, engineOf, serverGameOf } from './play.js';
 import { getPlayer } from './players.js';
 import { eventsFor } from './privacy.js';
 import { notify } from './push.js';
@@ -193,6 +193,9 @@ const ERROR_TEXT = {
   'color-not-allowed': 'Only a Wild takes a color',
   'nothing-to-call': 'You have nothing to call',
   'nobody-to-catch': 'There is nobody to catch',
+  'no-such-slot': 'That place does not exist',
+  'slot-gone': 'There is no card in that place',
+  'card-face-up': 'That card lies face up already',
   'too-few-cards': 'A group has too few cards',
   'contains-block': 'A Block cannot be part of a meld',
   'no-number-card': 'A meld needs at least one number card',
@@ -263,6 +266,10 @@ const HAND_END_EVENTS: readonly AnyEvent['type'][] = [
   'wentOut',
   'handEnded',
   'handStarted',
+  'swapped',
+  'turnedUp',
+  'columnCleared',
+  'closed',
 ];
 
 /** A logged `handEnded` from before it said why: without a race, a hand ends by
@@ -1942,15 +1949,17 @@ export class GameRoom extends DurableObject<Env> {
     const { seed, seedHash } = await createSeed();
     // The coin toss: one random byte picks the starter.
     const [random] = crypto.getRandomValues(new Uint8Array(1));
-    const starter = (random! % room.seats.length) as PlayerIndex;
+    const toss = (random! % room.seats.length) as PlayerIndex;
+    const state = engineOf(room.mode).deal(seed, toss, {
+      race: room.race,
+      passOn: room.passOn,
+      players: room.seats.length,
+    });
+    const starter = serverGameOf(room.mode).starter?.(state) ?? toss;
     const now = Date.now();
     const deadline = botsOnly(room) ? null : turnEnd(room);
     const dealt: StoredGame = {
-      state: engineOf(room.mode).deal(seed, starter, {
-        race: room.race,
-        passOn: room.passOn,
-        players: room.seats.length,
-      }),
+      state,
       seed,
       seedHash,
       deadline,

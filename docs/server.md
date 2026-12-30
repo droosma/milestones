@@ -105,18 +105,18 @@ A new migration must also become `NEWEST_MIGRATION` in `health.ts`;
 
 Creates a game room with the caller in seat 0. The request body is JSON:
 
-| Field           | Type            | Rule                                                       |
-| --------------- | --------------- | ---------------------------------------------------------- |
-| `mode`          | string          | `standard`, `express`, `flip` or [`pileup`](#pile-up)      |
-| `friendshipId`  | string, absent  | the [friend](#friends) to [invite](#game-invites), by id   |
-| `opponent`      | string, absent  | `bot`: a game against the [bot](#the-bot)                  |
-| `level`         | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only |
-| `pace`          | string, absent  | `live` (default) or `relaxed`, not with `opponent`         |
-| `race`          | boolean, absent | `true`: a [race](#race), in any mode and with any opponent |
-| `passOn`        | boolean, absent | `pileup` only: `false` for no passing on of penalties      |
-| `seats`         | number, absent  | 3 or more: a [group](#groups); at most what the mode takes |
-| `friendshipIds` | list, absent    | friends to invite to a group                               |
-| `bots`          | list, absent    | a level for each seat of a group that the bot takes        |
+| Field           | Type            | Rule                                                                           |
+| --------------- | --------------- | ------------------------------------------------------------------------------ |
+| `mode`          | string          | `standard`, `express`, `flip`, [`pileup`](#pile-up) or [`dozen`](#blind-dozen) |
+| `friendshipId`  | string, absent  | the [friend](#friends) to [invite](#game-invites), by id                       |
+| `opponent`      | string, absent  | `bot`: a game against the [bot](#the-bot)                                      |
+| `level`         | string, absent  | `easy`, `normal` (default) or `hard`, with `opponent` only                     |
+| `pace`          | string, absent  | `live` (default) or `relaxed`, not with `opponent`                             |
+| `race`          | boolean, absent | `true`: a [race](#race), in any mode and with any opponent                     |
+| `passOn`        | boolean, absent | `pileup` only: `false` for no passing on of penalties                          |
+| `seats`         | number, absent  | 3 or more: a [group](#groups); at most what the mode takes                     |
+| `friendshipIds` | list, absent    | friends to invite to a group                                                   |
+| `bots`          | list, absent    | a level for each seat of a group that the bot takes                            |
 
 The caller must be [signed in](#get-apime), as the
 [dev player](#dev-player) too. Seat 0 belongs to that player under the account
@@ -1167,6 +1167,36 @@ plain move and whether a turn ended. Each engine has its own file in
   its bot, take the mode. Such a game always allows passing on.
 - `lastHandEnd` and `lastMoves` of [`state`](#state) work as in the other modes.
 
+## Blind Dozen
+
+A room of the mode `dozen` plays the rules of DESIGN.md section 5,
+[engine.md](engine.md#blind-dozen) and the same room rules as the other modes:
+seats (2 to 6), reconnect, turn time, leaving, bots, rematch, saving, both
+searches and notifications. `apps/server/src/play/dozen.ts` is its file.
+
+- The intents are `draw` (without a `source`), `takeDiscard`, `place`, `flip`
+  and `resign`. Those of other games answer `wrong-step`.
+- The engine chooses who starts, so the `starter` of the `deal` entry is that
+  seat and not a coin toss.
+- A card that lies face down is in no message. The `cardId` of `drew` goes only
+  to who drew, also in `lastMoves`.
+- The bot moves with `chooseDozenAction`. When it fails, it draws, or places the
+  drawn card on its first card.
+- `gameOver.handPenalties` holds per hand the points of each seat, after the
+  doubling. There is no `handWinners`.
+- `gameOver.places` of a group is by points, the fewest first; who left comes
+  last.
+- The [summary](#game-summary) has the hands, turn times, drops, reconnects and
+  timeouts. `milestones`, `penalty`, `hits` and the Block numbers are 0.
+- [`GET /api/me/stats`](#get-apimestats) counts a game as every other one, with
+  its own line in `modes`. It stays out of `milestonesPerHand`,
+  `penaltyPerHand`, `hitsPerGame` and the Block numbers.
+- [Notifications](#notifications) name the game "Blind Dozen".
+
+The web app has no table for the mode yet and does not offer it. A page that
+opens such a game asks to reload, as it does for a mode that it does not know.
+In the lists, a mode that a page does not know is named "New game".
+
 ## Storage of `GameRoom`
 
 Each game has one `GameRoom` with its own SQLite storage. The types are in
@@ -1180,7 +1210,7 @@ Written when the game is created.
 | Field            | Type            | Meaning                                                               |
 | ---------------- | --------------- | --------------------------------------------------------------------- |
 | `gameId`         | string          | the id of the Durable Object                                          |
-| `mode`           | mode id         | `standard`, `express`, `flip` or `pileup`                             |
+| `mode`           | mode id         | `standard`, `express`, `flip`, `pileup` or `dozen`                    |
 | `createdAt`      | number          | creation time, epoch milliseconds                                     |
 | `waitingSince`   | number, absent  | when the second player took the seat                                  |
 | `seats`          | `Seat` per seat | seat 0 is the creator                                                 |
@@ -1421,12 +1451,15 @@ is `0` to `5`, and `0` or `1` in a game of two. A `side` is `color` or `wild`. A
 | `type`          | Fields                                                  | Meaning                                            |
 | --------------- | ------------------------------------------------------- | -------------------------------------------------- |
 | `join`          | none                                                    | join a game, or reconnect to it                    |
-| `draw`          | `source`?: `pile` or `discard`                          | take the top card of that pile; Pile-up: no source |
+| `draw`          | `source`?: `pile` or `discard`                          | take a card; Pile-up and Blind Dozen: no source    |
 | `play`          | `cardId`, `color`?, `call`?                             | Pile-up: play a card                               |
 | `keep`          | none                                                    | Pile-up: keep the drawn card                       |
 | `take`          | none                                                    | Pile-up: take the penalty                          |
 | `call`          | none                                                    | Pile-up: call the own last card                    |
 | `catch`         | none                                                    | Pile-up: catch a player who did not call           |
+| `takeDiscard`   | `slot`: 0 to 11                                         | Blind Dozen: swap the discard top with that card   |
+| `place`         | `slot`                                                  | Blind Dozen: swap the drawn card with that card    |
+| `flip`          | `slot`                                                  | Blind Dozen: discard the draw, turn that card up   |
 | `layDown`       | `groups`: list of meld groups                           | lay down the milestone                             |
 | `takeBack`      | none                                                    | take back the lay down of this turn                |
 | `changeLayDown` | `groups`: list of meld groups                           | change the lay down of this turn                   |
@@ -1491,7 +1524,8 @@ end.
 
 `lastHandEnd` comes only in the first `state` of a socket that
 [joins](#joining) a running game after its first hand. It holds the
-`discarded`, `wentOut`, `handEnded` and `handStarted` [events](#events) of the
+`discarded`, `wentOut`, `handEnded` and `handStarted` [events](#events) (and
+the card events of Pile-up and Blind Dozen) of the
 change that ended the last hand, filtered for the receiving player. So it holds
 nothing that the live `events` message did not hold.
 
@@ -1508,6 +1542,11 @@ log, filtered in the same way.
 `lacks`?, `out`?), `discardTop`, `color`, `direction`, `penalty`, `exposed`,
 `drawCount`, `discardCount`, `current`, `step` (`play` or `drawn`), `passOn`,
 `handNumber`, `handStarter`, `status`, `winner`, `endReason` and `race`?.
+`DozenView` is that of [Blind Dozen](#blind-dozen): `profileId` (`dozen`),
+`you`, `players` (`grid` of 12 slots, `points`, `out`?), `discardTop`,
+`drawCount`, `discardCount`, `drawn`, `current`, `step` (`choose` or `drawn`),
+`closer`, `lastTurns`, `handNumber`, `handStarter`, `status`, `winner`,
+`endReason` and `race`?. A slot is a card `{ id, value }`, `down` or null.
 
 The fields of `PlayerView`:
 
@@ -1588,6 +1627,17 @@ optional in the schema.
 | `called`          | `player`                                                                             |
 | `caught`          | `player`, `by`                                                                       |
 
+[Blind Dozen](#blind-dozen) has `drew` (`source` `pile`), `reshuffled`,
+`turnEnded`, `handStarted`, `left`, `gameEnded` and these events. Its
+`handEnded` has `handNumber`, `wentOut`, `grids`, `points` and `doubled`.
+
+| Event `type`    | Fields                                                               |
+| --------------- | -------------------------------------------------------------------- |
+| `swapped`       | `player`, `slot`, `source` (`discard`, `drawn`), `card`, `discarded` |
+| `turnedUp`      | `player`, `slot`, `card`, `discarded`                                |
+| `columnCleared` | `player`, `column`, `cards`                                          |
+| `closed`        | `player`                                                             |
+
 `penalties` is a list of numbers and `advanced` a list of booleans, one entry
 per seat (2 to 6), by player index. `reason` is `went-out`, `both-laid-down`, `last-milestone` or
 `no-cards`; the middle two happen in a [race](#race) only.
@@ -1618,6 +1668,7 @@ The error codes:
   `duplicate-value`, `not-consecutive`, `out-of-range`, `not-pairs`.
 - From the engine, for a hit: `card-does-not-fit`, `run-is-full`,
   `invalid-meld`.
+- From the engine of Blind Dozen: `no-such-slot`, `slot-gone`, `card-face-up`.
 - From the server: `bad-message`, `not-joined`, `room-full`, `too-many-games`,
   `not-started`, `claim-too-early`, `claim-own-turn`, `expired`, `unavailable`,
   `invite-declined`, `invite-expired` (see [Game invites](#game-invites)).

@@ -23,7 +23,7 @@ describe('a turn of Blind Dozen', () => {
     const { state, events } = apply(table({ grids: two(), draw: [7] }), { type: 'draw' });
     expect(state).toMatchObject({ step: 'drawn', current: 0 });
     expect(state.drawn!.value).toBe(7);
-    expect(events).toEqual([{ type: 'drew', player: 0, cardId: state.drawn!.id }]);
+    expect(events).toEqual([{ type: 'drew', player: 0, source: 'pile', cardId: state.drawn!.id }]);
   });
 
   it('swaps the drawn card with any own card', () => {
@@ -42,7 +42,7 @@ describe('a turn of Blind Dozen', () => {
     expect(values(state, 0)[4]).toBe(5);
     expect(state.players[0]!.grid[4]!.up).toBe(true);
     expect(top(state)).toBe(9);
-    expect(events.map((event) => event.type)).toEqual(['flipped', 'turnEnded']);
+    expect(events.map((event) => event.type)).toEqual(['turnedUp', 'turnEnded']);
   });
 
   it('refuses moves that the step does not take', () => {
@@ -132,7 +132,7 @@ describe('a column of three equal numbers', () => {
     const { state, events } = apply(before, { type: 'flip', slot: 8 });
     expect(gone(values(state, 0))).toEqual([null, null, null]);
     expect(top(state)).toBe(1);
-    expect(events.map((event) => event.type)).toEqual(['flipped', 'columnCleared', 'turnEnded']);
+    expect(events.map((event) => event.type)).toEqual(['turnedUp', 'columnCleared', 'turnEnded']);
   });
 
   it('stays while one of the three is face down', () => {

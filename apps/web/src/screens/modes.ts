@@ -15,6 +15,7 @@ export const MODES: Record<ModeId, Mode> = {
   flip: { description: 'Double-sided deck · flip to the wild side', length: '~25 min' },
   standard: { description: 'All 10 milestones in order', length: '~30 min' },
   pileup: { length: '~60 min' },
+  dozen: { length: '~20 min' },
 };
 
 type GameCard = Pick<PickerGame<ModeId>, 'line' | 'icon' | 'rules'> & {
@@ -36,9 +37,16 @@ const GAME_CARDS: Record<GameId, GameCard> = {
     rules: formatRoute({ screen: 'cards', mode: 'pileup' }),
     raceLine: 'One hand: whoever is out of cards first wins. No points.',
   },
+  dozen: {
+    line: 'Keep your twelve cards low',
+    icon: 'M4 5 H20 V19 H4 Z M4 12 H20 M9.5 5 V19 M14.5 5 V19',
+    raceLine: 'One hand: the lowest total wins.',
+  },
 };
 
-export const PICKER_GAMES: readonly PickerGame<ModeId>[] = GAMES.map(({ id, modes }) => {
+const OFFERED = GAMES.filter((game) => !game.unreleased);
+
+export const PICKER_GAMES: readonly PickerGame<ModeId>[] = OFFERED.map(({ id, modes }) => {
   const { line, icon, rules, versionRules } = GAME_CARDS[id];
   return {
     id,
@@ -67,7 +75,7 @@ export const raceLine = (mode: ModeId | 'any'): string => {
 
 export const NO_PASS_ON = 'Draw cards cannot be passed on';
 
-export const MODE_ORDER: readonly ModeId[] = GAMES.flatMap((game) => game.modes);
+export const MODE_ORDER: readonly ModeId[] = OFFERED.flatMap((game) => game.modes);
 
 /** The levels of the bot, as the screens name them. */
 export const LEVELS: Record<BotLevel, { name: string; description: string }> = {

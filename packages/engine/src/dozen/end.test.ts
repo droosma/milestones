@@ -27,7 +27,7 @@ describe('closing a hand of Blind Dozen', () => {
       table({ grids: [lastCardDown(LOW), down(HIGH)], drawn: 8 }),
       closing,
     );
-    expect(events.map((event) => event.type)).toEqual(['flipped', 'closed', 'turnEnded']);
+    expect(events.map((event) => event.type)).toEqual(['turnedUp', 'closed', 'turnEnded']);
     expect(state).toMatchObject({ closer: 0, lastTurns: [1], current: 1 });
   });
 
@@ -41,7 +41,7 @@ describe('closing a hand of Blind Dozen', () => {
     expect(turns).toEqual(expected);
     expect(state.handNumber).toBe(2);
     expect(state).toMatchObject({ current: 0, handStarter: 0, closer: null, lastTurns: [] });
-    expect(handEnded(events).closer).toBe(0);
+    expect(handEnded(events).wentOut).toBe(0);
   });
 
   it('keeps the order of play after a closer in a later seat', () => {
@@ -63,25 +63,25 @@ describe('closing a hand of Blind Dozen', () => {
       null,
     ]);
     expect(events).toContainEqual(expect.objectContaining({ type: 'columnCleared', player: 1 }));
-    expect(ended.scored).toEqual([LOW_SUM, column.reduce((sum, value) => sum + value) - 21]);
+    expect(ended.points).toEqual([LOW_SUM, column.reduce((sum, value) => sum + value) - 21]);
   });
 });
 
 describe('the score of a hand of Blind Dozen', () => {
   it('is the sum of what is left, without doubling for the fewest', () => {
     const { state, events } = playOut([lastCardDown(LOW), down(HIGH)]);
-    expect(handEnded(events)).toMatchObject({ scored: [LOW_SUM, HIGH_SUM], doubled: false });
+    expect(handEnded(events)).toMatchObject({ points: [LOW_SUM, HIGH_SUM], doubled: false });
     expect(state.players.map((player) => player.points)).toEqual([LOW_SUM, HIGH_SUM]);
   });
 
   it('is doubled for a closer with more points than another', () => {
     const { events } = playOut([lastCardDown(HIGH), down(LOW)]);
-    expect(handEnded(events)).toMatchObject({ scored: [HIGH_SUM * 2, LOW_SUM], doubled: true });
+    expect(handEnded(events)).toMatchObject({ points: [HIGH_SUM * 2, LOW_SUM], doubled: true });
   });
 
   it('is doubled for a closer who ties for the fewest', () => {
     const { events } = playOut([lastCardDown(LOW), down(LOW), down(HIGH)]);
-    expect(handEnded(events).scored).toEqual([LOW_SUM * 2, LOW_SUM, HIGH_SUM]);
+    expect(handEnded(events).points).toEqual([LOW_SUM * 2, LOW_SUM, HIGH_SUM]);
   });
 
   it.each([
@@ -90,7 +90,7 @@ describe('the score of a hand of Blind Dozen', () => {
   ])('is not doubled at %s, also with more than another', (_, grid, sum) => {
     const other = [-2, -2, -2, -2, -1, -1, -1, -1, 1, 1, 1, 1];
     const { events } = playOut([lastCardDown(grid), down(other)]);
-    expect(handEnded(events)).toMatchObject({ scored: [sum, -8], doubled: false });
+    expect(handEnded(events)).toMatchObject({ points: [sum, -8], doubled: false });
   });
 });
 

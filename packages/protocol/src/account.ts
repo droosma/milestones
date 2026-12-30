@@ -7,8 +7,12 @@ import { z } from 'zod';
 
 import { PlayerIndex } from './seats.js';
 
-/** The id of a mode, the milestone modes and Pile-up. */
+/** The id of a mode: the milestone modes, Pile-up and Blind Dozen. */
 export const Mode = z.enum(MODE_IDS as [ModeId, ...ModeId[]]);
+
+/** The mode of a listed game, which can be one that this build does not know:
+ *  the titles name it "New game". */
+const ListedMode = z.custom<ModeId>((value) => typeof value === 'string');
 
 /** How strong the bot plays. */
 export const BotLevel = z.enum(['easy', 'normal', 'hard']);
@@ -41,7 +45,9 @@ export const PlayerStats = z.object({
   bot: Record3,
   /** The same games, by the level of the bot. */
   botLevels: z.record(BotLevel, Record3),
-  modes: z.record(Mode, Record3),
+  modes: z.object(
+    Object.fromEntries(MODE_IDS.map((mode) => [mode, Record3])) as Record<ModeId, typeof Record3>,
+  ),
   /** The games of three and more players, which count in no other number here
    *  but `strikes`. */
   group: Record3,
@@ -92,7 +98,7 @@ export const PACE_TEXT: Record<Pace, string> = {
 /** An open game as `GET /api/me/games` lists it. */
 export const OpenGameItem = z.object({
   gameId: z.string(),
-  mode: Mode,
+  mode: ListedMode,
   openedAt: z.number(),
   /** Null while nobody else has a seat, or when their account is gone. */
   opponent: z.string().nullable(),
@@ -127,7 +133,7 @@ export type FriendStatus = z.infer<typeof FriendStatus>;
 /** A finished game as `GET /api/me/games` lists it. */
 export const FinishedGameItem = z.object({
   gameId: z.string(),
-  mode: Mode,
+  mode: ListedMode,
   /** When the cards were dealt. */
   startedAt: z.number().optional(),
   endedAt: z.number(),
@@ -155,7 +161,7 @@ export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
  *  it. `gameId` is the finished game. */
 export const RematchItem = z.object({
   gameId: z.string(),
-  mode: Mode,
+  mode: ListedMode,
   /** The name of the player who asks. */
   opponent: z.string(),
   endsAt: z.number(),
@@ -280,7 +286,7 @@ export type SearchReply = z.infer<typeof SearchReply>;
 
 /** A search that waits, as `GET /api/me/games` lists it. */
 export const SearchItem = z.object({
-  mode: Mode,
+  mode: ListedMode,
   race: z.literal(true).optional(),
   endsAt: z.number(),
 });

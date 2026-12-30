@@ -185,6 +185,8 @@ export type ServerGameClient = GameClient &
     /** True once the server sent the first state of the game. */
     dealt(): boolean;
     pileUp(): PileClient | null;
+    /** True for a game that this build cannot draw. */
+    newGame(): boolean;
     shown(): GameClient | PileClient;
   };
 
@@ -209,6 +211,7 @@ export function createServerGameClient(
       const tables: Record<GameId, GameTable> = {
         milestones: milestones as GameTable,
         pileup: pile as GameTable,
+        dozen: NO_TABLE,
       };
       return {
         milestones,
@@ -228,11 +231,13 @@ export function createServerGameClient(
   const pileClients: Record<GameId, PileClient | null> = {
     milestones: null,
     pileup: table.pile.client,
+    dozen: null,
   };
   const client: ServerGameClient = {
     ...connection,
     ...table.milestones.client,
     pileUp: () => pileClients[game],
+    newGame: () => connection.unknownGame() || game === 'dozen',
     shown: () => pileClients[game] ?? client,
   };
   return client;
@@ -243,6 +248,14 @@ type GameTable = {
   events(message: AnyEventsMessage): void;
   gameOver(message: GameOverMessage): void;
   changed(): void;
+};
+
+/** For a game that this build cannot draw. */
+const NO_TABLE: GameTable = {
+  state: () => {},
+  events: () => {},
+  gameOver: () => {},
+  changed: () => {},
 };
 
 /** The table of the milestone modes over the connection `link`. */

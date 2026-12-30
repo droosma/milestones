@@ -7,6 +7,7 @@ describe('titles', () => {
     ['flip', 'Milestones · Flip', 'Flip'],
     ['standard', 'Milestones · Standard', 'Standard'],
     ['pileup', 'Pile-up', 'Pile-up'],
+    ['dozen', 'Blind Dozen', 'Blind Dozen'],
   ] as const)('names %s', (mode, full, version) => {
     expect(modeTitle(mode)).toBe(full);
     expect(modeTitle(mode, false)).toBe(full);

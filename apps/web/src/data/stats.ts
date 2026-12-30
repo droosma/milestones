@@ -169,6 +169,7 @@ const SAMPLE_STATS: PlayerStats = {
     flip: { games: 60, wins: 29, losses: 31 },
     standard: { games: 46, wins: 32, losses: 14 },
     pileup: { games: 0, wins: 0, losses: 0 },
+    dozen: { games: 0, wins: 0, losses: 0 },
   },
   group: { games: 8, wins: 3, losses: 5 },
   winRate: 123 / 212,
