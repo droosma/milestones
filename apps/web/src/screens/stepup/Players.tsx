@@ -56,11 +56,17 @@ export function Players({ view }: { view: StepupTableView }): JSX.Element {
                     {player.name}
                   </span>
                 </span>
-                <span data-spot={`seat-own-${seat}`}>
-                  <PileTop card={player.pileTop} width={24} />
+                <span className={styles.theirTop} data-spot={`seat-own-${seat}`} aria-hidden="true">
+                  {player.pileTop === null ? (
+                    <PileTop card={null} width={24} />
+                  ) : (
+                    <MiniCard card={player.pileTop} />
+                  )}
                 </span>
                 <span className={styles.theirs}>
-                  <span className={styles.left}>{player.out ? 'out' : player.pileCount}</span>
+                  <span className={styles.left}>
+                    {player.out ? 'out' : `${player.pileCount} left`}
+                  </span>
                   <span className={styles.tops} aria-hidden="true">
                     {player.discards.map((cards, pile) => (
                       <span key={pile} className={styles.spot} data-spot={`theirs-${seat}-${pile}`}>

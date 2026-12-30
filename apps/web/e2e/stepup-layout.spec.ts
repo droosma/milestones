@@ -44,3 +44,47 @@ for (const [width, height] of [
     });
   }
 }
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [1366, 768],
+] as const) {
+  test(`the other players of Step-up stay readable at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play as Ana' }).click();
+    await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
+    await page.goto('/#/stepup?scene=six');
+    const players = page.getByRole('list', { name: 'Other players' });
+    await expect(players.getByRole('listitem')).toHaveCount(5);
+    const faults = await players.evaluate(async (list) => {
+      await document.fonts.ready;
+      return [...list.querySelectorAll('button')].flatMap((button, index) => {
+        const top = button.querySelector('[data-spot^="seat-own-"]')!;
+        const card = top.firstElementChild!;
+        const count = top.nextElementSibling!.firstElementChild!;
+        const line = document.createRange();
+        line.selectNodeContents(count);
+        const outer = button.getBoundingClientRect();
+        const wide = [card, count].some((part) => {
+          const box = part.getBoundingClientRect();
+          return box.left < outer.left || box.right > outer.right;
+        });
+        return [
+          ...(line.getClientRects().length === 1 ? [] : [`count ${index} breaks`]),
+          ...(card.scrollWidth <= card.clientWidth && card.scrollHeight <= card.clientHeight
+            ? []
+            : [`card ${index} is too small for its number`]),
+          ...(wide ? [`player ${index} is too wide`] : []),
+        ];
+      });
+    });
+    expect(faults).toEqual([]);
+    const scrolls = await players.evaluate((list) => {
+      const screen = list.parentElement!;
+      return screen.scrollHeight - screen.clientHeight;
+    });
+    expect(scrolls).toBeLessThanOrEqual(0);
+  });
+}
