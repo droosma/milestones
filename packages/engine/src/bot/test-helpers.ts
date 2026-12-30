@@ -13,6 +13,17 @@ import { type PlayerView, type PublicPlayer, type ViewMeld, type VisibleCard } f
 
 let nextCardId = 0;
 
+export function bestCpuMs(rounds: number, work: () => void): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let round = 0; round < rounds; round++) {
+    const start = process.cpuUsage();
+    work();
+    const used = process.cpuUsage(start);
+    best = Math.min(best, (used.user + used.system) / 1000);
+  }
+  return best;
+}
+
 // Hand builders: a VisibleCard is the id plus the face that lies up, which is
 // all the bot sees.
 export const num = (color: Color | null, value: number): VisibleCard => ({
