@@ -1,11 +1,11 @@
-import type { DozenViewSlot } from '@milestones/engine';
+import type { DozenCard, DozenViewSlot } from '@milestones/engine';
 
 import type { DozenClient, DozenTableView } from './dozenGame';
 import { OPPONENT_COLOR } from './gameConnection';
 
 const NAMES = ['Mira', 'Ben', 'Noor', 'Sam', 'Ada'];
 
-const card = (value: number): DozenViewSlot => ({ id: value + 2, value });
+const card = (value: number): DozenCard => ({ id: value + 2, value });
 
 const grid = (shift: number): DozenViewSlot[] =>
   [5, 'down', -2, 'down', 'down', 12, 'down', 3, 'down', 'down', -1, 'down'].map(
