@@ -71,7 +71,18 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   counts down to the view's `deadline`, holds while `paused`, and without a
   deadline, as in a scene, shows `secondsLeft` as it is. Against the bot it
   shows a calm mark of the same size in place of the ring: "Your turn" or "Milo
-  is playing". Under the piles, the `lastEvent` text.
+  is playing".
+
+  The row is a grid with the timer in the middle. Both pile columns have a
+  fixed width, so no event, name, card count or timer state moves the row
+  sideways or moves one pile against the other. Below the label of each pile is
+  one line of fixed height. Below the pile of the last draw it says who drew
+  ("Mira drew", "You drew"); only a long name is cut. It comes from
+  `view.lastDraw`, which stays until the next draw, is gone in a new hand and is
+  empty after a reload or a reconnect. The `lastEvent` text is in the page for
+  screen readers only. The fake scenes `express-drew-pile`,
+  `express-drew-discard` and `express-drew-long` on `#/table` show the line, and
+  `e2e/table-layout.spec.ts` checks the row in a browser.
 
 ### Groups
 
@@ -158,6 +169,13 @@ last card or pair, the line reads "Your milestone is down. You can still change
 it until you discard."
 
 Once the time of the turn is over, the line says more; see _Waiting_.
+
+When a Block skipped your turn in a game of two, the line starts with "Your turn
+is skipped.".
+
+A refused move or a move that did not arrive (`view.moveError`) shows its text
+in place of the step line until the next state. The line keeps its height, so
+the piles, the hand and the buttons stay.
 
 A tap on a hand card in the draw step selects it and frames the line in gold,
 with a short flash. Outside your turn the hand cards are disabled and none
@@ -323,8 +341,7 @@ use `src/ui/useSheetFocus.ts`. The fake client shows it with
 `FlipStatus.tsx`: only the Flip profile ever reaches the wild side, so the
 banner draws there and nowhere else — a gold "WILD SIDE" pill with the flip
 mark in the header. The `lastEvent` of the hand ("Mira flipped it") rides in
-the banner's accessible name, and the event itself lies on the discard pile
-as text under it. With the wild side in play, the opponent strip shows the
+the banner's accessible name. With the wild side in play, the opponent strip shows the
 other side of the opponent's hand (`otherSide`) and the card count beside
 the name, the draw pile shows the other side of its top card
 (`drawTopOtherSide`) face up, and the milestone panel carries the wild-side
