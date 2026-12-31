@@ -92,12 +92,14 @@ describe('createFakeGameClient', () => {
   it('knows the scenes', () => {
     expect(Object.keys(SCENES).sort()).toEqual([
       'express',
+      'express-away',
       'express-drew-discard',
       'express-drew-long',
       'express-drew-pile',
       'express-laid-down',
       'express-long-melds',
       'express-move-error',
+      'flip-away',
       'flip-drew-discard',
       'flip-drew-pile',
       'flip-laid-down',
@@ -110,6 +112,7 @@ describe('createFakeGameClient', () => {
       'group-4',
       'group-4-full',
       'group-6',
+      'group-6-away',
       'group-6-drew-discard',
       'group-6-drew-pile',
       'group-6-full',
@@ -118,6 +121,7 @@ describe('createFakeGameClient', () => {
       'group-6-ready',
       'group-6-win',
       'group-flip-6',
+      'group-flip-6-away',
       'group-flip-6-full',
       'group-flip-6-ready',
       'standard-hand-lost',
@@ -681,12 +685,14 @@ describe('flip-wild', () => {
 });
 
 describe('view().connection and the turn deadline', () => {
-  it('reports both players connected on every scene', () => {
+  it('reports every player connected, but the first opponent of an away scene', () => {
     for (const sceneId of Object.keys(SCENES)) {
       const view = createFakeGameClient(sceneId).view();
       expect(view.connection).toEqual({
         you: 'connected',
-        opponents: view.opponents.map(() => 'connected'),
+        opponents: view.opponents.map((_, index) =>
+          index === 0 && sceneId.endsWith('-away') ? 'reconnecting' : 'connected',
+        ),
       });
     }
   });

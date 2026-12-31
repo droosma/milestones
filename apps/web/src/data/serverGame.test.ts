@@ -420,6 +420,23 @@ describe('errors', () => {
     expect(client.view().moveError).toBeNull();
   });
 
+  it('shows the same refused move again, without a state in between', () => {
+    const client = seated(state(dealt(1), { deadline: NOW - 1 }));
+    const shown: (string | null)[] = [];
+    client.subscribe(() => shown.push(client.view().moveError));
+    const refuse = () => {
+      client.claimTimeout();
+      socket().receive({
+        type: 'error',
+        code: 'claim-too-early',
+        message: 'Your opponent still has time',
+      });
+    };
+    refuse();
+    refuse();
+    expect(shown).toEqual(['Your opponent still has time', null, 'Your opponent still has time']);
+  });
+
   it('does not retry after an error no retry can fix', () => {
     const client = start();
     socket().open();

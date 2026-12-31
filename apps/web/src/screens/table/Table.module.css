@@ -3,7 +3,7 @@
 .screen {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--gap);
   padding: 12px 16px 16px;
 }
 
@@ -71,10 +71,12 @@
 /* The invite to another game, above the header: a line of its own, so that it
    covers nothing. */
 .inviteLine {
+  height: var(--invite-line);
   margin: 0;
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: 12px;
+  line-height: var(--invite-line);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -118,6 +120,20 @@
   font-size: 13px;
   font-weight: 600;
   text-align: center;
+}
+
+/* On this table it lies over the titles, so it takes no room from the cards. */
+.header > .connectionBanner {
+  position: absolute;
+  z-index: 4;
+  inset: 0 50px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding-block: 2px;
+  line-height: 1.2;
 }
 
 /* The question whether to end a game whose opponent does not respond. */
@@ -677,6 +693,11 @@
 
 [data-phone] [data-group] .above {
   --above: 189px;
+}
+
+[data-phone] [data-group] .above > ul {
+  flex: 0 1 auto;
+  min-height: 0;
   margin: 0 -2px;
   padding: 0 2px;
   overflow-y: auto;
@@ -696,7 +717,7 @@
 
 /* An invite takes its line from this part. */
 .screen:has(> .inviteLine:not(:empty)) {
-  --invite: 28px;
+  --invite: calc(var(--invite-line) + var(--gap));
 }
 
 [data-phone] .above > * {
@@ -769,7 +790,8 @@
 }
 
 [data-compact].screen {
-  gap: 6px;
+  --gap: 6px;
+
   padding-top: 8px;
   padding-bottom: 8px;
 }
@@ -860,7 +882,8 @@
     max-width: clamp(1240px, 76vw, 1480px);
     margin: 0 auto;
     box-sizing: border-box;
-    gap: clamp(4px, 1.2vh - 2px, 14px);
+    --gap: clamp(4px, 1.2vh - 2px, 14px);
+
     padding: 8px 24px clamp(8px, 2vh, 20px);
     overflow-y: auto;
   }

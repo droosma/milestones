@@ -46,7 +46,8 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
 - The header: the mode name and hand number, the points line ("You 20 pts ·
   Mira 35 pts"), the `FlipStatus` banner (see _Flip_) and the game menu (see
   _Resign_).
-- Under the header, the connection banner (see _Connection banner_).
+- Over the titles of the header, the connection banner (see _Connection
+  banner_).
 - The opponent strip: the avatar with the initials, in the avatar colour of
   the view, the name and rating (no rating in a server game) — or the card count in Flip, as
   docs/design/Flip.dc.html draws it — the
@@ -83,9 +84,10 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   missed.
 
   Everything above the row, from the header to the opponent, has a height that
-  follows the window and the mode only, so a lay down or a banner does not move
-  the row. The opponent gives up height and scrolls in it. An invite takes its
-  line from it. On a phone the step line keeps room for three lines, and the text of a
+  follows the window and the mode only, so a lay down does not move the row. The
+  connection banner takes no height. The opponent gives up height and scrolls in
+  it; in a group on a phone only the opponent tiles scroll, not the header. An
+  invite takes its line from it. On a phone the step line keeps room for three lines, and the text of a
   refused move stands in its place for five seconds. The `lastEvent` text is in the page for
   screen readers only. The fake scenes `express-drew-pile`,
   `express-drew-discard` and `express-drew-long` on `#/table` show the line, and
@@ -181,8 +183,9 @@ When a Block skipped your turn in a game of two, the line starts with "Your turn
 is skipped.".
 
 A refused move or a move that did not arrive (`view.moveError`) shows its text
-in place of the step line until the next state. The line keeps its height, so
-the piles, the hand and the buttons stay.
+in place of the step line for five seconds or until the next state, whichever
+comes first. A new move clears it too, so the same refusal shows again. The line
+keeps its height, so the piles, the hand and the buttons stay.
 
 A tap on a hand card in the draw step selects it and frames the line in gold,
 with a short flash. Outside your turn the hand cards are disabled and none
@@ -265,11 +268,13 @@ no new view of the table.
 
 ### Connection banner
 
-`ConnectionBanner.tsx` shows under the header "<opponent> disconnected" while
+`ConnectionBanner.tsx` shows "<opponent> disconnected" (under the header, and
+on this table over its titles, between the two header buttons) while
 the opponent is away for more than a second (at once on the result), so that a
 page that changes its socket, as at the start of a game, shows nothing. A
 disconnect ends nothing, so there is no countdown. Your own connection has the
-banner of [No connection](#no-connection).
+banner of [No connection](#no-connection). The fake scenes `express-away`,
+`flip-away`, `group-6-away` and `group-flip-6-away` show it.
 
 ### No connection
 

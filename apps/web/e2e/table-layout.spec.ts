@@ -149,3 +149,121 @@ test('a skipped turn and a refused move keep their room at 360 x 640', async ({ 
   expect((await row(page)).boxes).toEqual(before.row);
   await page.screenshot({ path: test.info().outputPath('refused.png') });
 });
+
+test.describe('an invite during a game', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+    [1366, 768],
+  ] as const) {
+    test(`an invite does not move the row at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      let invited = false;
+      await page.route('**/api/me/games*', async (route) => {
+        const invite = {
+          gameId: 'layout-invite',
+          mode: 'express',
+          opponent: LONGEST_NAME,
+          endsAt: Date.now() + 60_000,
+          pace: 'live',
+        };
+        await route.fulfill({
+          json: {
+            open: [],
+            finished: [],
+            rematches: [],
+            friendRequests: [],
+            invites: invited ? [invite] : [],
+            searches: [],
+          },
+        });
+      });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Play as Ana' }).click();
+      await page.getByRole('radio', { name: /^Express/ }).click();
+      await page.getByRole('button', { name: 'Play the bot' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /^Easy/ }).click();
+      await expect(page.getByRole('button', { name: /^Draw pile/ })).toBeVisible();
+      const before = (await row(page)).boxes;
+
+      invited = true;
+      await expect(page.getByText(`${LONGEST_NAME} invites you`)).toBeVisible({ timeout: 15_000 });
+      const after = (await row(page)).boxes;
+      for (const part of ['timer', 'draw', 'discard'] as const) {
+        for (const side of ['x', 'y', 'width', 'height'] as const) {
+          expect(Math.abs(after[part][side] - before[part][side])).toBeLessThan(0.1);
+        }
+      }
+      await page.screenshot({ path: test.info().outputPath('invited.png') });
+
+      await page.getByRole('button', { name: 'Game menu' }).click();
+      await page.getByRole('button', { name: 'Resign' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Resign' }).click();
+    });
+  }
+});
+
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+  [1366, 768],
+] as const) {
+  for (const [plain, away] of [
+    ['express-laid-down', 'express-away'],
+    ['flip-laid-down', 'flip-away'],
+    ['group-6-full', 'group-6-away'],
+    ['group-flip-6-full', 'group-flip-6-away'],
+  ] as const) {
+    test(`a banner keeps room for ${away} at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Play as Ana' }).click();
+      await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
+      await page.goto(`/#/table?scene=${plain}`);
+      await expect(page.getByRole('button', { name: /^Draw pile/ })).toBeVisible();
+      const before = (await row(page)).boxes;
+      await page.goto(`/#/table?scene=${away}`);
+      const banner = page.getByRole('status').filter({ hasText: 'disconnected' });
+      await expect(banner).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`${away}.png`) });
+      expect((await row(page)).boxes).toEqual(before);
+      const room = await page.locator('[data-above]').evaluate((above) => {
+        const outer = above.getBoundingClientRect();
+        const header = above.querySelector('header')!.getBoundingClientRect();
+        const card = above.querySelector('[data-zone="melds"] [data-card]');
+        let visible = 0;
+        if (card !== null) {
+          card.scrollIntoView({ block: 'nearest' });
+          const box = card.getBoundingClientRect();
+          let top = Math.max(box.top, outer.top);
+          let bottom = Math.min(box.bottom, outer.bottom);
+          for (let part = card.parentElement; part !== above; part = part!.parentElement) {
+            if (getComputedStyle(part!).overflowY === 'visible') continue;
+            const clip = part!.getBoundingClientRect();
+            top = Math.max(top, clip.top);
+            bottom = Math.min(bottom, clip.bottom);
+          }
+          visible = (bottom - top) / box.height;
+        }
+        const notice = [...above.querySelectorAll('[role="status"]')]
+          .find((status) => status.textContent!.endsWith('disconnected'))!
+          .getBoundingClientRect();
+        const menu = above.querySelector('[aria-label="Game menu"]')!.getBoundingClientRect();
+        const last = above.lastElementChild!.getBoundingClientRect();
+        return {
+          card: card !== null,
+          visible,
+          overflow: last.bottom - outer.bottom,
+          headerCut: outer.top - header.top,
+          coversMenu: notice.right > menu.left + 0.5,
+        };
+      });
+      expect(room.overflow).toBeLessThanOrEqual(0.5);
+      expect(room.headerCut).toBeLessThanOrEqual(0.5);
+      expect(room.coversMenu).toBe(false);
+      if (room.card) expect(room.visible).toBeGreaterThan(0.95);
+    });
+  }
+}

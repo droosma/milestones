@@ -687,6 +687,8 @@ function opponentDown(scene: SceneData, size: number): SceneData {
   return { ...scene, opponents: [{ ...first!, melds, laidDown: true }, ...rest] };
 }
 
+const away = (scene: SceneData): SceneData => ({ ...scene, away: true });
+
 /** Every scene the fake client knows, by id. */
 export const SCENES: Record<string, () => SceneData> = {
   express,
@@ -698,6 +700,10 @@ export const SCENES: Record<string, () => SceneData> = {
   'group-6-drew-pile': () => drewFrom(group(6), 'pile'),
   'group-6-drew-discard': () => drewFrom(group(6), 'discard'),
   'express-laid-down': () => opponentDown(express(), 3),
+  'express-away': () => away(opponentDown(express(), 3)),
+  'flip-away': () => away(opponentDown(flipWild(), 3)),
+  'group-6-away': () => away(groupFull(6)),
+  'group-flip-6-away': () => away(groupFull(6, 'flip')),
   'express-long-melds': () => opponentDown(express(), 9),
   'express-move-error': () => ({
     ...express(),
