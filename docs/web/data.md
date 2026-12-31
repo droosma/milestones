@@ -172,7 +172,10 @@ game on the server, over `createGameConnection`. A test passes a fake socket as
   without sending. When the message cannot be sent, they answer `wrong-step`.
 - `arrangement()` comes from the engine's hand planner (`planMilestone`), not
   from a script.
-- `lastEvent` describes the last event, or holds the text of the last error.
+- `lastEvent` describes the last event. Before the deal it holds the text of the
+  last error; after it, `moveError` holds that text.
+- `lastDraw` is who made the last draw and from which pile, from the `drew`
+  event. A new hand and a new connection set it to null.
 - `handSummary` is set when the events of a change hold `handEnded` and
   `handStarted`, once the state of the next hand is here (see [Hand-end
   sheet](table.md#hand-end-sheet)). The points, their parts and who advances come from the event, the totals and
@@ -297,7 +300,7 @@ Down, and the `progress` of the milestone), `opponents`, a list of `OpponentView
 `drawTopOtherSide` — the other side of the draw pile's top card, as a face
 only, the way the engine's `PlayerView` keeps the pile's ids and order hidden
 — the discard top and count, the card drawn this turn (`drawnCardId`) and the
-`lastEvent` text. It also carries the turn `deadline` (epoch milliseconds, or
+`lastEvent` text, `moveError` and `lastDraw`. It also carries the turn `deadline` (epoch milliseconds, or
 null), `paused` and `connection`: whether you and each opponent are connected.
 The screens show a duel: `onlyOpponent(list)` gives the entry of the only
 opponent, and throws for any other number.
