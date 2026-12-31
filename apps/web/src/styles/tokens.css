@@ -96,9 +96,10 @@
   --fade-top: 0px;
   --fade-bottom: 0px;
 
-  /* The least height of the laid cards of the opponent, which Table.module.css
-     raises where they must give up height */
-  --side-min: 0px;
+  /* The height of the part of the table above the piles, and what the invite
+     line takes of it (screens/table/Table.module.css) */
+  --above: 186px;
+  --invite: 0px;
 
   /* The width of a dialog on a wide window (ui/Dialog.module.css) */
   --dialog-width: 480px;

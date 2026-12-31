@@ -45,6 +45,7 @@ import {
   type GameResult,
   type HandSummary,
   type KpiTile,
+  type LastDraw,
   type Step,
   type TableView,
   checkLayDown,
@@ -138,6 +139,13 @@ type EndedHand = {
 
 /** The hand end in `events`, or null. The hand that ends the game starts no
  *  next one, so it has none: the result screen shows it. */
+/** The last draw of the current hand among the moves since you were here. */
+function lastDrawOf(moves: GameEvent[], view: StateMessage['view']): LastDraw | null {
+  const hand = moves.slice(moves.findLastIndex((event) => event.type === 'handStarted') + 1);
+  const drew = hand.findLast((event) => event.type === 'drew');
+  return drew === undefined ? null : { seat: relativeSeat(view, drew.player), source: drew.source };
+}
+
 function endedHandOf(events: GameEvent[]): EndedHand | null {
   const event = events.find((candidate) => candidate.type === 'handEnded');
   const next = events.find((candidate) => candidate.type === 'handStarted');
@@ -463,10 +471,10 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
       lastDraw = null;
     }
     if (joined) {
-      lastDraw = null;
       const { view: game, seats } = message;
       const nameOf = (seat: PlayerIndex): string => seats[seat]!.name ?? 'Opponent';
       const moves = message.lastMoves ?? [];
+      lastDraw = lastDrawOf(moves, game);
       recap =
         game.players.length > 2
           ? describeGroupMoves(moves, game.you, nameOf, game.discardTop)

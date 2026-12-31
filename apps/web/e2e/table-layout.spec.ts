@@ -86,3 +86,66 @@ for (const [width, height] of [
     });
   }
 }
+
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+  [900, 640],
+  [1366, 768],
+] as const) {
+  for (const scenes of [
+    ['express', 'express-laid-down', 'express-long-melds'],
+    ['flip-wild', 'flip-laid-down', 'flip-long-melds'],
+    ['group-6', 'group-6-full'],
+  ]) {
+    test(`${scenes[0]} keeps the row when an opponent lays down at ${width} x ${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Play as Ana' }).click();
+      await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
+      const boxes = [];
+      for (const scene of scenes) {
+        await page.goto(`/#/table?scene=${scene}`);
+        const laidDown = page.locator('[data-zone="melds"]:not([data-owner="0"]) [data-card]');
+        if (scene !== scenes[0]) await expect(laidDown.first()).toBeAttached();
+        await expect(page.getByRole('button', { name: /^Draw pile/ })).toBeVisible();
+        boxes.push((await row(page)).boxes);
+        await page.screenshot({ path: test.info().outputPath(`${scene}.png`) });
+      }
+      for (const next of boxes.slice(1)) {
+        expect(next).toEqual(boxes[0]);
+      }
+    });
+  }
+}
+
+test('a skipped turn and a refused move keep their room at 360 x 640', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play as Ana' }).click();
+  await expect(page.getByRole('button', { name: /^Milestones/ })).toBeVisible();
+  await page.goto('/#/table?scene=express');
+  const line = page.getByRole('status').filter({ hasText: 'Draw a card' });
+  await expect(line).toBeVisible();
+  const before = { row: (await row(page)).boxes, line: await line.boundingBox() };
+  await setText(page, '[role="status"] > span', `Your turn is skipped. ${LONGEST_NAME} is playing`);
+  const status = page.getByRole('status').filter({ hasText: 'Your turn is skipped' });
+  expect((await row(page)).boxes).toEqual(before.row);
+  expect(await status.boundingBox()).toEqual(before.line);
+
+  await page.goto('/#/table?scene=express-move-error');
+  const error = page.getByText(/^That card cannot be taken/).last();
+  await expect(error).toBeVisible();
+  const fits = await error.evaluate((text) => {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const inner = range.getBoundingClientRect();
+    const outer = text.parentElement!.getBoundingClientRect();
+    return inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5;
+  });
+  expect(fits).toBe(true);
+  expect((await row(page)).boxes).toEqual(before.row);
+  await page.screenshot({ path: test.info().outputPath('refused.png') });
+});

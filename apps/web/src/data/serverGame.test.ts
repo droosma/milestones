@@ -1,5 +1,5 @@
 import { type PlayerView, type ProfileId, newGame, viewFor } from '@milestones/engine';
-import type { ServerMessage } from '@milestones/protocol';
+import type { ServerMessage, ViewerEvent } from '@milestones/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createServerGameClient } from './serverGame';
@@ -209,6 +209,31 @@ describe('the last draw', () => {
     socket().receive(state());
     change();
     expect(client.view().lastDraw).toBeNull();
+  });
+
+  it.each([
+    [
+      'the last draw of the moves',
+      [
+        { type: 'drew', player: 0, source: 'pile' },
+        { type: 'drew', player: 1, source: 'discard' },
+      ],
+      { seat: 1, source: 'discard' },
+    ],
+    [
+      'no draw of an earlier hand',
+      [
+        { type: 'drew', player: 1, source: 'pile' },
+        { type: 'handStarted', handNumber: 2, starter: 1 },
+      ],
+      null,
+    ],
+  ])('takes %s on a join', (_, lastMoves, lastDraw) => {
+    const client = start();
+    socket().open();
+    socket().receive(joined);
+    socket().receive(state(dealt(), { lastMoves: [...lastMoves] as ViewerEvent[] }));
+    expect(client.view().lastDraw).toEqual(lastDraw);
   });
 
   it('says that your turn was skipped', () => {

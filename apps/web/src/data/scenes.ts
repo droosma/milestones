@@ -606,7 +606,6 @@ function groupWin(players: number): SceneData {
   };
 }
 
-/** Every scene the fake client knows, by id. */
 const LONGEST_NAME = 'Maximiliaanalexander';
 
 function express(): SceneData {
@@ -669,6 +668,26 @@ function drewFrom(scene: SceneData, source: 'pile' | 'discard', name?: string): 
   };
 }
 
+/** The scene after its opponent laid down two sets of `size` cards. */
+function opponentDown(scene: SceneData, size: number): SceneData {
+  const pick = makePicker(createDeck(scene.mode === 'flip' ? 'flip' : 'classic'));
+  const [first, ...rest] = scene.opponents;
+  const melds = [0, 1].map((place) => {
+    const one = pick('color', (face) => face.kind === 'number' && face.value === 10);
+    const cards = Array.from({ length: size }, (_, at) => ({
+      ...one,
+      id: 3000 + place * size + at,
+    }));
+    const meld = formMeld({ kind: 'set', size }, cards, 'color');
+    if (!meld.ok) {
+      throw new Error('scene: the cards do not form a set');
+    }
+    return meld.value;
+  });
+  return { ...scene, opponents: [{ ...first!, melds, laidDown: true }, ...rest] };
+}
+
+/** Every scene the fake client knows, by id. */
 export const SCENES: Record<string, () => SceneData> = {
   express,
   'express-drew-pile': () => drewFrom(express(), 'pile'),
@@ -678,6 +697,14 @@ export const SCENES: Record<string, () => SceneData> = {
   'flip-drew-discard': () => drewFrom(flipWild(), 'discard'),
   'group-6-drew-pile': () => drewFrom(group(6), 'pile'),
   'group-6-drew-discard': () => drewFrom(group(6), 'discard'),
+  'express-laid-down': () => opponentDown(express(), 3),
+  'express-long-melds': () => opponentDown(express(), 9),
+  'express-move-error': () => ({
+    ...express(),
+    moveError: 'That card cannot be taken from the discard pile right now',
+  }),
+  'flip-laid-down': () => opponentDown(flipWild(), 3),
+  'flip-long-melds': () => opponentDown(flipWild(), 9),
   'standard-hand3': standardHand3,
   'flip-wild': flipWild,
   'standard-win': standardWin,

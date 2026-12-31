@@ -13,6 +13,18 @@
   gap: 10px;
 }
 
+/* Everything above the piles. Its height follows the window only, and what
+   is in it gives up height and scrolls, so the piles never move. */
+.above {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-compact] .above {
+  gap: 6px;
+}
+
 /* Header: the mode and hand number, centred, with the penalty points of
    both players below, and the flip banner at the right edge. */
 .header {
@@ -431,6 +443,12 @@
   text-align: center;
 }
 
+/* On a phone it keeps room for three lines. */
+[data-phone] .stepLine {
+  align-content: center;
+  min-height: 3lh;
+}
+
 .stepLine[data-error] > :not(.stepError) {
   visibility: hidden;
 }
@@ -640,32 +658,72 @@
   flex: none;
 }
 
-/* The opponent gives up height only for their laid cards, and never less than
-   the rest of the panel and one row of those cards need. */
-[data-phone] .board > .panel:has(.melds:not(:empty)) {
-  --side-min: 44px;
-  flex-shrink: 1;
-  min-height: calc(66px + var(--side-min));
+[data-phone] .above {
+  --above: 186px;
+  height: calc(var(--above) - var(--invite, 0px));
 }
 
-[data-phone] .board > .panel:has(.otherSideRow):has(.melds:not(:empty)) {
-  --side-min: 113px;
+[data-compact] .above {
+  --above: 172px;
 }
 
-[data-tight] .board > .panel:has(.otherSideRow):has(.melds:not(:empty)) {
-  --side-min: 90px;
+[data-phone] .above[data-flip] {
+  --above: 229px;
+}
+
+[data-tight] .above[data-flip] {
+  --above: 220px;
+}
+
+[data-phone] [data-group] .above {
+  --above: 189px;
+  margin: 0 -2px;
+  padding: 0 2px;
+  overflow-y: auto;
+}
+
+[data-compact] [data-group] .above {
+  --above: 185px;
+}
+
+[data-phone] [data-group] .above[data-flip] {
+  --above: 252px;
+}
+
+[data-tight] [data-group] .above[data-flip] {
+  --above: 232px;
+}
+
+/* An invite takes its line from this part. */
+.screen:has(> .inviteLine:not(:empty)) {
+  --invite: 28px;
+}
+
+[data-phone] .above > * {
+  flex-shrink: 0;
+}
+
+[data-phone] .above > .panel {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 [data-phone] .panel > * {
   flex-shrink: 0;
 }
 
+[data-phone] .panel > :last-child {
+  margin-top: auto;
+}
+
 [data-phone] .opponentSide {
   display: flex;
   flex-direction: column;
   gap: inherit;
-  flex-shrink: 1;
-  min-height: var(--side-min, 0);
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 [data-phone] .opponentSide:not(:has(> :not(:empty))) {
@@ -844,10 +902,9 @@
     gap: 8px 28px;
     grid-template-rows: minmax(0, 1fr) auto;
     padding: clamp(8px, 4vh - 18px, 12px) 18px;
-    /* On a short window with a question or a banner, the cards of the
-       opponent give up height and scroll. */
-    flex: 0 1 auto;
-    min-height: 90px;
+    /* The cards of the opponent give up height and scroll. */
+    flex: 1 1 0;
+    min-height: 0;
   }
 
   /* The cards wrap, and scroll when they are too many. */
@@ -865,6 +922,58 @@
 
   .opponentSide > * {
     flex-shrink: 0;
+  }
+
+  .above {
+    flex-shrink: 0;
+    gap: inherit;
+    height: calc(30vh - 20px - var(--invite, 0px));
+  }
+
+  .above[data-flip] {
+    height: calc(34vh - 44px - var(--invite, 0px));
+  }
+
+  [data-group] .above {
+    height: calc(44vh - 52px - var(--invite, 0px));
+  }
+
+  [data-group] .above[data-flip] {
+    height: calc(44vh - 30px - var(--invite, 0px));
+  }
+
+  .above[data-flip] {
+    container: above / size;
+  }
+
+  /* A low window: in Flip the other side and the laid cards of the only
+     opponent stand beside each other, so that both are in view. */
+  @container above (max-height: 230px) {
+    .panel .otherSideCaption {
+      display: none;
+    }
+
+    .panel .opponentSide {
+      flex-direction: row;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .panel .otherSideRow {
+      flex: 1 1 0;
+      min-width: 0;
+      flex-wrap: nowrap;
+      gap: 0;
+      container-type: inline-size;
+    }
+
+    .panel .otherSideRow > * + * {
+      margin-left: min(
+        4px,
+        (100cqi - var(--other-width) * var(--other-count)) / (var(--other-count) - 1)
+      );
+    }
   }
 
   .opponentSide .melds,
@@ -908,7 +1017,7 @@
   }
 
   .piles {
-    align-self: center;
+    align-self: start;
     column-gap: 32px;
     padding: 6px 12px;
   }
