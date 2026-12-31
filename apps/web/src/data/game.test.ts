@@ -91,6 +91,12 @@ describe('createFakeGameClient', () => {
 
   it('knows the scenes', () => {
     expect(Object.keys(SCENES).sort()).toEqual([
+      'express',
+      'express-drew-discard',
+      'express-drew-long',
+      'express-drew-pile',
+      'flip-drew-discard',
+      'flip-drew-pile',
       'flip-wild',
       'group-3',
       'group-3-full',
@@ -99,6 +105,8 @@ describe('createFakeGameClient', () => {
       'group-4',
       'group-4-full',
       'group-6',
+      'group-6-drew-discard',
+      'group-6-drew-pile',
       'group-6-full',
       'group-6-hand-end',
       'group-6-long',

@@ -9,8 +9,7 @@ import styles from './Table.module.css';
  *  it: the "WILD SIDE" banner, a gold pill on the dark wild-side colour with
  *  the flip mark. It renders nothing on the color side: only the Flip profile
  *  ever reaches the wild side, so every other mode shows no banner. The last
- *  event of the hand rides along in the banner's accessible name; the event
- *  itself lies on the discard pile. */
+ *  event of the hand rides along in the banner's accessible name. */
 export function FlipStatus(props: { side: Side; lastEvent: string | null }): JSX.Element | null {
   if (props.side !== 'wild') {
     return null;

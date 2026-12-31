@@ -28,9 +28,10 @@ function stepText(view: TableView, timeIsUp: boolean): string {
         : `You are done. The hand ends when ${opponent} lays down too, or when one of you has no cards left.`;
       return view.relaxed ? `${done} You can leave, your game waits here.` : done;
     }
+    const skipped = view.you.turnSkipped ? 'Your turn is skipped. ' : '';
     return view.relaxed
-      ? `${opponent} can play now${next}. You can leave, your game waits here`
-      : `${opponent} is playing${next}`;
+      ? `${skipped}${opponent} can play now${next}. You can leave, your game waits here`
+      : `${skipped}${opponent} is playing${next}`;
   }
   const ready = !view.you.laidDown && view.you.progress.away === 0;
   if (view.step === 'draw') {
@@ -73,7 +74,7 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
   const nudge = view.step === 'draw' ? (props.nudge ?? 0) : 0;
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
   return (
-    <p className={styles.stepLine} role="status">
+    <p className={styles.stepLine} role="status" data-error={view.moveError !== null || undefined}>
       {view.you.blocked && view.you.blockedBy === undefined && (
         <span className={styles.stepLate}>You lose your next turn</span>
       )}
@@ -91,6 +92,7 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
       <span key={nudge} className={nudge > 0 ? styles.stepNudge : undefined}>
         {stepText(view, timeIsUp)}
       </span>
+      {view.moveError !== null && <span className={styles.stepError}>{view.moveError}</span>}
     </p>
   );
 }
