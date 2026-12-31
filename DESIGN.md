@@ -31,7 +31,11 @@ Proposed topics. A Proposed topic may still change: keep it behind a clear seam.
   its full title, such as "Milestones · Express" or "Pile-up"; the header of a
   table, where space is short, has the version alone.
 - **Decided**: Original work only. Mechanics are free to use. Card art, colors,
-  names and rule text are our own.
+  names and rule text are our own. One exception (owner, 2026-12-31): the name
+  of an existing game may stand only as a plain reference "like <name>" from the
+  table `LIKE_TITLES` in `packages/protocol/src/titles.ts`, on the card of a
+  game, under How to play (with a note about the owners of the names) and on the
+  screen of an invite link.
 
 ## 2. Player flow
 

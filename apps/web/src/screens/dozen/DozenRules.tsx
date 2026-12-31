@@ -9,7 +9,7 @@ import {
 } from '@milestones/engine';
 import { TITLES } from '@milestones/protocol';
 
-import { RulesHelp, type RulesLevel, RulesScreen, ruleHeadings } from '../rules/Rules';
+import { RulesHelp, type RulesLevel, RulesScreen, RulesText, ruleHeadings } from '../rules/Rules';
 import styles from '../rules/Rules.module.css';
 import { DozenCardFace } from './DozenCard';
 
@@ -21,8 +21,7 @@ for (const { value } of createDozenDeck()) {
 export function DozenRules({ level = 3 }: { level?: RulesLevel }): JSX.Element {
   const { Heading, Subheading } = ruleHeadings(level);
   return (
-    <div className={styles.rules}>
-      <Heading className={styles.heading}>How to play</Heading>
+    <RulesText game="dozen" level={level}>
       <p>
         Everybody has {DOZEN_SLOTS} cards face down, in {DOZEN_ROWS} rows of {DOZEN_COLUMNS}. Two of
         them start face up. The lowest total wins.
@@ -67,13 +66,13 @@ export function DozenRules({ level = 3 }: { level?: RulesLevel }): JSX.Element {
           </li>
         ))}
       </ul>
-    </div>
+    </RulesText>
   );
 }
 
 export function DozenRulesScreen(): JSX.Element {
   return (
-    <RulesScreen title={TITLES.games.dozen}>
+    <RulesScreen game="dozen">
       <DozenRules level={2} />
     </RulesScreen>
   );

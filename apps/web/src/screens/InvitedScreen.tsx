@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type { JSX } from 'react';
 
-import { PACE_TEXT } from '@milestones/protocol';
+import { gameOf } from '@milestones/engine';
+import { likeTitle, PACE_TEXT } from '@milestones/protocol';
 import { listNames } from '../data/groupNames';
 import { useMyGames } from '../data/stats';
 import { type LinkWords, navigate, redirect } from '../router';
@@ -63,6 +64,9 @@ export function InvitedScreen({
           </>
         )}
       </p>
+      {words.mode !== undefined && (
+        <p className={styles.like}>{likeTitle(gameOf(words.mode).id)}</p>
+      )}
       {words.pace === 'live' && <p className={styles.hint}>{PACE_TEXT.live}</p>}
       {words.race && <p className={styles.hint}>{raceLine(words.mode ?? 'any')}</p>}
       <button type="button" className={styles.copyButton} onClick={join}>

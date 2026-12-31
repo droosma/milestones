@@ -44,7 +44,9 @@ describe('Blind Dozen on Home', () => {
     const names = screen
       .getAllByRole('button', { expanded: false })
       .map((card) => card.textContent);
-    expect(names.at(-2)).toBe('Blind Dozen Twelve cards face down. The lowest total wins. ~11 min');
+    expect(names.at(-2)).toBe(
+      'Blind Dozen, like Skyjo Twelve cards face down. The lowest total wins. ~11 min',
+    );
     expect(names.at(-3)).toMatch(/^Pile-up/);
 
     await press(/^Blind Dozen/);

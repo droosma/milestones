@@ -5,7 +5,7 @@ import { TITLES } from '@milestones/protocol';
 
 import { Card } from '../../cards/Card';
 import pickerStyles from '../GamePicker.module.css';
-import { RulesHelp, type RulesLevel, RulesScreen, ruleHeadings } from './Rules';
+import { RulesHelp, type RulesLevel, RulesScreen, RulesText, ruleHeadings } from './Rules';
 import styles from './Rules.module.css';
 
 const VERSIONS: readonly ProfileId[] = ['express', 'flip', 'standard'];
@@ -56,15 +56,14 @@ export function MilestoneRules({
 }): JSX.Element {
   const [version, setVersion] = useState(mode);
   const id = useId();
-  const { Heading, Subheading } = ruleHeadings(level);
+  const { Subheading } = ruleHeadings(level);
   const { deck, handSize, maxPlayers, milestones, scoring } = getProfile(version);
   const cards = createDeck(deck);
   const wild = deck === 'flip' ? 'Star' : 'Wild';
   const wilds = cards.filter(({ front }) => front.kind === 'wild').length;
   const blocks = cards.filter(({ front }) => front.kind === 'block').length;
   return (
-    <div className={styles.rules}>
-      <Heading className={styles.heading}>How to play</Heading>
+    <RulesText game="milestones" level={level}>
       <div
         className={`${pickerStyles.versions} ${styles.chooser}`}
         role="radiogroup"
@@ -138,13 +137,13 @@ export function MilestoneRules({
           <li key={step}>{label}</li>
         ))}
       </ol>
-    </div>
+    </RulesText>
   );
 }
 
 export function MilestoneRulesScreen({ mode }: { mode: ProfileId }): JSX.Element {
   return (
-    <RulesScreen title={TITLES.games.milestones}>
+    <RulesScreen game="milestones">
       <MilestoneRules mode={mode} level={2} />
     </RulesScreen>
   );

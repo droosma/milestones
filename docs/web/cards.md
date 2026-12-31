@@ -20,6 +20,12 @@ between Express, Flip and Standard.
 [Pile-up](pileup.md#rules), [Blind Dozen](dozen.md#rules) and
 [Step-up](stepup.md#rules) share: the page, the sheet and the button in the menu.
 
+Under the title, the page and the sheet say which well-known game the game is
+like ("like <name>", see [Home](finding.md#home)). The sheet says our own name
+before it. At the end stands a small note that those names belong to their
+owners and that the app is not connected to them. The note is built from
+`LIKE_TITLES`.
+
 ## Cards
 
 The card gallery of `#/cards` (`src/screens/CardsScreen.tsx`) has a heading per

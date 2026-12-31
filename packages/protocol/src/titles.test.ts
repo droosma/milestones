@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modeTitle, versionTitle } from './index.js';
+import { LIKE_TITLES, likeTitle, modeTitle, versionTitle } from './index.js';
 
 describe('titles', () => {
   it.each([
@@ -15,5 +15,25 @@ describe('titles', () => {
     expect(modeTitle(mode, true)).toBe(`${full} · Race`);
     expect(versionTitle(mode)).toBe(version);
     expect(versionTitle(mode, true)).toBe(`${version} · Race`);
+  });
+});
+
+describe('the well-known game that a game is like', () => {
+  it.each([
+    ['milestones', 'like Phase 10'],
+    ['pileup', 'like UNO'],
+    ['dozen', 'like Skyjo'],
+    ['stepup', 'like Skip-Bo'],
+  ] as const)('is said of %s as a plain reference', (game, like) => {
+    expect(likeTitle(game)).toBe(like);
+  });
+
+  it('is in no title of a game', () => {
+    const titles = (['express', 'flip', 'standard', 'pileup', 'dozen', 'stepup'] as const).map(
+      (mode) => modeTitle(mode, true),
+    );
+    for (const name of Object.values(LIKE_TITLES)) {
+      expect(titles.join(' ')).not.toContain(name);
+    }
   });
 });
