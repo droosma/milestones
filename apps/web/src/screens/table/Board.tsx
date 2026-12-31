@@ -236,57 +236,62 @@ export function Board(props: Props): JSX.Element {
 
   return (
     <div className={styles.board} data-group={group || undefined}>
-      <header className={styles.header}>
-        {/* The room left of the titles balances the menu button, so they stay
+      {/* Of a fixed height, so that nothing in it moves the piles. */}
+      <div className={styles.above} data-above data-flip={flip || undefined}>
+        <header className={styles.header}>
+          {/* The room left of the titles balances the menu button, so they stay
             centred; with reactions their button takes it. */}
-        {reactions ? (
-          <ReactionButton you={{ initials: initials(view.you.name), color: YOUR_COLOR }} />
-        ) : (
-          <div className={styles.headerSpacer} />
-        )}
-        <div className={styles.headerTitles}>
-          <h1 className={styles.headerTitle}>
-            <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} short /> ·
-            Hand {view.handNumber}
-          </h1>
-          <p className={styles.headerPoints}>
-            {group
-              ? !view.race && `You ${view.you.points} pts`
-              : view.race
-                ? `You ${view.you.milestone - 1} · ${firstName(opponent.name)} ${opponent.milestone - 1}`
-                : `You ${view.you.points} pts · ${firstName(opponent.name)} ${opponent.points} pts`}
-          </p>
-        </div>
-        <FlipStatus side={view.side} lastEvent={view.moveError ?? view.lastEvent} />
-        <TableMenu
-          waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
-          severalDays={view.relaxed}
-          help={({ item }) => (
-            <>
-              <MilestoneHelp mode={view.mode} itemClass={item} />
-              {/* A race has no points. */}
-              {!view.race && <PointsHelp mode={view.mode} className={menuStyles.points} />}
-            </>
+          {reactions ? (
+            <ReactionButton you={{ initials: initials(view.you.name), color: YOUR_COLOR }} />
+          ) : (
+            <div className={styles.headerSpacer} />
           )}
-        />
-        <ConnectionNotice className={styles.headerNotice} />
-      </header>
-
-      <ConnectionBanner />
-
-      {group ? (
-        <>
-          <Opponents
-            hitting={props.hitting}
-            shown={flip ? shown?.seat : undefined}
-            onShow={flip ? setPicked : undefined}
-            under={(seat) => seat === shown?.seat && <OtherSide opponent={shown.opponent} narrow />}
+          <div className={styles.headerTitles}>
+            <h1 className={styles.headerTitle}>
+              <GameName mode={view.mode} race={view.race} anytime={view.relaxed === true} short /> ·
+              Hand {view.handNumber}
+            </h1>
+            <p className={styles.headerPoints}>
+              {group
+                ? !view.race && `You ${view.you.points} pts`
+                : view.race
+                  ? `You ${view.you.milestone - 1} · ${firstName(opponent.name)} ${opponent.milestone - 1}`
+                  : `You ${view.you.points} pts · ${firstName(opponent.name)} ${opponent.points} pts`}
+            </p>
+          </div>
+          <FlipStatus side={view.side} lastEvent={view.moveError ?? view.lastEvent} />
+          <TableMenu
+            waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
+            severalDays={view.relaxed}
+            help={({ item }) => (
+              <>
+                <MilestoneHelp mode={view.mode} itemClass={item} />
+                {/* A race has no points. */}
+                {!view.race && <PointsHelp mode={view.mode} className={menuStyles.points} />}
+              </>
+            )}
           />
-          {!sizes.wide && flip && shown !== undefined && <OtherSide opponent={shown.opponent} />}
-        </>
-      ) : (
-        <Duel hitting={props.hitting} />
-      )}
+          <ConnectionNotice className={styles.headerNotice} />
+        </header>
+
+        <ConnectionBanner />
+
+        {group ? (
+          <>
+            <Opponents
+              hitting={props.hitting}
+              shown={flip ? shown?.seat : undefined}
+              onShow={flip ? setPicked : undefined}
+              under={(seat) =>
+                seat === shown?.seat && <OtherSide opponent={shown.opponent} narrow />
+              }
+            />
+            {!sizes.wide && flip && shown !== undefined && <OtherSide opponent={shown.opponent} />}
+          </>
+        ) : (
+          <Duel hitting={props.hitting} />
+        )}
+      </div>
 
       <div className={styles.middle}>
         {props.left !== undefined && <div className={styles.beside}>{props.left}</div>}

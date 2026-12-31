@@ -114,6 +114,15 @@ button.tile {
     padding: 3px 10px;
   }
 
+  /* In Flip each column also holds the other side of a hand. */
+  .wide:has([data-zone='theirs']) .column {
+    gap: 2px;
+  }
+
+  .wide:has([data-zone='theirs']) .tile {
+    padding-block: 1px;
+  }
+
   .wide .name {
     font-size: 16px;
   }

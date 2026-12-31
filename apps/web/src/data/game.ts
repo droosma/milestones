@@ -342,10 +342,10 @@ export type TableView = {
   joins?: number;
 };
 
-/** One scripted scene: everything the fake client needs to start a table.
- *  Scenes are built from real engine cards (see scenes.ts). */
 export type LastDraw = { seat: PlayerIndex; source: 'pile' | 'discard' };
 
+/** One scripted scene: everything the fake client needs to start a table.
+ *  Scenes are built from real engine cards (see scenes.ts). */
 export type SceneData = {
   mode: ProfileId;
   handNumber: number;
@@ -374,6 +374,8 @@ export type SceneData = {
   drawnCardId: CardId | null;
   lastEvent: string | null;
   lastDraw?: LastDraw;
+  /** The text of a refused move. */
+  moveError?: string;
   /** The end state of the scene, or null while the game runs. */
   result: GameResult | null;
   /** The scripted placement of hand cards into the milestone's requirement
@@ -486,6 +488,7 @@ type FakeState = {
   drawnCardId: CardId | null;
   lastEvent: string | null;
   lastDraw: LastDraw | null;
+  moveError: string | null;
   result: GameResult | null;
   arrangement: CardId[][] | null;
   handSummary: HandSummary | null;
@@ -512,6 +515,7 @@ function fakeClient(scene: SceneData): GameClient {
     drawnCardId: scene.drawnCardId,
     lastEvent: scene.lastEvent,
     lastDraw: scene.lastDraw ?? null,
+    moveError: scene.moveError ?? null,
     result: scene.result,
     arrangement: scene.arrangement,
     handSummary: scene.handSummary ?? null,
@@ -992,7 +996,7 @@ function render(state: FakeState): TableView {
     discardCount: state.discardPile.length,
     drawnCardId: state.drawnCardId,
     lastEvent: state.lastEvent,
-    moveError: null,
+    moveError: state.moveError,
     lastDraw: state.lastDraw,
     handSummary: state.handSummary,
     ...(state.block !== undefined && { block: state.block }),

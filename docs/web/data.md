@@ -175,7 +175,8 @@ game on the server, over `createGameConnection`. A test passes a fake socket as
 - `lastEvent` describes the last event. Before the deal it holds the text of the
   last error; after it, `moveError` holds that text.
 - `lastDraw` is who made the last draw and from which pile, from the `drew`
-  event. A new hand and a new connection set it to null.
+  event. A new hand sets it to null. A join takes it from the last draw of the
+  current hand in `lastMoves`, else it is null.
 - `handSummary` is set when the events of a change hold `handEnded` and
   `handStarted`, once the state of the next hand is here (see [Hand-end
   sheet](table.md#hand-end-sheet)). The points, their parts and who advances come from the event, the totals and

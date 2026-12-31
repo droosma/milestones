@@ -79,7 +79,14 @@ docs/design/Flip.dc.html draws the panel without the chips and the trail
   one line of fixed height. Below the pile of the last draw it says who drew
   ("Mira drew", "You drew"); only a long name is cut. It comes from
   `view.lastDraw`, which stays until the next draw, is gone in a new hand and is
-  empty after a reload or a reconnect. The `lastEvent` text is in the page for
+  empty after a reload or a reconnect without a draw among the moves you
+  missed.
+
+  Everything above the row, from the header to the opponent, has a height that
+  follows the window and the mode only, so a lay down or a banner does not move
+  the row. The opponent gives up height and scrolls in it. An invite takes its
+  line from it. On a phone the step line keeps room for three lines, and the text of a
+  refused move stands in its place for five seconds. The `lastEvent` text is in the page for
   screen readers only. The fake scenes `express-drew-pile`,
   `express-drew-discard` and `express-drew-long` on `#/table` show the line, and
   `e2e/table-layout.spec.ts` checks the row in a browser.

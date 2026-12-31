@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createDeck, faceOf } from '@milestones/engine';
 
 import { GameContext, type TableView, createFakeGameClient } from '../../data/game';
+import { MOVE_ERROR_MS } from './StepLine';
 import { TableBody } from './TableScreen';
 
 const DRAW_BOTH = 'Draw a card: tap the draw pile or the discard pile';
@@ -34,6 +35,20 @@ const button = (name: string | RegExp): HTMLButtonElement =>
 afterEach(cleanup);
 
 describe('StepLine', () => {
+  it('gives the step back once the text of a refused move had its time', () => {
+    vi.useFakeTimers();
+    renderTable(() => ({ moveError: 'Not your turn' }));
+    expect(line()).toContain('Not your turn');
+
+    act(() => {
+      vi.advanceTimersByTime(MOVE_ERROR_MS);
+    });
+
+    expect(line()).not.toContain('Not your turn');
+    expect(line()).toContain('Draw a card');
+    vi.useRealTimers();
+  });
+
   it.each([
     [true, 'Your time is up: '],
     [false, 'Take your time, but '],

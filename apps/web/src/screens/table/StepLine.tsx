@@ -1,4 +1,4 @@
-import { type JSX } from 'react';
+import { type JSX, useEffect, useState } from 'react';
 
 import { canTakeDiscard, faceOf } from '@milestones/engine';
 
@@ -64,6 +64,28 @@ function stepText(view: TableView, timeIsUp: boolean): string {
     : 'Your milestone is down. Tap a card, then Discard to end your turn';
 }
 
+/** How long the text of a refused move stands in place of the step line. */
+export const MOVE_ERROR_MS = 5000;
+
+/** The refused move to show now: none once its time is over, as a refused
+ *  move need not bring a new state. */
+function useMoveError(moveError: string | null): string | null {
+  const [expired, setExpired] = useState<string | null>(null);
+  if (expired !== null && expired !== moveError) {
+    setExpired(null);
+  }
+  useEffect(() => {
+    if (moveError === null) return;
+    const timer = setTimeout(() => {
+      setExpired(moveError);
+    }, MOVE_ERROR_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [moveError]);
+  return moveError === expired ? null : moveError;
+}
+
 /** The line next to the piles that says what to do in this step of the turn,
  *  and once your time is over, what the other player may do.
  *  The element stays mounted, so a screen reader announces each new text.
@@ -73,8 +95,9 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
   const view = useGameView();
   const nudge = view.step === 'draw' ? (props.nudge ?? 0) : 0;
   const timeIsUp = useTimeIsUp(view.deadline, view.paused);
+  const moveError = useMoveError(view.moveError);
   return (
-    <p className={styles.stepLine} role="status" data-error={view.moveError !== null || undefined}>
+    <p className={styles.stepLine} role="status" data-error={moveError !== null || undefined}>
       {view.you.blocked && view.you.blockedBy === undefined && (
         <span className={styles.stepLate}>You lose your next turn</span>
       )}
@@ -92,7 +115,7 @@ export function StepLine(props: { nudge?: number }): JSX.Element {
       <span key={nudge} className={nudge > 0 ? styles.stepNudge : undefined}>
         {stepText(view, timeIsUp)}
       </span>
-      {view.moveError !== null && <span className={styles.stepError}>{view.moveError}</span>}
+      {moveError !== null && <span className={styles.stepError}>{moveError}</span>}
     </p>
   );
 }
