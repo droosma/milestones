@@ -286,6 +286,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
   let drawnCardId: CardId | null = null;
   let block: TableView['block'];
   let blockedBy: PlayerIndex | null = null; // the seat that blocked you, in a group
+  let lastDraw: TableView['lastDraw'] = null;
   let secondsLeft = 0;
   let result: GameResult | null = null;
   let view = render();
@@ -339,6 +340,8 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
         discardCount: 0,
         drawnCardId: null,
         lastEvent: errorText,
+        moveError: null,
+        lastDraw: null,
         handSummary: null,
       };
     }
@@ -375,6 +378,8 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
       }
       return describeEvent(event, me, nameOf);
     };
+    const skipped =
+      blockedBy === null && events.some((e) => e.type === 'turnSkipped' && e.player === me);
     return {
       ...shared,
       mode: game.profileId,
@@ -394,6 +399,7 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
         ...(you.blocked && { blocked: true as const }),
         ...(you.out && { out: true as const }),
         ...(blockedBy !== null && { blockedBy: nameOf(blockedBy) }),
+        ...(skipped && { turnSkipped: true as const }),
         points: you.penalty,
         milestone,
         hand,
@@ -435,8 +441,9 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
       discardCount: game.discardCount,
       drawnCardId:
         step === 'play' && hand.some((card) => card.id === drawnCardId) ? drawnCardId : null,
-      // The table has no other line for text, so an error takes this one.
-      lastEvent: errorText ?? (last === undefined ? null : lineOf(last)),
+      lastEvent: last === undefined ? null : lineOf(last),
+      moveError: errorText,
+      lastDraw,
       handSummary: endedHand?.event.handNumber === closedHand ? null : summaryOf(endedHand, game),
       ...(block !== undefined && { block }),
     };
@@ -453,8 +460,10 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
     // A block of the last hand is over.
     if (previous !== null && message.view.handNumber !== previous.view.handNumber) {
       blockedBy = null;
+      lastDraw = null;
     }
     if (joined) {
+      lastDraw = null;
       const { view: game, seats } = message;
       const nameOf = (seat: PlayerIndex): string => seats[seat]!.name ?? 'Opponent';
       const moves = message.lastMoves ?? [];
@@ -495,6 +504,9 @@ function milestoneTable(link: GameConnection, gameId: string, playerId: string, 
         link.keep<Progress>({
           tookBack: { ...progress().tookBack, [event.player]: latest.view.handNumber },
         });
+      }
+      if (event.type === 'drew') {
+        lastDraw = { seat: relativeSeat(latest.view, event.player), source: event.source };
       }
       if (event.type === 'drew' && event.player === me) {
         drawnCardId = event.cardId ?? null;

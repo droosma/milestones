@@ -174,6 +174,51 @@ describe('state', () => {
   });
 });
 
+describe('the last draw', () => {
+  const drew = (player: 0 | 1, source: 'pile' | 'discard') =>
+    socket().receive({ type: 'events', events: [{ type: 'drew', player, source }] });
+
+  it.each([
+    [0, 'pile'],
+    [1, 'discard'],
+  ] as const)('keeps who drew, seat %i from the %s, until the next draw', (player, source) => {
+    const client = seated();
+    expect(client.view().lastDraw).toBeNull();
+    drew(player, source);
+    socket().receive(state());
+    socket().receive({ type: 'events', events: [{ type: 'discarded', player, cardId: 1 }] });
+    socket().receive(state());
+    expect(client.view().lastDraw).toEqual({ seat: player, source });
+  });
+
+  it.each([
+    ['a new hand', () => socket().receive(state({ ...dealt(), handNumber: 2 }))],
+    [
+      'a new connection',
+      () => {
+        socket().drop();
+        vi.advanceTimersByTime(20_000);
+        socket().open();
+        socket().receive(joined);
+        socket().receive(state());
+      },
+    ],
+  ])('is gone after %s', (_, change) => {
+    const client = seated();
+    drew(1, 'pile');
+    socket().receive(state());
+    change();
+    expect(client.view().lastDraw).toBeNull();
+  });
+
+  it('says that your turn was skipped', () => {
+    const client = seated();
+    socket().receive({ type: 'events', events: [{ type: 'turnSkipped', player: 0 }] });
+    socket().receive(state());
+    expect(client.view().you.turnSkipped).toBe(true);
+  });
+});
+
 describe('visibility', () => {
   const sentVisibility = () =>
     socket().sent.filter((message) => (message as { type: string }).type === 'visibility');
@@ -233,7 +278,7 @@ describe('intents', () => {
       message: 'Your opponent still has time',
     });
     expect(client.result()).toBeNull();
-    expect(client.view().lastEvent).toBe('Your opponent still has time');
+    expect(client.view().moveError).toBe('Your opponent still has time');
   });
 
   it('sends discard', () => {
@@ -345,9 +390,9 @@ describe('errors', () => {
   it('shows a server error until the next state', () => {
     const client = seated();
     socket().receive({ type: 'error', code: 'not-your-turn', message: 'Not your turn' });
-    expect(client.view().lastEvent).toBe('Not your turn');
+    expect(client.view().moveError).toBe('Not your turn');
     socket().receive(state());
-    expect(client.view().lastEvent).toBeNull();
+    expect(client.view().moveError).toBeNull();
   });
 
   it('does not retry after an error no retry can fix', () => {

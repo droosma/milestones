@@ -88,6 +88,7 @@ export type YouSeat = {
   out?: true;
   /** In a group, who blocked you, until your next turn. */
   blockedBy?: string;
+  turnSkipped?: true;
 };
 
 /** The local player, as the screens see it: the seat plus the milestone
@@ -323,6 +324,8 @@ export type TableView = {
   discardCount: number;
   drawnCardId: CardId | null; // the card drawn this turn
   lastEvent: string | null; // e.g. "Mira flipped it"
+  moveError: string | null;
+  lastDraw: LastDraw | null;
   /** A game with a friend at your own pace (DESIGN.md 6): turns of days. */
   relaxed?: true;
   /** A race: the first through all milestones wins, without points. */
@@ -341,6 +344,8 @@ export type TableView = {
 
 /** One scripted scene: everything the fake client needs to start a table.
  *  Scenes are built from real engine cards (see scenes.ts). */
+export type LastDraw = { seat: PlayerIndex; source: 'pile' | 'discard' };
+
 export type SceneData = {
   mode: ProfileId;
   handNumber: number;
@@ -368,6 +373,7 @@ export type SceneData = {
   discardPile: Card[];
   drawnCardId: CardId | null;
   lastEvent: string | null;
+  lastDraw?: LastDraw;
   /** The end state of the scene, or null while the game runs. */
   result: GameResult | null;
   /** The scripted placement of hand cards into the milestone's requirement
@@ -479,6 +485,7 @@ type FakeState = {
   discardPile: Card[];
   drawnCardId: CardId | null;
   lastEvent: string | null;
+  lastDraw: LastDraw | null;
   result: GameResult | null;
   arrangement: CardId[][] | null;
   handSummary: HandSummary | null;
@@ -504,6 +511,7 @@ function fakeClient(scene: SceneData): GameClient {
     discardPile: [...scene.discardPile],
     drawnCardId: scene.drawnCardId,
     lastEvent: scene.lastEvent,
+    lastDraw: scene.lastDraw ?? null,
     result: scene.result,
     arrangement: scene.arrangement,
     handSummary: scene.handSummary ?? null,
@@ -555,6 +563,7 @@ function fakeClient(scene: SceneData): GameClient {
         state.drawnCardId = top.id;
       }
       state.step = 'play';
+      state.lastDraw = { seat: 0, source };
       notify();
     },
 
@@ -983,6 +992,8 @@ function render(state: FakeState): TableView {
     discardCount: state.discardPile.length,
     drawnCardId: state.drawnCardId,
     lastEvent: state.lastEvent,
+    moveError: null,
+    lastDraw: state.lastDraw,
     handSummary: state.handSummary,
     ...(state.block !== undefined && { block: state.block }),
   };

@@ -333,11 +333,16 @@
 
 /* The piles row: draw pile, turn timer, discard pile. */
 .piles {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 22px;
   padding: 6px 0;
+}
+
+.piles > .timer,
+.piles > .turnMark {
+  align-self: center;
 }
 
 .pileColumn {
@@ -345,6 +350,47 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  width: min(100%, 104px);
+  justify-self: end;
+}
+
+.pileColumn ~ .pileColumn {
+  justify-self: start;
+}
+
+.pileHint[data-empty] {
+  visibility: hidden;
+}
+
+.drawMark {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 15px;
+  color: var(--color-gold);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: pre;
+}
+
+.drawName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawVerb {
+  flex-shrink: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .pileButton {
@@ -378,10 +424,26 @@
 
 /* The line below the piles: what to do in this step of the turn. */
 .stepLine {
+  position: relative;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
   text-align: center;
+}
+
+.stepLine[data-error] > :not(.stepError) {
+  visibility: hidden;
+}
+
+.stepError {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-card-coral);
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 /* Once your time is over, what the other player may do. */
@@ -678,15 +740,13 @@
   font-weight: 600;
 }
 
-/* Both piles get half of the room, so what happened fits on one line. */
 [data-compact] .piles {
-  gap: 8px;
+  column-gap: 8px;
   padding: 4px 0;
 }
 
 [data-compact] .pileColumn {
-  flex: 1 1 0;
-  min-width: 0;
+  gap: 4px;
 }
 
 [data-compact] .pileLabel {
@@ -849,13 +909,20 @@
 
   .piles {
     align-self: center;
-    gap: 32px;
+    column-gap: 32px;
     padding: 6px 12px;
   }
 
   /* Less room between a pile and its labels, to save height. */
   .pileColumn {
     gap: clamp(2px, 1vh - 4px, 6px);
+    width: 132px;
+  }
+
+  .drawMark {
+    height: 17px;
+    font-size: 14px;
+    line-height: 17px;
   }
 
   .pileLabel {
@@ -952,8 +1019,28 @@
     column-gap: 8px;
   }
 
-  [data-group] .pileColumn:has(.pileHint) > button {
+  [data-group] .pileColumn:has(.pileHint) > button,
+  [data-group] .pileColumn:has(.pileHint) > .drawMark {
     grid-column: 1 / -1;
+  }
+
+  [data-group] .piles:has(.pileHint) {
+    padding-block: 0;
+  }
+
+  [data-group] .piles:has(.pileHint) .pileColumn {
+    width: 200px;
+  }
+
+  [data-group] .pileHint {
+    white-space: nowrap;
+  }
+
+  [data-group] .piles:has(.pileHint) .drawMark {
+    height: 14px;
+    margin-top: -3px;
+    font-size: 12px;
+    line-height: 14px;
   }
 
   [data-group] .beside [data-anchor='melds'] {

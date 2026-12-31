@@ -3,7 +3,15 @@ import { type CSSProperties, type JSX, type ReactNode, useContext, useState } fr
 import { type PlayerIndex, type Side, faceOf, getProfile } from '@milestones/engine';
 
 import { Card, cardLabel } from '../../cards/Card';
-import { type OpponentView, GameContext, initials, useGameView, firstName } from '../../data/game';
+import {
+  type LastDraw,
+  type OpponentView,
+  GameContext,
+  firstName,
+  initials,
+  seatName,
+  useGameView,
+} from '../../data/game';
 import { useOffline } from '../../data/offline';
 import { ReactionContext } from '../../data/reactions';
 import { YOUR_COLOR } from '../../data/gameConnection';
@@ -176,6 +184,21 @@ function OtherSide({
   );
 }
 
+function DrawMark(props: { source: LastDraw['source'] }): JSX.Element {
+  const view = useGameView();
+  const drew = view.lastDraw?.source === props.source ? view.lastDraw : null;
+  return (
+    <span className={styles.drawMark} data-draw-mark={props.source}>
+      {drew !== null && (
+        <>
+          <span className={styles.drawName}>{seatName(view, drew.seat)}</span>
+          <span className={styles.drawVerb}> drew</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 type Props = {
   /** The melds of an opponent, by seat, as targets of a hit. */
   hitting?: ((seat: PlayerIndex) => Hitting | undefined) | undefined;
@@ -234,7 +257,7 @@ export function Board(props: Props): JSX.Element {
                 : `You ${view.you.points} pts · ${firstName(opponent.name)} ${opponent.points} pts`}
           </p>
         </div>
-        <FlipStatus side={view.side} lastEvent={view.lastEvent} />
+        <FlipStatus side={view.side} lastEvent={view.moveError ?? view.lastEvent} />
         <TableMenu
           waits={view.opponents.every(({ bot }) => bot) || view.relaxed || view.you.out}
           severalDays={view.relaxed}
@@ -293,9 +316,15 @@ export function Board(props: Props): JSX.Element {
             <span className={styles.pileLabel}>
               Draw · <span>{view.drawCount}</span>
             </span>
-            {view.drawTopOtherSide !== null && (
-              <span className={`${styles.pileLabel} ${styles.pileHint}`}>other side shown</span>
+            {flip && (
+              <span
+                className={`${styles.pileLabel} ${styles.pileHint}`}
+                data-empty={view.drawTopOtherSide === null || undefined}
+              >
+                other side shown
+              </span>
             )}
+            <DrawMark source="pile" />
           </div>
           <TurnTimer />
           <div className={styles.pileColumn}>
@@ -327,8 +356,9 @@ export function Board(props: Props): JSX.Element {
               />
             </button>
             <span className={styles.pileLabel}>Discard</span>
-            {view.lastEvent !== null && <span className={styles.pileLabel}>{view.lastEvent}</span>}
+            <DrawMark source="discard" />
           </div>
+          {view.lastEvent !== null && <span className={styles.srOnly}>{view.lastEvent}</span>}
         </section>
 
         {props.right !== undefined && <div className={styles.beside}>{props.right}</div>}

@@ -607,7 +607,77 @@ function groupWin(players: number): SceneData {
 }
 
 /** Every scene the fake client knows, by id. */
+const LONGEST_NAME = 'Maximiliaanalexander';
+
+function express(): SceneData {
+  const pick = makePicker(createDeck('express'));
+  const number = (value: number, color: Color): Card => pick('color', isNumber(value, color));
+  return {
+    mode: 'express',
+    handNumber: 2,
+    step: 'draw',
+    secondsLeft: 42,
+    secondsTotal: 60,
+    deadline: null,
+    paused: false,
+    side: 'color',
+    you: {
+      name: 'You',
+      points: 10,
+      milestone: 2,
+      hand: [
+        number(2, 'amber'),
+        number(2, 'teal'),
+        number(5, 'violet'),
+        number(8, 'coral'),
+        number(11, 'teal'),
+      ],
+      melds: [],
+      laidDown: false,
+    },
+    opponents: [
+      {
+        name: 'Sylvana',
+        avatarColor: '#3A2E5C',
+        rating: null,
+        points: 25,
+        milestone: 2,
+        handCount: 5,
+        melds: [],
+        laidDown: false,
+        otherSide: [],
+      },
+    ],
+    drawCount: 41,
+    drawTopOtherSide: null,
+    scriptedDraws: [number(6, 'amber')],
+    discardPile: [number(9, 'violet')],
+    drawnCardId: null,
+    lastEvent: null,
+    result: null,
+    arrangement: null,
+  };
+}
+
+function drewFrom(scene: SceneData, source: 'pile' | 'discard', name?: string): SceneData {
+  const [first, ...rest] = scene.opponents;
+  return {
+    ...scene,
+    opponents: [{ ...first!, ...(name !== undefined && { name }) }, ...rest],
+    lastEvent: `${(name ?? first!.name).split(' ')[0]} drew from the ${source}`,
+    lastDraw: { seat: 1, source },
+  };
+}
+
 export const SCENES: Record<string, () => SceneData> = {
+  express,
+  'express-drew-pile': () => drewFrom(express(), 'pile'),
+  'express-drew-discard': () => drewFrom(express(), 'discard'),
+  'express-drew-long': () => drewFrom(express(), 'discard', LONGEST_NAME),
+  'flip-drew-pile': () => drewFrom(flipWild(), 'pile'),
+  'flip-drew-discard': () => drewFrom(flipWild(), 'discard'),
+  'group-6-drew-pile': () => drewFrom(group(6), 'pile'),
+  'group-6-drew-discard': () => drewFrom(group(6), 'discard'),
   'standard-hand3': standardHand3,
   'flip-wild': flipWild,
   'standard-win': standardWin,
