@@ -271,10 +271,9 @@ export function Board(props: Props): JSX.Element {
               </>
             )}
           />
+          <ConnectionBanner />
           <ConnectionNotice className={styles.headerNotice} />
         </header>
-
-        <ConnectionBanner />
 
         {group ? (
           <>

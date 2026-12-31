@@ -376,6 +376,8 @@ export type SceneData = {
   lastDraw?: LastDraw;
   /** The text of a refused move. */
   moveError?: string;
+  /** The first opponent is reconnecting. */
+  away?: true;
   /** The end state of the scene, or null while the game runs. */
   result: GameResult | null;
   /** The scripted placement of hand cards into the milestone's requirement
@@ -489,6 +491,7 @@ type FakeState = {
   lastEvent: string | null;
   lastDraw: LastDraw | null;
   moveError: string | null;
+  away: boolean;
   result: GameResult | null;
   arrangement: CardId[][] | null;
   handSummary: HandSummary | null;
@@ -516,6 +519,7 @@ function fakeClient(scene: SceneData): GameClient {
     lastEvent: scene.lastEvent,
     lastDraw: scene.lastDraw ?? null,
     moveError: scene.moveError ?? null,
+    away: scene.away === true,
     result: scene.result,
     arrangement: scene.arrangement,
     handSummary: scene.handSummary ?? null,
@@ -978,8 +982,13 @@ function render(state: FakeState): TableView {
     secondsTotal: state.secondsTotal,
     deadline: state.deadline,
     paused: state.paused,
-    // The fake always reports all players connected (DESIGN.md 6).
-    connection: { you: 'connected', opponents: state.opponents.map(() => 'connected') },
+    // Only an `away` scene has a player who is not connected (DESIGN.md 6).
+    connection: {
+      you: 'connected',
+      opponents: state.opponents.map((_, index) =>
+        state.away && index === 0 ? 'reconnecting' : 'connected',
+      ),
+    },
     side: state.side,
     turn: state.turn,
     you: {

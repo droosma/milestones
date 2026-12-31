@@ -301,12 +301,14 @@ export function createGameConnection<Part extends TablePart>(
     if (!joined || !socket.send(JSON.stringify(message))) {
       return false;
     }
+    const lineShown = errorText !== null || lostMoveView !== null;
     errorText = null;
     lostMoveView = null;
     if (Object.hasOwn(MOVES, message.type) && latest !== null) {
       unanswered = { view: JSON.stringify(latest.view), resign: message.type === 'resign' };
     }
     socket.moved();
+    if (lineShown) notify();
     return true;
   }
 

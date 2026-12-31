@@ -100,6 +100,8 @@
      line takes of it (screens/table/Table.module.css) */
   --above: 186px;
   --invite: 0px;
+  --invite-line: 18px;
+  --gap: 10px;
 
   /* The width of a dialog on a wide window (ui/Dialog.module.css) */
   --dialog-width: 480px;

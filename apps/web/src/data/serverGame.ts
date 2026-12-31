@@ -137,8 +137,6 @@ type EndedHand = {
   hitOwner: PlayerIndex | undefined;
 };
 
-/** The hand end in `events`, or null. The hand that ends the game starts no
- *  next one, so it has none: the result screen shows it. */
 /** The last draw of the current hand among the moves since you were here. */
 function lastDrawOf(moves: GameEvent[], view: StateMessage['view']): LastDraw | null {
   const hand = moves.slice(moves.findLastIndex((event) => event.type === 'handStarted') + 1);
@@ -146,6 +144,8 @@ function lastDrawOf(moves: GameEvent[], view: StateMessage['view']): LastDraw | 
   return drew === undefined ? null : { seat: relativeSeat(view, drew.player), source: drew.source };
 }
 
+/** The hand end in `events`, or null. The hand that ends the game starts no
+ *  next one, so it has none: the result screen shows it. */
 function endedHandOf(events: GameEvent[]): EndedHand | null {
   const event = events.find((candidate) => candidate.type === 'handEnded');
   const next = events.find((candidate) => candidate.type === 'handStarted');
