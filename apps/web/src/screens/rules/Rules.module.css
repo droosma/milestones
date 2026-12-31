@@ -22,6 +22,24 @@
   font-size: 26px;
 }
 
+.like {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.rules .named {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rules .note {
+  margin-top: var(--space-4);
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
 .rules {
   font-size: 14px;
   line-height: 1.5;

@@ -63,11 +63,26 @@
   min-width: 0;
 }
 
-.name {
+.heading {
   display: block;
+  font-size: 17px;
+}
+
+.name {
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: 17px;
+}
+
+.spokenComma {
+  font-size: 0;
+}
+
+.like {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-text-muted);
 }
 
 .line {
@@ -191,7 +206,7 @@
   display: contents;
 }
 
-[data-short] .name {
+[data-short] .heading {
   grid-area: name;
 }
 
@@ -209,8 +224,12 @@
   height: 28px;
 }
 
-[data-short] .name {
+[data-short] .heading {
   font-size: 15px;
+}
+
+[data-short] .like {
+  font-size: 11px;
 }
 
 [data-short] .line {
@@ -257,8 +276,12 @@
     height: 44px;
   }
 
-  .name {
+  .heading {
     font-size: 21px;
+  }
+
+  .like {
+    font-size: 15px;
   }
 
   .line {

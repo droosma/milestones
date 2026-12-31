@@ -52,7 +52,8 @@ only known values and ignores the rest, and no text of the link is shown.
 
 A link with a known mode or `race=1` opens `src/screens/InvitedScreen.tsx` before
 the game: "You are invited to a game", the game such as "Milestones ·
-Express · Race · Anytime", "Live" for a live game, one line about a race when it is one, **Play** and **No thanks**. **Play**
+Express · Race · Anytime", below it "like <name>" for the game (see
+[Home](#home); not for a link without a mode), "Live" for a live game, one line about a race when it is one, **Play** and **No thanks**. **Play**
 opens `#/game/<id>`, which joins. **No thanks** opens Home and tells nobody. A
 bare link, as made before these words, joins at once. A player whose open or
 finished games list the game, such as the one who made it, never sees the page.
@@ -74,7 +75,11 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
   The avatar color comes from `account.me()`.
 - Under **Choose a game**, `src/screens/GamePicker.tsx` shows a card per game
   of `GAMES`, made to be used by other screens too. One card is open, with a
-  gold edge. A closed card shows the icon, the name, one line, and "3 versions"
+  gold edge. Right behind the name, smaller and muted, a card says which
+  well-known game it is like ("like <name>", `LIKE_TITLES` of
+  `packages/protocol/src/titles.ts`). On a narrow screen this goes on its own
+  line. A screen reader reads it as part of the name of the button, after a
+  comma. A closed card shows the icon, the name, one line, and "3 versions"
   or, for a game with one version, its length. A tap opens it and closes the
   other. The open card of a game with several versions has a button per version
   with its name and length, and the description of the chosen one. Below stand
@@ -87,7 +92,8 @@ previews, some of these are gone (see [Hidden screens](running.md#hidden-screens
 - The device remembers the game chosen last and the version chosen last of each
   game (`src/data/gameChoice.ts`, `milestones.gameChoice`). The first time it is
   Milestones, Express. With a blocked storage the choice holds until a reload.
-- A new game needs its entry in `GAMES`, its title in `TITLES`, its line and
+- A new game needs its entry in `GAMES`, its title in `TITLES`, its reference in
+  `LIKE_TITLES`, its line and
   icon in `src/screens/modes.ts` and its versions in `MODES` there. The picker
   needs no change.
 - On a phone, **Find an opponent**, **Play with friends** and **Play the bot**

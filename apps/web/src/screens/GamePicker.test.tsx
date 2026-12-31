@@ -13,18 +13,34 @@ const version = (id: string, length: string) => ({
 });
 
 const GAMES: PickerGame<string>[] = [
-  { id: 'a', name: 'Alpha', line: 'First', icon: 'M0 0', versions: [version('a1', '~1 min')] },
+  {
+    id: 'a',
+    name: 'Alpha',
+    like: 'like One',
+    line: 'First',
+    icon: 'M0 0',
+    versions: [version('a1', '~1 min')],
+  },
   {
     id: 'b',
     name: 'Beta',
+    like: 'like Two',
     line: 'Second',
     icon: 'M0 0',
     versions: [version('b1', '~2 min'), version('b2', '~3 min')],
   },
-  { id: 'c', name: 'Gamma', line: 'Third', icon: 'M0 0', versions: [version('c1', '~4 min')] },
+  {
+    id: 'c',
+    name: 'Gamma',
+    like: 'like Three',
+    line: 'Third',
+    icon: 'M0 0',
+    versions: [version('c1', '~4 min')],
+  },
   {
     id: 'd',
     name: 'Delta',
+    like: 'like Four',
     line: 'Fourth',
     icon: 'M0 0',
     rules: '#/rules',
@@ -62,12 +78,12 @@ describe('GamePicker', () => {
 
     expect(screen.getByRole('heading', { name: 'Choose a game' })).toBeDefined();
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Alpha First ~1 min',
-      'Beta Second 2 versions',
-      'Gamma Third ~4 min',
-      'Delta Fourth 3 versions',
+      'Alpha, like One First ~1 min',
+      'Beta, like Two Second 2 versions',
+      'Gamma, like Three Third ~4 min',
+      'Delta, like Four Fourth 3 versions',
     ]);
-    expect(open()).toEqual(['Alpha First ~1 min']);
+    expect(open()).toEqual(['Alpha, like One First ~1 min']);
     expect(card('Alpha').getAttribute('aria-pressed')).toBe('true');
     expect(card('Beta').getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByRole('radiogroup')).toBeNull();
@@ -80,7 +96,7 @@ describe('GamePicker', () => {
 
     await user.click(card('Delta'));
 
-    expect(open()).toEqual(['Delta Fourth 3 versions']);
+    expect(open()).toEqual(['Delta, like Four Fourth 3 versions']);
     expect(document.activeElement).toBe(card('Delta'));
     expect(screen.getByRole('radiogroup', { name: 'Version of Delta' })).toBeDefined();
     expect(screen.getAllByRole('radio')).toHaveLength(3);

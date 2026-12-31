@@ -7,6 +7,8 @@ import styles from './GamePicker.module.css';
 export type PickerGame<V extends string> = {
   id: string;
   name: string;
+  /** The well-known game it is like, as a reference. */
+  like: string;
   line: string;
   icon: string;
   rules?: string;
@@ -66,7 +68,11 @@ export function GamePicker<V extends string>({
                 </svg>
               </span>
               <span className={styles.text}>
-                <span className={styles.name}>{game.name}</span>{' '}
+                <span className={styles.heading}>
+                  <span className={styles.name}>{game.name}</span>
+                  <span className={styles.spokenComma}>,</span>{' '}
+                  <span className={styles.like}>{game.like}</span>
+                </span>{' '}
                 <span className={styles.line}>{game.line}</span>
               </span>{' '}
               <span className={styles.aside}>

@@ -1,5 +1,10 @@
 import { type JSX, type ReactNode, useRef, useState } from 'react';
 
+import type { GameId } from '@milestones/engine';
+import { LIKE_TITLES, likeTitle, TITLES } from '@milestones/protocol';
+
+import { listNames } from '../../data/groupNames';
+
 import { formatRoute } from '../../router';
 import dialog from '../../ui/Dialog.module.css';
 import { useSheetFocus } from '../../ui/useSheetFocus';
@@ -13,14 +18,45 @@ export function ruleHeadings(level: RulesLevel) {
     : ({ Heading: 'h3', Subheading: 'h4' } as const);
 }
 
-export function RulesScreen(props: { title: string; children: ReactNode }): JSX.Element {
+export function RulesScreen(props: { game: GameId; children: ReactNode }): JSX.Element {
   return (
     <div className={styles.screen}>
       <a className={styles.back} href={formatRoute({ screen: 'home' })}>
         Back to Home
       </a>
-      <h1 className={styles.title}>{props.title}</h1>
+      <div>
+        <h1 className={styles.title}>{TITLES.games[props.game]}</h1>
+        <p className={styles.like}>{likeTitle(props.game)}</p>
+      </div>
       {props.children}
+    </div>
+  );
+}
+
+/** The text of How to play of a game, on its page (level 2) and in the sheet
+ *  (level 3). The page has the name of the game in its title; the sheet says it
+ *  here. */
+export function RulesText(props: {
+  game: GameId;
+  level: RulesLevel;
+  children: ReactNode;
+}): JSX.Element {
+  const { Heading } = ruleHeadings(props.level);
+  return (
+    <div className={styles.rules}>
+      <Heading className={styles.heading}>How to play</Heading>
+      {props.level === 3 && (
+        <p className={styles.named}>
+          {TITLES.games[props.game]} <span className={styles.like}>{likeTitle(props.game)}</span>
+        </p>
+      )}
+      {props.children}
+      <footer className={styles.note}>
+        <small>
+          {listNames(Object.values(LIKE_TITLES))} are names of their owners. Milestones is an
+          independent app and is not connected to them.
+        </small>
+      </footer>
     </div>
   );
 }

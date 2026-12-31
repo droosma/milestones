@@ -13,7 +13,7 @@ import {
 } from '@milestones/engine';
 import { TITLES } from '@milestones/protocol';
 
-import { RulesHelp, type RulesLevel, RulesScreen, ruleHeadings } from '../rules/Rules';
+import { RulesHelp, type RulesLevel, RulesScreen, RulesText, ruleHeadings } from '../rules/Rules';
 import styles from '../rules/Rules.module.css';
 import { StepupCardFace } from './StepupCard';
 
@@ -40,8 +40,7 @@ const KINDS: { name: string; card: StepupCard; count: number }[] = [
 export function StepupRules({ level = 3 }: { level?: RulesLevel }): JSX.Element {
   const { Heading, Subheading } = ruleHeadings(level);
   return (
-    <div className={styles.rules}>
-      <Heading className={styles.heading}>How to play</Heading>
+    <RulesText game="stepup" level={level}>
       <Subheading className={styles.subheading}>Your own pile</Subheading>
       <p>
         Everybody has an own pile of {STEPUP_PILE_SIZE} cards ({STEPUP_BIG_TABLE_PILE_SIZE} with 5
@@ -83,13 +82,13 @@ export function StepupRules({ level = 3 }: { level?: RulesLevel }): JSX.Element 
           </li>
         ))}
       </ul>
-    </div>
+    </RulesText>
   );
 }
 
 export function StepupRulesScreen(): JSX.Element {
   return (
-    <RulesScreen title={TITLES.games.stepup}>
+    <RulesScreen game="stepup">
       <StepupRules level={2} />
     </RulesScreen>
   );

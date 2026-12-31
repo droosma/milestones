@@ -11,7 +11,7 @@ import {
 import { TITLES } from '@milestones/protocol';
 
 import { NO_PASS_ON } from '../modes';
-import { RulesHelp, type RulesLevel, RulesScreen, ruleHeadings } from '../rules/Rules';
+import { RulesHelp, type RulesLevel, RulesScreen, RulesText, ruleHeadings } from '../rules/Rules';
 import styles from '../rules/Rules.module.css';
 import { PileCardFace } from './PileCard';
 
@@ -64,8 +64,7 @@ export function PileRules({
 }): JSX.Element {
   const { Heading, Subheading } = ruleHeadings(level);
   return (
-    <div className={styles.rules}>
-      <Heading className={styles.heading}>How to play</Heading>
+    <RulesText game="pileup" level={level}>
       <p>
         Everybody starts with {PILE_HAND_SIZE} cards. On your turn, play one card that has the color
         in play or the same number or sign as the top card, or play a Wild. Or draw one card: if it
@@ -103,13 +102,13 @@ export function PileRules({
           </li>
         ))}
       </ul>
-    </div>
+    </RulesText>
   );
 }
 
 export function PileRulesScreen(): JSX.Element {
   return (
-    <RulesScreen title={TITLES.games.pileup}>
+    <RulesScreen game="pileup">
       <PileRules level={2} />
     </RulesScreen>
   );

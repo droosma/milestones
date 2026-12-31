@@ -7,7 +7,7 @@ import {
   type ModeId,
   STEPUP_RACE_PILE_SIZE,
 } from '@milestones/engine';
-import { modeTitle, TITLES } from '@milestones/protocol';
+import { likeTitle, modeTitle, TITLES } from '@milestones/protocol';
 
 import { formatRoute } from '../router';
 import type { PickerGame } from './GamePicker';
@@ -65,6 +65,7 @@ export const PICKER_GAMES: readonly PickerGame<ModeId>[] = GAMES.map(({ id, mode
   return {
     id,
     name: TITLES.games[id],
+    like: likeTitle(id),
     line,
     icon,
     ...(rules && { rules }),

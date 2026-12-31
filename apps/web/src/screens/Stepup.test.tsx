@@ -48,7 +48,9 @@ describe('Step-up on Home', () => {
       .getAllByRole('button', { name: /^(Milestones|Pile-up|Blind Dozen|Step-up)/ })
       .map((card) => card.textContent);
     expect(cards).toHaveLength(4);
-    expect(cards[3]).toBe('Step-up Build piles from 1 to 12. Empty your own pile first. ~13 min');
+    expect(cards[3]).toBe(
+      'Step-up, like Skip-Bo Build piles from 1 to 12. Empty your own pile first. ~13 min',
+    );
   });
 
   it('has its own race line and links to its rules', async () => {
